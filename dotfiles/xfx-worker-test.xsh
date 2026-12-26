@@ -1,0 +1,905 @@
+##! Starts, resumes and stops the bridge's opt-in XFX workers, which run the pinned `xfx acp` artifact under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy.
+##!
+##! XFX_REAL_ARTIFACT=ARCHIVE.xz adds the case that runs the real pinned artifact, kills `xfx acp` mid-turn and checks `xfx observe --json`.
+
+use bridge_checkout
+use bridge_lab
+use xsh_test
+
+type Upstream = {handle: ProcessHandle, port: Int, requests: Path}
+type Lab = {root: Path, checkout: Path, work: Path, logs: Path, upstream: Upstream, payload: Path, digest: Str}
+
+const CASES = [
+  "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "switched-off-starts-nothing", "only-the-pinned-runtime-is-available",
+  "a-changed-continuation-is-refused", "a-cancelled-run-resumes", "hard-kill-resume-contract", "proxy-refuses-non-stream",
+  "a-writer-runs-through-the-bridge", "rollback-keeps-admitted-sessions-continuable",
+]
+const REAL_CASE = "a-real-artifact-runs-and-recovers"
+const TOKEN = "opencode-go-token-canary-7f3a"
+const MODEL = "deepseek-v4.1-flash"
+const PROVIDER = "opencode-go"
+const RUNTIME = "0.0.21"
+const TEXT = "PROOF fixture\nACCEPTANCE: met"
+const BASE_URL = "baseUrl: \"https://opencode.ai/inference/go/openai/v1\""
+const PROBE = r"""use fx_run
+use host_admission as admission
+use process_table
+use session_record
+use xfx_worker
+
+type Given = {directory: Str, logs: Str, provider: Str, model: Str, effort: Str, runtime: Str, read_only: Bool, resume: Str?, output: Str?}
+
+let given = json.decode(args[1])?.require(Given)?
+let target = session_record.Target(executor: .Xfx, provider: given.provider, model: given.model, effort: given.effort, runtime: given.runtime)
+let planned = if let output = given.output { admission.Planned(output:, errors: f"{output}.err", started_at: "2026-01-02T03:04:05.000Z") } else { null }
+let request = xfx_worker.Request(directory: fp"{given.directory}", logs: fp"{given.logs}", prompt: "do work", target:, read_only: given.read_only, resume: given.resume, planned:)
+let ran: process_table.Run? = if args.len() > 2 { json.decode(args[2])?.require(process_table.Run)? } else { null }
+match args[0] {
+  "start" => match xfx_worker.start(request) {
+    Ok(run_) => print (json.encode(run_)?)
+    Err(failure) => print (json.encode({refused: failure.message})?)
+  }
+  "preflight" => match xfx_worker.preflight_resume(request) {
+    Ok(_) => print "ok"
+    Err(failure) => print (failure.message)
+  }
+  "available" => print (xfx_worker.available(target))
+  "outcome" => print (json.encode(fx_run.outcome(ran.require()?, target))?)
+  "token" => print (fx_run.continuation(ran.require()?, target)? ?? "")
+  "cancel" => print (xfx_worker.cancel(ran.require()?, fp"{given.directory}"))
+  else => exit 2
+}
+"""
+const SERVER = r"""error UpstreamError = Failed(message: Str)
+
+proc fail(message: Str) -> Error {
+  UpstreamError.Failed(message)
+}
+
+proc read_request(conn: TcpConnection) -> Result[Map[Any], Error] {
+  var raw = b""
+  var head_end = -1
+  while head_end < 0 {
+    let part = match conn.recv(65536, timeout: 10s) {
+      Ok(data) => data
+      Err(failure) => { return Err(fail(failure.message)) }
+    }
+    if part.is_empty() { return Err(fail("peer closed")) }
+    raw = bytes.concat([raw, part])
+    let hits = regex.find_bytes("\\r\\n\\r\\n", raw)?
+    if !hits.is_empty() { head_end = hits[0].start }
+  }
+  let head = raw[..head_end].utf8()?
+  let lines = head.split("\r\n")
+  var method = ""
+  var path = ""
+  if lines.len() > 0 {
+    let first = lines[0].split(" ")
+    if first.len() > 0 { method = first[0] }
+    if first.len() > 1 { path = first[1] }
+  }
+  var headers: List[Any] = []
+  var length = 0
+  for index in range(1, lines.len()) {
+    let line = lines[index]
+    guard let colon = line.find(":") else { continue }
+    let name = line[..colon]
+    let value = line[colon + 1..].trim()
+    headers += [{name: name, value: value}]
+    if name.lower() == "content-length" { length = value.parse_int() ?? 0 }
+  }
+  var body = raw[head_end + 4..]
+  while body.len() < length {
+    let part = match conn.recv(65536, timeout: 10s) {
+      Ok(data) => data
+      Err(failure) => { return Err(fail(failure.message)) }
+    }
+    if part.is_empty() { return Err(fail("peer closed in body")) }
+    body = bytes.concat([body, part])
+  }
+  Ok({method: method, path: path, headers: headers, body: body.slice(0, length).decode_lossy()})
+}
+
+proc respond(conn: TcpConnection, status: Int, reason: Str, content_type: Str, body: Str) -> Result[Unit, Error] {
+  let data = bytes.from_text(body)
+  let head = f"HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {data.len()}\r\nConnection: close\r\n\r\n"
+  conn.send(bytes.concat([bytes.from_text(head), data]), timeout: 10s)?
+  conn.close()?
+  Ok()
+}
+
+proc serve() -> Result[Unit, Error] {
+  let mode = args[0]
+  let port_file = fp"{args[1]}"
+  let requests = fp"{args[2]}"
+  let listener = net.listen("127.0.0.1", 0)?
+  port_file.write(f"{listener.port}\n")?
+  loop {
+    let conn = listener.accept()?
+    let request = match read_request(conn) {
+      Ok(found) => found
+      Err(_) => { let _ = conn.close(); continue }
+    }
+    let existing = requests.read_text() ?? ""
+    requests.write(existing + json.encode(request)? + "\n")?
+    if mode == "sse" {
+      let chunk = json.encode({id: "fixture", object: "chat.completion.chunk", created: 1, model: "deepseek-v4.1-flash",
+                               choices: [{index: 0, delta: {role: "assistant", content: "PROOF fixture\nACCEPTANCE: met"}, finish_reason: "stop"}],
+                               usage: {prompt_tokens: 10, completion_tokens: 5, total_tokens: 15}})?
+      respond(conn, 200, "OK", "text/event-stream", "data: " + chunk + "\n\ndata: [DONE]\n\n")?
+    } else if mode == "json" {
+      respond(conn, 200, "OK", "application/json", "{\"error\":\"not a stream\"}")?
+    } else if mode == "error" {
+      respond(conn, 503, "Service Unavailable", "text/plain", "upstream down\n")?
+    } else if mode == "hold" {
+      let chunk = json.encode({id: "fixture", object: "chat.completion.chunk", created: 1, model: "deepseek-v4.1-flash",
+                               choices: [{index: 0, delta: {role: "assistant", content: "partial"}, finish_reason: null}]})?
+      conn.send(bytes.from_text("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"), timeout: 10s)?
+      conn.send(bytes.from_text("data: " + chunk + "\n\n"), timeout: 10s)?
+      var open = true
+      for _ in range(36000) {
+        if !open { break }
+        let _ = time.sleep(100ms)
+        match conn.send(bytes.from_text(": keepalive\n\n"), timeout: 1s) {
+          Ok(_) => ()
+          Err(_) => open = false
+        }
+      }
+    } else {
+      respond(conn, 404, "Not Found", "text/plain", "unknown mode\n")?
+    }
+  }
+  Ok()
+}
+
+match serve() {
+  Ok(_) => {}
+  Err(failure) => { eprint f"xfx-upstream: {failure.message}"; exit 1 }
+}
+"""
+const OPENCODE = r"""#!/bin/sh
+case "$*" in
+  "auth export opencode") printf '%s' '{"opencode":{"active":true,"value":{"access":"opencode-go-token-canary-7f3a"}}}' ;;
+  "auth export") printf '%s' '[{"active":true,"integrationID":"opencode","value":{"type":"oauth","access":"opencode-go-token-canary-7f3a"}}]' ;;
+  *) exit 1 ;;
+esac
+"""
+const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY"]
+
+let source = p".".resolve()?
+let scratch = fs.tempdir()?
+defer { scratch.close()? }
+let temp = scratch.host_path()?.resolve()?
+let triple = match system.uname()? {
+  host => if host.sysname == "Darwin" { "aarch64-apple-darwin" } else { if host.machine in ["arm64", "aarch64"] { "aarch64-unknown-linux-musl" } else { "x86_64-unknown-linux-musl" } }
+}
+
+# The text of a value inside decoded JSON; the JSON of anything but text, and nothing when it is missing.
+proc at(value: Any, place: List[Any]) -> Str {
+  let found = json.get(value, place, null)
+  if found is Str { found } else if found == null { "" } else { json.encode(found) ?? "" }
+}
+
+proc payload_text() -> Str {
+  let runtime = applet.current_exe()?.display()
+  f"""#!/bin/sh
+case "$1" in --version) printf '0.0.21\\n'; exit 0 ;; esac
+mode=$(cat "$HOME/mode" 2>/dev/null || printf 'end-turn')
+exec '{runtime}' '{source}/tools/subagent-bridge/test/xfx-acp-fixture.xsh' "$mode" "$FX_HOME" -- "$@"
+"""
+}
+
+proc payload_digest() -> Str {
+  bytes.from_text(payload_text()).sha256().hex()
+}
+
+proc stop_upstream(upstream: Upstream) {
+  let _ = upstream.handle.cancel(signal: "TERM", kill_after: 2s)
+}
+
+proc start_upstream(root: Path, mode: Str) -> Result[Upstream, Error] {
+  let port_file = root / f"upstream-{mode}.port"
+  let requests = root / f"upstream-{mode}.requests"
+  let out = root / f"upstream-{mode}.out"
+  let err = root / f"upstream-{mode}.err"
+  let exe = applet.current_exe()?
+  let argv = [exe.display(), f"{temp}/upstream.xsh", mode, port_file.display(), requests.display()]
+  let handle = spawn process.command_argv(argv[0], argv, cwd: root, stdin: p"/dev/null", stdout: out, stderr: err)?
+  for _ in range(500) {
+    let content = port_file.read_text() ?? ""
+    if content.trim() != "" {
+      let port = content.trim().parse_int()?
+      return Ok(Upstream(handle:, port:, requests:))
+    }
+    if let _ = process.wait_timeout([handle], 0ms)? {
+      return Err(xsh_test.TestError.Failed(f"the upstream server exited: {err.read_text() ?? ""}"))
+    }
+    time.sleep(10ms)?
+  }
+  Err(xsh_test.TestError.Failed("the upstream server did not start"))
+}
+
+proc switched(lab: Lab, name: Str, value: Bool) -> Result[Unit, Error] {
+  let location = lab.checkout / "harnesses.json"
+  location.write(json.encode(json.set(json.read(location)?, [name], value)?)?)?
+  Ok()
+}
+
+proc rewrite_base_url(checkout: Path, port: Int) -> Result[Unit, Error] {
+  let policy = checkout / "tools/policy/policy_data.xsh"
+  let text = policy.read_text()?
+  let wanted = f"baseUrl: \"http://127.0.0.1:{port}/v1\""
+  let updated = if BASE_URL in text { text.replace(BASE_URL, with: wanted) } else {
+    regex.compile("baseUrl: \"http://127\\.0\\.0\\.1:[0-9]+/v1\"")?.replace(text, with: wanted)
+  }
+  xsh_test.expect(wanted in updated, f"{policy} did not take the loopback base URL")?
+  policy.write(updated)?
+  Ok()
+}
+
+proc install_pin(checkout: Path, digest: Str) -> Result[Unit, Error] {
+  let pin = json.read(source / "tools/sync/xfx.pin.json")?
+  let assets = json.get(pin, ["assets"], null).require(Map[Any])?
+  var updated: Map[Any] = {}
+  for {key: target, value: asset} in assets {
+    var fields = asset.require(Map[Any])?
+    fields["sha256"] = digest
+    updated[target] = fields
+  }
+  let directory = checkout / "tools/sync"
+  directory.mkdir(parents: true)?
+  (directory / "xfx.pin.json").write(json.encode(json.set(pin, ["assets"], updated)?)?)?
+  Ok()
+}
+
+proc write_payload(root: Path, digest: Str) -> Result[Path, Error] {
+  let payload = root / f".local/share/buildlib/cache/xfx/{digest}"
+  (payload / "bin").mkdir(parents: true)?
+  (payload / "src").mkdir(parents: true)?
+  xsh_test.write_exec(payload / "xfx", payload_text())?
+  (payload / "bin/xsh").write("#!/bin/sh\n# fixture placeholder\n", mode: 0o644)?
+  (payload / "xsht-config.ini").write("module_path = src\n  modules\n", mode: 0o644)?
+  (payload / "src/main.xsh").write("# fixture placeholder\n", mode: 0o644)?
+  Ok(payload)
+}
+
+proc write_launcher(root: Path, payload: Path) -> Result[Unit, Error] {
+  xsh_test.write_exec(root / ".local/bin/xfx", f"#!/bin/sh\nexec '{payload}/xfx' \"$@\"\n")?
+  Ok()
+}
+
+proc new_lab(name: Str, mode: Str = "sse") -> Result[Lab, Error] {
+  let root = temp / name
+  let checkout = root / "checkout"
+  let work = root / "work"
+  let logs = root / "logs"
+  for directory in [checkout, work, logs, root / ".local/bin", root / ".local/share/buildlib"] { directory.mkdir(parents: true)? }
+  let upstream = start_upstream(root, mode)?
+  errdefer { stop_upstream(upstream) }
+  let digest = payload_digest()
+  let payload = write_payload(root, digest)?
+  let lab = Lab(root:, checkout:, work:, logs:, upstream:, payload:, digest:)
+  write_launcher(root, payload)?
+  xsh_test.write_exec(root / ".local/bin/opencode", OPENCODE)?
+  bridge_checkout.install(source, checkout)?
+  for id in ["xfx", "xfx-worker", "opencode-go"] { switched(lab, id, true)? }
+  rewrite_base_url(checkout, upstream.port)?
+  install_pin(checkout, digest)?
+  (root / "mode").write("end-turn")?
+  Ok(lab)
+}
+
+proc probe(lab: Lab, operation: Str, given: Map[Any] = {}, ran: Str? = null, changes: Map[Str] = {}, timeout: Duration = 60s) -> Result[Str, Error] {
+  var request: Map[Any] = {
+    directory: lab.work.display(), logs: lab.logs.display(), provider: PROVIDER, model: MODEL, effort: "high", runtime: RUNTIME,
+    read_only: false, resume: null, output: null,
+  }
+  for {key, value} in given { request[key] = value }
+  var overlay: Map[Str] = {
+    HOME: lab.root.display(), USR_ADMISSION: "off", XDG_DATA_HOME: f"{lab.root}/.local/share",
+    PATH: f"{lab.root}/.local/bin:{env.get("PATH")?}",
+    XSH_MODULE_PATH: f"{lab.checkout}/tools/subagent-bridge/src:{lab.checkout}/tools/policy",
+    SYNC_XSH_CACHE: env.get("SYNC_XSH_CACHE") ?? f"{env.get("XDG_CACHE_HOME") ?? f"{env.get("HOME")?}/.cache"}/usr-xsh",
+  }
+  for {key, value} in changes { overlay[key] = value }
+  let words = [applet.current_exe()?.display(), f"{temp}/probe.xsh", operation, json.encode(request)?]
+  let dropped = [name for name in [@bridge_checkout.MARKERS, @EXTRA_DROPS] if name not in changes]
+  let done = xsh_test.exec(if ran == null { words } else { [@words, ran] }, lab.work, overlay:, drop: dropped, limit: timeout)?
+  xsh_test.same_int(f"{operation}: {done.err}", done.code, 0)?
+  Ok(done.out.trim())
+}
+
+proc ended(lab: Lab, ran: Str, given: Map[Any] = {}) -> Result[Any, Error] {
+  var outcome: Any = null
+  for _ in range(400) {
+    outcome = json.decode(probe(lab, "outcome", given:, ran:)?)?
+    return Ok(outcome) when at(outcome, ["state"]) != "running"
+    time.sleep(20ms)?
+  }
+  let output = at(json.decode(ran)?, ["output"])
+  let detail = f"state={at(outcome, ["state"])} logs={files(lab.logs)?} err={(fp"{output}.stderr".read_text() ?? "")} proxy={(fp"{output}.proxy.err".read_text() ?? "")}"
+  Err(xsh_test.TestError.Failed(f"the worker did not end: {detail}"))
+}
+
+proc eventually(location: Path) -> Result[Str, Error] {
+  for _ in range(500) {
+    let text = location.read_text() ?? ""
+    return Ok(text) when text != ""
+    time.sleep(20ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"{location} did not appear"))
+}
+
+proc job(ran: Str) -> Result[Any, Error] {
+  json.read(fp"{at(json.decode(ran)?, ["output"])}.job.json")
+}
+
+proc succeeded(lab: Lab, given: Map[Any] = {}, changes: Map[Str] = {}) -> Result[Str, Error] {
+  let ran = probe(lab, "start", given:, changes:)?
+  xsh_test.expect("refused" not in ran, ran)?
+  let outcome = ended(lab, ran, given:)?
+  xsh_test.expect(at(outcome, ["state"]) == "succeeded" and at(outcome, ["text"]) == TEXT, json.encode(outcome)?)?
+  Ok(ran)
+}
+
+proc files(directory: Path) -> Result[Str, Error] {
+  let names = [entry.name for entry in fs.children(directory)?] |> sort
+  Ok(names.join(" "))
+}
+
+proc requests_of(upstream: Upstream) -> Result[List[Any], Error] {
+  let text = upstream.requests.read_text() ?? ""
+  if text.trim() == "" { return Ok([]) }
+  Ok([json.decode(line)? for line in text.split("\n") if line.trim() != ""])
+}
+
+proc headers_of(request: Any) -> Map[Str] {
+  var found: Map[Str] = {}
+  for header in json.get(request, ["headers"], []).require(List[Any])? {
+    let name = json.get(header, ["name"], "").require(Str)?
+    let value = json.get(header, ["value"], "").require(Str)?
+    found[name.lower()] = value
+  }
+  found
+}
+
+proc secrets_in(directory: Path) -> Result[List[Str], Error] {
+  var hits: List[Str] = []
+  for entry in fs.children(directory)? {
+    if entry.kind == "dir" {
+      hits += secrets_in(entry.path)?
+    } else if entry.kind == "file" {
+      let text = entry.path.read_text() ?? ""
+      if TOKEN in text { hits += [entry.path.display()] }
+    }
+  }
+  Ok(hits)
+}
+
+proc writer() -> Result[Unit, Error] {
+  let lab = new_lab("writer", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let ran = succeeded(lab)?
+  let first = job(ran)?
+  let home = at(first, ["fxHome"])
+  let settings = fp"{home}/settings.json".read_text()?
+  let decoded = json.decode(settings)?
+  xsh_test.expect("\"permission\":{\"*\":\"deny\"," in settings, "the catch-all permission rule is not the first")?
+  xsh_test.same("the shell permissions", [at(decoded, ["permission", name]) for name in ["bash", "shell", "terminal", "edit", "subagent", "web_fetch"]].join(" "), "ask ask ask allow deny deny")?
+  xsh_test.same("the tools", [at(decoded, ["tools", 0]), at(decoded, ["tools", 1]), at(decoded, ["tools", 2]), at(decoded, ["tools", 3])].join(" "), "read_file write_file edit_file shell")?
+  xsh_test.same("the protocol", at(decoded, ["providers", PROVIDER, "protocol"]), "openai-chat-completions")?
+  xsh_test.same("the auth", at(decoded, ["providers", PROVIDER, "auth", "type"]), "none")?
+  xsh_test.same("the model", at(decoded, ["models", PROVIDER]), MODEL)?
+  xsh_test.same("the step limit", at(decoded, ["max_agent_steps"]), "1000")?
+  xsh_test.same("the goal", at(decoded, ["auto_upgrade"]), "false")?
+  xsh_test.same_int("the settings mode", fs.stat(fp"{home}/settings.json", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same_int("the private home", fs.stat(fp"{home}", follow_symlinks: false)?.mode.bit_and(0o777), 0o700)?
+  xsh_test.expect(!(fp"{home}/hooks.json".exists()?) and !(fp"{home}/hooks-trust.json".exists()?), "an FX-only hook trust step ran for XFX")?
+  xsh_test.same("the executable", at(first, ["executable"]), f"{lab.root}/.local/bin/xfx")?
+  let args = [value.require(Str)? for value in json.get(first, ["args"], []).require(List[Any])?]
+  xsh_test.same("the launcher arguments", args.join(" "),
+                f"acp --provider {PROVIDER} --model {MODEL} --effort high --log-file {at(json.decode(ran)?, ["output"])}.acp.log")?
+  xsh_test.same("the shell approval", at(first, ["approve_shell"]), "true")?
+  xsh_test.same("the ungated tools", json.encode(json.get(first, ["ungated_tools"], null))?, "[]")?
+  let proxy = json.get(first, ["proxy"], {}).require(Map[Any])?
+  let port = at(proxy, ["port"])
+  xsh_test.same("the loopback base URL", at(decoded, ["providers", PROVIDER, "base_url"]), f"http://127.0.0.1:{port}/v1")?
+  let requests = requests_of(lab.upstream)?
+  xsh_test.same_int("the upstream requests", requests.len(), 1)?
+  let headers = headers_of(requests[0])
+  xsh_test.same("the upstream authorization", headers.get("authorization") ?? "", f"Bearer {TOKEN}")?
+  xsh_test.same("the upstream content type", headers.get("content-type") ?? "", "application/json")?
+  xsh_test.expect("x-opencode-session" in headers and (headers.get("x-opencode-session") ?? "") != "", f"the session header is missing from {json.encode(headers)?}")?
+  xsh_test.expect(TOKEN not in json.encode(first)? and TOKEN not in settings, "the proxy token reached the job record or settings")?
+  let scanned = secrets_in(lab.logs)? + secrets_in(fp"{home}")?
+  xsh_test.same("files holding the token", scanned.join(" "), "")?
+  xsh_test.expect((fp"{at(json.decode(ran)?, ["output"])}.acp.log.fixture".read_text() ?? "").starts_with("ok "), "the fixture did not see a streamed reply")?
+  let token = probe(lab, "token", ran:)?
+  xsh_test.expect(token.starts_with(f"xfx:{RUNTIME}:"), f"the token is {token}")?
+  xsh_test.same("the preflight", probe(lab, "preflight", given: {resume: token})?, "ok")?
+  let old_settings = settings
+  let old_port = port
+  let again = succeeded(lab, given: {resume: token})?
+  let second = job(again)?
+  let new_port = at(json.get(second, ["proxy"], {}).require(Map[Any])?, ["port"])
+  xsh_test.expect(at(second, ["fxHome"]) == home and at(second, ["resume"]) == "0123456789abcdef0123456789abcdef", "the resumed run left its session")?
+  xsh_test.same("the resumed token", probe(lab, "token", ran: again)?, token)?
+  let new_settings = fp"{home}/settings.json".read_text()?
+  let new_decoded = json.decode(new_settings)?
+  xsh_test.same("the resumed port", at(new_decoded, ["providers", PROVIDER, "base_url"]), f"http://127.0.0.1:{new_port}/v1")?
+  xsh_test.expect(new_port != old_port, f"the resumed run kept port {new_port}")?
+  xsh_test.same("the settings besides the port", new_settings.replace(f"127.0.0.1:{new_port}", with: "127.0.0.1:PORT"), old_settings.replace(f"127.0.0.1:{old_port}", with: "127.0.0.1:PORT"))?
+  xsh_test.same_int("the resumed settings mode", fs.stat(fp"{home}/settings.json", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same_int("the upstream requests after resume", requests_of(lab.upstream)?.len(), 2)?
+  Ok()
+}
+
+proc scout() -> Result[Unit, Error] {
+  let lab = new_lab("scout", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let first = job(succeeded(lab, given: {read_only: true})?)?
+  let home = fp"{at(first, ["fxHome"])}"
+  let settings = json.read(home / "settings.json")?
+  let tools = json.get(settings, ["tools"], []).require(List[Any])?
+  xsh_test.same("the tools", [value.require(Str)? for value in tools].join(" "), "read_file")?
+  xsh_test.same("the shell permission", at(settings, ["permission", "shell"]), "deny")?
+  xsh_test.same("the bash permission", at(settings, ["permission", "bash"]), "deny")?
+  xsh_test.same("the edit permission", at(settings, ["permission", "edit"]), "deny")?
+  xsh_test.same("the read permission", at(settings, ["permission", "read"]), "allow")?
+  xsh_test.same("the supervisor's shell approval", at(first, ["approve_shell"]), "false")?
+  xsh_test.expect(!(home / "hooks.json").exists()?, "a scout got the shell hook")?
+  Ok()
+}
+
+
+proc mode(lab: Lab, name: Str) -> Result[Unit, Error] {
+  (lab.root / "mode").write(name)?
+  Ok()
+}
+
+proc switched_off() -> Result[Unit, Error] {
+  let lab = new_lab("switched-off", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let marker = lab.root / "spawned"
+  let xsh = applet.current_exe()?.display()
+  let modules: Map[Str] = {XSH_MODULE_PATH: f"{lab.checkout}/tools/policy"}
+  let reasons: Map[Str] = {
+    xfx: "XFX is disabled in harnesses.json", "opencode-go": "OpenCode Go is disabled in harnesses.json",
+    "subagent-bridge": "subagent-bridge is disabled in harnesses.json",
+  }
+  for {key: id, value: reason} in reasons {
+    switched(lab, id, false)?
+    xsh_test.same(f"without {id}", probe(lab, "available")?, "false")?
+    let answer = json.decode(probe(lab, "start")?)?
+    xsh_test.expect(reason in at(answer, ["refused"]), f"{id}: {json.encode(answer)?}")?
+    xsh_test.same(f"the files of a start without {id}", files(lab.logs)?, "")?
+    let stem = lab.root / f"supervisor-{id}"
+    fp"{stem}.job".write(json.encode({
+      nonce: "off", executable: "/bin/sh", args: ["-c", f": >{marker}"], cwd: lab.work.display(), env: {}, env_files: {}, wallMs: 1000,
+      output: f"{stem}.out", errors: f"{stem}.err", prompt: "fixture", acp_log: f"{stem}.acp", events: f"{stem}.events",
+      selection: {provider: PROVIDER, model: MODEL, effort: "high", runtimeVersion: RUNTIME}, ungated_tools: [],
+      approve_shell: false, executor: "xfx",
+    })?)?
+    let ran = xsh_test.exec([xsh, f"{lab.checkout}/tools/subagent-bridge/src/fx_acp_supervisor.xsh", f"{stem}.job"], lab.work, overlay: modules, drop: bridge_checkout.MARKERS)?
+    xsh_test.same_int(f"the supervisor without {id}", ran.code, 1)?
+    let receipt = json.read(fp"{stem}.out")?
+    xsh_test.same(f"the receipt without {id}", at(receipt, ["reason"]) + at(receipt, ["child_pid"]), "spawn")?
+    xsh_test.has(f"the supervisor message without {id}", at(receipt, ["stderr"]), reason)?
+    xsh_test.expect(!(fp"{stem}.err".exists()?), f"{id}: the supervisor opened its error log")?
+    switched(lab, id, true)?
+  }
+  xsh_test.expect(!marker.exists()?, "a command was started")?
+  xsh_test.same("the restored runtime", probe(lab, "available")?, "true")?
+  Ok()
+}
+
+proc available() -> Result[Unit, Error] {
+  let lab = new_lab("available", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  xsh_test.same("the pinned runtime", probe(lab, "available")?, "true")?
+  let launcher = lab.root / ".local/bin/xfx"
+  let saved_launcher = launcher.read_text()?
+  launcher.remove()?
+  xsh_test.same("without a launcher", probe(lab, "available")?, "false")?
+  xsh_test.same("the refusal without a launcher", at(json.decode(probe(lab, "start")?)?, ["refused"]), "Pinned XFX runtime/provider unavailable")?
+  xsh_test.same("the files without a launcher", files(lab.logs)?, "")?
+  xsh_test.write_exec(launcher, "#!/bin/sh\nprintf '0.0.21\\n'\n")?
+  xsh_test.same("a foreign launcher", probe(lab, "available")?, "false")?
+  xsh_test.same("the refusal of a foreign launcher", at(json.decode(probe(lab, "start")?)?, ["refused"]), "Pinned XFX runtime/provider unavailable")?
+  xsh_test.write_exec(launcher, saved_launcher)?
+  install_pin(lab.checkout, bytes.from_text("another pin").sha256().hex())?
+  xsh_test.same("another digest", probe(lab, "available")?, "false")?
+  xsh_test.same("the refusal of another digest", at(json.decode(probe(lab, "start")?)?, ["refused"]), "Pinned XFX runtime/provider unavailable")?
+  install_pin(lab.checkout, lab.digest)?
+  let main = lab.payload / "src/main.xsh"
+  let saved_main = main.read_text()?
+  main.remove()?
+  xsh_test.same("a payload missing a file", probe(lab, "available")?, "false")?
+  xsh_test.same("the refusal of an incomplete payload", at(json.decode(probe(lab, "start")?)?, ["refused"]), "Pinned XFX runtime/provider unavailable")?
+  main.write(saved_main)?
+  let xfx = lab.payload / "xfx"
+  let saved_xfx = xfx.read_text()?
+  xsh_test.write_exec(xfx, saved_xfx.replace("printf '0.0.21\\n'", with: "printf '0.0.20\\n'"))?
+  xsh_test.same("another version", probe(lab, "available")?, "false")?
+  xsh_test.same("the refusal of another version", at(json.decode(probe(lab, "start")?)?, ["refused"]), "Pinned XFX runtime/provider unavailable")?
+  xsh_test.write_exec(xfx, saved_xfx)?
+  xsh_test.same("the restored runtime", probe(lab, "available")?, "true")?
+  xsh_test.same("the files of refused starts", files(lab.logs)?, "")?
+  Ok()
+}
+
+proc changed() -> Result[Unit, Error] {
+  let lab = new_lab("changed", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let ran = succeeded(lab)?
+  let token = probe(lab, "token", ran:)?
+  let home = fp"{at(job(ran)?, ["fxHome"])}"
+  let other = lab.root / "other"
+  other.mkdir()?
+  let identity = "XFX resume identity/worktree/pin mismatch"
+  xsh_test.same("another worktree", probe(lab, "preflight", given: {resume: token, directory: other.display()})?, identity)?
+  xsh_test.same("another effort", probe(lab, "preflight", given: {resume: token, effort: "low"})?, identity)?
+  xsh_test.same("another state directory", probe(lab, "preflight", given: {resume: token, logs: other.display()})?, identity)?
+  xsh_test.same("another release", probe(lab, "preflight", given: {resume: token.replace(RUNTIME, with: "0.0.20")})?, "Unsupported XFX resume token")?
+  xsh_test.same("a writer resumed as a scout", probe(lab, "preflight", given: {resume: token, read_only: true})?, "XFX saved configuration changed; refusing to resume")?
+  let settings = json.read(home / "settings.json")?
+  (home / "settings.json").write(json.encode(json.set(settings, ["permission", "web_fetch"], "allow")?)?)?
+  xsh_test.same("a loosened permission", probe(lab, "preflight", given: {resume: token})?, "XFX saved configuration changed; refusing to resume")?
+  let before = files(lab.logs)?
+  let answer = json.decode(probe(lab, "start", given: {resume: token})?)?
+  xsh_test.expect("refusing to resume" in at(answer, ["refused"]) and files(lab.logs)? == before, "a refused continuation left files")?
+  let mismatched = json.decode(probe(lab, "start", given: {resume: token, directory: other.display()})?)?
+  xsh_test.expect(identity in at(mismatched, ["refused"]) and files(lab.logs)? == before, "a mismatched continuation left files")?
+  (home / "settings.json").remove()?
+  xsh_test.same("no configuration", probe(lab, "preflight", given: {resume: token})?, "XFX saved configuration is missing; refusing to resume")?
+  Ok()
+}
+
+proc cancelled() -> Result[Unit, Error] {
+  let lab = new_lab("cancelled", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  mode(lab, "hold")?
+  let ran = probe(lab, "start")?
+  xsh_test.expect("refused" not in ran, ran)?
+  let output = at(json.decode(ran)?, ["output"])
+  let _ = eventually(fp"{output}.native.json")?
+  let _ = eventually(lab.upstream.requests)?
+  xsh_test.same("the cancellation", probe(lab, "cancel", ran:)?, "true")?
+  let outcome = ended(lab, ran)?
+  xsh_test.same("the outcome", at(outcome, ["state"]), "cancelled")?
+  let token = probe(lab, "token", ran:)?
+  xsh_test.expect(token.starts_with(f"xfx:{RUNTIME}:"), f"the token is {token}")?
+  mode(lab, "end-turn")?
+  let _ = succeeded(lab, given: {resume: token})?
+  Ok()
+}
+
+proc crash() -> Result[Unit, Error] {
+  let lab = new_lab("crash", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  mode(lab, "crash")?
+  let ran = probe(lab, "start")?
+  xsh_test.expect("refused" not in ran, ran)?
+  let outcome = ended(lab, ran)?
+  xsh_test.same("the crash outcome", at(outcome, ["state"]), "failed")?
+  xsh_test.expect("crash" in at(outcome, ["error"]), f"the crash error is {json.encode(outcome)?}")?
+  let token = probe(lab, "token", ran:)?
+  xsh_test.expect(token.starts_with(f"xfx:{RUNTIME}:"), f"the token is {token}")?
+  mode(lab, "end-turn")?
+  xsh_test.same("the preflight", probe(lab, "preflight", given: {resume: token})?, "ok")?
+  let again = succeeded(lab, given: {resume: token})?
+  xsh_test.same("the native session", at(job(again)?, ["resume"]), "0123456789abcdef0123456789abcdef")?
+  xsh_test.same("the token after resume", probe(lab, "token", ran: again)?, token)?
+  Ok()
+}
+
+type Reply = {status: Int, kind: Str, text: Str}
+
+proc send_raw(port: Int, method: Str, path: Str, headers: List[Any], body: Str) -> Result[Reply, Error] {
+  let answer = net.request({method: method, url: f"http://127.0.0.1:{port}{path}", headers: headers, body: bytes.from_text(body), timeout: 10s, redirects: 0, max_body_bytes: 1048576})?
+  var kind = ""
+  for header in answer.headers {
+    if header.name.lower() == "content-type" { kind = header.value.split(";")[0].trim().lower() }
+  }
+  Ok(Reply(status: answer.status, kind: kind, text: answer.body.utf8() ?? ""))
+}
+
+proc proxy_refuses() -> Result[Unit, Error] {
+  for name in ["json", "error"] {
+    let mode = name
+    let lab = new_lab(f"proxy-{name}", mode)?
+    defer { stop_upstream(lab.upstream) }
+    let ran = probe(lab, "start")?
+    xsh_test.expect("refused" not in ran, ran)?
+    let outcome = ended(lab, ran)?
+    xsh_test.same(f"{name}: the outcome", at(outcome, ["state"]), "failed")?
+    let output = at(json.decode(ran)?, ["output"])
+    let receipt = json.read(fp"{output}")?
+    let answer = if mode == "json" { "provider proxy answered 502" } else { "provider proxy answered 503" }
+    xsh_test.has(f"{name}: the worker error", at(receipt, ["stderr"]), answer)?
+    xsh_test.same_int(f"{name}: the upstream requests", requests_of(lab.upstream)?.len(), 1)?
+    let home = fp"{at(job(ran)?, ["fxHome"])}"
+    xsh_test.same(f"{name}: the token files", (secrets_in(lab.logs)? + secrets_in(fp"{home}")?).join(" "), "")?
+  }
+  let lab = new_lab("proxy-protocol", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  mode(lab, "hold")?
+  let ran = probe(lab, "start")?
+  xsh_test.expect("refused" not in ran, ran)?
+  let output = at(json.decode(ran)?, ["output"])
+  let _ = eventually(fp"{output}.native.json")?
+  let home = fp"{at(job(ran)?, ["fxHome"])}"
+  let settings = json.read(home / "settings.json")?
+  let base = at(settings, ["providers", PROVIDER, "base_url"])
+  let port = base["http://127.0.0.1:".count_chars()..].split("/")[0].parse_int()?
+  for _ in range(200) { if requests_of(lab.upstream)?.len() >= 1 { break } time.sleep(20ms)? }
+  let before = requests_of(lab.upstream)?.len()
+  let body_ok = json.encode({model: MODEL, stream: true, stream_options: {include_usage: true}, messages: [{role: "user", content: "hi"}]})?
+  let body_bad = json.encode({model: "another-model", stream: true, messages: [{role: "user", content: "hi"}]})?
+  let body_quiet = json.encode({model: MODEL, stream: false, messages: [{role: "user", content: "hi"}]})?
+  let headers: List[Any] = [{name: "Content-Type", value: "application/json"}]
+  let get = send_raw(port, "GET", "/v1/chat/completions", [], "")?
+  xsh_test.same_int("GET status", get.status, 404)?
+  xsh_test.has("GET message", get.text, "only POST /v1/chat/completions is served")?
+  let wrong_path = send_raw(port, "POST", "/v1/models", headers, body_ok)?
+  xsh_test.same_int("another path", wrong_path.status, 404)?
+  let wrong_model = send_raw(port, "POST", "/v1/chat/completions", headers, body_bad)?
+  xsh_test.same_int("another model", wrong_model.status, 400)?
+  xsh_test.has("another model message", wrong_model.text, "only a streaming request for the configured model is served")?
+  let not_stream = send_raw(port, "POST", "/v1/chat/completions", headers, body_quiet)?
+  xsh_test.same_int("a non-stream request", not_stream.status, 400)?
+  xsh_test.same_int("the upstream after refusals", requests_of(lab.upstream)?.len(), before)?
+  let rogue: List[Any] = [{name: "Content-Type", value: "application/json"}, {name: "Authorization", value: "Bearer worker-supplied-secret"}]
+  let streamed = send_raw(port, "POST", "/v1/chat/completions", rogue, body_ok)?
+  xsh_test.same_int("the streamed reply", streamed.status, 200)?
+  xsh_test.same("the streamed type", streamed.kind, "text/event-stream")?
+  xsh_test.has("the streamed terminator", streamed.text, "data: [DONE]")?
+  let after = requests_of(lab.upstream)?
+  xsh_test.same_int("the upstream after the stream", after.len(), before + 1)?
+  let headers_seen = headers_of(after[-1])
+  xsh_test.same("the proxy token", headers_seen.get("authorization") ?? "", f"Bearer {TOKEN}")?
+  xsh_test.expect("worker-supplied-secret" not in json.encode(after[-1])?, "a worker authorization header reached the upstream")?
+  xsh_test.expect((headers_seen.get("x-opencode-session") ?? "") != "", "the proxy dropped the session header")?
+  xsh_test.same("the streamed request model", at(json.decode(json.get(after[-1], ["body"], "{}").require(Str)?)?, ["model"]), MODEL)?
+  xsh_test.same("the token files", (secrets_in(lab.logs)? + secrets_in(fp"{home}")?).join(" "), "")?
+  xsh_test.same("the cancellation", probe(lab, "cancel", ran:)?, "true")?
+  let outcome = ended(lab, ran)?
+  xsh_test.same("the held outcome", at(outcome, ["state"]), "cancelled")?
+  Ok()
+}
+
+type BridgeLab = {lab: bridge_lab.Lab, upstream: Upstream}
+
+proc new_bridge_lab(name: Str) -> Result[BridgeLab, Error] {
+  let lab = bridge_lab.create(source, temp, name)?
+  let upstream = start_upstream(lab.root, "sse")?
+  errdefer { stop_upstream(upstream) }
+  xsh_test.write_exec(lab.root / ".local/bin/opencode", OPENCODE)?
+  let digest = payload_digest()
+  let payload = write_payload(lab.root, digest)?
+  write_launcher(lab.root, payload)?
+  rewrite_base_url(lab.checkout, upstream.port)?
+  install_pin(lab.checkout, digest)?
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go"])?
+  (lab.root / "mode").write("end-turn")?
+  Ok(BridgeLab(lab:, upstream:))
+}
+
+proc bridge() -> Result[Unit, Error] {
+  let found = new_bridge_lab("bridge")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes:)?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the plan kind", bridge_lab.at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same("the plan provider", bridge_lab.at(record, ["plan", "xfx", "provider"]), PROVIDER)?
+  xsh_test.same("the plan model", bridge_lab.at(record, ["plan", "xfx", "model"]), MODEL)?
+  xsh_test.same("the plan runtime", bridge_lab.at(record, ["plan", "xfx", "runtimeVersion"]), RUNTIME)?
+  xsh_test.same("the backend", bridge_lab.at(record, ["backend"]), "xfx")?
+  xsh_test.same("the executor", bridge_lab.at(record, ["execution", "executor"]), "xfx")?
+  let first_output = bridge_lab.at(record, ["execution", "run", "output"])
+  xsh_test.expect(first_output.ends_with(".xfx.json"), f"the output is {first_output}")?
+  xsh_test.expect(bridge_lab.leased(lab)?, "the worktree was not leased while the worker ran")?
+  let ended = bridge_lab.ended(lab, id, changes:)?
+  bridge_lab.shows("the worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the lease was not released")?
+  let first_job = json.read(fp"{first_output}.job.json")?
+  let home = bridge_lab.at(first_job, ["fxHome"])
+  xsh_test.same("the native session", bridge_lab.at(first_job, ["resume"]), "")?
+  let answer = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes:)?
+  bridge_lab.shows("the resume", answer, {status: "admitted", backend: "xfx"})?
+  let again = bridge_lab.ended(lab, id, changes:)?
+  bridge_lab.shows("the resumed worker", again, {state: "succeeded", backend: "xfx"})?
+  let record2 = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the second attempt", bridge_lab.at(record2, ["attempts"]), "2")?
+  xsh_test.same("the plan kind after resume", bridge_lab.at(record2, ["plan", "kind"]), "xfx-fallback")?
+  let second_output = bridge_lab.at(record2, ["execution", "run", "output"])
+  xsh_test.expect(second_output != first_output and second_output.ends_with(".xfx.json"), f"the resumed output is {second_output}")?
+  let second_job = json.read(fp"{second_output}.job.json")?
+  xsh_test.same("the resumed home", bridge_lab.at(second_job, ["fxHome"]), home)?
+  xsh_test.same("the resumed session", bridge_lab.at(second_job, ["resume"]), "0123456789abcdef0123456789abcdef")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the lease was not released after the resumed turn")?
+  let token = bridge_lab.at(again, ["backend"])
+  xsh_test.same("the backend after resume", token, "xfx")?
+  Ok()
+}
+
+
+proc new_real_lab(name: Str, artifact: Path, mode: Str) -> Result[Lab, Error] {
+  let host = system.uname()?
+  let machine = if host.machine in ["arm64", "aarch64"] { "arm64" } else { "x64" }
+  let target = f"{host.sysname.lower()}-{machine}"
+  let root = temp / name
+  let checkout = root / "checkout"
+  let work = root / "work"
+  let logs = root / "logs"
+  for directory in [checkout, work, logs, root / ".local/bin", root / ".local/share/buildlib"] { directory.mkdir(parents: true)? }
+  let upstream = start_upstream(root, mode)?
+  errdefer { stop_upstream(upstream) }
+  let pin = json.read(source / "tools/sync/xfx.pin.json")?
+  let digest = json.get(pin, ["assets", target, "sha256"], null).require(Str)?
+  xsh_test.same("the artifact digest", hash.digest_file(artifact, "sha256")?.hex(), digest)?
+  let payload = root / f".local/share/buildlib/cache/xfx/{digest}"
+  payload.mkdir(parents: true)?
+  let extracted = xsh_test.exec(["tar", "-xJf", artifact.display(), "-C", payload.display()], root, drop: bridge_checkout.MARKERS)?
+  xsh_test.same_int(f"tar -xJf {artifact}: {extracted.err}", extracted.code, 0)?
+  let lab = Lab(root:, checkout:, work:, logs:, upstream:, payload:, digest:)
+  (payload / "xfx").chmod(0o755)?
+  write_launcher(root, payload)?
+  xsh_test.write_exec(root / ".local/bin/opencode", OPENCODE)?
+  bridge_checkout.install(source, checkout)?
+  for id in ["xfx", "xfx-worker", "opencode-go"] { switched(lab, id, true)? }
+  rewrite_base_url(checkout, upstream.port)?
+  let pins = checkout / "tools/sync"
+  pins.mkdir(parents: true)?
+  (pins / "xfx.pin.json").write(json.encode(pin)? + "\n")?
+  (root / "mode").write("end-turn")?
+  Ok(lab)
+}
+
+proc observe_real(lab: Lab, home: Str, id: Str) -> Result[Any, Error] {
+  let overlay: Map[Str] = {
+    HOME: lab.root.display(), FX_HOME: home, XFX_STATE_HOME: f"{lab.root}/.local/state/xfx",
+    PATH: f"{lab.root}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+  }
+  let dropped = [name for name in [@bridge_checkout.MARKERS, @EXTRA_DROPS, "XFX_XD_DIR", "XDG_STATE_HOME", "XSH_MODULE_PATH", "SYNC_XSH_CACHE"]]
+  let done = xsh_test.exec([f"{lab.root}/.local/bin/xfx", "observe", "--json", "--session", id], lab.work, overlay: overlay, drop: dropped)?
+  xsh_test.same_int(f"xfx observe: {done.err}", done.code, 0)?
+  json.decode(done.out)
+}
+
+proc interrupted(lifecycle: Any) -> Bool {
+  let items = lifecycle.require(List[Any]) ?? []
+  items |> any { |item| at(item, ["kind"]) == "interrupted" }
+}
+
+proc real_artifact() -> Result[Unit, Error] {
+  let given = env.get_or("XFX_REAL_ARTIFACT", "") ?? ""
+  xsh_test.expect(given != "", "XFX_REAL_ARTIFACT is not set")?
+  let artifact = fp"{given}".resolve()?
+  let lab = new_real_lab("real", artifact, "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let ran = succeeded(lab)?
+  let outcome = json.decode(probe(lab, "outcome", ran:)?)?
+  xsh_test.same("the outcome", at(outcome, ["state"]), "succeeded")?
+  let first = job(ran)?
+  let home = at(first, ["fxHome"])
+  let output = at(json.decode(ran)?, ["output"])
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the receipt transport", at(receipt, ["transport"]), "acp")?
+  xsh_test.same("the receipt reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("the receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.same("the receipt text", at(receipt, ["final_text"]), TEXT)?
+  let session_id = at(receipt, ["session_id"])
+  xsh_test.expect(session_id.count_chars() == 32, f"the session id is {session_id}")?
+  let settings = json.read(fp"{home}/settings.json")?
+  xsh_test.same("the protocol", at(settings, ["providers", PROVIDER, "protocol"]), "openai-chat-completions")?
+  xsh_test.same("the auth", at(settings, ["providers", PROVIDER, "auth", "type"]), "none")?
+  xsh_test.same("the tools", [at(settings, ["tools", 0]), at(settings, ["tools", 1]), at(settings, ["tools", 2]), at(settings, ["tools", 3])].join(" "), "read_file write_file edit_file shell")?
+  xsh_test.expect(!(fp"{home}/hooks.json".exists()?) and !(fp"{home}/hooks-trust.json".exists()?), "an FX-only hook trust step ran for XFX")?
+  let requests = requests_of(lab.upstream)?
+  xsh_test.same_int("the upstream requests", requests.len(), 1)?
+  let headers = headers_of(requests[0])
+  xsh_test.same("the upstream authorization", headers.get("authorization") ?? "", f"Bearer {TOKEN}")?
+  xsh_test.expect((headers.get("x-opencode-session") ?? "") != "", "the session header is missing upstream")?
+  xsh_test.expect(TOKEN not in json.encode(first)? and TOKEN not in (fp"{home}/settings.json".read_text()?), "the proxy token reached the job record or settings")?
+  xsh_test.same("the token files", (secrets_in(lab.logs)? + secrets_in(fp"{home}")?).join(" "), "")?
+  let token = probe(lab, "token", ran:)?
+  xsh_test.expect(token.starts_with(f"xfx:{RUNTIME}:"), f"the token is {token}")?
+  let clean = observe_real(lab, home, session_id)?
+  xsh_test.same("the observed session", at(clean, ["session", "id"]), session_id)?
+  xsh_test.same("the observed schema", at(clean, ["schema"]), "session.observe/v1")?
+  xsh_test.expect(!interrupted(json.get(clean, ["lifecycle"], [])), "a clean turn was reported interrupted")?
+
+  let kill_lab = new_real_lab("real-kill", artifact, "hold")?
+  defer { stop_upstream(kill_lab.upstream) }
+  let held_ran = probe(kill_lab, "start")?
+  xsh_test.expect("refused" not in held_ran, held_ran)?
+  let held_output = at(json.decode(held_ran)?, ["output"])
+  let native = json.decode(eventually(fp"{held_output}.native.json")?)?
+  let held_id = at(native, ["session_id"])
+  xsh_test.expect(held_id.count_chars() == 32, f"the killed session id is {held_id}")?
+  let child_pid = json.get(native, ["child_pid"], 0).require(Int)?
+  xsh_test.expect(child_pid > 0, "the supervisor recorded no child pid")?
+  let held_home = at(job(held_ran)?, ["fxHome"])
+  let session_log = fp"{held_home}/sessions/v2/{held_id}/log.jsonl"
+  let _ = eventually(session_log)?
+  for _ in range(500) {
+    if "turn_pending" in (session_log.read_text() ?? "") { break }
+    time.sleep(20ms)?
+  }
+  xsh_test.has("the pending turn", session_log.read_text()?, "\"turn_pending\"")?
+  for _ in range(500) {
+    if requests_of(kill_lab.upstream)?.len() >= 1 { break }
+    time.sleep(20ms)?
+  }
+  xsh_test.same_int("the held request", requests_of(kill_lab.upstream)?.len(), 1)?
+  process.kill(child_pid, signal: "KILL")?
+  let killed = ended(kill_lab, held_ran)?
+  xsh_test.expect(at(killed, ["state"]) in ["failed", "unknown_or_interrupted"], f"the killed outcome is {json.encode(killed)?}")?
+  let before = observe_real(kill_lab, held_home, held_id)?
+  xsh_test.expect(interrupted(json.get(before, ["lifecycle"], [])), f"observe before resume: {json.encode(before)?}")?
+  let resumed_upstream = start_upstream(kill_lab.root, "sse")?
+  defer { stop_upstream(resumed_upstream) }
+  rewrite_base_url(kill_lab.checkout, resumed_upstream.port)?
+  let held_token = probe(kill_lab, "token", ran: held_ran)?
+  xsh_test.expect(held_token.starts_with(f"xfx:{RUNTIME}:"), f"the token is {held_token}")?
+  xsh_test.same("the preflight", probe(kill_lab, "preflight", given: {resume: held_token})?, "ok")?
+  let again = succeeded(kill_lab, given: {resume: held_token})?
+  let after = observe_real(kill_lab, held_home, held_id)?
+  xsh_test.expect(interrupted(json.get(after, ["lifecycle"], [])), f"observe after resume: {json.encode(after)?}")?
+  xsh_test.same_int("the resumed upstream requests", requests_of(resumed_upstream)?.len(), 1)?
+  xsh_test.same("the resumed token", probe(kill_lab, "token", ran: again)?, held_token)?
+  Ok()
+}
+
+proc rollback_continuation() -> Result[Unit, Error] {
+  let lab = new_lab("rollback", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let ran = succeeded(lab)?
+  let token = probe(lab, "token", ran:)?
+  xsh_test.expect(token.starts_with("xfx:0.0.21:"), token)?
+  let record = job(ran)?
+  let leaf = at(record, ["proxy", "leaf"])
+  xsh_test.expect(leaf == f"bridge-xfx-proxy-{at(record, ["nonce"])}", f"the proxy leaf is {leaf}")?
+  switched(lab, "xfx-worker", false)?
+  xsh_test.same("admitted session stays available", probe(lab, "available")?, "true")?
+  xsh_test.same("admitted session preflight", probe(lab, "preflight", given: {resume: token})?, "ok")?
+  let again = probe(lab, "start", given: {resume: token})?
+  xsh_test.expect("refused" not in again, again)?
+  let outcome = ended(lab, again, given: {resume: token})?
+  xsh_test.expect(at(outcome, ["state"]) == "succeeded", json.encode(outcome)?)?
+  switched(lab, "xfx", false)?
+  xsh_test.same("without xfx", probe(lab, "available")?, "false")?
+  let refused = json.decode(probe(lab, "start", given: {resume: token})?)?
+  xsh_test.expect("XFX is disabled in harnesses.json" in at(refused, ["refused"]), json.encode(refused)?)?
+  Ok()
+}
+
+proc run_case(name: Str) -> Result[Unit, Error] {
+  match name {
+    "a-writer-runs-pinned-and-resumes" => writer()
+    "a-scout-gets-no-shell" => scout()
+    "switched-off-starts-nothing" => switched_off()
+    "only-the-pinned-runtime-is-available" => available()
+    "a-changed-continuation-is-refused" => changed()
+    "a-cancelled-run-resumes" => cancelled()
+    "hard-kill-resume-contract" => crash()
+    "proxy-refuses-non-stream" => proxy_refuses()
+    "a-writer-runs-through-the-bridge" => bridge()
+    "rollback-keeps-admitted-sessions-continuable" => rollback_continuation()
+    "a-real-artifact-runs-and-recovers" => real_artifact()
+    else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
+  }
+}
+
+(temp / "probe.xsh").write(PROBE)?
+(temp / "upstream.xsh").write(SERVER)?
+let cases = if args.len() > 0 { args } else { if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" { CASES + [REAL_CASE] } else { CASES } }
+var failures = 0
+for name in cases {
+  if !xsh_test.report(name, run_case(name)) { failures += 1 }
+}
+exit 1 when failures > 0
+print f"{cases.len()} cases passed"

@@ -9,7 +9,7 @@ use worker_record
 
 proc budget(session: session_record.Session) -> Map[Any] {
   let limits = match session.execution {
-    session_record.Process(ran) => if session.target.executor == .Fx { fx_run.budget(ran) } else { fx_run.Budget(wall_ms: null, steps: null) }
+    session_record.Process(ran) => if session.target.executor == session_record.Fx or session.target.executor == session_record.Xfx { fx_run.budget(ran) } else { fx_run.Budget(wall_ms: null, steps: null) }
     else => fx_run.Budget(wall_ms: if session.target.executor == .Pi { data.PI_RUN_DEADLINE_MS } else { null }, steps: null)
   }
   {run_deadline_ms: limits.wall_ms, run_step_limit: limits.steps}

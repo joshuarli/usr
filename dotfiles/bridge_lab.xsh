@@ -12,7 +12,7 @@ export const QUOTA = "You have hit your usage limit. Try again in 3 hours."
 
 const SECRETS = ["OPENROUTER_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE",
   "USR_BRIDGE_PARENT_ID", "USR_BRIDGE_OWNER_ID", "USR_BRIDGE_OWNER_GENERATION"]
-const ROUTES = ["codex", "codex-bridge-worker", "fx", "fx-worker", "opencode-go", "openrouter", "vercel-token-pass"]
+const ROUTES = ["codex", "codex-bridge-worker", "fx", "fx-worker", "opencode-go", "openrouter", "vercel-token-pass", "xfx", "xfx-worker"]
 # A turn runs the script steps/RUNNER.TURN, or steps/RUNNER when its number has none.
 const TURN = r"""here='ROOT'
 begin() {

@@ -62,6 +62,7 @@ export proc model_check(cwd: Str, tier: Str) -> Result[Map[Any], Error] {
   var answer: Map[Any] = {
     primary: if lanes == [] { nothing } else { lanes[0] }, fallback: if lanes.len() < 2 { null } else { lanes[1] },
     codex: first_of(targets, lanes, "codex"), fx: first_of(targets, lanes, "fx"), fx_gateway: first_of(targets, lanes, "fx_gateway"),
+    xfx: first_of(targets, lanes, "xfx"),
     pi_fallback: first_of(targets, lanes, "pi"), terminal: first_of(targets, lanes, "terminal"),
   }
   if data.plan_of(tier) is data.PiOnly(_) {

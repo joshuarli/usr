@@ -13,7 +13,7 @@ list no worker tools. Help, `policy`, `inspect`, `watch` and `cancel` remain
 available to recover existing work without starting replacements. The bridge
 procedures below apply only while the switch is enabled.
 
-New `scout`, `mechanic` and `worker` admissions prefer FX. `make bridge-use-pi` returns them to the Pi-first ladder, and `make bridge-use-fx` restores FX. Both commands regenerate and stage policy projections; repeating the same selection is a no-op. They do not enable disabled harnesses or providers, change model/effort pins, or remove the terminal ZDR route. FX is not a universal substitute for Pi, which stays the `expert` route and the lower-tier fallback; the existing route order and continuation checks remain in force. Switching back to Pi changes only new admissions: `fx-worker` is an admission preference, so admitted FX sessions keep resuming, steering and continuing while `fx` and `opencode-go` stay enabled. The canonical MCP/config/path rename remains follow-up work.
+New `scout`, `mechanic` and `worker` admissions prefer FX; the opt-in `xfx-worker` route, off by default, is described under [XFX workers](#xfx-workers-opt-in-off-by-default). `make bridge-use-pi` returns them to the Pi-first ladder, and `make bridge-use-fx` restores FX. Both commands regenerate and stage policy projections; repeating the same selection is a no-op. They do not enable disabled harnesses or providers, change model/effort pins, or remove the terminal ZDR route. FX is not a universal substitute for Pi, which stays the `expert` route and the lower-tier fallback; the existing route order and continuation checks remain in force. Switching back to Pi changes only new admissions: `fx-worker` is an admission preference, so admitted FX sessions keep resuming, steering and continuing while `fx` and `opencode-go` stay enabled. The canonical MCP/config/path rename remains follow-up work.
 
 Runtime session restrictions apply before any provider probe or worker launch:
 
@@ -79,6 +79,12 @@ The ACP supervisor publishes the native session ID as soon as `session/new` or `
 The [FX migration campaign](../../docs/roadmap.md#campaign-runtime-independent-worker-bridge-and-fx) owns the remaining sequence and acceptance gates. Pi remains available until required routes and lifecycle contracts have qualified replacements.
 
 New sessions write schema 5. Versions 1 to 4 remain readable. FX resume tokens are runtime-tagged and bound to the original worktree, native session, model/provider/effort and private connection/control settings.
+
+## XFX workers (opt-in, off by default)
+
+The `xfx-worker` switch admits the pinned `xfx acp` artifact through the same `src/fx_acp_supervisor.xsh` supervisor and durable session commands as FX. It is off by default (`xfx: false`, `xfx-worker: false` in `harnesses.json`). With `subagent-bridge`, `xfx`, `opencode-go` and `xfx-worker` on, admission puts an XFX route first on `scout`, `mechanic` and `worker` (`xfx-fallback` plan) and leaves `expert` Pi-only; with the switches off, the incumbent FX/Pi ladder is unchanged. A worker is keyless: settings carry only a loopback `openai-chat-completions` connection with `auth: {type: "none"}`, and the trusted-side `src/xfx_provider_proxy.xsh` holds the OpenCode Go token from `data.pins().fx.authCommand`, adding `Authorization: Bearer` and the `x-opencode-session` header when forwarding streaming `POST /v1/chat/completions` to `data.pins().fx.baseUrl`. The worker gets `read_file`, `write_file`, `edit_file` and `shell` (scouts get `read_file` only, with shell and edit denied) and the supervisor answers shell prompts; no FX-only hook trust step runs. `xfx acp` is driven over stdio; resume tokens are `xfx:0.0.21:…`, refuse changed settings, worktree or pins, and rewrite settings to the new loopback port. A SIGKILL mid-turn leaves a pending session log; `session/resume` abandons the pending turn, appends `turn_interrupted`, reports `lifecycle` `interrupted` from `xfx observe --json`, and never replays the abandoned prompt or effects, then resumes from the committed prefix. Rollback is disabling `xfx-worker` (or `xfx`) in `harnesses.json`; admitted XFX sessions stay continuable while `xfx` and `opencode-go` remain enabled.
+
+`sh dotfiles/xsh-test.sh xfx-worker` covers the pinned launcher, proxy token isolation and protocol refusals, switch refusals, cancellation, crash resume and full bridge admission/resume. `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker a-real-artifact-runs-and-recovers` runs the real pinned artifact, including the mid-turn SIGKILL recovery and `xfx observe --json` lifecycle check.
 
 ## Native-only Devin
 
@@ -246,7 +252,7 @@ Run these from the repository root with `TMPDIR="$PWD/.work/tmp"`. They use fixt
 | `sh dotfiles/xsh-test.sh bridge-stores` | worktree leases, session locks and the store of exhausted routes |
 | `sh dotfiles/xsh-test.sh bridge-cli` | the decoding of the worker commands and the tool schemas |
 | `sh dotfiles/xsh-test.sh bridge-mcp` | the MCP server, the owner endpoint and its client |
-| `sh dotfiles/xsh-test.sh codex-worker`, `fx-worker`, `pi-worker`, `fx-supervisors` | the worker runtimes |
+| `sh dotfiles/xsh-test.sh codex-worker`, `fx-worker`, `xfx-worker`, `pi-worker`, `fx-supervisors` | the worker runtimes |
 | `sh dotfiles/xsh-test.sh provider-access` | credentials, the OpenRouter gate and the contributor rule |
 | `sh tools/sync/run-xsh.sh test_xsh_bridge_worker`, `test_xsh_bridges` | registration |
 | `sh dotfiles/xsh-test.sh bridge-native` | whole Codex and FX sessions through the MCP server and the CLI while every JavaScript command is trapped |
