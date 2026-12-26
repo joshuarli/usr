@@ -5,6 +5,7 @@
 ```sh
 sh tools/hook-fastpath/replay.sh check --reference   # offline conformance, about 6 s; exit 1 on any mismatch
 sh tools/hook-fastpath/replay.sh check --slice disk  # the production command, with usr-hook installed and without
+sh tools/hook-fastpath/replay.sh check --slice disk --disk-candidate /absolute/path/to/candidate
 sh tools/hook-fastpath/replay.sh check --all         # every component slice
 sh tools/hook-fastpath/replay.sh check --slice shell # shell shim conformance, about 13 s
 sh tools/hook-fastpath/replay.sh bench --reference   # validated timings: JSON on stdout, table on stderr
@@ -19,6 +20,35 @@ sh tools/hook-fastpath/tests/test.sh                 # reference passes; broken 
 - **Journey.** A Claude-shaped and a Codex-shaped lifecycle each run an ordinary Bash command, an edit and a failed command, then dispatch the hooks the checked-in matchers select. The dispatch is **emulated**: hooks run sequentially, whereas Claude runs matching hooks in parallel.
 
 `--reference` runs the reference hook commands (`reference_command()`): the XSH disk, standards, guard and mail launchers. Components with no reference implementation (`shellrule`) have native-only cases (`Case.native_only`): the cases fixture the expected decisions, so `--reference` does not run them, `--slice shellrule` runs them against the fixture build, and the `missing-binary` variant expects silence. `--slice COMPONENT` and `--all` first require every registration of that component to use `native_command()`, then judge each case three ways: `native` (fixture build of [usr-hook](../usr-hook/README.md) linked, zero reference starts (the standards, guard, mail and disk launchers call `uname`) unless the case sets `fallback`), `missing-binary` (the command's own fallback), once `corrupt-binary` (a loud failure: nonzero exit, a diagnostic, no output or state change), and once `stale-reference` for disk, guard and mail (the installed reference is a behaviorally identical edit, so the binary must run it: one reference start and the reference's result). The journey runs with the native binary linked.
+
+`--disk-candidate` adds an opt-in candidate arm to the disk slice. The executable receives
+`hook` and `HOOK_FASTPATH_AVAILABLE` exactly as the controlled `disk-reference` fixture does;
+it is not installed or used by live hooks. The same disk cases judge its output, exit, stderr
+and scratch state alongside Rust `usr-hook` and its missing-binary path. A scratch wrapper
+records each candidate start and the check rejects a case unless it started exactly once.
+The replay tests also reject a silent candidate and a dispatch that bypasses it. This compares
+each arm to the fixture oracle, not byte-for-byte output between independently timed runs.
+
+On Linux x86_64, an experimental `native-lex` package of `disk_reference.xsh`, linked using
+an isolated XSH source archive at `12a649a200e8a8cb77ec49bccc9052f8781e2fd0`, passed
+50 disk runs (including the Rust and fallback arms). The compiler reported 5 of 27 functions compiled: dispatch, disk
+reading, eligibility and notification remained interpreted. The copied compiler binary's
+SHA-256 was `b6561f7fc26bbd3faad618540c28ce640acc9774dc13c93e0e7a56ae4957c01b`;
+its build revision was not independently attested. The resulting candidate's SHA-256 was
+`b02184a86a75663315127f777216b381c945d1d6a1ce722835a1b5a5930180fc`. This is a hybrid functional probe, not
+evidence of fully native compilation, production-hook qualification or a speedup. Reproduce
+with a compatible `native-lex` and an isolated checkout of its matching XSH source:
+
+```sh
+mkdir -p "$PACKAGE"
+XSH_MODULE_PATH="$PWD/tools/agent-disk-pressure/src" "$NATIVE_LEX" package tools/hook-fastpath/disk_reference.xsh "$PACKAGE"
+(cd "$XSH_SOURCE" && XSH_NATIVE_PROGRAM="$PACKAGE" cargo build --offline --profile verification --features native-lex --bin native-program)
+sh tools/hook-fastpath/replay.sh check --slice disk --disk-candidate "$XSH_SOURCE/target/verification/native-program"
+```
+
+Set `PACKAGE`, `NATIVE_LEX`, and `XSH_SOURCE` to absolute paths. Use the matching XSH
+toolchain and source; the compiler must report the compiled/interpreted split. Candidate
+build provenance and a replay pass are separate requirements. No timing is collected here.
 
 ## Codex hook trust
 
