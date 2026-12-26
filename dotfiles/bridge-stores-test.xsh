@@ -5,7 +5,8 @@ use xsh_test
 type Step = List[Any]
 
 const CASES = [
-  "a-session-lock-has-one-holder", "a-dead-holder-loses-the-session-lock", "a-damaged-session-lock-is-left-alone",
+  "a-session-lock-has-one-holder", "a-dead-holder-loses-the-session-lock", "a-late-reclaim-leaves-a-new-holder-alone",
+  "a-damaged-session-lock-is-left-alone",
   "a-worktree-lease-has-one-owner", "a-damaged-lease-fails-closed",
   "a-stated-reset-becomes-a-deadline", "an-absolute-reset-cannot-drift", "a-hold-is-not-extended", "credit-ends-a-whole-account",
   "a-limit-source-names-its-pool", "retry-headers-become-deadlines", "one-worker-probes-an-expired-route",
@@ -33,6 +34,7 @@ proc step(words: List[Any]) -> Result[Str, Error] {
   match name {
     "lock" => { held[first] = session_lock.acquire(home / first)? }
     "unlock" => session_lock.release(held[first])?
+    "until" => { while !(home / first).exists()? { time.sleep(10ms)? } }
     "holder" => { return Ok(worktree_lease.holder(home, first)? ?? "free") }
     "claim" => worktree_lease.claim(home, first, words[2].require(Str)?)?
     "ensure" => worktree_lease.ensure(home, first, words[2].require(Str)?)?
@@ -117,6 +119,55 @@ proc dead_holder() -> Result[Unit, Error] {
   (place / "live").write(json.encode({pid: process.current_pid()?, proc_start: null, token: "t"})?)?
   says(place, [["lock", "gone"], ["lock", "reused"]], ["ok", "ok"])?
   refuses(place, ["lock", "live"], "holds")
+}
+
+const HOLD = r"""
+proc hold(name: Str) -> Result[Unit, Error] {
+  let place = fp"{env.get("BRIDGE_TEST_HOLD") ?? { |_| return Ok() }}"
+  (place / name).write("")?
+  while !(place / f"go-{name}").exists()? { time.sleep(10ms)? }
+  Ok()
+}
+"""
+
+proc appears(location: Path) -> Result[Unit, Error] {
+  for _ in range(1000) {
+    return Ok() when location.exists()?
+    time.sleep(10ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"{location.name()} did not appear"))
+}
+
+# A process that saw a dead holder stops there until another one has the lock, and again while it reclaims. A third must not get in.
+proc late_reclaim() -> Result[Unit, Error] {
+  let place = home("late-reclaim")?
+  let modules = home("late-reclaim-modules")?
+  let text = fp"{source}/tools/subagent-bridge/src/session_lock.xsh".read_text()?
+  let seeing = "      reclaim(file, holder.token)?\n"
+  let judging = "  let seen = holder_of("
+  for anchor in [seeing, judging] { xsh_test.has("where a holder is judged", text, anchor)? }
+  (modules / "session_lock.xsh").write(text.replace(seeing, with: "      hold(\"seen\")?\n" + seeing).replace(judging, with: "  hold(\"judging\")?\n" + judging) + HOLD)?
+  (place / "s").write(json.encode({pid: 2147483647, proc_start: null, token: "t"})?)?
+  let overlay: Map[Bytes] = {XSH_MODULE_PATH: bytes.from_text(f"{modules}:{source}/tools/subagent-bridge/src:{source}/tools/policy")}
+  let slow = command(place, [["lock", "s"]])?
+  let late = spawn process.command_argv(slow[0], slow, cwd: place, env: overlay.set("BRIDGE_TEST_HOLD", bytes.from_text(place.display())), stdout: place / "late")?
+  appears(place / "seen")?
+  let quick = command(place, [["lock", "s"], ["until", "done"]])?
+  let first = spawn process.command_argv(quick[0], quick, cwd: place, env: overlay, stdout: place / "first")?
+  for _ in range(1000) {
+    break when "2147483647" not in (place / "s").read_text()?
+    time.sleep(10ms)?
+  }
+  (place / "go-seen").write("")?
+  appears(place / "judging")?
+  let third = refuses(place, ["lock", "s"], "holds")
+  (place / "go-judging").write("")?
+  let _ = xsh_test.reaped([late], 30s)?
+  third?
+  xsh_test.has("the late process", (place / "late").read_text()?, "refused: ")?
+  (place / "done").write("")?
+  let _ = xsh_test.reaped([first], 30s)?
+  xsh_test.same("the holder", (place / "first").read_text()?, "ok\nok\n")
 }
 
 proc damaged_lock() -> Result[Unit, Error] {
@@ -276,6 +327,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-session-lock-has-one-holder" => one_holder()
     "a-dead-holder-loses-the-session-lock" => dead_holder()
+    "a-late-reclaim-leaves-a-new-holder-alone" => late_reclaim()
     "a-damaged-session-lock-is-left-alone" => damaged_lock()
     "a-worktree-lease-has-one-owner" => one_owner()
     "a-damaged-lease-fails-closed" => damaged_lease()
