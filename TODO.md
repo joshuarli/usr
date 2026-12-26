@@ -29,16 +29,6 @@ Next: 272
 - **Fix with:** none
 - **Effort:** M
 
-### USR-268 · P2 · API jobs started together can erase a repository's private ignore rules
-
-- **Area:** API launchers
-- **Where:** `log_path` in tools/api-launchers/api_job.xsh (`codex-api`, `pi-codex-api`)
-- **Problem:** The first job of a repository reads `.git/info/exclude` and writes the whole file again with `.work/` added. The write empties the file first, so a second job that reads at that moment sees no rules and writes back only `.work/`. A line that another tool adds in between is lost too. The file is shared by every worktree, and nothing reports the loss: files such as a local `secrets.env` show up as untracked and can be committed. Six first jobs at once lost all rules in 7 of 40 rounds.
-- **Recommendation:** Only append to the file, as `claude-api` and `worktree-create` do.
-- **Acceptance:** A test holds two jobs between the read and the write while a third process adds a rule; every rule is still there.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
