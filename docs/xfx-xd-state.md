@@ -98,6 +98,55 @@ strings and epoch seconds as pre-`8356123` compatibility, when the compact
 emitter wrote the session directory mtime in seconds; the same applies to
 `latest` and window comparisons.
 
+## XFX worker contract (opt-in)
+
+`xfx-worker` is an opt-in bridge route, off by default: `harnesses.json` keeps
+`xfx: false` and `xfx-worker: false`. With `subagent-bridge`, `xfx`,
+`opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`,
+`mechanic` and `worker`; `expert` stays Pi-only. With the switches off, the
+incumbent FX/Pi ladder is unchanged.
+
+A worker is `xfx acp` over stdio, launched by `fx_acp_supervisor.xsh` from the
+sync-managed `~/.local/bin/xfx` launcher selecting the pinned payload under
+`~/.local/share/buildlib/cache/xfx/<sha256>`. The trusted-side loopback
+provider proxy (`xfx_provider_proxy.xsh`) is the only holder of the OpenCode Go
+token: it runs `data.pins().fx.authCommand`, keeps the token in memory, and
+forwards streaming `POST /v1/chat/completions` to `data.pins().fx.baseUrl`
+with `Authorization: Bearer` and the command's `x-opencode-session` header.
+Worker settings (`settings.json`, mode 0600) name only the loopback
+`http://127.0.0.1:<port>/v1` connection with `openai-chat-completions` and
+`auth: {type: "none"}`; the token never enters the job record, settings,
+worker environment or session files. The proxy rejects non-POST and
+non-stream requests and other models, rejects upstream responses that are not
+event streams, and relays a non-200 upstream status so the worker fails.
+Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
+prompts answered by the supervisor; scouts get `read_file` only and deny shell
+and edit. No FX-only hook trust step runs for XFX.
+
+Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
+session, provider/model/effort, pin and saved settings; resume normalizes the
+loopback port, refuses any other settings change, and rewrites settings to the
+new proxy port. `xfx acp` speaks ACP over stdio. After a hard kill mid-turn
+(`turn_pending` or `effect_pending`), ACP `session/resume` calls XFX recovery:
+it appends `turn_interrupted`, abandons the pending turn from the committed
+prefix, and never replays the abandoned prompt or pending effects.
+`xfx observe --json --session <id>` reports a `lifecycle` entry with
+`kind: "interrupted"`; the resumed turn then runs and commits normally.
+Rollback is disabling the `xfx-worker` switch (or `xfx`) in `harnesses.json`:
+new XFX admissions stop while the incumbent FX/Pi ladder is unchanged, and
+admitted XFX sessions stay continuable while `xfx` and `opencode-go` remain
+enabled. Production defaults stay off.
+
+Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
+route, proxy isolation, refusals, cancellation, crash resume and full bridge
+admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact (sha256
+`498fd5662327b44ee0454fb771c32e907c8f65cdc2cc8f2051e6e8c750c1b771`,
+`release-c56bf12…`), `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh
+xfx-worker a-real-artifact-runs-and-recovers` passed end to end: real `xfx acp`
+outcome succeeded with receipt `termination: verified` and proxy token
+isolation, clean `xfx observe --json`, then SIGKILL of the `xfx acp` child
+mid-turn, `observe` `lifecycle` `interrupted`, and a successful resume.
+
 ## Copy-on-first-use migration boundary
 
 XFX's roadmap still lists the canonical XDG writer and copy-on-first-use
