@@ -1582,6 +1582,8 @@ proc find_hook_command(hooks: Map[Any], event: Str, harness: Str) -> Result[Str,
       let command = item.get("command")?.require(Str)?
       if f"agent-mail hook {event}" in command {
         found = found.push(command)
+        # A hub that does not answer would hold up each tool call for a minute.
+        xsh_test.same_int(f"{harness} {event} hook timeout", json.get(item, ["timeout"], 0).require(Int)?, 10)?
       }
     }
   }

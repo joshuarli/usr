@@ -65,8 +65,8 @@ pure uuid_of(entry: List[Str]) -> Result[Str, Error] {
   Ok(uuid)
 }
 
-pure part_of(facts: Facts, source: Str) -> Result[Part, Error] {
-  guard let part = facts.parts.get(source.replace("/dev/", with: "")) else { return Err(refused(f"{source} is not a partition")) }
+pure part_of(parts: Map[Part], source: Str) -> Result[Part, Error] {
+  guard let part = parts.get(source.replace("/dev/", with: "")) else { return Err(refused(f"{source} is not a partition")) }
   if part.disk == "" { return Err(refused(f"{source} is not a partition of a physical disk")) }
   Ok(part)
 }
@@ -94,9 +94,9 @@ export pure layout(facts: Facts) -> Result[Layout, Error] {
   if boot_source == "" { return Err(refused(f"no partition is mounted at {boot_target}")) }
   let swaps = [line.fields() for line in facts.swaps.lines() if line.starts_with("/")]
   if swaps.len() != 1 { return Err(refused(f"{swaps.len()} swap areas are active; the recovery copy needs exactly one, a partition")) }
-  let root = part_of(facts, root_source)?
-  let boot = part_of(facts, boot_source)?
-  let swap = part_of(facts, swaps[0][0])?
+  let root = part_of(facts.parts, root_source)?
+  let boot = part_of(facts.parts, boot_source)?
+  let swap = part_of(facts.parts, swaps[0][0])?
   if boot.disk != root.disk or swap.disk != root.disk { return Err(refused("the root, boot and swap partitions are not on one disk")) }
   let root_entry = fstab_entry(facts.fstab, 1, "/")?
   if root_entry[2] != "ext4" { return Err(refused(f"/etc/fstab gives the root the type {root_entry[2]}")) }
@@ -112,6 +112,16 @@ export pure layout(facts: Facts) -> Result[Layout, Error] {
   # The swap partition gets this UUID back after the conversion.
   let _ = swap_uuid(facts.fstab)?
   Ok(Layout(efi: facts.efi, arch: facts.arch, root: root.number, boot: boot.number, root_uuid: uuid_of(root_entry)?))
+}
+
+## Refuse the recovery filesystem on DEVICE unless it is on the disk of the running root. On another disk it can be all that
+## is left of another system: a conversion that stopped after it formatted the root keeps the files nowhere else.
+export pure own_recovery(mounts: Str, parts: Map[Part], device: Str) -> Result[Unit, Error] {
+  let found = part_of(parts, device)?
+  for mount in mounted(mounts) {
+    if mount.target == "/" and part_of(parts, mount.source)?.disk == found.disk { return Ok() }
+  }
+  Err(refused(f"the recovery filesystem on {device} is on another disk than the root, and may hold the only copy of another system; detach that disk, then run this again"))
 }
 
 ## The UUID that /etc/fstab gives the swap partition.
