@@ -9,6 +9,8 @@ on:
       - "host/alpine/xfs_stage.xsh"
       - "host/alpine/xfs_files.xsh"
       - "host/alpine/xfs_layout.xsh"
+      - "host/alpine/xfs-convert.xsh"
+      - "host/alpine/xfs-init"
       - "host/alpine/continue.sh"
       - "host/alpine/continue.xsh"
       - "host/alpine/continue_state.xsh"
@@ -68,6 +70,9 @@ on:
       - "host/alpine/tests/continue-vm.sh"
       - "host/alpine/tests/continue-vm.xsh"
       - "host/alpine/tests/continue-vm-guest.sh"
+      - "host/alpine/tests/xfs-root-vm.sh"
+      - "host/alpine/tests/xfs-root-vm.xsh"
+      - "host/alpine/tests/xfs-root-guest.sh"
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -126,3 +131,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VM_FIRMWARE: ${{ matrix.firmware }}
         run: sh host/alpine/tests/continue-vm.sh
+
+  convert:
+    name: Conversion to XFS with power cuts (x86_64, ${{ matrix.firmware }}, KVM)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [uefi, bios]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The guest clones a bundle of HEAD, which needs HEAD's parents.
+          fetch-depth: 0
+
+      - name: Prepare the VM host
+        run: sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock host/alpine/tests/vm-host.xsh
+
+      - name: Convert with the power cut in each phase and with a step that fails
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VM_FIRMWARE: ${{ matrix.firmware }}
+        run: sh host/alpine/tests/xfs-root-vm.sh

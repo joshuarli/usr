@@ -650,7 +650,8 @@ passed (the `seal` input, `vm/sealed.xsh`). The sealed images are the disks that
 on KVM for a pull request that changes any input of the journey, and weekly for
 upstream package changes. When `CI` is set the journey is always fresh and
 refuses `--from`; the helper tests fail if the workflow stops watching a journey
-input, stops passing `--fresh`, or caches a checkpoint.
+input, stops passing `--fresh`, or caches a checkpoint. It also runs
+`tests/continue-vm.sh` and `tests/xfs-root-vm.sh`, each with UEFI and with a BIOS.
 
 ### An emulated ThinkPad X200
 
