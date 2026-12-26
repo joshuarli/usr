@@ -124,7 +124,8 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   admission=real): `dev/pilot.xsh --all` now runs `rollback_xfx` when the usr
   source has `proc rollback(`; the lab enables `xfx`/`xfx-worker`/`fx`/
   `fx-worker`/`opencode-go`, extracts the archive named by `--xfx-archive`
-  after checking it against the copied usr pin, installs the sync-managed
+  (or `D6_XFX_ARCHIVE`) after checking it against the copied usr pin,
+  installs the sync-managed
   launcher, puts a lab `opencode` token source on PATH and a scripted model
   behind usr's trusted-side loopback proxy. `worker_start` admits the real
   `Xfx` target (`xfx-fallback` plan, provider `opencode-go`, proxy leaf
@@ -161,8 +162,9 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   off, `opencode-go` off (destination gate), unpinned FX binary, and a session
   already on the incumbent FX route (the same guard a fallen-back `plan.fx`
   target hits). The threadripper lab now exercises the same native route in
-  its `rollback_xfx` scenario (run C above); older usr pins keep the `Fx`
-  wrapper model (run B).
+  its `rollback_xfx` scenario (run C above); the older XD pin and `rollback`
+  scenario keep the `Fx` wrapper model (run B). At usr pins without
+  `proc rollback(` the same older scenario is selected.
 
 Earlier sample at the D6 usr pin `1ec3e4215d4f…` and xfx `c56bf12` (`res-test2`
 evidence on threadripper, admission real): incumbent FX 109 ms CPU / 24.5 MB
@@ -243,5 +245,7 @@ quota.
      hit is the trusted auth file.
 - Pilot: `xsh dev/pilot.xsh --all --usr-src ~/repos/usr --usr-rev
   5d99a40fe2e18a25d08b6e620ca806e0338073ce --xfx-src ~/repos/xfx --xfx-rev
-  c56bf126057508af6ba7ef584d0602077ff72c2a --evidence FILE` on threadripper;
-  the live scenario stays offline (`--live-selftest`).
+  c56bf126057508af6ba7ef584d0602077ff72c2a --xfx-archive <pin-matching
+  xfx-linux-x64.tar.xz> --evidence FILE` on threadripper (the `rollback_xfx`
+  scenario requires the archive via `--xfx-archive` or `D6_XFX_ARCHIVE`); the
+  live scenario stays offline (`--live-selftest`).
