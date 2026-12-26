@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 288
+Next: 289
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -248,3 +248,13 @@ Next: 288
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: approve a change to what setup does on a real host
+
+### USR-288 · P4 · On a full disk the standards and disk notices are dropped without a word
+
+- **Area:** Agent hooks · standards · disk pressure
+- **Where:** tools/standards/standards.xsh (`hook`); tools/usr-hook/src/standards.rs (`answer`); tools/agent-disk-pressure/src/agent_disk_pressure.xsh; tools/usr-hook/src/disk.rs (`notification`)
+- **Problem:** Both hooks save that they gave a notice before they give it. When the save fails, they print nothing and exit 0. So while the disk is full, an edit starts no coding standard, and the notice about low disk space, which would matter most then, is not given again. docs/agent-disk-pressure.md chooses this for the disk notice, so that two cleaners do not start at once; for the standards nothing says it is meant. Seen with a full state directory, for the standards with the native hook and the reference, for the disk notice with the native hook.
+- **Recommendation:** Give the standards notice even when it cannot be saved. It then comes again at each edit until there is room. Leave the disk notice as documented, or decide to give it once per event while no space is left. Either change needs the reference and the native hook, and so a usr-hook release.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: decide whether a notice may repeat while the disk is full, and approve a usr-hook release
