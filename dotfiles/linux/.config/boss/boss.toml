@@ -8,9 +8,17 @@ orders = "orders.md"
 [model]
 command = [
   "claude", "-p", "--model", "sonnet", "--effort", "medium", "--restricted", "--tools", "",
-  "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+  "--strict-mcp-config", "--mcp-config", "tools.json", "--allowedTools", "mcp__boss",
+  "--disable-slash-commands", "--no-session-persistence",
 ]
-timeout_seconds = 300
+timeout_seconds = 900
+
+# Coding agents through usr's bridge, which owns their models, limits and budgets.
+[workers]
+command = ["subagent-bridge"]
+repositories = ["~/usr", "~/repos", "~/repos/laputa-systems"]
+most = 4
+look_seconds = 30
 
 # Every prompt carries the output of these commands to the model provider.
 [[facts]]
