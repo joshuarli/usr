@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 276
+Next: 301
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -28,6 +28,16 @@ Next: 276
 - **Recommendation:** First cut context: hand a coordinator over to a fresh session sooner, batch wake-ups, and load less at the start. Compare `session-inspect cost` for a week before and after. Then run one small trial on about 10 real tickets: Opus at low against medium effort, and Opus working directly in a fresh session against a delegated worker. Record accepted result, weighted tokens, wall time and rework. Change a default only for a clear win. Skip effort levels above medium, a native-workflow comparison and a separate caching study. The trial spends model quota, so agree on its size with the owner first.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-300 · P2 · todo drops the indentation after a blank line and replaces a symlinked backlog
+
+- **Area:** todo
+- **Where:** tools/todo/src/todo.xsh; tools/todo/tests/parity.xsh
+- **Problem:** Every write, also one to another ticket, removes the spaces and tabs at the start of a line that follows a blank line. That breaks indented code, fenced examples and list items with a second paragraph anywhere in the file. When TODO.md is a symlink, a write puts a regular file in its place and leaves the linked backlog unchanged.
+- **Recommendation:** Collapse blank lines only up to the start of the next line, and resolve the backlog's path before locking and writing it.
+- **Acceptance:** sh tools/todo/tests/parity.sh passes with cases for both.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -198,3 +208,4 @@ Next: 276
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** external: Google publishes a musl manifest for Antigravity
+
