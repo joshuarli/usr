@@ -24,6 +24,7 @@ const CASES = [
   "mismatches-and-foreign-launcher",
   "auth-probe",
   "quoted-launcher-path",
+  "absent-launcher-and-foreign-state",
 ]
 
 proc host_triple() -> Result[Str, Error] {
@@ -424,6 +425,39 @@ proc mismatches_and_foreign_launcher(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc absent_launcher_and_foreign_state(c: xp.Case) -> Result[Unit, Error] {
+  rig.setup(c, true)?
+  rig.clear_urls(c)?
+  let repo = c.root
+  let target = host_target()?
+  let archive = archive_bytes(c, "0.0.21", "F")?
+  let digest = rig.digest(archive)
+  write_pin(repo, archive.len(), digest)?
+  let map = serve(repo, target, archive)?
+  let home = fp"{repo}/home"
+  let site = site_for(home)?
+  apply_xfx(site, repo, map)?
+  let launcher = fp"{site.dest}/xfx"
+  let state = fp"{site.state}/xfx"
+  let payload = fp"{site.cache}/xfx/{digest}"
+  let owned = fp"{home}/.local/state/sync/dl-owned"
+  let manifest = fp"{home}/.local/state/sync/dl-owned.verified.json"
+  xp.expect(xp.has_dir(payload), "payload missing after install")?
+  launcher.remove()?
+  state.write("foreign\n")?
+  env ({XFX_PIN: f"{repo}/absent.pin.json"}) { apply_xfx(site, repo, map) }?
+  xp.expect(!xp.has_entry(payload), "owned payload survived retirement with an absent launcher and foreign state")?
+  xp.same("foreign state kept", state.read_text()?, "foreign\n")?
+  let manifest_doc = json.read(manifest)?.require(Map[Any])?
+  let entries = manifest_doc.get("entries")?.require(Map[Any])? ?? {}
+  let stale = [key for {key} in entries if (key == launcher.display() or key == payload.display())]
+  xp.same_json("manifest still lists removed xfx proofs", stale, [])?
+  let remaining = if xp.has_file(owned) { rig.lines_of(owned.read_text()?) } else { [] }
+  let claims = [line for line in remaining if (f"\t{launcher.display()}" == line or f"\t{payload.display()}" == line)]
+  xp.same_json("owned claims still list removed xfx paths", claims, [])?
+  Ok()
+}
+
 proc quoted_launcher_path(c: xp.Case) -> Result[Unit, Error] {
   rig.setup(c, true)?
   rig.clear_urls(c)?
@@ -486,6 +520,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "mismatches-and-foreign-launcher" => mismatches_and_foreign_launcher(c)
     "auth-probe" => auth_probe(c)
     "quoted-launcher-path" => quoted_launcher_path(c)
+    "absent-launcher-and-foreign-state" => absent_launcher_and_foreign_state(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

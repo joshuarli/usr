@@ -397,30 +397,21 @@ proc retire(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effec
   let state = fp"{site.state}/xfx"
   let cache = fp"{site.cache}/xfx"
   var removed: List[Path] = []
-  let active = if sync_locked.lexists(launcher) {
+  var active = payload(site, "")
+  if sync_locked.lexists(launcher) {
     let target = launcher_target(site, launcher)
     return Ok(sync_locked.UNCHANGED) when target == ""
-    let selected = Path(target)
     launcher.remove()?
     removed = removed.push(launcher)
     sync_locked.ok(site, f"Removed {launcher}")
-    selected
+    active = Path(target)
   } else {
     let record = sync_locked.state_text(site, "xfx")
-    return Ok(sync_locked.UNCHANGED) when record == ""
-    payload(site, record)
+    if record != "" { active = payload(site, record) }
   }
   if sync_locked.lexists(state) {
-    let owned = match sync_ownership.load(ownership) {
-      Ok(proofs) => {
-        match proofs.get(state.display()) {
-          Ok(proof) => match sync_ownership.fingerprint(state, "F") {
-            Ok(found) => regular(state) and proof.kind == "F" and proof.fingerprint == found
-            Err(_) => false
-          }
-          Err(_) => false
-        }
-      }
+    let owned = match sync_ownership.owns(ownership, "F", state) {
+      Ok(found) => found
       Err(failure) => {
         sync_locked.warn(site, f"Warning: keeping the xfx record {state}; cannot read ownership: {failure.message}")
         false
@@ -430,10 +421,15 @@ proc retire(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effec
       state.remove()?
       removed = removed.push(state)
       sync_locked.ok(site, f"Removed the xfx record {state}")
-    } else if regular(state) {
-      sync_locked.warn(site, f"Warning: keeping {state}; it is not a sync-managed record")
-    } else if sync_locked.followed_dir(state) and !(state.is_symlink() ?? false) {
+    } else if !regular(state) {
       sync_locked.warn(site, f"Warning: keeping {state}; it is not a regular file")
+    } else {
+      sync_locked.warn(site, f"Warning: keeping {state}; it is not a sync-managed record")
+    }
+  }
+  for stale in [launcher, state] {
+    if !sync_locked.lexists(stale) and (sync_ownership.recorded(ownership, "F", stale) ?? false) {
+      removed = removed.push(stale)
     }
   }
   if sync_locked.followed_dir(cache) and !(cache.is_symlink() ?? false) {
