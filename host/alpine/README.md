@@ -120,6 +120,10 @@ failed step, not against a disk that dies.
 The recovery copy stays until the continuation or a `setup.sh` run finds the
 system running from XFS, and the machine has no swap until then.
 
+A recovery filesystem on another disk than the root is never touched: setup
+stops and asks for that disk to be detached, because it can hold the only copy of
+another machine whose conversion did not finish.
+
 `sh tests/xfs-root-vm.sh` converts real installs in QEMU: with the power cut in each
 phase, with a step that fails, and then provisions the result. It needs the network
 and a clean checkout. `VM_ARCH=x86_64` and `VM_FIRMWARE=bios` select the other

@@ -29,15 +29,6 @@ Next: 283
 - **Fix with:** none
 - **Effort:** M
 
-### USR-276 · P2 · The XFS conversion erases the recovery copy of another system's disk
-
-- **Area:** Host · Alpine
-- **Where:** host/alpine/xfs_stage.xsh (`recovery_device`, `undo`, `reclaim`); host/alpine/xfs_layout.xsh
-- **Problem:** `recovery_device` takes the first filesystem labelled `xfs-recovery` on any disk. A conversion that stops after it formatted the root keeps the files only there. When that disk is attached to another Alpine host to rescue it, `setup.sh` on that host runs `xfs-root.sh finish`, which writes a swap header over the copy and reports success. `stage` on an ext4 host does the same, and first puts the other system's boot files into its own EFI partition. Both were seen with stand-in tools in a scratch root.
-- **Recommendation:** Refuse a recovery filesystem that is not on the disk of the running root, before anything is mounted or changed, and ask for the disk to be detached.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-278 · P2 · An upgrade from stable to edge that stops halfway counts as done
 
 - **Area:** Host · Alpine

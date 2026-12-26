@@ -45,11 +45,14 @@ proc facts() -> Result[xfs_layout.Facts, Error] {
                       arch: system.uname()?.machine, efi: p"/sys/firmware/efi".exists()?, parts: partitions()?, used_kib: used_kib()?))
 }
 
-# The device of the recovery filesystem, or null when there is none.
+# The device of this system's recovery filesystem, or null when there is none. One on another disk is an error.
 proc recovery_device() -> Result[Str?, Error] {
   # The findfs of util-linux answers from a cache and still finds the filesystem that mkswap just replaced.
   let found = run.capture --text busybox findfs f"LABEL={xfs_layout.LABEL}"?
-  if found.status.ok { Ok(found.stdout.trim()) } else { Ok(null) }
+  return Ok(null) when !found.status.ok
+  let device = found.stdout.trim()
+  xfs_layout.own_recovery(p"/proc/mounts".read_text()?, partitions()?, device)?
+  Ok(device)
 }
 
 proc unmount() -> Result[Unit, Error] {
@@ -187,6 +190,8 @@ export proc stage(here: Path) -> Result[Unit, Error] {
   if let left = recovery_device()? {
     let reason = undo(left)?
     if reason != "" { return Err(refused(f"the last conversion put the ext4 root back: {reason}\nThe swap partition is restored; run this again to try again")) }
+    # Its label is gone now, so one that is still found is on another disk.
+    let _ = recovery_device()?
   }
   let plan = xfs_layout.layout(facts()?)?
   let release = system.uname()?.release

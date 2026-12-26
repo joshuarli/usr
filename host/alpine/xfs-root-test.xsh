@@ -84,6 +84,19 @@ proc refuses_too_little_room() -> Result[Unit, Error] {
   Ok()
 }
 
+# A disk of another system can hold the only copy of its root, so its recovery filesystem is never taken for this one's.
+proc refuses_the_recovery_of_another_system() -> Result[Unit, Error] {
+  let good = stock()
+  for mounts in [MOUNTS, MOUNTS.replace("/ ext4", with: "/ xfs")] {
+    xfs_layout.own_recovery(mounts, good.parts, "/dev/nvme0n1p2")?
+    for device in ["/dev/sdb1", "/dev/dm-0"] { expect(xfs_layout.own_recovery(mounts, good.parts, device) is Err(_), f"{device} was taken for this system's recovery")? }
+  }
+  match xfs_layout.own_recovery(MOUNTS, good.parts, "/dev/sdb1") {
+    Ok(_) => Err(TestError.Failed("the recovery on another disk was accepted"))
+    Err(failure) => expect("detach that disk" in failure.message, failure.message)
+  }
+}
+
 proc edits_only_the_root() -> Result[Unit, Error] {
   let fstab = xfs_layout.xfs_fstab(FSTAB)?
   expect(fstab == FSTAB.replace("ext4	rw,relatime 0 1", with: "xfs	rw,relatime	0 1"), f"fstab: {fstab}")?
@@ -104,6 +117,8 @@ proc main() -> Result[Unit, Error] {
   print "ok: other layouts are refused"
   refuses_too_little_room()?
   print "ok: too little room is refused"
+  refuses_the_recovery_of_another_system()?
+  print "ok: the recovery filesystem of another system is refused"
   edits_only_the_root()?
   print "ok: the edits change only the root's filesystem"
   Ok()
