@@ -571,6 +571,49 @@
       }
     }
   },
+  "xfx": {
+    "profiles": {
+      "interactive": {
+        "interactive": true,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell",
+          "toolbox"
+        ]
+      },
+      "scout": {
+        "interactive": false,
+        "tools": [
+          "read_file"
+        ]
+      },
+      "mechanic": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ]
+      },
+      "worker": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ]
+      }
+    },
+    "openRouter": {
+      "projected": false,
+      "reason": "XFX profiles pin the generated loopback OpenCode Go connection only, so OpenRouter ZDR profiles stay omitted: XFX settings select one provider route, and the five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) cannot bind a profile to OpenRouter. There is no fail-closed ZDR endpoint or key-budget preflight."
+    },
+    "endpoint": "http://127.0.0.1:4100/v1"
+  },
   "devinSession": {
     "mode": "free",
     "model": "swe-2-1-max",

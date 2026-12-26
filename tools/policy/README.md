@@ -93,7 +93,7 @@ make policy
 Pi profile fields, Pi subagent settings, OpenCode tier models and generated paid failover agents,
 Antigravity native agent tier selectors, Copilot native pilot agent pins, synchronized global instructions,
 FX interactive settings (`tools/sync/fx-settings.json`) and native FX profiles under
-`dotfiles/base/.fx/agents/`. The FX projection derives the OpenCode Go DeepSeek 1214 connection,
+`dotfiles/base/.fx/agents/`, and XFX profiles under `dotfiles/base/.fx/profiles/`. The FX projection derives the OpenCode Go DeepSeek 1214 connection,
 command credential helper, interactive effort and per-tier profiles from the same typed Go pins and
 FX tool scope. Profiles include `toolbox` so shared skills remain available, deny MCP servers, and
 reject Gateway or Muse Spark defaults. The generated FX settings name no Gateway credential source; see [Token Pass](../../docs/token-pass.md). OpenRouter ZDR profiles stay omitted because FX profiles
@@ -101,7 +101,15 @@ cannot select a provider connection: all five request constraints (`zdr`, `data_
 `require_parameters`, `allow_fallbacks`, `max_price`) can live in a custom connection's request
 fragment, but that applies only to the configured connection and does not bind a profile to
 OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight;
-the `fx.openRouter` field of the export records the reason.
+the `fx.openRouter` field of the export records the reason. XFX profiles are generated from the same typed
+policy at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,interactive}/settings.json` using
+`xfxWorker.tiers` and the typed `xfx` profiles and loopback endpoint: scout is read-only at low effort,
+mechanic and worker are writers at high, and interactive adds `toolbox` with ask/allow permissions.
+The worker bridge substitutes its per-run proxy on `providers.opencode-go.base_url`. OpenRouter ZDR
+profiles stay omitted with the reason in `xfx.openRouter`. The `xfx-settings-and-profiles-match-the-typed-policy`
+fixture compares every schema field with the recorded `xfx settings generate` output from
+`tools/policy/tests/fixtures/xfx-settings-generate.json`, and runs a real pinned `xfx` artifact when
+`XFX_ARTIFACT` names an archive or directory.
 `policy.generated.json` is the same deterministic export for Python consumers and the `usage routing` status view.
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.

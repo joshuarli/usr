@@ -1527,6 +1527,89 @@ proc xd_unresolved_effects_stay_in_cost_and_resolve_audited() -> Result[Unit, Er
   Ok()
 }
 
+proc fx_tree(location: Path) -> Result[List[Str], Error] {
+  var rows: List[Str] = []
+  for entry in fs.walk(location, gitignore: false, hidden: true)? {
+    if entry.kind == "dir" { continue }
+    let relative = entry.path.relative_to(location).display()
+    rows = rows.push(f"{relative}={entry.path.read_text()?}")
+  }
+  Ok(rows |> sort())
+}
+
+proc fx_evidence_stays_readable_after_xfx_adoption_and_removal() -> Result[Unit, Error] {
+  let home = fresh("fx-audit")?
+  let repo = fresh("fx-audit-repo")?
+  let dir = repo.display()
+  let legacy_id = "legacyfx"
+  let legacy_dir = fp"{home}/.fx/sessions/v2/{legacy_id}"
+  let blob_name = "result-abcdef0123456789.txt"
+  let blob = fp"{legacy_dir}/blobs/abcdef0123456789"
+  blob.parent().mkdir(true)?
+  blob.write("full pre-adoption result")?
+  jsonl(fp"{legacy_dir}/log.jsonl", [
+    f"""{{"v":1,"seq":1,"ts":1797536115571,"kind":"session_created","id":"{legacy_id}","workspace":"{dir}","role":"root","host":"app"}}""",
+    r"""{"v":1,"seq":2,"ts":1797536115571,"kind":"turn_started","turn":1}""",
+    r"""{"v":1,"seq":3,"ts":1797536115571,"kind":"item","turn":1,"type":"user","data":{"text":"Before adoption"}}""",
+    r"""{"v":1,"seq":4,"ts":1797536115572,"kind":"item","turn":1,"type":"assistant","data":{"text":"Pre-adoption answer"}}""",
+    r"""{"v":1,"seq":5,"ts":1797536115574,"kind":"item","turn":1,"type":"tool_call","data":{"call_id":"c1","tool_name":"shell","arguments_json":"{\"command\":\"ls\"}"}}""",
+    f"""{{"v":1,"seq":6,"ts":1797536115575,"kind":"item","turn":1,"type":"tool_result","data":{{"call_id":"c1","tool_name":"shell","status":"success","artifact_ref":"{blob_name}","preview":"[preview]"}}}}""",
+    r"""{"v":1,"seq":7,"ts":1797536115576,"kind":"turn_committed","turn":1}"""
+  ])?
+  let before = fx_tree(fp"{home}/.fx")?
+
+  let env_words = fake_stores(home)?
+  let xfx_id = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+  let xfx_doc = load_fixture("code-mode")?.replace("f60718293a4b5c6d7e8f90a1b2c3d4e5", with: xfx_id).replace("/repo", with: dir)
+  install_document(home, xfx_id, xfx_doc)?
+  state_session(home, xfx_id)?
+  let adopted = xfx_tool(home, env_words, ["inspect", "xfx", xfx_id, "--json"])?
+  expect(adopted.code == 0, f"xfx inspect after adoption: {adopted.code} {adopted.err}")?
+  let adopted_handoff = xfx_tool(home, env_words, ["handoff", "xfx", xfx_id])?
+  expect(adopted_handoff.code == 0, f"xfx handoff after adoption: {adopted_handoff.code} {adopted_handoff.err}")?
+  expect(fx_tree(fp"{home}/.fx")? == before, "XFX adoption changed ~/.fx")?
+
+  let base_path = (run.capture --text env PATH="/usr/bin:/bin" sh -c "command -v fx")?
+  expect(base_path.status.exit_code()? != 0, "fx is unexpectedly present on the base PATH")?
+  let no_fx: Map[Str] = {PATH: "/usr/bin:/bin"}
+  let inspected = tool(home, ["inspect", "fx", legacy_id, "--json"], overlay: no_fx)?
+  expect(inspected.code == 0, f"fx inspect after removal: {inspected.code} {inspected.err}")?
+  let found = json.decode(inspected.out)?
+  let session = view.member(found, "session")
+  let events = events_of(found)
+  expect(view.text_member(session, "workspace") == dir and view.text_member(session, "id") == legacy_id, "fx audit session header")?
+  expect(kinds(found).join(separator: ",") == "message,message,tool_call,tool_result", "fx audit event kinds: " + kinds(found).join(separator: ","))?
+  expect(view.text_member(events[3], "text") == "full pre-adoption result", "fx audit blob result missing")?
+  let handoff = tool(home, ["handoff", "fx", legacy_id], overlay: no_fx)?
+  expect(handoff.code == 0 and "# Session handoff: fx legacyfx" in handoff.out and "full pre-adoption result" in handoff.out,
+         f"fx audit handoff: {handoff.code} {handoff.err}")?
+  let latest = tool(home, ["inspect", "fx", "latest", "--dir", dir, "--json"], overlay: no_fx)?
+  expect(latest.code == 0 and view.text_member(view.member(json.decode(latest.out)?, "session"), "id") == legacy_id,
+         f"fx audit latest: {latest.code} {latest.err}")?
+  expect(fx_tree(fp"{home}/.fx")? == before, "reading ~/.fx changed it")?
+
+  let stub_bin = fp"{home}/fx-stub"
+  stub_bin.mkdir(true)?
+  let marker = fp"{home}/fx-invoked"
+  write_script(fp"{stub_bin}/fx", f"#!/bin/sh\nprintf invoked >> '{marker}'\nexit 99\n")?
+  let stub_path = f"{stub_bin.display()}:/usr/bin:/bin"
+  let stub_overlay: Map[Str] = {PATH: stub_path}
+  let stub_inspect = tool(home, ["inspect", "fx", legacy_id], overlay: stub_overlay)?
+  expect(stub_inspect.code == 0, f"fx inspect with failing fx stub: {stub_inspect.code} {stub_inspect.err}")?
+  let stub_handoff = tool(home, ["handoff", "fx", legacy_id], overlay: stub_overlay)?
+  expect(stub_handoff.code == 0, f"fx handoff with failing fx stub: {stub_handoff.code} {stub_handoff.err}")?
+  expect(!(marker.exists() ?? false), "the fx binary was invoked for a read-only audit")?
+
+  let cleanup_launcher = fp"{source}/dotfiles/base/.local/bin/cleanup-sessions"
+  let cleanup_extra = [f"PATH={stub_path}"]
+  let cleaned = (run.capture --text env @UNSET HOME=$home USR_ADMISSION=off SYNC_XSH_CACHE=$session_xsh_cache() @cleanup_extra sh $cleanup_launcher --json)?
+  expect(cleaned.status.exit_code()? == 0, f"cleanup-sessions failed: {cleaned.status.exit_code()?} {cleaned.stderr}")?
+  expect(fx_tree(fp"{home}/.fx")? == before, "cleanup-sessions changed ~/.fx")?
+  let reread = tool(home, ["inspect", "fx", legacy_id, "--json"], overlay: stub_overlay)?
+  expect(reread.code == 0, f"fx inspect after cleanup: {reread.code} {reread.err}")?
+  Ok()
+}
+
 proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   match outcome {
     Ok(_) => {
@@ -1573,6 +1656,7 @@ let results = [
   report("xfx scan reads structured documents", xfx_scan_reads_structured_documents()),
   report("xd task view reads observe jsonl", xd_task_view_reads_observe_jsonl()),
   report("xfx readers preserve legacy history", xfx_readers_preserve_legacy_history()),
+  report("fx evidence stays readable after adoption and removal", fx_evidence_stays_readable_after_xfx_adoption_and_removal()),
   report("pi exact latest and handoff fixture", pi_exact_latest_and_handoff_fixture()),
   report("pi scan and cost keep audit coverage", pi_scan_and_cost_keep_audit_coverage()),
   report("xd backup restore preserves state and classifies doubt", xd_backup_restore_preserves_state_and_classifies_doubt()),

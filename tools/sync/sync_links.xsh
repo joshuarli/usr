@@ -308,6 +308,7 @@ export proc read_switches(root: Path) -> Result[Map[Bool], Error] {
 
 ## Whether a home-relative context location belongs to an enabled harness.
 export proc context_enabled(relative: Str, switches: Map[Bool]) -> Result[Bool, Error] {
+  if relative.starts_with(".fx/profiles/") { return Ok(switches.get("xfx")?) }
   for pair in CONTEXT_HARNESSES {
     if relative == pair[0] or relative.starts_with(pair[0] + "/") {
       if !switches.get(pair[1])? { return Ok(false) }

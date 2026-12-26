@@ -101,6 +101,34 @@ pure check_fx(pins: data.Pins) -> Result[Unit, Error] {
   Ok()
 }
 
+pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
+  let xfx = pins.xfx
+  need(regex.compile("^http://127\\.0\\.0\\.1:[1-9][0-9]{0,4}/v1$")?.matches(xfx.endpoint), f"Invalid XFX endpoint: {xfx.endpoint}")
+  need(!xfx.openRouter.projected and xfx.openRouter.reason.trim() != "", "XFX OpenRouter profiles must stay omitted with a recorded reason")
+  let allowed = [@pins.xfxWorker.tiers.keys(), "interactive"]
+  for name in xfx.profiles.keys() { need(name in allowed, "XFX profiles must cover configured tiers and interactive only") }
+  for tier in pins.xfxWorker.tiers.keys() { need(tier in xfx.profiles, f"Missing XFX profile: {tier}") }
+  need("interactive" in xfx.profiles, "Missing XFX profile: interactive")
+  for name in xfx.profiles.keys() {
+    let profile = xfx.profiles[name]
+    need(profile.interactive == (name == "interactive"), f"XFX interactive flag disagrees for profile: {name}")
+    need(profile.tools != [] and !repeated(profile.tools), f"Invalid XFX profile tools: {name}")
+    for tool in profile.tools { need(tool in data.XFX_TOOL_NAMES, f"Unknown XFX tool: {tool}") }
+    need(("toolbox" in profile.tools) == profile.interactive, f"XFX profile toolbox scope disagrees for {name}")
+    need(name != "scout" or [tool for tool in profile.tools if tool in FX_WRITE_TOOLS or tool == "toolbox"] == [], "XFX scout profile must stay read-only")
+    let tier = if name == "interactive" { "worker" } else { name }
+    need(tier in pins.xfxWorker.tiers, f"Missing XFX pin: {tier}")
+  }
+  for tier in data.role_order(pins.xfxWorker.tiers.keys()) {
+    let pin = pins.xfxWorker.tiers[tier]
+    model(pin.model, pins)
+    need(pin.provider == .XfxGo, f"Unsupported XFX provider: {pin.provider}")
+    need(f"{pin.effort}" in ["low", "medium", "high", "xhigh", "max"], f"Unsupported XFX effort: {pin.effort}")
+    identifier(pin.runtimeVersion)
+  }
+  Ok()
+}
+
 pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
   for tier in policy.pins.tiers {
     identifier(tier)
@@ -235,6 +263,7 @@ export pure check_policy(policy: data.Policy) -> Result[List[Profile], Error] {
   check_copilot(pins)
   check_native(pins)
   check_fx(pins)
+  check_xfx(pins)
   Ok(all)
 }
 

@@ -5,6 +5,7 @@ use policy_cli
 use policy_data as data
 use policy_fixture as fixture
 use policy_text
+use xfx_profiles
 use xsh_test
 
 type Fixture = {root: Path, paths: List[Str]}
@@ -17,6 +18,9 @@ const MODELS = "dotfiles/base/.pi/agent/models.json"
 const MODELS_TEMPLATE = "tools/policy/templates/pi-models.json"
 const OPENCODE = "dotfiles/base/.config/opencode/opencode.json"
 const FX_SETTINGS = "tools/sync/fx-settings.json"
+const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
+const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
+const XFX_PROFILES = ["scout", "mechanic", "worker", "interactive"]
 const LOWER = ["scout", "mechanic", "worker"]
 const HISTORY = "dotfiles/base/.agents/skills/resume-session/references/locate.md"
 const CONTEXT = ["dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md",
@@ -31,6 +35,7 @@ const CASES = [
   "fx-settings-and-profiles-derive-from-the-go-pins",
   "the-fx-worker-route-comes-first-with-its-pinned-runtime",
   "the-xfx-worker-route-comes-first-when-enabled",
+  "xfx-settings-and-profiles-match-the-typed-policy",
   "check-mode-reports-stale-content-and-writes-nothing",
   "generation-preserves-authored-prose-and-settings",
   "opencode-failover-agents-mirror-their-tier",
@@ -333,6 +338,114 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
   Ok(())
 }
 
+proc xfx_binary(raw: Str, root: Path) -> Result[Path, Error] {
+  let given = fp"{raw}".resolve()?
+  let stat = match fs.stat(given, follow_symlinks: true) {
+    Ok(found) => found
+    Err(_) => { return Err(xsh_test.TestError.Failed(f"XFX_ARTIFACT is missing: {given}")) }
+  }
+  if stat.kind == "dir" { return Ok(given / "xfx") }
+  if given.display().ends_with(".tar.xz") {
+    let out = root / "xfx-artifact"
+    out.mkdir(parents: true)?
+    let ran = xsh_test.exec(["tar", "-xJf", given.display(), "-C", out.display()], root)?
+    xsh_test.same_int(f"tar -xJf {given}: {ran.err}", ran.code, 0)?
+    return Ok(out / "xfx")
+  }
+  Ok(given)
+}
+
+proc xfx_generated(binary: Path, policy: Path, endpoint: Str, name: Str) -> Result[Any, Error] {
+  let tier = if name == "interactive" { "worker" } else { name }
+  var argv = [binary.display(), "settings", "generate", "--tier", tier, "--policy", policy.display(), "--endpoint", endpoint, "--json"]
+  if name == "interactive" { argv = argv.push("--interactive") }
+  let ran = xsh_test.exec(argv, policy.parent(), limit: 30s)?
+  xsh_test.same_int(f"xfx settings generate {name}: {ran.err}", ran.code, 0)?
+  json.decode(ran.out.trim())?
+}
+
+proc xfx_hooks(f: Fixture) -> Result[Unit, Error] {
+  let hooks = json.decode(xfx_profiles.hooks_json()?)?
+  let groups = json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])?
+  xsh_test.same_int("XFX hook groups", groups.len(), 1)?
+  xsh_test.same("XFX hook matcher", at(groups[0], ["matcher"]).require(Str)?, "shell")?
+  let handlers = at(groups[0], ["hooks"]).require(List[Any])?
+  xsh_test.same_int("XFX hook handlers", handlers.len(), 1)?
+  let command = at(handlers[0], ["command"]).require(Str)?
+  xsh_test.has("XFX hook command", command, "exec \"$h\" shellrule")?
+  let golden = json.decode(fp"{source}/{XFX_HOOKS}".read_text()?)?
+  let trust = json.decode(xfx_profiles.hooks_trust(f.root)?)?
+  xsh_test.same_int("XFX hook trust version", at(trust, ["version"]).require(Int)?, 1)?
+  xsh_test.same("XFX hook trust path", at(trust, ["approved", 0, "path"]).require(Str)?, f"{f.root}/hooks.json")?
+  xsh_test.same("XFX hook trust digest", at(trust, ["approved", 0, "hooks_sha256"]).require(Str)?, at(golden, ["hooks_sha256"]).require(Str)?)?
+  let bin = f.root / ".local/bin"
+  bin.mkdir(parents: true)?
+  let recorded = f.root / "hook-args.txt"
+  let captured = f.root / "hook-stdin.txt"
+  let body = "#!/bin/sh\nprintf '%s\\n' \"$*\" > '" + recorded.display() + "'\ncat > '" + captured.display() + "'\nprintf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"fixture\"}}\\n'\n"
+  (bin / "usr-hook").write(body, mode: 0o755)?
+  let payload = "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"action\":\"run\",\"command\":\"git reset --hard HEAD\"},\"tool_use_id\":\"t1\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}"
+  let ran = xsh_test.exec(["sh", "-c", command], f.root, overlay: {HOME: f.root.display()}, input: payload)?
+  xsh_test.same_int(f"XFX hook exit: {ran.err}", ran.code, 0)?
+  xsh_test.has("XFX hook output", ran.out, "\"permissionDecision\":\"deny\"")?
+  xsh_test.same("XFX hook argv", recorded.read_text()?.trim(), "shellrule")?
+  xsh_test.same("XFX hook stdin", captured.read_text()?, payload)?
+  Ok()
+}
+
+proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
+  xfx_hooks(f)?
+  let policy = fixture.enabled()
+  let outputs = render(f, policy)?
+  let xfx = policy.pins.xfx
+  let golden = json.decode(fp"{source}/{XFX_GOLDEN}".read_text()?)?
+  let paths = [output.path for output in outputs if output.path.starts_with("dotfiles/base/.fx/profiles/")] |> sort()
+  let expected_paths = [f"dotfiles/base/.fx/profiles/{name}/settings.json" for name in XFX_PROFILES] |> sort()
+  xsh_test.expect(paths == expected_paths, f"XFX profile outputs: {paths.join(", ")}")?
+  same_json("endpoint", at(golden, ["endpoint"]), xfx.endpoint)?
+  for name in XFX_PROFILES {
+    let path = f"dotfiles/base/.fx/profiles/{name}/settings.json"
+    let text = fixture.content(outputs, path)?
+    let document = json.decode(text)?
+    same_json(f"{name} golden", document, at(golden, ["profiles", name]))?
+    same_json(f"{name} checked in", json.decode(fp"{source}/{path}".read_text()?)?, document)?
+    let tier = if name == "interactive" { "worker" } else { name }
+    let pin = policy.pins.xfxWorker.tiers[tier]
+    let profile = xfx.profiles[name]
+    let provider = f"{pin.provider}"
+    let expected: Map[Any] = {
+      schema: "xfx.settings.generate/v1", provider: provider, models: {[provider]: pin.model},
+      providers: {[provider]: {protocol: "openai-chat-completions", base_url: xfx.endpoint, auth: {type: "none"}}},
+      effort: f"{pin.effort}", tools: profile.tools,
+      permission: if profile.interactive {
+        {"*": "deny", read: "allow", edit: "ask", bash: "ask", shell: "ask", terminal: "ask", subagent: "deny", toolbox: "allow", web_fetch: "deny", web_search: "deny"}
+      } else if tier == "scout" {
+        {"*": "deny", read: "allow", edit: "deny", bash: "deny", shell: "deny", terminal: "deny", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+      } else {
+        {"*": "deny", read: "allow", edit: "allow", bash: "ask", shell: "ask", terminal: "ask", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+      },
+      interactive: profile.interactive,
+    }
+    xsh_test.same(f"{name} typed", json.encode(document)?, json.encode(expected)?)?
+    xsh_test.expect(!rx"(?i)openrouter|sk-[A-Za-z0-9]".matches(text), f"{name} names OpenRouter or a credential")?
+  }
+  let exported = json.decode(fixture.content(outputs, fixture.JSON_PATH)?)?
+  same_json("OpenRouter omitted", at(exported, ["xfx", "openRouter", "projected"]), false)?
+  let reason = at(exported, ["xfx", "openRouter", "reason"]).require(Str)?
+  for word in ["zdr", "data_collection", "require_parameters", "allow_fallbacks", "max_price"] { xsh_test.has("OpenRouter reason", reason, word)? }
+  let artifact = env.get_or("XFX_ARTIFACT", "") ?? ""
+  if artifact != "" {
+    let binary = xfx_binary(artifact, f.root)?
+    xsh_test.expect(fs.access(binary, execute: true) ?? false, f"XFX_ARTIFACT has no executable xfx: {binary}")?
+    let policy_document = fp"{f.root}/{fixture.JSON_PATH}".resolve()?
+    for name in XFX_PROFILES {
+      let text = fixture.content(outputs, f"dotfiles/base/.fx/profiles/{name}/settings.json")?
+      same_json(f"{name} xfx generate", json.decode(text)?, xfx_generated(binary, policy_document, xfx.endpoint, name)?)?
+    }
+  }
+  Ok()
+}
+
 proc check_mode(f: Fixture) -> Result[Unit, Error] {
   xsh_test.same_int("current", policy_cli.run_cli(["generate", "--check"], f.root)?, 0)?
   replaced(f, "docs/pi.md", "gemini-4-carbon", "stale-policy-model")?
@@ -452,7 +565,8 @@ proc mechanic_retired() -> Result[data.Policy, Error] {
   let maps: List[List[Any]] = [["rootRoutes"], ["nativePi", "goModels"], ["nativePi", "tools"], ["nativePi", "delegation"], ["nativePi", "openRouterModels"],
     ["nativePi", "openRouterAgentNames"], ["nativePi", "openRouterDelegation"], ["nativePi", "tokenPassModels"], ["nativePi", "tokenPassAgentNames"],
     ["nativePi", "tokenPassDelegation"], ["opencode", "models"], ["opencode", "efforts"], ["opencode", "failover"], ["nativeFallback", "claudeModels"],
-    ["nativeFallback", "codexModels"], ["nativeFallback", "codexEfforts"], ["codexNative"], ["claudeNative"], ["fx", "profiles"]]
+    ["nativeFallback", "codexModels"], ["nativeFallback", "codexEfforts"], ["codexNative"], ["claudeNative"], ["fx", "profiles"],
+    ["xfxWorker", "tiers"], ["xfx", "profiles"]]
   for path in maps { doc = json.remove(doc, [@path, "mechanic"])? }
   let tier_lists: List[List[Any]] = [["tiers"], ["nativeFallback", "tiers"]]
   for path in tier_lists {
@@ -488,9 +602,11 @@ proc retired_roles(f: Fixture) -> Result[Unit, Error] {
   save_json(f, OPENCODE, opencode)?
   fixture.refused("fx", render(f, policy), "Retired FX native profile mechanic: explicitly remove dotfiles/base/.fx/agents/mechanic/profile.json")?
   fp"{f.root}/dotfiles/base/.fx/agents/mechanic/profile.json".unlink()?
+  fixture.refused("xfx", render(f, policy), "Retired XFX native profile mechanic: explicitly remove dotfiles/base/.fx/profiles/mechanic/settings.json")?
+  fp"{f.root}/dotfiles/base/.fx/profiles/mechanic/settings.json".unlink()?
   let outputs = render(f, policy)?
   for output in outputs {
-    xsh_test.expect(!output.path.ends_with("agents/mechanic.md") and "/.fx/agents/mechanic/" not in output.path, f"still renders {output.path}")?
+    xsh_test.expect(!output.path.ends_with("agents/mechanic.md") and "/.fx/agents/mechanic/" not in output.path and "/.fx/profiles/mechanic/" not in output.path, f"still renders {output.path}")?
     if output.path == fixture.PINS_PATH {
       xsh_test.has("pins", output.content, "| mechanic | `usr-mechanic` |")?
     } else {
@@ -876,6 +992,7 @@ proc dispatch(name: Str, f: Fixture) -> Result[Unit, Error] {
     "fx-settings-and-profiles-derive-from-the-go-pins" => fx_projection(f)
     "the-fx-worker-route-comes-first-with-its-pinned-runtime" => fx_worker_route(f)
     "the-xfx-worker-route-comes-first-when-enabled" => xfx_worker_route(f)
+    "xfx-settings-and-profiles-match-the-typed-policy" => xfx_projection(f)
     "check-mode-reports-stale-content-and-writes-nothing" => check_mode(f)
     "generation-preserves-authored-prose-and-settings" => authored_content(f)
     "opencode-failover-agents-mirror-their-tier" => opencode_failover(f)

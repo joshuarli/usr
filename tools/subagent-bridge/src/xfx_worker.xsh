@@ -7,6 +7,7 @@ use policy_data as data
 use process_table
 use provider_access as access
 use session_record
+use xfx_profiles
 use xsh_program
 
 ## Refused: XFX may not run this work in this tree.
@@ -25,8 +26,6 @@ const LARGEST_MAX_STEPS = 2000
 const PROBE_LIMIT = 5s
 const PORT_WAIT_MS = 20000
 const PROVIDER = "opencode-go"
-const TOOLS_READ = ["read_file"]
-const TOOLS_WRITE = ["read_file", "write_file", "edit_file", "shell"]
 const NATIVE_ID = rx"^[a-zA-Z0-9_-]{1,128}$"
 const DIGEST = rx"^[0-9a-f]{64}$"
 const LAUNCHER_PREFIX = "exec '"
@@ -174,23 +173,60 @@ proc wait_port(location: Path) -> Result[Int, Error] {
   }
 }
 
+proc generated_profile(tier: Str) -> Result[Map[Any], Error] {
+  let location = checkout()? / f"dotfiles/base/.fx/profiles/{tier}/settings.json"
+  let text = match location.read_text() {
+    Ok(found) => found
+    Err(_) => { return Err(refused(f"Generated XFX profile unavailable: {location}")) }
+  }
+  let decoded = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return Err(refused(f"Generated XFX profile is not JSON: {location}")) }
+  }
+  guard let found = records.object(decoded) else { return Err(refused(f"Generated XFX profile is not an object: {location}")) }
+  Ok(found)
+}
+
 proc settings(request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[Map[Any], Error] {
   let provider = request.target.provider ?? PROVIDER
-  let shell = if request.read_only { "deny" } else { "ask" }
-  let edit = if request.read_only { "deny" } else { "allow" }
-  let tools = if request.read_only { TOOLS_READ } else { TOOLS_WRITE }
-  var found: Map[Any] = {
-    auto_upgrade: false, max_agent_steps: max_steps, provider,
-    providers: {[provider]: {protocol: "openai-chat-completions", base_url: f"http://127.0.0.1:{port}/v1", auth: {type: "none"}}},
-    models: {[provider]: request.target.model},
-    tools,
-    permission: {
-      ["*"]: "deny", read: "allow", glob: "allow", grep: "allow", edit, bash: shell, shell, terminal: shell,
-      subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny",
-    },
-    workspaces: {[cwd]: {enableAllProjectMcpServers: false}},
-  }
+  let tier = if request.read_only { "scout" } else { "worker" }
+  var found = generated_profile(tier)?
+  if (records.text(found, "provider") ?? "") != provider { return Err(refused(f"Generated XFX profile provider mismatch: {provider}")) }
+  guard let models = records.object(records.field(found, "models")) else { return Err(refused("Generated XFX profile has no models")) }
+  if (records.text(models, provider) ?? "") != request.target.model { return Err(refused("Generated XFX profile model mismatch")) }
+  guard let providers = records.object(records.field(found, "providers")) else { return Err(refused("Generated XFX profile has no providers")) }
+  guard let connection = records.object(records.field(providers, provider)) else { return Err(refused(f"Generated XFX profile has no connection for {provider}")) }
+  var updated = connection
+  updated["base_url"] = f"http://127.0.0.1:{port}/v1"
+  var updated_providers = providers
+  updated_providers[provider] = updated
+  found["providers"] = updated_providers
+  found["auto_upgrade"] = false
+  found["max_agent_steps"] = max_steps
+  found["workspaces"] = {[cwd]: {enableAllProjectMcpServers: false}}
   json.decode(json.encode(found)?)?.require(Map[Any])
+}
+
+proc profile_files(home: Path) -> Result[Unit, Error] {
+  private_replace(home / "hooks.json", xfx_profiles.hooks_json()?)?
+  private_replace(home / "hooks-trust.json", xfx_profiles.hooks_trust(home)?)?
+  private_replace(home / "mcp.json", xfx_profiles.mcp_json()?)?
+  let source = checkout()? / "dotfiles/base/.agents/instructions"
+  let entries = match fs.children(source) {
+    Ok(found) => found
+    Err(_) => { return Err(refused(f"The XFX instructions directory is unavailable: {source}")) }
+  }
+  for entry in entries {
+    if entry.kind != "file" { continue }
+    let text = match entry.path.read_text() {
+      Ok(found) => found
+      Err(_) => { return Err(refused(f"Unreadable XFX instruction: {entry.name}")) }
+    }
+    let target = fp"{home}/.agents/instructions/{entry.name}"
+    target.parent().mkdir(parents: true)?
+    private_replace(target, text)?
+  }
+  Ok()
 }
 
 proc admitted(request: Request, max_steps: Int, port: Int) -> Result[Grant, Error] {
@@ -324,6 +360,7 @@ proc supervisor_environment(variables: Map[Str]) -> Result[Map[Bytes], Error] {
 proc fresh(request: Request, home: Path, port: Int) -> Result[Saved, Error] {
   let grant = admitted(request, MAX_STEPS, port)?
   private_file(home / "settings.json", json.encode(grant.settings)?)?
+  profile_files(home)?
   Ok(Saved(home:, id: "", max_steps: MAX_STEPS, grant: grant))
 }
 
@@ -349,6 +386,7 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
   let session = if resumed {
     let found = saved(request, request.resume ?? "", proxy.port)?
     private_replace(home / "settings.json", json.encode(found.grant.settings)?)?
+    profile_files(home)?
     found
   } else {
     fresh(request, home, proxy.port)?

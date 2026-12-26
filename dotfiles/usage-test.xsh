@@ -4,7 +4,7 @@ let source = p".".resolve()?
 const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
-const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel", "xfx"]
+const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel", "xfx", "xfx-subscription"]
 const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS", "USAGE_ROOT", "XFX_STATE_HOME", "FX_HOME", "XD_STATE_HOME", "XDG_STATE_HOME", "XFX_XD_DIR"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
@@ -274,7 +274,7 @@ proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, 
     let label = argv.join(separator: " ")
     let result = run_usage(rig, argv)?
     xsh_test.same_int(f"{label} exit", result.code, 2)?
-    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|routing]")?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|xfx-subscription|routing]")?
     xsh_test.same(f"{label} stdout", result.out, "")?
   }
   let named = run_usage(rig, ["claude"])?
@@ -639,6 +639,12 @@ const XFX_RESUMED = "b1b2c3d4e5f60718293a4b5c6d7e8f91"
 const XFX_UNKNOWN_SESSION = "c1b2c3d4e5f60718293a4b5c6d7e8f92"
 
 const XFX_STUB = r"""#!/bin/sh
+printf 'args=%s home=%s\n' "$*" "$HOME" >> "$UD_FIX/xfx.log"
+if [ "$1" = "subscription" ]; then
+  if [ -f "$UD_FIX/subscription.fail" ]; then cat "$UD_FIX/subscription.fail" >&2; exit 1; fi
+  if [ -f "$UD_FIX/subscription.json" ]; then cat "$UD_FIX/subscription.json"; else printf '%s' '{"account":null,"configured":false,"entitlement":{"cached":false,"expired":true,"expires_at":null,"fetched_at":null,"model_count":null},"host_id":null,"limits":{"known":false,"last_event":null},"plan_usage":false}'; fi
+  exit 0
+fi
 id=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -749,6 +755,130 @@ proc xfx_without_session_store_reports_zero_sessions(rig: Rig) -> Result[Unit, E
   xsh_test.same("plain stderr", plain.err, "")
 }
 
+proc xfx_subscription_without_sign_in_reports_unknown(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"account\":{\"subject\":\"CANARY-SUBJECT\",\"email\":\"CANARY-EMAIL\",\"client_id\":\"CANARY-CLIENT\",\"issuer\":\"CANARY-ISSUER\"},\"configured\":false,\"entitlement\":{\"cached\":false,\"expired\":true,\"expires_at\":null,\"fetched_at\":null,\"model_count\":null},\"host_id\":\"CANARY-HOST\",\"limits\":{\"known\":false,\"last_event\":null},\"plan_usage\":false,\"tokens\":{\"access_token\":\"CANARY-ACCESS-TOKEN\",\"refresh_token\":\"CANARY-REFRESH-TOKEN\"}}")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  xsh_test.same("output", result.out, "XFX subscription (plan limits)\n  configured: no\n  plan usage: no\n  entitlement: uncached\n  limits: unknown\n")?
+  xsh_test.lacks("no zero fill", result.out, "0")?
+  xsh_test.lacks("no currency", result.out, "USD")?
+  xsh_test.lacks("no dollar", result.out, "$")?
+  for canary in ["CANARY-SUBJECT", "CANARY-EMAIL", "CANARY-CLIENT", "CANARY-ISSUER", "CANARY-HOST", "CANARY-ACCESS-TOKEN", "CANARY-REFRESH-TOKEN"] {
+    xsh_test.lacks(f"no {canary}", result.out + result.err, canary)?
+  }
+  let log = fp"{rig.fix}/xfx.log".read_text()?
+  xsh_test.has("stub invocation", log, "args=subscription status --json home=" + rig.home.display() + "\n")?
+  Ok()
+}
+
+proc xfx_subscription_reports_plan_limits_and_event(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"account\":{\"subject\":\"CANARY-SUBJECT\",\"email\":\"CANARY-EMAIL\",\"client_id\":\"CANARY-CLIENT\",\"issuer\":\"CANARY-ISSUER\"},\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":false,\"expires_at\":7258118400000,\"fetched_at\":1,\"model_count\":7},\"expires_at\":7258118400000,\"expired\":false,\"host_id\":\"CANARY-HOST\",\"limits\":{\"known\":true,\"last_event\":{\"code\":\"subscription_sharing_usage_limit_exceeded\",\"kind\":\"plan_limit\",\"status\":429,\"timestamp\":7258118400000}},\"plan_usage\":true,\"scopes\":[\"CANARY-SCOPE\"],\"tokens\":{\"access_token\":\"CANARY-ACCESS-TOKEN\",\"refresh_token\":\"CANARY-REFRESH-TOKEN\"}}")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  let expected = "XFX subscription (plan limits)\n  configured: yes\n  plan usage: yes\n  entitlement: cached (fresh)\n  limits: known\n  last plan-limit event: subscription_sharing_usage_limit_exceeded (plan_limit)\n"
+  xsh_test.same("output", result.out, expected)?
+  xsh_test.lacks("no model internals", result.out, "models")?
+  xsh_test.lacks("no currency", result.out, "USD")?
+  xsh_test.lacks("no dollar", result.out, "$")?
+  for canary in ["CANARY-SUBJECT", "CANARY-EMAIL", "CANARY-CLIENT", "CANARY-ISSUER", "CANARY-HOST", "CANARY-SCOPE", "CANARY-ACCESS-TOKEN", "CANARY-REFRESH-TOKEN"] {
+    xsh_test.lacks(f"no {canary}", result.out + result.err, canary)?
+  }
+  Ok()
+}
+
+proc xfx_subscription_unknown_limits_stay_unknown(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":true,\"model_count\":null},\"limits\":{\"known\":false,\"last_event\":null},\"plan_usage\":false}")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  xsh_test.same("output", result.out, "XFX subscription (plan limits)\n  configured: yes\n  plan usage: no\n  entitlement: cached (expired)\n  limits: unknown\n")?
+  xsh_test.lacks("no zero fill", result.out, "0")?
+  xsh_test.lacks("no known", result.out, "limits: known")?
+  fixture(rig, "subscription.json", "{\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":false},\"limits\":{\"known\":false,\"last_event\":{\"code\":\"subscription_sharing_usage_limit_exceeded\",\"kind\":\"plan_limit\",\"status\":429,\"timestamp\":1}},\"plan_usage\":true}")?
+  let event = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"event exit ({event.err})", event.code, 0)?
+  xsh_test.has("limits remain unknown", event.out, "  limits: unknown\n  last plan-limit event: subscription_sharing_usage_limit_exceeded (plan_limit)\n")?
+  xsh_test.lacks("still no zero fill", event.out, "limits: 0")?
+  Ok()
+}
+
+proc xfx_subscription_rejects_malformed_status(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let cases = [
+    ["{", "invalid JSON"],
+    ["[]", "invalid response"],
+    ["{\"configured\":true,\"account\":{\"email\":\"CANARY-MALFORMED\"},\"tokens\":{\"access_token\":\"CANARY-MALFORMED-TOKEN\"}}", "plan_usage"],
+    ["{\"configured\":true,\"plan_usage\":false,\"entitlement\":{\"cached\":false,\"expired\":true},\"limits\":[]}", "missing limits"],
+    ["{\"configured\":true,\"plan_usage\":false,\"entitlement\":{\"cached\":false,\"expired\":true},\"limits\":{\"known\":false,\"last_event\":{\"code\":\"bad code\",\"kind\":\"plan_limit\"}}}", "invalid limits.last_event code"],
+  ]
+  for item in cases {
+    fixture(rig, "subscription.json", item[0])?
+    let result = run_usage(rig, ["xfx-subscription"])?
+    xsh_test.same_int(f"{item[1]} exit", result.code, 1)?
+    xsh_test.same("stdout", result.out, "")?
+    xsh_test.has(f"{item[1]} message", result.err, item[1])?
+    xsh_test.lacks("no canary", result.out + result.err, "CANARY-MALFORMED")?
+  }
+  Ok()
+}
+
+proc xfx_subscription_failure_stderr_is_not_echoed(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.fail", "xfx: subscription status failed: CANARY-FAIL account CANARY-FAIL-TOKEN\n")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int("failure exit", result.code, 1)?
+  xsh_test.same("failure stdout", result.out, "")?
+  xsh_test.has("failure message", result.err, "XFX subscription status exited with status 1")?
+  xsh_test.lacks("no canary", result.out + result.err, "CANARY-FAIL")?
+  Ok()
+}
+
+proc xfx_subscription_is_skipped_when_xfx_is_missing(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.last.json", allowance(26))?
+  let plain = run_usage(rig, [])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  xsh_test.has("muse", plain.out, "Muse Code\n")?
+  xsh_test.lacks("no skipped subscription", plain.out, "XFX subscription")?
+  let selected = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int("selected exit", selected.code, 1)?
+  xsh_test.same("selected stdout", selected.out, "")?
+  xsh_test.same("selected stderr", selected.err, "usage: xfx is not installed\n")?
+  Ok()
+}
+
+proc xfx_subscription_stays_separate_from_api_billing(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":false},\"limits\":{\"known\":false,\"last_event\":null},\"plan_usage\":true}")?
+  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":12.5,\"limit\":10,\"limit_remaining\":5}}")?
+  fixture(rig, "openrouter-credits.json", "{\"data\":{\"total_credits\":100,\"total_usage\":60}}")?
+  var overlay = base_overlay(rig)
+  overlay["OPENROUTER_API_KEY"] = "router-fixture"
+  let result = run_with(rig, [], overlay)?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  let expected_sub = "XFX subscription (plan limits)\n  configured: yes\n  plan usage: yes\n  entitlement: cached (fresh)\n  limits: unknown\n"
+  xsh_test.has("subscription section", result.out, expected_sub)?
+  xsh_test.has("api billing section", result.out, "OpenRouter\n")?
+  xsh_test.has("api credits", result.out, "account credits remaining: USD 40.0000")?
+  xsh_test.has("token accounting section", result.out, "XFX\n  sessions: 0\n")?
+  xsh_test.same_int("one billing total", result.out.split("USD 40.0000").len() - 1, 1)?
+  for line in result.out.split("\n") {
+    xsh_test.expect(!("USD" in line and ("plan" in line or "limits" in line or "XFX subscription" in line)), f"mixed line: {line}")?
+    xsh_test.expect(!("sessions:" in line and "limits" in line), f"mixed line: {line}")?
+  }
+  let readme = fp"{source}/tools/usage/README.md".read_text()?
+  xsh_test.has("readme separation", readme, "not summed")?
+  xsh_test.has("readme subscription", readme, "XFX subscription")?
+  xsh_test.has("readme unknown", readme, "unknown, not zero")?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -788,6 +918,13 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "xfx-unknown-totals-stay-unknown" => xfx_unknown_totals_stay_unknown(rig)
     "xfx-conflicting-duplicate-request-is-refused" => xfx_conflicting_duplicate_request_is_refused(rig)
     "xfx-without-session-store-reports-zero-sessions" => xfx_without_session_store_reports_zero_sessions(rig)
+    "xfx-subscription-without-sign-in-reports-unknown" => xfx_subscription_without_sign_in_reports_unknown(rig)
+    "xfx-subscription-reports-plan-limits-and-event" => xfx_subscription_reports_plan_limits_and_event(rig)
+    "xfx-subscription-unknown-limits-stay-unknown" => xfx_subscription_unknown_limits_stay_unknown(rig)
+    "xfx-subscription-rejects-malformed-status" => xfx_subscription_rejects_malformed_status(rig)
+    "xfx-subscription-failure-stderr-is-not-echoed" => xfx_subscription_failure_stderr_is_not_echoed(rig)
+    "xfx-subscription-is-skipped-when-xfx-is-missing" => xfx_subscription_is_skipped_when_xfx_is_missing(rig)
+    "xfx-subscription-stays-separate-from-api-billing" => xfx_subscription_stays_separate_from_api_billing(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -827,6 +964,13 @@ let cases = if args.len() > 0 { args } else {[
   "xfx-unknown-totals-stay-unknown",
   "xfx-conflicting-duplicate-request-is-refused",
   "xfx-without-session-store-reports-zero-sessions",
+  "xfx-subscription-without-sign-in-reports-unknown",
+  "xfx-subscription-reports-plan-limits-and-event",
+  "xfx-subscription-unknown-limits-stay-unknown",
+  "xfx-subscription-rejects-malformed-status",
+  "xfx-subscription-failure-stderr-is-not-echoed",
+  "xfx-subscription-is-skipped-when-xfx-is-missing",
+  "xfx-subscription-stays-separate-from-api-billing",
 ]}
 var failures = 0
 for name in cases {

@@ -30,11 +30,11 @@ Pins used by this evidence:
   the real `Xfx` target). XD's own pilot document is
   [`docs/d6-pilot.md`](https://github.com/laputa-systems/xd/blob/c321f6d6f75d1e6c5208b8e4b8c34a4fc8a1781b/docs/d6-pilot.md).
 - XSH: the XD/XFX pilot runner `dev/pilot.xsh` and the XFX `c56bf12` archive
-  ran on XSH `52c07fac` (XD's pin); usr's own pinned runtime is release
-  `5490e600653dcc7ff29de5d278e29ed51073e8ac`
+  ran on XSH `52c07fac`; after the pilot usr moved its own pinned runtime and
+  checker to that same shared release `52c07face589edfd1638557c3671e714f11185bc`
   ([`bootstrap/xsh-runtime.lock`](../../bootstrap/xsh-runtime.lock), binary
-  sha256 `64a277b8…` on macOS arm64 and `29f48529…` on Linux x86_64, the
-  `usr_xsh` value in the threadripper evidence).
+  sha256 `96d5cc12…` on macOS arm64 and `405b53f1…` on Linux x86_64, the
+  same release the threadripper evidence records).
 - After the pilot, usr bumped its XFX pin through `cca82b1`, `bee4eb1`,
   `da66e46` and `22e8b12` (`release-22e8b12…`: darwin-arm64 `9a5881a1…`,
   linux-arm64 `0ab23af4…`, linux-x64 `174adb4c…`; adds status/doctor, settings

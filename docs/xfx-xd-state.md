@@ -121,7 +121,7 @@ non-stream requests and other models, rejects upstream responses that are not
 event streams, and relays a non-200 upstream status so the worker fails.
 Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
 prompts answered by the supervisor; scouts get `read_file` only and deny shell
-and edit. No FX-only hook trust step runs for XFX.
+and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files.
 
 Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
 session, provider/model/effort, pin and saved settings; resume normalizes the

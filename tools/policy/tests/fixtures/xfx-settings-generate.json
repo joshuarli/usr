@@ -1,0 +1,148 @@
+{
+  "generator": "xfx settings generate, xfx 22e8b129ae455dc25d4f588118ae6aea2f7a4fa5",
+  "endpoint": "http://127.0.0.1:4100/v1",
+  "profiles": {
+    "scout": {
+      "effort": "low",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "deny",
+        "edit": "deny",
+        "read": "allow",
+        "shell": "deny",
+        "subagent": "deny",
+        "terminal": "deny",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file"
+      ]
+    },
+    "mechanic": {
+      "effort": "high",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
+    "worker": {
+      "effort": "high",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
+    "interactive": {
+      "effort": "high",
+      "interactive": true,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "ask",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "allow",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell",
+        "toolbox"
+      ]
+    }
+  }
+}

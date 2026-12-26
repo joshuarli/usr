@@ -1,0 +1,37 @@
+{
+  "effort": "high",
+  "interactive": true,
+  "models": {
+    "opencode-go": "deepseek-v4.1-flash"
+  },
+  "permission": {
+    "*": "deny",
+    "bash": "ask",
+    "edit": "ask",
+    "read": "allow",
+    "shell": "ask",
+    "subagent": "deny",
+    "terminal": "ask",
+    "toolbox": "allow",
+    "web_fetch": "deny",
+    "web_search": "deny"
+  },
+  "provider": "opencode-go",
+  "providers": {
+    "opencode-go": {
+      "auth": {
+        "type": "none"
+      },
+      "base_url": "http://127.0.0.1:4100/v1",
+      "protocol": "openai-chat-completions"
+    }
+  },
+  "schema": "xfx.settings.generate/v1",
+  "tools": [
+    "read_file",
+    "write_file",
+    "edit_file",
+    "shell",
+    "toolbox"
+  ]
+}

@@ -154,9 +154,9 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/darwin/.config/river-
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/subagent-bridge/README.md", "docs/pi.md",
-  "docs/agent-setup.md", "tools/sync/fx-settings.json",
+  "docs/agent-setup.md", "tools/sync/fx-settings.json", "dotfiles/base/.fx/profiles/",
   "dotfiles/base/.agents/instructions/child.claude.md", "tools/owned-git-hook/hook.xsh"]
-const POLICY_TESTS = ["harnesses.json", "tools/policy/", "tools/sync/sync_json_text.xsh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
+const POLICY_TESTS = ["harnesses.json", "tools/policy/", "dotfiles/base/.fx/profiles/", "tools/sync/sync_json_text.xsh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
 const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
                           "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
@@ -248,6 +248,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/fx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-xfx-worker", [BRIDGE], xt("xfx-worker", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/xfx-acp-fixture.xsh", "tools/policy/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "harnesses.json", "tools/sync/xfx.pin.json", "dotfiles/base/.local/bin/subagent-bridge", "dotfiles/base/.fx/hooks.json",
+      "dotfiles/base/.fx/profiles/", "dotfiles/base/.agents/instructions/",
       "dotfiles/base/.pi/", "dotfiles/xfx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_pi.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-fx", [BRIDGE], xt("bridge-fx", []), ["tools/subagent-bridge/src/fx_acp_supervisor.xsh", "tools/subagent-bridge/src/fx_worker.xsh", "tools/subagent-bridge/src/fx_run.xsh", "tools/subagent-bridge/src/session_record.xsh",
       "tools/subagent-bridge/experiment/fx/", "tools/policy/policy_json.xsh", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-fx-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh"], tmpdir: true, needs: ["fx"], xsh: true, slow: true, note: "uses the installed FX release; no provider requests"),
@@ -554,6 +555,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("code-mode-admission", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "admission"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-fx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "fx"], ["tools/code-mode/", "tools/subagent-bridge/experiment/fx/pin.json", @XSH_TEST], tmpdir: true, xsh: true,
       needs: ["fx"]),
+    chk("code-mode-xfx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "xfx"], ["tools/code-mode/", "tools/sync/xfx.pin.json", "tools/session/", @XSH_TEST], tmpdir: true, xsh: true,
+      note: "offline cases run always; XFX_REAL_ARTIFACT adds the pinned-artifact checks and four-arm replay"),
     chk("code-mode-probe", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "probe"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-journey", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "journey"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-lifecycle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "lifecycle"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),

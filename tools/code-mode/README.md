@@ -190,3 +190,33 @@ The verdict, judged from the hook log, requires:
 The agent-mail MCP pilot (`check --tools`) found that `tools/call` did not enforce the schema it advertised. An extra `identity` argument sent mail as another session on the host, and wrongly typed values reached the hub. The server now rejects anything outside the advertised names, required fields and JSON types with `-32602`. Results are still JSON text in one `text` content block, and errors still come back as JSON-RPC errors rather than `isError` results. Neither encoding changes until a native Code Mode session shows the value shape a script receives.
 
 The `todo` CLI pilot (`tests/test_tools.xsh`) is the second candidate: it had the most calls of the five candidates in local Claude transcripts. It already composes. `add --json` returns the record whose `id` feeds `edit`, `show` and `close`, and invalid input exits 1 with a `todo:` message on stderr and no write. Two gaps remain. Errors are not machine-readable under `--json`, and "not found" and "invalid" share exit status 1. Neither changes without a measured Code Mode task that needs the distinction.
+
+## XFX
+
+XFX's native structured Code Mode is its `toolbox` tool: one `search`, `open` or
+`run` action over configured MCP children and the built-in read, edit and shell
+tools, enabled by listing `toolbox` in the profile tools and not denying its
+permission rule. The fixture MCP server negotiates MCP revision `2025-03-26`
+for FX and `2025-11-25` for XFX.
+
+```sh
+XFX_REAL_ARTIFACT=/path/to/xfx-darwin-arm64.tar.xz TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh xfx
+```
+
+`tests/test_xfx.xsh` always runs the offline fixture-protocol, artifact
+verification and bench-option cases; `XFX_REAL_ARTIFACT` verifies the archive
+against `tools/sync/xfx.pin.json`, extracts it into scratch, and adds the
+deterministic checks (`xfx_checks.xsh`) and four-arm replay
+(`bench/xfx_bench.xsh`). The checks cover the toolbox menu and
+search/open/run, permission denial before MCP execution, the 24576-byte
+toolbox bound, approved PreToolUse hooks seeing `tool_name: "toolbox"`,
+shell-composed MCP filtering through `xfx mcp call` and `jaq`, capture CLI
+composition, and a saved toolbox turn visible in `xfx observe --json` and
+`session-inspect`. The pinned artifact records native toolbox executions as
+model-origin `toolbox` tool calls and results and emits no script-origin
+`code_mode` cells for them.
+
+`xfx_bench.xsh` runs the four-arm replay (Pi conventional, Pi hybrid, XFX
+conventional and XFX shell-composed) on the shared `pi_workloads.xsh`
+workloads and oracles, in the same shape as `fx_bench.xsh`. Its provider calls
+are scripted loopback replays.
