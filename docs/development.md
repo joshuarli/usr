@@ -123,7 +123,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" sh tools/experiment/tests/test.sh`; run `experiment run --hypothesis TEXT` |
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" sh tools/ci-campaign/tests/test.sh` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" sh tools/session/tests/test.sh` |
-| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory` |
+| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-d6/test.sh`, and `TMPDIR="$PWD/.work/tmp" sh tools/xfx-telemetry/tests/test.sh` |
 | `tools/grok-pilot` Grok Build runner, lab and qualification gates | `TMPDIR="$PWD/.work/tmp" sh tools/grok-pilot/tests/test.sh` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh macos-test.xsh` and `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh lean-test.xsh` |
 <!-- checks:end -->

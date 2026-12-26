@@ -573,6 +573,11 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("xfx-adoption", [XFX_ADOPTION], ["sh", "tools/xfx-adoption/tests/test.sh", "inventory"], ["tools/xfx-adoption/",
       "docs/xfx-xd-retirement-corpus.json", "docs/verification/xfx-xd-inventory-2026-12-26.md", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("xfx-adoption-d6", [XFX_ADOPTION], ["sh", "tools/xfx-adoption-d6/test.sh"], ["tools/xfx-adoption-d6/",
+      "tools/subagent-bridge/src/", "tools/subagent-bridge/test/fx-acp-fixture.sh", "harnesses.json", "tools/policy/policy_data.xsh",
+      "dotfiles/base/.fx/hooks.json", "dotfiles/bridge_checkout.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("xfx-telemetry", [XFX_ADOPTION], ["sh", "tools/xfx-telemetry/tests/test.sh"], ["tools/xfx-telemetry/", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("grok-pilot", [GROK], ["sh", "tools/grok-pilot/tests/test.sh"], ["tools/grok-pilot/", "dotfiles/base/.grok/", "tools/sync/grok.pin.json",
       "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("macos-tool", [MACOS_TOOLS], ["sh", "host/macos/test.sh", "macos-test.xsh"], ["host/macos/macos", "host/macos/macos.xsh",
@@ -587,6 +592,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 const COSTS: Map[Int] = {
   "usr-hook-standards-files": 420, "usr-hook-standards-rules": 420, "ci-campaign": 210, "hook-fastpath": 200, "pi-offline": 150,
   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
+  "xfx-adoption-d6": 45, "xfx-telemetry": 10,
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
@@ -626,5 +632,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "xfx-adoption-d6", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",
 ]
