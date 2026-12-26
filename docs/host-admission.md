@@ -27,8 +27,11 @@ A bridge worker always gets its own leaf. Interactive sessions are
 Run a heavy build or test suite in its own leaf:
 
 ```sh
-agent-admit --class bench --name stuff-release --memory-max 12G -- cargo build --release
+agent-admit --class bench --name stuff-release --memory-max 4G -- cargo build --release
 ```
+
+Start low and raise the size when a job is killed at its limit: a reservation counts in full against the
+tree while the job runs, whether or not it is used.
 
 ## Limits a host declares
 
@@ -126,7 +129,9 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 
 `agent-admit` adds one line for each job to `~/.local/state/agent-admit/jobs.tsv`, also when the job was
 refused. The columns are the UTC end time, class, leaf, requested bytes, granted bytes, seconds waited,
-seconds run, peak bytes and exit status; `agent-admit --help` defines them. The peak is the leaf's
+seconds run, peak bytes, exit status, and the bytes read from and written to disk; `agent-admit --help`
+defines them. The disk counts are the leaf's `io.stat`. They leave out what a container engine wrote for the job and
+what the kernel wrote back after the job ended. The peak is the leaf's
 `memory.peak`, which includes page cache, so it is an upper bound of what the job needed. The command line
 is never written, because it can hold secrets. To list the jobs that waited longest:
 
@@ -138,6 +143,8 @@ Compare requests with peaks before asking for more capacity. In the first 21 hou
 (2026-12-24 to 12-25), the jobs of 20 seconds and more reserved 481 GB-hours and peaked at 359, so most
 reservations fit. The waste was in 4 GB: 122 of its 224 jobs peaked below 1 GB, and 212 of the 274
 refusals were requests for 4 GB. Reserve 1 or 2 GB for a command that does not compile or start a VM.
+The jobs of 30 seconds and more that reserved 12 GB until 2026-12-25 used 15% of it on average (31 jobs), and none
+passed 8.4 GB. The examples here and in `--help` asked for 12 GB; that size was copied from them.
 
 ## Send the job records to Stats
 
@@ -146,7 +153,7 @@ yet, and exits. `agent-admit` does not call it or wait for it. Without `~/.confi
 nothing, so a host reports only once it has that file.
 
 An event is `job.agent`, `job.bench` or `job.qualification`, with its end time, its run time and
-`waited_ms`, `requested_bytes`, `granted_bytes`, `peak_bytes` and `exit_code`. The leaf's name, the command and
+`waited_ms`, `requested_bytes`, `granted_bytes`, `peak_bytes`, `exit_code`, `read_bytes` and `written_bytes`. The leaf's name, the command and
 paths never leave the host; the event ID is a SHA-256 made from the whole line.
 
 | Status in the record | Outcome | Error code |

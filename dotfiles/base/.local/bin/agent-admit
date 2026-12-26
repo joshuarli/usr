@@ -59,10 +59,13 @@ Options:
 
 Each job adds one line to ~/.local/state/agent-admit/jobs.tsv (under
 XDG_STATE_HOME when it is set): the UTC end time, class, leaf, requested and
-granted bytes, seconds waited, seconds run, peak bytes, and exit status. The
-status is "refused" when COMMAND did not start and "-" without --wait, which
-leaves nobody to read it. COMMAND itself is never recorded. At 1 MiB the file
-becomes jobs.tsv.1.
+granted bytes, seconds waited, seconds run, peak bytes, exit status, and the
+bytes read from and written to disk. The status is "refused" when COMMAND did
+not start and "-" without --wait, which leaves nobody to read it. COMMAND
+itself is never recorded. At 1 MiB the file becomes jobs.tsv.1.
+
+With --wait, a job of 30 seconds or more that peaked below a quarter of a
+reservation of 4G or more says so on standard error.
 
 Environment:
   USR_ADMISSION=off  Emergency opt-out: run COMMAND unbudgeted, with a warning.
@@ -71,7 +74,7 @@ Environment:
                      The host registry (default: this checkout's).
 
 Examples:
-  $prog --class bench --name stuff-build --memory-max 12G -- cargo build --release
+  $prog --class bench --name stuff-build --memory-max 4G -- cargo build --release
   $prog --class bench --wait 10m --memory-max 6G -- make test
   $prog --class qualification --memory-max 8G -- python3 test/qualification/run.py selftest
 EOF
@@ -267,18 +270,32 @@ record() {
 	(
 		[ -d "$HOME" ] || exit 0
 		ended=$(date +%s) peak=-
-		ran=$((ended - began))
+		ran=$((ended - began)) moved=$(printf -- '-\t-')
 		if [ "$1" = refused ]; then
 			ran=0 began=$ended
 		else
 			peak=$(cat "$tree/$class/$name/memory.peak") || peak=-
+			# Device 7 is loop: its bytes reach the disk below it and would count twice.
+			if [ -r "$tree/$class/$name/io.stat" ]; then
+				moved=$(awk '$1 !~ /^7:/ { for (i = 2; i <= NF; i++) { split($i, field, "="); sum[field[1]] += field[2] } }
+					END { printf "%.0f\t%.0f", sum["rbytes"], sum["wbytes"] }' "$tree/$class/$name/io.stat")
+			fi
 		fi
 		log=${XDG_STATE_HOME:-$HOME/.local/state}/agent-admit
 		mkdir -p -m 700 "$log"
 		if [ "$(wc -c <"$log/jobs.tsv")" -ge 1048576 ]; then mv "$log/jobs.tsv" "$log/jobs.tsv.1"; fi
-		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$class" "$name" \
-			"$request" "$granted" "$((began - asked))" "$ran" "$peak" "$1" >>"$log/jobs.tsv"
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$class" "$name" \
+			"$request" "$granted" "$((began - asked))" "$ran" "$peak" "$1" "$moved" >>"$log/jobs.tsv"
 	) </dev/null >/dev/null 2>&1 || :
+}
+
+# An unused reservation keeps other jobs waiting, and only the caller can ask for less.
+advise() {
+	[ "$request" -ge 4294967296 ] && [ "$(($(date +%s) - began))" -ge 30 ] || return 0
+	used=$(cat "$tree/$class/$name/memory.peak" 2>/dev/null) || return 0
+	[ "$((used * 4))" -lt "$request" ] || return 0
+	printf '%s: %s peaked at %s MiB of the %s MiB it reserved; reserve less next time\n' \
+		"$prog" "$name" "$((used / 1048576))" "$((request / 1048576))" >&2
 }
 
 # doas resets the environment, so it crosses into the leaf through a private FIFO,
@@ -321,7 +338,7 @@ trap 'stop TERM' TERM
 trap 'stop INT' INT
 trap 'stop HUP' HUP
 finish() {
-	if [ -p "$fifo" ]; then record refused; else record "$1"; fi
+	if [ -p "$fifo" ]; then record refused; else record "$1"; advise; fi
 	if [ -n "$stopped" ] && { [ "$1" -gt 128 ] || [ -p "$fifo" ]; }; then
 		printf '%s: stopped by SIG%s\n' "$prog" "$stopped" >&2
 		trap - "$stopped"

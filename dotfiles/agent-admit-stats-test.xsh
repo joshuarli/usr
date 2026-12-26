@@ -101,8 +101,8 @@ proc nothing_happens_without_a_configuration(rig: Rig) {
 
 proc each_kind_of_end_has_its_own_code_and_no_name_is_sent(rig: Rig) {
   let ends = [
-    job(70, ["secret-leaf", "4096", "8192", "3", "2", "1024", "0"], class: "agent")?,
-    job(60, ["secret-leaf", "4096", "4096", "0", "2", "1024", "7"])?,
+    job(70, ["secret-leaf", "4096", "8192", "3", "2", "1024", "0", "11", "5000000002"], class: "agent")?,
+    job(60, ["secret-leaf", "4096", "4096", "0", "2", "1024", "7", "-", "-"])?,
     job(50, ["secret-leaf", "4096", "4096", "0", "2", "4096", "137"])?,
     job(40, ["secret-leaf", "4096", "4096", "0", "2", "1024", "137"])?,
     job(30, ["secret-leaf", "4096", "4096", "600", "0", "-", "refused"], class: "qualification")?,
@@ -123,7 +123,7 @@ proc each_kind_of_end_has_its_own_code_and_no_name_is_sent(rig: Rig) {
     }
   }
   let expected = [
-    r"""job.agent ok - 2000 {"exit_code":0,"granted_bytes":8192,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":3000}""",
+    r"""job.agent ok - 2000 {"exit_code":0,"granted_bytes":8192,"peak_bytes":1024,"read_bytes":11,"requested_bytes":4096,"waited_ms":3000,"written_bytes":5000000002}""",
     r"""job.bench failed exit.nonzero 2000 {"exit_code":7,"granted_bytes":4096,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":0}""",
     r"""job.bench failed exit.memory_limit 2000 {"exit_code":137,"granted_bytes":4096,"peak_bytes":4096,"requested_bytes":4096,"waited_ms":0}""",
     r"""job.bench failed exit.signal 2000 {"exit_code":137,"granted_bytes":4096,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":0}""",
