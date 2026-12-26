@@ -268,8 +268,10 @@ proc private_file(location: Path, text: Str) -> Result[Unit, Error] {
 }
 
 proc private_replace(location: Path, text: Str) -> Result[Unit, Error] {
-  location.write(text, mode: 0o600)?
-  location.chmod(0o600)
+  let temporary = fp"{location}.tmp"
+  temporary.write(text, mode: 0o600)?
+  temporary.rename(to: location, overwrite: true)?
+  Ok()
 }
 
 proc stop_proxy(proxy: Proxy, directory: Path) {
