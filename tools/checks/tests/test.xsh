@@ -298,6 +298,11 @@ proc todo_parity_covers_xsh_tool_and_runtime() -> Result[Unit, Error] {
   Ok()
 }
 
+proc backlog_changes_run_todo_check() -> Result[Unit, Error] {
+  let check = one(planned(["TODO.md"], linux_host)?, "backlog")?
+  xsh_test.same("TODO.md", check.argv.join(separator: " "), "sh dotfiles/base/.local/bin/todo check")
+}
+
 proc platform_and_command_requirements_mark_checks_unrunnable() -> Result[Unit, Error] {
   let there = one(planned(["dotfiles/sbx-test.xsh"], linux_host)?, "sbx-live")?
   xsh_test.same("on Linux", there.skip ?? "", "requires darwin")?
@@ -1023,6 +1028,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "lint-alone-does-not-cover-a-python-file" => lint_alone_does_not_cover_a_python_file()
     "python-sources-and-tests-select-their-behavior-suites" => python_sources_and_tests_select_their_behavior_suites()
     "todo-parity-covers-xsh-tool-and-runtime" => todo_parity_covers_xsh_tool_and_runtime()
+    "backlog-changes-run-todo-check" => backlog_changes_run_todo_check()
     "platform-and-command-requirements-mark-checks-unrunnable" => platform_and_command_requirements_mark_checks_unrunnable()
     "xsh-executor-and-runtime-changes-select-every-xsh-suite" => xsh_executor_and_runtime_changes_select_every_xsh_suite()
     "each-xsh-test-module-selects-its-own-check" => each_xsh_test_module_selects_its_own_check()
@@ -1089,7 +1095,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "unmapped-paths-are-reported",
          "lint-alone-does-not-cover-a-python-file",
          "python-sources-and-tests-select-their-behavior-suites",
-         "todo-parity-covers-xsh-tool-and-runtime",
+         "todo-parity-covers-xsh-tool-and-runtime", "backlog-changes-run-todo-check",
          "platform-and-command-requirements-mark-checks-unrunnable",
          "xsh-executor-and-runtime-changes-select-every-xsh-suite",
          "each-xsh-test-module-selects-its-own-check",
