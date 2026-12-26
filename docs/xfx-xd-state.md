@@ -149,8 +149,8 @@ with `xfx-worker: false` or `xfx: false`; disabling `fx` refuses it.
 Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
 route, proxy isolation, refusals, cancellation, crash resume and full bridge
 admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact
-(`release-cca82b1…`, sha256
-`fec9fc02ca252c095730531ca5c7755586017f73c33ab807a3b308f9e6355718`),
+(`release-bee4eb1…`, sha256
+`bcbea1688ee99967dc78e54f806f836b62cd86cb9479741ae35ea3b59fd0ee33`),
 `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
 a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
 end to end: real `xfx acp` outcome succeeded with receipt `termination:
