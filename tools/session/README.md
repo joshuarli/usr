@@ -25,7 +25,10 @@ layout, env overrides, migration boundary, backup/restore and retention rules.
 The `session.observe/v1` golden fixtures are frozen from the signed contract
 (`docs/session-observation.md` at XFX `6438739`) and the landed emitter at XFX
 `e81fe44705354581b728f1200842a11e1a6f1c9b`; the embedded xd element fixture
-follows xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`). See
+follows xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`). XFX `main` `952912e`
+later emits per-request usage rows additively within v1 (request id, purpose,
+token/cache/unknown fields, and aborted/interrupted rows); the consumer accepts
+both shapes, and the fixtures keep the earlier summary-row shape. See
 [`fixtures/observe-v1`](fixtures/observe-v1/README.md).
 
 ## Commands
@@ -75,9 +78,10 @@ request without a recorded timestamp uses the session `updated_at` for the
 window and is counted in `session_timestamp_fallback_calls`; when neither is
 recorded it is counted in `unknown_timestamp_calls` outside the window. The
 current emitter reports per-turn totals in `usage` with `request_id`, reasoning
-and cache fields null and listed in `unknown`; every emitted row is still
-counted once. This is the JSON observation record path; it does not depend on
-an emitter stream shape.
+and cache fields null and listed in `unknown`; XFX `952912e` later emits
+per-request rows additively within v1. Every emitted row is still counted once.
+This is the JSON observation record path; it does not depend on an emitter
+stream shape.
 
 `inspect xd <TASK-ID>` invokes `xd.xsh observe <store> --jsonl` in the canonical
 XD store and selects one task element in the `session.observe/v1` xd task shape,

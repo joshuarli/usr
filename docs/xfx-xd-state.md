@@ -5,7 +5,9 @@ reads them without scraping raw stores or writing into them, and the rules for
 migration, backup/restore and retention. The producer contract is
 [`session.observe/v1`](https://github.com/laputa-systems/xfx/blob/64387399298d65823769bf1555e1fda228242666/docs/session-observation.md)
 at XFX revision `64387399298d65823769bf1555e1fda228242666`, emitted at XFX `main`
-`e81fe44705354581b728f1200842a11e1a6f1c9b`; frozen consumer fixtures live in
+`e81fe44705354581b728f1200842a11e1a6f1c9b`; XFX `main` `952912e` later adds
+per-request usage rows (request id, purpose, token/cache/unknown fields, and
+aborted/interrupted rows) additively within v1. Frozen consumer fixtures live in
 [`tools/session/fixtures/observe-v1`](../tools/session/fixtures/observe-v1/README.md) and
 follow xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`).
 
