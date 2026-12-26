@@ -149,6 +149,7 @@ proc install_binary(site: sync_locked.Site, name: Str, staged: Path, record: Str
   }
   staged.chmod(457)?
   let launcher = fp"{site.dest}/{name}"
+  sync_locked.set_aside(site, launcher, replacement: staged)?
   staged.rename(to: launcher, overwrite: true)?
   sync_ownership.discard_temporaries(site.dest, name)?
   let recorded = sync_locked.write_state(site, name, record)?
@@ -253,6 +254,7 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   let effect = install_binary(site, install_name, stage(site, install_name, member)?, record)?
   return Ok(effect) when prog != "rage"
   let keygen = fp"{site.dest}/rage-keygen"
+  if sync_locked.link_text(keygen) != "rage" { sync_locked.set_aside(site, keygen)? }
   if sync_locked.lexists(keygen) { keygen.unlink()? }
   keygen.symlink(to: p"rage")?
   Ok(sync_locked.Effect(claims: effect.claims.push(sync_locked.owned("F", keygen)), removed: [], changed: true))

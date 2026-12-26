@@ -486,6 +486,28 @@ proc mold_refuses_an_alias_it_does_not_own(c: xp.Case) -> Result[Unit, Error] {
   xp.same("the foreign alias", fp"{c.root}/home/.local/bin/ld.mold".read_text()?, "mine\n")
 }
 
+proc set_aside_copies(step: Step) -> Result[List[Str], Error] {
+  var found: List[Str] = []
+  for name in step.home.keys() |> sort { if ".before-sync" in name { found = found + [name, entry_of(step, name)?[2].require(Str)?] } }
+  Ok(found)
+}
+
+proc mold_moves_a_command_it_did_not_install_aside(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, ["mold"], [plan("mold_over", 0, ["3.0.0", "mine\n"]), plan("noop"), plan("mold_over", 0, ["3.1.0", "mine again\n"]),
+                                  plan("mold_served", 0, "3.2.0"), plan("mold_unrecorded", 0, "3.3.0")])?
+  let bin = f"{c.root}/home/.local/bin"
+  let first = [".local/bin/mold.before-sync", b.digest(bytes.from_text("mine\n"))]
+  let both = first + [".local/bin/mold.before-sync-2", b.digest(bytes.from_text("mine again\n"))]
+  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["current"], ["applied"], ["applied"], ["applied"]])?
+  xp.same_json("kept commands", [set_aside_copies(each)? for each in steps], [first, first, both, both, both])?
+  xp.same_json("first report", [each for each in steps[0].stderr if each.starts_with("! ")], [f"! Moved {bin}/mold, which sync did not install, to mold.before-sync"])?
+  xp.same_json("second report", [each for each in steps[2].stderr if each.starts_with("! ")], [f"! Moved {bin}/mold, which sync did not install, to mold.before-sync-2"])?
+  for step in steps { xp.same("launcher", entry_of(step, ".local/bin/mold")?[0].require(Str)?, "link")? }
+  let _ = rig.sync(c, ["uninstall"])?
+  xp.same("after uninstall", fp"{bin}/mold.before-sync".read_text()?, "mine\n")
+}
+
 proc mold_top(c: xp.Case, version: Str) -> Result[Str, Error] {
   if triple(c)? == "aarch64-apple-darwin" { return Ok(f"mold-{version}-arm64-macos") }
   Ok(f"mold-{version}-{b.arch(c)?}-linux-musl")
@@ -1302,6 +1324,19 @@ proc bundle_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       let bin = fp"{c.root}/home/.local/bin"
       bin.mkdir(parents: true)?
       fp"{bin}/ld.mold".write("mine\n")
+    }
+    "mold_over" => {
+      let wanted = arg.require(List[Str])?
+      mold_served(c, wanted[0])?
+      let launcher = fp"{c.root}/home/.local/bin/mold"
+      launcher.parent().mkdir(parents: true)?
+      if xp.has_entry(launcher) { launcher.unlink()? }
+      launcher.write(wanted[1])
+    }
+    "mold_unrecorded" => {
+      mold_served(c, arg.require(Str)?)?
+      for name in ["dl-owned", "dl-owned.verified.json"] { fp"{c.root}/home/.local/state/sync/{name}".unlink()? }
+      Ok()
     }
     "mold_served_empty_cache" => {
       fp"{home(c, ".local/share/buildlib")}".remove()?
@@ -2259,6 +2294,7 @@ proc cases() -> Result[List[Str], Error] {
     "mold_on_macos_links_ld64_mold",
     "mold_upgrades_and_keeps_the_install_it_cannot_replace",
     "mold_refuses_an_alias_it_does_not_own",
+    "mold_moves_a_command_it_did_not_install_aside",
     "bctl_installs_repeats_replaces_and_prunes_like_python",
     "bctl_keeps_a_release_a_running_process_uses_like_python",
     "bctl_refusals_and_kept_installs_match_python",
@@ -2311,6 +2347,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "mold_on_macos_links_ld64_mold" => mold_on_macos_links_ld64_mold(c)
     "mold_upgrades_and_keeps_the_install_it_cannot_replace" => mold_upgrades_and_keeps_the_install_it_cannot_replace(c)
     "mold_refuses_an_alias_it_does_not_own" => mold_refuses_an_alias_it_does_not_own(c)
+    "mold_moves_a_command_it_did_not_install_aside" => mold_moves_a_command_it_did_not_install_aside(c)
     "bctl_installs_repeats_replaces_and_prunes_like_python" => bctl_installs_repeats_replaces_and_prunes(c)
     "bctl_keeps_a_release_a_running_process_uses_like_python" => bctl_keeps_a_release_a_running_process_uses(c)
     "bctl_refusals_and_kept_installs_match_python" => bctl_refusals_and_kept_installs(c)

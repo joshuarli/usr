@@ -527,6 +527,29 @@ export proc link_claimed(site: Site, link: Path, target: Str, kind: Str = "F") -
   link_symlink(link, target)
 }
 
+## Before an install replaces `launcher`, move a command that sync did not install to `NAME.before-sync` beside it, or to `NAME.before-sync-2` and so on when that name is taken, and say so. A launcher that sync owns, that links into sync's tool cache or that already holds the bytes of `replacement` stays, as after a run killed before it recorded the launcher.
+export proc set_aside(site: Site, launcher: Path, replacement: Path? = null) -> Result[Unit, Error] {
+  let kind = match fs.stat(launcher, follow_symlinks: false) { Ok(stat) => stat.kind, Err(_) => "" }
+  return Ok() when kind not in ["file", "symlink"] or sync_ownership.owns(site.ownership, "F", launcher)?
+  return Ok() when link_text(launcher).starts_with(site.cache.display() + "/")
+  if let staged = replacement {
+    return Ok() when kind == "file" and hash.sha256(launcher)? == hash.sha256(staged)?
+  }
+  var number = 1
+  while true {
+    let aside = fp"{launcher}.before-sync{if number == 1 { "" } else { f"-{number}" }}"
+    match launcher.rename(to: aside, overwrite: false) {
+      Ok(_) => {
+        warn(site, f"Moved {launcher}, which sync did not install, to {aside.name()}")
+        return Ok()
+      }
+      Err(failure) => { return Err(failure) when !lexists(aside) }
+    }
+    number += 1
+  }
+  Ok()
+}
+
 ## An install that changed nothing.
 export const UNCHANGED = Effect(claims: [], removed: [], changed: false)
 
@@ -545,6 +568,7 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
     return Err(skip(site, activation.tool, f"the buildlib payload has no {command}"))
   }
   intend(site, [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)])?
+  set_aside(site, launcher)?
   link_claimed(site, launcher, target.display())?
   let recorded = write_state(site, activation.state, found.record)?
   ok(site, f"Installed {launcher}")
@@ -588,6 +612,7 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
   }
   intend(site, [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")])?
   for item in launchers {
+    set_aside(site, item)?
     link_claimed(site, item, interpreter.display())?
   }
   let recorded = write_state(site, "python3", found.record)?

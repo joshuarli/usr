@@ -148,16 +148,6 @@ Next: 296
 - **Effort:** S
 - **Blocked by:** owner: approve a change to what the provisioner does on a real host
 
-### USR-292 · P3 · Tool installs replace a user's own command without saying so
-
-- **Area:** Sync · tools
-- **Where:** tools/sync/sync_locked.xsh (`link_symlink`); tools/sync/sync_release_tools.xsh (`install_binary`)
-- **Problem:** With a script of the user's own at `~/.local/bin/fd`, `sh sync tools fd` replaces it with sync's link and prints only "1 applied"; the script is gone. The locked tools and the single-binary release tools, among them `e`, `tm`, `srv`, `gh` and `vault`, do this for files and links. `fx`, Node.js, pnpm, Zig, Pi, `ctrs`, `grok` and the macOS apps refuse instead. The recorded case `generic_fresh` in `test_xsh_tools_release.xsh` adopts launchers without a record on purpose, so a plain refusal would stop hosts whose tools are older than sync's records.
-- **Recommendation:** When the ownership record does not name the launcher, move it to `NAME.before-sync` beside it, print that, and install. Nothing is lost and no host stops. Refusing is the stricter choice.
-- **Fix with:** none
-- **Effort:** S
-- **Blocked by:** owner: choose between moving the old command aside and refusing
-
 ### USR-295 · P3 · The ownership record of a tool install is not flushed before its rename
 
 - **Area:** Sync · ownership record

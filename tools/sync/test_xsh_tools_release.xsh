@@ -387,11 +387,31 @@ proc generic_release_tools_on(c: xp.Case, platform: Str) -> Result[Unit, Error] 
   xp.same_json("ish", home_map.get(".local/bin/ish")?, file_row(0o711, fingerprint("ish", "v1")))?
   xp.same("e", home_map.get(".local/bin/e")?[0].require(Str)?, "file")?
   xp.same("elsewhere", elsewhere.read_text()?, "kept")?
+  xp.same_json("kept e", home_map.get(".local/bin/e.before-sync")?, ["link", elsewhere.display()])?
+  xp.same("kept ish", fp"{bin}/ish.before-sync".read_text()?, "legacy launcher without a record")?
+  xp.same("kept rage-keygen", fp"{bin}/rage-keygen.before-sync".read_text()?, "stale")?
   xp.same_json("repeat home", steps[1].home, home_map)?
   xp.same("fastermod v2", steps[2].home.get(".local/bin/fastermod")?[2].require(Str)?, fingerprint("fastermod", "v2"))?
   xp.same_json("fastermod record", steps[2].home.get(".local/state/dl/fastermod")?, file_row(0o644, digest(bytes_of("\"two\"\n"))))?
   xp.same_json(f"{platform} commands", steps[0].commands == [], platform == "linux")?
   xp.expect(f"↓ Downloading tm-{target(c, "tm")?}.zip ..." in steps[0].stderr, f"{platform}: no tm download")
+}
+
+proc own_commands_are_moved_aside(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, doer, ["fastermod"], [plan("own_command", 0, ["v1", "mine\n"]), plan("noop"), plan("own_command", 0, ["v2", "mine again\n"]),
+                                             plan("own_command", 0, ["v3"]), plan("own_command", 0, ["v4", program("fastermod", "v4")])])?
+  let bin = f"{c.root}/home/.local/bin"
+  let first = ["mine\n"]
+  let both = first + ["mine again\n"]
+  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["current"], ["applied"], ["applied"], ["applied"]])?
+  var kept: List[List[Str]] = []
+  for step in steps { kept = kept.push([step.home.get(name)?[2].require(Str)? for name in step.home.keys() |> sort if ".before-sync" in name]) }
+  xp.same_json("kept commands", kept, [[digest(bytes_of(text)) for text in texts] for texts in [first, first, both, both, both]])?
+  xp.same_json("reports", [fresh_lines(each, "! ") for each in steps],
+               [[f"! Moved {bin}/fastermod, which sync did not install, to fastermod.before-sync"], [], [f"! Moved {bin}/fastermod, which sync did not install, to fastermod.before-sync-2"], [], []])?
+  xp.same("the first command", fp"{bin}/fastermod.before-sync".read_text()?, "mine\n")?
+  xp.same_json("installed", steps[4].home.get(".local/bin/fastermod")?, file_row(0o711, fingerprint("fastermod", "v4")))
 }
 
 proc archive_damage(c: xp.Case, name: Str) -> Result[Unit, Error] {
@@ -1353,6 +1373,15 @@ proc doer(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       for tool in ["fastermod", "ish", "rage"] { newer_release(c, tool)? }
       Ok()
     }
+    "own_command" => {
+      let wanted = strings(arg.require(List[Any])?)?
+      let _ = release(c, "fastermod", Opts(tag: wanted[0], etag: f"\"{wanted[0]}\"", tags: [[wanted[0], "2026-01-02T00:00:00Z"]]))?
+      if wanted.len() > 1 {
+        bin.mkdir(parents: true)?
+        fp"{bin}/fastermod".write(wanted[1])?
+      }
+      Ok()
+    }
     "generic_repaired" => fp"{bin}/fz".unlink()
     "archive_fresh" => {
       let _ = release(c, "fastermod")?
@@ -1409,7 +1438,7 @@ proc cases() -> Result[List[Str], Error] {
   let hosted = kit.on_linux()?
   let root_user = applet.current_euid() == 0
   var found: List[Str] = []
-  for name in ["generic_release_tools_install_repeat_and_replace_like_python", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
+  for name in ["generic_release_tools_install_repeat_and_replace_like_python", "own_commands_are_moved_aside", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
                "a_missing_quarantine_tool_fails_like_python", "failed_signing_leaves_the_staged_file_like_python", "commands_run_with_the_managed_nodejs_first_on_path",
                "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
                "macos_only_tools_are_skipped_on_linux_like_python", "mactop_and_view_install_their_apps_like_python", "unmanaged_apps_and_agents_are_refused_untouched_like_python",
@@ -1427,6 +1456,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   match c.name.replace(f"{CLASS}.test_", with: "") {
     "generic_release_tools_install_repeat_and_replace_like_python" => generic_release_tools(c)
+    "own_commands_are_moved_aside" => own_commands_are_moved_aside(c)
     "archive_refusals_and_kept_installs_match_python" => archive_refusals_and_kept_installs(c)
     "a_directory_at_the_launcher_is_not_an_install" => a_directory_at_the_launcher_is_not_an_install(c)
     "a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
