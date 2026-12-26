@@ -20,7 +20,8 @@
     "deepseek": false,
     "openrouter": true,
     "vercel-token-pass": true,
-    "xfx": false
+    "xfx": false,
+    "xfx-subscription": false
   },
   "tiers": [
     "scout",
@@ -569,9 +570,64 @@
         "effort": "high",
         "runtimeVersion": "0.0.21"
       }
+    },
+    "gatewayTiers": {
+      "scout": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
+      "mechanic": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      "worker": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "max",
+        "runtimeVersion": "0.0.21"
+      }
+    },
+    "openRouterTiers": {
+      "scout": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
+      "mechanic": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      "worker": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "max",
+        "runtimeVersion": "0.0.21"
+      }
+    },
+    "subscription": {
+      "provider": "subscription",
+      "model": "gpt-5",
+      "effort": "high",
+      "runtimeVersion": "0.0.21",
+      "budgets": {
+        "maxOutputTokens": 128000,
+        "maxAgentSteps": 1000,
+        "wallMs": 14400000,
+        "maxToolCalls": 256,
+        "maxAttempts": 2,
+        "maxContinuations": 2
+      }
     }
   },
   "xfx": {
+    "profileDir": "dotfiles/base/.fx/profiles",
     "profiles": {
       "interactive": {
         "interactive": true,
@@ -581,13 +637,15 @@
           "edit_file",
           "shell",
           "toolbox"
-        ]
+        ],
+        "provider": "opencode-go"
       },
       "scout": {
         "interactive": false,
         "tools": [
           "read_file"
-        ]
+        ],
+        "provider": "opencode-go"
       },
       "mechanic": {
         "interactive": false,
@@ -596,7 +654,8 @@
           "write_file",
           "edit_file",
           "shell"
-        ]
+        ],
+        "provider": "opencode-go"
       },
       "worker": {
         "interactive": false,
@@ -605,12 +664,62 @@
           "write_file",
           "edit_file",
           "shell"
-        ]
+        ],
+        "provider": "opencode-go"
+      },
+      "subscription": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ],
+        "provider": "subscription"
+      },
+      "gateway": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ],
+        "provider": "gateway"
+      },
+      "openrouter": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ],
+        "provider": "openrouter"
       }
     },
     "openRouter": {
-      "projected": false,
-      "reason": "XFX profiles pin the generated loopback OpenCode Go connection only, so OpenRouter ZDR profiles stay omitted: XFX settings select one provider route, and the five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) cannot bind a profile to OpenRouter. There is no fail-closed ZDR endpoint or key-budget preflight."
+      "projected": true,
+      "reason": "XFX projects a dedicated OpenRouter ZDR route with the single approved checkpoint deepseek/deepseek-v4.1-flash-1214 at low, high or max effort behind a dedicated key file; the producer enforces zdr, data_collection deny, require_parameters, no allow_fallbacks and max_price spend caps. The generated OpenCode Go profiles stay separate."
+    },
+    "connections": {
+      "openRouter": {
+        "protocol": "openai-chat-completions",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "keyPath": "/xfx/trusted/.openrouter-key",
+        "profileName": "openrouter"
+      },
+      "subscription": {
+        "protocol": "openai-responses",
+        "baseUrl": "http://127.0.0.1:0/v1",
+        "profileName": "subscription"
+      },
+      "gateway": {
+        "protocol": "vercel-ai-gateway",
+        "baseUrl": "https://ai-gateway.vercel.sh/v1",
+        "keyPath": "/xfx/trusted/.token-pass-key",
+        "profileName": "gateway"
+      }
     },
     "endpoint": "http://127.0.0.1:4100/v1"
   },

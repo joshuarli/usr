@@ -37,23 +37,58 @@ pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
   }
 }
 
-proc tier_of(name: Str) -> Str {
-  if name == "interactive" { "worker" } else { name }
+proc tier_of(pins: data.Pins, name: Str) -> Str {
+  if name in pins.xfxWorker.tiers { name } else { "worker" }
+}
+
+proc encoded(profile: data.XfxProfile, provider: Str, model: Str, effort: data.Effort, connection: Map[Any], tier: Str, max_steps: Int?) -> Result[Str, Error] {
+  var document: Map[Any] = {
+    schema: SCHEMA, provider: provider, models: {[provider]: model}, providers: {[provider]: connection},
+    effort: f"{effort}", tools: profile.tools, permission: permissions(profile, tier), interactive: profile.interactive,
+  }
+  if let steps = max_steps { document["max_agent_steps"] = steps }
+  Ok(json.encode(document, pretty: true)? + "\n")
+}
+
+proc go_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
+  let tier = tier_of(pins, name)
+  guard let pin = pins.xfxWorker.tiers.get(tier) else { return Err(invalid(f"Missing XFX pin: {tier}")) }
+  return Err(invalid(f"Unsupported XFX provider: {pin.provider}")) when pin.provider != .XfxGo
+  let provider = f"{pin.provider}"
+  let connection: Map[Any] = {protocol: "openai-chat-completions", base_url: pins.xfx.endpoint, auth: {type: "none"}}
+  encoded(profile, provider, pin.model, pin.effort, connection, tier, null)
+}
+
+proc file_settings(pins: data.Pins, profile: data.XfxProfile, name: Str, connection: data.XfxFileConnection, tiers: Map[data.XfxPin], expected: data.XfxProvider, label: Str) -> Result[Str, Error] {
+  return Err(invalid(f"XFX {label} profile disagrees with its provider: {name}")) when profile.provider != expected
+  return Err(invalid(f"XFX {label} profile disagrees with its connection: {name}")) when connection.profileName != name
+  let tier = tier_of(pins, name)
+  guard let pin = tiers.get(tier) else { return Err(invalid(f"Missing XFX pin: {tier}")) }
+  let provider = f"{profile.provider}"
+  let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "file", path: connection.keyPath}}
+  encoded(profile, provider, pin.model, pin.effort, wire, tier, null)
+}
+
+proc subscription_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
+  let connection = pins.xfx.connections.subscription
+  return Err(invalid(f"XFX subscription profile disagrees with its provider: {name}")) when profile.provider != .XfxSubscriptionProvider
+  return Err(invalid(f"XFX subscription profile disagrees with its connection: {name}")) when connection.profileName != name
+  let sub = pins.xfxWorker.subscription
+  return Err(invalid(f"Unsupported XFX provider: {sub.provider}")) when sub.provider != .XfxSubscriptionProvider
+  let provider = f"{sub.provider}"
+  let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "broker"}}
+  encoded(profile, provider, sub.model, sub.effort, wire, "worker", sub.budgets.maxAgentSteps)
 }
 
 ## Renders one XFX profile settings.json document from the typed policy.
 export proc settings(pins: data.Pins, name: Str) -> Result[Str, Error] {
   guard let profile = pins.xfx.profiles.get(name) else { return Err(invalid(f"Missing XFX profile: {name}")) }
-  let tier = tier_of(name)
-  guard let pin = pins.xfxWorker.tiers.get(tier) else { return Err(invalid(f"Missing XFX pin: {tier}")) }
-  let provider = f"{pin.provider}"
-  let protocol = if provider == "opencode-go" { "openai-chat-completions" } else { return Err(invalid(f"Unsupported XFX provider: {provider}")) }
-  let connection: Map[Any] = {protocol: protocol, base_url: pins.xfx.endpoint, auth: {type: "none"}}
-  let document: Map[Any] = {
-    schema: SCHEMA, provider: provider, models: {[provider]: pin.model}, providers: {[provider]: connection},
-    effort: f"{pin.effort}", tools: profile.tools, permission: permissions(profile, tier), interactive: profile.interactive,
+  match profile.provider {
+    data.XfxGo => go_settings(pins, profile, name)
+    data.XfxGateway => file_settings(pins, profile, name, pins.xfx.connections.gateway, pins.xfxWorker.gatewayTiers, .XfxGateway, "gateway")
+    data.XfxOpenRouter => file_settings(pins, profile, name, pins.xfx.connections.openRouter, pins.xfxWorker.openRouterTiers, .XfxOpenRouter, "openrouter")
+    data.XfxSubscriptionProvider => subscription_settings(pins, profile, name)
   }
-  Ok(json.encode(document, pretty: true)? + "\n")
 }
 
 ## Renders the FX-compatible PreToolUse hook file for the scoped XFX profile.

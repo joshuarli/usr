@@ -6,7 +6,7 @@ use policy_data as data
 use policy_json
 use xsh_test
 
-type RoutePin = {executor: Str, providerID: data.PiProvider?, provider: data.FxProvider?, model: Str, effort: data.Effort, runtimeVersion: Str?}
+type RoutePin = {executor: Str, providerID: data.PiProvider?, provider: Str?, model: Str, effort: data.Effort, runtimeVersion: Str?}
 
 ## The projected native pin reference.
 export const PINS_PATH = "dotfiles/base/.agents/skills/orchestrate/references/pins.md"
@@ -79,11 +79,19 @@ export proc refused(label: Str, outcome: Result[List[generate_core.Output], Erro
   }
 }
 
+pure fx_provider(name: Str?) -> data.FxProvider {
+  if name == "gateway" { data.FxGateway } else { data.FxGo }
+}
+
+pure xfx_provider(name: Str?) -> data.XfxProvider {
+  if name == "gateway" { data.XfxGateway } else if name == "openrouter" { data.XfxOpenRouter } else if name == "subscription" { data.XfxSubscriptionProvider } else { data.XfxGo }
+}
+
 pure route_of(pin: RoutePin) -> data.Route {
   match pin.executor {
     "codex" => data.CodexRoute(data.ModelPin(model: pin.model, effort: pin.effort))
-    "fx" => data.FxRoute(data.FxPin(provider: pin.provider ?? .FxGo, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
-    "xfx" => data.XfxRoute(data.XfxPin(provider: .XfxGo, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
+    "fx" => data.FxRoute(data.FxPin(provider: fx_provider(pin.provider), model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
+    "xfx" => data.XfxRoute(data.XfxPin(provider: xfx_provider(pin.provider), model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
     else => data.PiRoute(data.PiPin(providerID: pin.providerID ?? .GoProvider, id: pin.model, variant: pin.effort))
   }
 }

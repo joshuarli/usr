@@ -13,6 +13,17 @@ its fixtures/tests. It edits no policy, route, generated configuration, sync
 installer, session, usage or audit tool, and it makes no live sign-in, account
 access or inference request.
 
+**Status update (wave 3, 2026-12-26).** usr policy now carries the
+off-by-default `xfx-subscription` switch, typed `gateway`/`openrouter`/
+`subscription` XFX providers and routes, one pinned subscription model and
+effort with `XfxSubscriptionBudgets`, and the generated
+`dotfiles/base/.fx/profiles/subscription/settings.json` (broker auth, loopback
+placeholder, `max_agent_steps`). Policy, generation and fixture evidence live
+in [tools/policy/README.md](../../tools/policy/README.md) and the policy tests;
+the pinned subscription model id is provisional pending the parked G2
+entitlement discovery, and the gates, negative controls and live checks below
+are unchanged.
+
 **Authority.** The campaign section of [the roadmap](../roadmap.md) (A3), the
 [frozen corpus](../xfx-xd-retirement-corpus.json) items CG-01..CG-13, PI-25,
 CX-05 and OB-04, the [XFX X6 owner
