@@ -29,16 +29,6 @@ Next: 276
 - **Fix with:** none
 - **Effort:** M
 
-### USR-275 · P2 · The usr-hook retirement recording still expects proofs that sync now drops
-
-- **Area:** XSH sync · tests
-- **Where:** tools/sync/fixtures/test_integration/XshToolsIntegrationTests.test_usr_hook_install_and_retirement.json
-- **Problem:** 2d9c05ec2 makes `merge` drop the proofs of retired paths, as intended, but this recording still holds them. `xsh-integration` fails on main since then, and with it an Ubuntu job of every pull request that runs it: runs 51910500738, 51911127198, 51914805240 and 51916012267.
-- **Recommendation:** Record the case again and check that only the retired proofs went.
-- **Acceptance:** `xsh-integration` passes; the recording keeps the proof of the one payload that sync still claims.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
