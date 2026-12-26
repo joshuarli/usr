@@ -3,6 +3,7 @@
 use cost
 use handoff
 use help
+use observe
 use readers
 use scan
 use transcript
@@ -15,12 +16,13 @@ type Invocation = {command: Action, harness: transcript.Harness, target: Target,
 
 type Search = {harness: transcript.Harness, home: Str?, since: Str, end: Str?, literals: List[Str], filter: Str}
 
-type Spending = {home: Str?, since: Str, end: Str?, as_json: Bool}
+type Spending = {harness: transcript.Harness, home: Str?, since: Str, end: Str?, as_json: Bool}
 
 ## The outcome of parsing: text to show, a usage error, or a request to run.
 enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation), Scan(Search), Cost(Spending) }
 
-const HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity', 'fx'"
+const INSPECT_HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity', 'fx', 'xfx', 'xd'"
+const HANDOFF_HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity', 'fx', 'xfx'"
 const SESSION_ID = rx"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
 proc harness_of(name: Str) -> transcript.Harness? {
@@ -32,6 +34,8 @@ proc harness_of(name: Str) -> transcript.Harness? {
     "devin" => transcript.Devin
     "antigravity" => transcript.Antigravity
     "fx" => transcript.Fx
+    "xfx" => transcript.Xfx
+    "xd" => transcript.Xd
     else => null
   }
 }
@@ -110,9 +114,10 @@ proc parse_command(command: Action, words: List[Str]) -> Parsed {
   if !missing.is_empty() {
     return Usage(usage_of(command), "the following arguments are required: " + missing.join(separator: ", "))
   }
+  let choices = if command == Inspect { INSPECT_HARNESSES } else { HANDOFF_HARNESSES }
   let harness = harness_of(positionals[0])
-  if harness == null {
-    return Usage(usage_of(command), f"argument agent: invalid choice: {quoted(positionals[0])} (choose from {HARNESSES})")
+  if harness == null or (command == Handoff and harness == transcript.Xd) {
+    return Usage(usage_of(command), f"argument agent: invalid choice: {quoted(positionals[0])} (choose from {choices})")
   }
   let leftover = extras + positionals[2..positionals.len()]
   if !leftover.is_empty() {
@@ -194,7 +199,10 @@ proc parse_scan(words: List[Str]) -> Parsed {
   if positionals.len() != 2 { return Usage(help.SCAN_USAGE, "expected a store and one FILTER") }
   if "--since" not in options.given { return Usage(help.SCAN_USAGE, "the following arguments are required: --since") }
   guard let harness = harness_of(positionals[0]) else {
-    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex')")
+    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex', 'xfx')")
+  }
+  if harness != transcript.Claude and harness != transcript.Codex and harness != transcript.Xfx {
+    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex', 'xfx')")
   }
   Scan(Search(harness:, home: named(options.given, "--home"), since: options.given["--since"], end: named(options.given, "--until"),
               literals: options.literals, filter: positionals[1]))
@@ -207,26 +215,29 @@ proc parse_cost(words: List[Str]) -> Parsed {
   }
   let positionals = options.positionals
   if positionals.len() != 1 { return Usage(help.COST_USAGE, "expected one store") }
-  if harness_of(positionals[0]) != transcript.Claude {
-    return Usage(help.COST_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude')")
+  let harness = harness_of(positionals[0])
+  if harness == null or (harness != transcript.Claude and harness != transcript.Xfx) {
+    return Usage(help.COST_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'xfx')")
   }
   if "--since" not in options.given { return Usage(help.COST_USAGE, "the following arguments are required: --since") }
-  Cost(Spending(home: named(options.given, "--home"), since: options.given["--since"], end: named(options.given, "--until"),
-                as_json: options.as_json))
+  Cost(Spending(harness: harness ?? transcript.Claude, home: named(options.given, "--home"), since: options.given["--since"],
+                end: named(options.given, "--until"), as_json: options.as_json))
 }
 
-proc count_read(read: Int) -> Result[Unit, Error] {
-  io.write_stderr(f"session-inspect: read {read} transcripts\n")
+proc count_read(read: Int, noun: Str = "transcripts") -> Result[Unit, Error] {
+  io.write_stderr(f"session-inspect: read {read} {noun}\n")
 }
 
 proc search(wanted: Search) -> Result[Unit, Error] {
   let read = scan.scan(scan.Request(harness: wanted.harness, home: home_of(wanted.home)?, since: wanted.since, end: wanted.end,
                                     literals: wanted.literals, filter: wanted.filter))?
-  count_read(read)
+  if wanted.harness == transcript.Xfx { count_read(read, "sessions") } else { count_read(read) }
 }
 
 proc spending(wanted: Spending) -> Result[Unit, Error] {
-  count_read(cost.report(cost.Request(home: home_of(wanted.home)?, since: wanted.since, end: wanted.end, as_json: wanted.as_json))?)
+  let read = cost.report(cost.Request(harness: wanted.harness, home: home_of(wanted.home)?, since: wanted.since, end: wanted.end,
+                                      as_json: wanted.as_json))?
+  if wanted.harness == transcript.Xfx { count_read(read, "sessions") } else { count_read(read) }
 }
 
 proc parse(words: List[Str]) -> Parsed {
@@ -275,6 +286,7 @@ proc show(session: transcript.Transcript) -> Result[Unit, Error] {
     transcript.Root => "root"
     transcript.Child => "child"
     transcript.Subagent => "subagent"
+    transcript.Compacted => "compaction"
   }
   let lines = [f"harness: {transcript.harness_name(session.harness)}", f"session: {session.id}",
                f"workspace: {session.workspace ?? "unknown"}", f"transcript: {session.transcript}",
@@ -296,6 +308,11 @@ proc execute(invocation: Invocation) -> Result[Unit, Error] {
       session_id(readers.latest(invocation.harness, root, directory)?)?
     }
     Exact(value) => session_id(value)?
+  }
+  if invocation.harness == transcript.Xd {
+    let task = observe.xd_task(root, identifier)?
+    if invocation.as_json { return io.write_stdout(observe.render_xd(task)?) }
+    return observe.show_xd(task)
   }
   let session = readers.read(invocation.harness, root, identifier)?
   if invocation.command == Inspect {

@@ -1,6 +1,6 @@
 use xsh_test
 
-type HarnessRow = {harness: Str, removed: Int}
+type HarnessRow = {harness: Str, removed: Int, retained: Int}
 type Report = {harnesses: List[HarnessRow], not_covered: Map[Str]}
 type SqlCell = Union[Int, Float, Str, Bytes]?
 
@@ -19,10 +19,237 @@ proc xsh_cache() -> Str {
   f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
 }
 
-proc invoke(home: Path, argv: List[Str]) -> Result[xsh_test.Run, Error] {
-  let words = ["/usr/bin/env", "-i", f"HOME={home}", f"PATH={env.get_or("PATH", "")?}", f"SYNC_XSH_CACHE={cache}", script.display()]
+proc invoke(home: Path, argv: List[Str], bin: Str? = null) -> Result[xsh_test.Run, Error] {
+  let path = if let extra = bin { f"{extra}:{env.get_or("PATH", "")?}" } else { env.get_or("PATH", "")? }
+  let words = ["/usr/bin/env", "-i", f"HOME={home}", f"PATH={path}", f"SYNC_XSH_CACHE={cache}", script.display()]
   xsh_test.exec(words + argv, source)
 }
+
+proc script_file(location: Path, text: Str) -> Result[Path, Error] {
+  location.parent().mkdir(parents: true)?
+  location.write(text, mode: 0o755)?
+  Ok(location)
+}
+
+proc xfx_case(name: Str) -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let home = scratch.host_path()?
+  let session_id = "11111111111111111111111111111111"
+  let state = fp"{home}/.local/state/xfx"
+  let session = fp"{state}/sessions/v2/{session_id}"
+  match name {
+    "xfx-removes-only-expired-canonical-sessions" => {
+      let old_dir = touch(fp"{session}/checkpoint.json", old, contents: "abcd")?
+      let _ = age_tree(session, old)?
+      let recent_id = "22222222222222222222222222222222"
+      let recent = touch(fp"{state}/sessions/v2/{recent_id}/checkpoint.json", recent, contents: "xy")?
+      let result = invoke(home, ["--json"])?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var counts: Map[Int] = {}
+      for row in report.harnesses { counts[row.harness] = row.removed }
+      xsh_test.same_int("XFX removed", counts.get("xfx")?, 1)?
+      check_presence(old_dir, false)?
+      check_presence(session, false)?
+      check_presence(recent, true)?
+      Ok()
+    }
+    "xfx-retains-active-lock-and-inflight-effects" => {
+      let locked_id = "33333333333333333333333333333333"
+      let locked = fp"{state}/sessions/v2/{locked_id}"
+      let _ = touch(fp"{locked}/checkpoint.json", old)?
+      let _ = age_tree(locked, old)?
+      let inflight_id = "44444444444444444444444444444444"
+      let inflight = fp"{state}/sessions/v2/{inflight_id}"
+      let _ = touch(fp"{inflight}/checkpoint.json", old)?
+      let _ = touch(fp"{inflight}/effect-1-abc.json", old)?
+      let _ = age_tree(inflight, old)?
+      let expired_id = "55555555555555555555555555555555"
+      let expired = fp"{state}/sessions/v2/{expired_id}"
+      let _ = touch(fp"{expired}/checkpoint.json", old)?
+      let _ = age_tree(expired, old)?
+      let lock_path = fp"{state}/writer-{locked_id}.lock"
+      lock_path.parent().mkdir(parents: true)?
+      let held = fs.lock(lock_path, nonblocking: true, mode: 0o600)?
+      let result = invoke(home, ["--json"])?
+      fs.unlock(held)?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var retained = 0
+      for row in report.harnesses { if row.harness == "xfx" { retained = row.retained } }
+      xsh_test.same_int("retained", retained, 2)?
+      check_presence(locked, true)?
+      check_presence(inflight, true)?
+      check_presence(expired, false)?
+      let shown = invoke(home, [])?
+      xsh_test.same_int(shown.err, shown.code, 0)?
+      xsh_test.has("retained text", shown.out, "xfx: retained ")?
+      Ok()
+    }
+    "xfx-retains-sessions-referenced-by-xd" => {
+      let referenced_id = "66666666666666666666666666666666"
+      let referenced = fp"{state}/sessions/v2/{referenced_id}"
+      let _ = touch(fp"{referenced}/checkpoint.json", old)?
+      let _ = age_tree(referenced, old)?
+      let free_id = "77777777777777777777777777777777"
+      let free = fp"{state}/sessions/v2/{free_id}"
+      let _ = touch(fp"{free}/checkpoint.json", old)?
+      let _ = age_tree(free, old)?
+      let store = fp"{home}/.local/state/xd/interactive.sqlite"
+      let _ = touch(store, old, contents: "fixture")?
+      let bin = fp"{home}/xd-bin"
+      let xd_script = r"""#!/bin/sh
+if [ "$1" = "unresolved" ]; then
+  printf '%s\n' '{"task":"t1","number":1,"operation":"provider.submit","payload":"{\"v\":1,\"session\":\"@ID@\"}","state":"unknown"}'
+fi
+exit 0
+""".replace("@ID@", with: referenced_id)
+      let _ = script_file(fp"{bin}/xd.xsh", xd_script)?
+      let result = invoke(home, ["--json"], bin.display())?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var removed = -1
+      var retained = -1
+      for row in report.harnesses {
+        if row.harness == "xfx" { removed = row.removed; retained = row.retained }
+      }
+      xsh_test.same_int("referenced removed", removed, 1)?
+      xsh_test.same_int("referenced retained", retained, 1)?
+      check_presence(referenced, true)?
+      check_presence(free, false)?
+      Ok()
+    }
+    "xfx-retains-when-xd-cannot-be-verified" => {
+      let kept_id = "88888888888888888888888888888888"
+      let kept = fp"{state}/sessions/v2/{kept_id}"
+      let _ = touch(fp"{kept}/checkpoint.json", old)?
+      let _ = age_tree(kept, old)?
+      let store = fp"{home}/.local/state/xd/interactive.sqlite"
+      let _ = touch(store, old, contents: "fixture")?
+      let result = invoke(home, ["--json"])?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var retained = 0
+      for row in report.harnesses { if row.harness == "xfx" { retained = row.retained } }
+      xsh_test.same_int("unverifiable xd retained", retained, 1)?
+      check_presence(kept, true)?
+      Ok()
+    }
+    "xfx-never-follows-symlinks" => {
+      let outside = fp"{home}/outside-xfx"
+      let outside_session = touch(fp"{outside}/checkpoint.json", old)?
+      let outside_root = age_tree(outside, old)?
+      let state_parent = fp"{home}/.local/state"
+      state_parent.mkdir(parents: true)?
+      fp"{state}".symlink(to: outside)?
+      let result = invoke(home, ["--json"])?
+      xsh_test.same_int(result.err, result.code, 0)?
+      check_presence(outside_session, true)?
+      check_presence(outside_root, true)?
+      state.remove()?
+      let real_session = fp"{state}/sessions/v2/99999999999999999999999999999999"
+      let _ = touch(fp"{real_session}/checkpoint.json", old)?
+      let _ = age_tree(real_session, old)?
+      let linked = fp"{state}/sessions/v2/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      linked.symlink(to: outside)?
+      let second = invoke(home, ["--json"])?
+      xsh_test.same_int(second.err, second.code, 0)?
+      check_presence(outside_session, true)?
+      check_presence(linked, true)?
+      check_presence(real_session, false)?
+      Ok()
+    }
+    "xfx-retains-when-xd-store-is-not-regular" => {
+      let kept_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01"
+      let kept = fp"{state}/sessions/v2/{kept_id}"
+      let _ = touch(fp"{kept}/checkpoint.json", old)?
+      let _ = age_tree(kept, old)?
+      let target = fp"{home}/elsewhere.sqlite"
+      let _ = touch(target, old, contents: "fixture")?
+      let store = fp"{home}/.local/state/xd/interactive.sqlite"
+      store.parent().mkdir(parents: true)?
+      let _ = store.symlink(to: target)?
+      let linked = invoke(home, ["--json"])?
+      xsh_test.same_int(linked.err, linked.code, 0)?
+      let linked_report = json.decode(linked.out)?.require(Report)?
+      var linked_retained = 0
+      for row in linked_report.harnesses { if row.harness == "xfx" { linked_retained = row.retained } }
+      xsh_test.same_int("symlinked xd store retained", linked_retained, 1)?
+      check_presence(kept, true)?
+      store.remove()?
+      store.mkdir()?
+      let directory = invoke(home, ["--json"])?
+      xsh_test.same_int(directory.err, directory.code, 0)?
+      let directory_report = json.decode(directory.out)?.require(Report)?
+      var directory_retained = 0
+      for row in directory_report.harnesses { if row.harness == "xfx" { directory_retained = row.retained } }
+      xsh_test.same_int("directory xd store retained", directory_retained, 1)?
+      check_presence(kept, true)?
+      Ok()
+    }
+    "xfx-retains-when-xd-store-is-unreadable" => {
+      let kept_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03"
+      let kept = fp"{state}/sessions/v2/{kept_id}"
+      let _ = touch(fp"{kept}/checkpoint.json", old)?
+      let _ = age_tree(kept, old)?
+      let xd_root = fp"{home}/.local/state/xd"
+      let _ = touch(fp"{xd_root}/interactive.sqlite", old, contents: "fixture")?
+      xd_root.chmod(0)?
+      let result = invoke(home, ["--json"])?
+      xd_root.chmod(0o700)?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var retained = 0
+      for row in report.harnesses { if row.harness == "xfx" { retained = row.retained } }
+      xsh_test.same_int("unreadable xd state retained", retained, 1)?
+      check_presence(kept, true)?
+      Ok()
+    }
+    "xfx-skips-non-session-directories" => {
+      let canonical_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa02"
+      let canonical = fp"{state}/sessions/v2/{canonical_id}"
+      let _ = touch(fp"{canonical}/checkpoint.json", old)?
+      let _ = age_tree(canonical, old)?
+      let staging = fp"{state}/sessions/v2/.tmp/{canonical_id}"
+      let _ = touch(fp"{staging}/checkpoint.json", old)?
+      let _ = age_tree(fp"{state}/sessions/v2/.tmp", old)?
+      let note = fp"{state}/sessions/v2/notes"
+      let _ = touch(fp"{note}/checkpoint.json", old)?
+      let _ = age_tree(note, old)?
+      let result = invoke(home, ["--json"])?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var removed = 0
+      for row in report.harnesses { if row.harness == "xfx" { removed = row.removed } }
+      xsh_test.same_int("canonical removed only", removed, 1)?
+      check_presence(canonical, false)?
+      check_presence(staging, true)?
+      check_presence(note, true)?
+      Ok()
+    }
+    "xfx-preserves-legacy-stores" => {
+      let old_session = fp"{state}/sessions/v2/{session_id}"
+      let _ = touch(fp"{old_session}/checkpoint.json", old)?
+      let _ = age_tree(old_session, old)?
+      let legacy_fx = touch(fp"{home}/.fx/sessions/v2/legacy/log.jsonl", recent, contents: "fx")?
+      let legacy_pi = touch(fp"{home}/.pi/agent/sessions/p/a.jsonl", recent, contents: "pi")?
+      let legacy_codex = touch(fp"{home}/.codex/sessions/2026/01/01/rollout-a.jsonl", recent, contents: "codex")?
+      let result = invoke(home, ["--json"])?
+      xsh_test.same_int(result.err, result.code, 0)?
+      check_presence(old_session, false)?
+      for kept in [legacy_fx, legacy_pi, legacy_codex] {
+        check_presence(kept, true)?
+      }
+      xsh_test.same("legacy FX content", legacy_fx.read_text()?, "fx")?
+      xsh_test.same("legacy Pi content", legacy_pi.read_text()?, "pi")?
+      xsh_test.same("legacy Codex content", legacy_codex.read_text()?, "codex")?
+      Ok()
+    }
+    else => Err(xsh_test.TestError.Failed(f"unknown xfx case: {name}"))
+  }
+}
+
 
 proc touch(location: Path, age: Int, contents: Str = "x") -> Result[Path, Error] {
   location.parent().mkdir(parents: true)?
@@ -117,6 +344,15 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       check_presence(expired, false)?
       check_presence(kept, true)
     }
+    "xfx-removes-only-expired-canonical-sessions" => xfx_case(name)
+    "xfx-retains-active-lock-and-inflight-effects" => xfx_case(name)
+    "xfx-retains-sessions-referenced-by-xd" => xfx_case(name)
+    "xfx-retains-when-xd-cannot-be-verified" => xfx_case(name)
+    "xfx-never-follows-symlinks" => xfx_case(name)
+    "xfx-retains-when-xd-store-is-not-regular" => xfx_case(name)
+    "xfx-retains-when-xd-store-is-unreadable" => xfx_case(name)
+    "xfx-skips-non-session-directories" => xfx_case(name)
+    "xfx-preserves-legacy-stores" => xfx_case(name)
     "a-session-directory-with-a-recent-file-is-kept" => {
       let session = fp"{home}/.local/share/muse/sessions/2026/11/01/s1"
       let old_file = touch(fp"{session}/old.jsonl", old)?
@@ -243,6 +479,10 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "removes-only-sessions-older-than-the-default-week-in-every-harness", "muse-projections-age-out-with-their-sessions",
+  "xfx-removes-only-expired-canonical-sessions", "xfx-retains-active-lock-and-inflight-effects",
+  "xfx-retains-sessions-referenced-by-xd", "xfx-retains-when-xd-cannot-be-verified", "xfx-never-follows-symlinks",
+  "xfx-retains-when-xd-store-is-not-regular", "xfx-retains-when-xd-store-is-unreadable", "xfx-skips-non-session-directories",
+  "xfx-preserves-legacy-stores",
   "a-session-directory-with-a-recent-file-is-kept", "dry-run-reports-without-removing",
   "unqualified-copilot-state-is-preserved-and-reported", "age-argument-moves-the-cutoff",
   "symlinked-entries-and-roots-are-never-followed", "hidden-entries-match-and-directory-sizes-add-up", "before-and-the-last-audit-move-the-cutoff", "invalid-age-is-a-usage-error",

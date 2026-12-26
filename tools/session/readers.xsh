@@ -1,6 +1,7 @@
 ##! One reader per harness: find the session by exact ID and normalize its events.
 
 use instant
+use observe
 use transcript
 use view
 
@@ -900,6 +901,8 @@ proc record_stamp(harness: transcript.Harness, record: Map[Any]) -> Str? {
     transcript.Codex => view.string(view.member(record.get("payload") ?? null, "timestamp"))
     transcript.Pi => view.string(record.get("timestamp") ?? null)
     transcript.Antigravity => view.string(record.get("created_at") ?? null)
+    transcript.Xfx => null
+    transcript.Xd => null
     else => null
   }
   nonempty(raw)
@@ -1111,6 +1114,12 @@ proc fx_latest(root: Path) -> Result[List[Latest], Error] {
   Ok(rows)
 }
 
+proc xfx_latest(root: Path) -> Result[List[Latest], Error] {
+  let found = observe.candidates(root)?
+  Ok([Latest(id: item.id, workspace: item.workspace, relation: item.relation, stamp: item.stamp, mtime_ns: item.mtime_ns)
+      for item in found])
+}
+
 proc latest_candidates(harness: transcript.Harness, root: Path) -> Result[List[Latest], Error] {
   match harness {
     transcript.Claude => claude_latest(root)
@@ -1120,6 +1129,8 @@ proc latest_candidates(harness: transcript.Harness, root: Path) -> Result[List[L
     transcript.Devin => devin_latest(root)
     transcript.Antigravity => Ok([])
     transcript.Fx => fx_latest(root)
+    transcript.Xfx => xfx_latest(root)
+    transcript.Xd => Ok([])
   }
 }
 
@@ -1138,6 +1149,9 @@ proc is_root(item: Latest) -> Bool {
 export proc latest(harness: transcript.Harness, root: Path, directory: Str) -> Result[Str, Error] {
   if harness == .Antigravity {
     return Err(failed("antigravity transcripts do not record a workspace; an exact session ID is required"))
+  }
+  if harness == .Xd {
+    return Err(failed("xd tasks do not record a workspace; an exact task ID is required"))
   }
   let target = normalized_directory(directory)?
   let candidates = latest_candidates(harness, root)?
@@ -1174,5 +1188,7 @@ export proc read(harness: transcript.Harness, root: Path, identifier: Str) -> Re
     transcript.Devin => devin(root, identifier)
     transcript.Antigravity => antigravity(root, identifier)
     transcript.Fx => fx(root, identifier)
+    transcript.Xfx => observe.read(root, identifier)
+    transcript.Xd => Err(failed("xd tasks are read through the task view, not the session reader"))
   }
 }

@@ -14,6 +14,7 @@ const COMMANDS: List[Entry] = [
   Entry(id: .DeepSeek, text: "| DeepSeek Harness | `dsh tui --resume <ID>` |"),
   Entry(id: .Fx, text: "| fx | `fx resume <ID>` |"),
   Entry(id: .Devin, text: "| Devin | `devin --resume <ID>` |"),
+  Entry(id: .Xfx, text: "| XFX | `xfx ask --resume <ID> -- <PROMPT>` |"),
 ]
 
 const LOCATIONS: List[Entry] = [

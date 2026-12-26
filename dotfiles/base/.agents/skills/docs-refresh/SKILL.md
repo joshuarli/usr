@@ -54,7 +54,7 @@ Audit injected context and actual file access. Grade anonymized diffs and built 
 
 ## Rules
 
-- Check commands, flags, paths, versions, and architecture against code. Run cheap narrow checks and report claims that remain unverifiable. Point to authoritative declarations instead of copying their tables.
+- Verify examples through the supported launcher. Use a read-only preview for commands that write. Check flags, defaults, paths, versions and architecture against code. Check support links against the current maintainer, even when links resolve. Link to authoritative declarations instead of copying tables. Report unverified claims.
 - Before moving or cutting text, search source and build files for its consumers, including embeds, doctests, hashes, fixtures, and layout checks. Preserve its executable role or change the owning generator and consumer together. Exclude such inputs from text-only ablations.
 - Apply `technical-writing`, `unslop`, and `single-source-of-truth` to touched prose. Reduce bytes and lines; explain a net increase for a previously missing topic. Do not rewrite for taste.
 - Check backlog items against code and history. Use `todo close` for completed or obsolete work and `todo edit` to narrow partial work. Move still-needed facts from completed RFCs or campaigns to their topic owner, then delete the finished record as `todo` requires. Run `todo check` after changes.

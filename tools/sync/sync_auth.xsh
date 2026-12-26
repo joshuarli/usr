@@ -3,7 +3,7 @@
 use sync_inventory
 use sync_report
 
-const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi"]
+const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi", "xfx"]
 const MAX_JSON_BYTES = 1000000
 
 type Answer = {current: Bool, detail: Str}
@@ -192,6 +192,19 @@ proc fx(home: Path) -> Answer {
   answer(false, "could not check — fx status --json")
 }
 
+proc xfx(home: Path) -> Answer {
+  let version = match regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+\n$") {
+    Ok(pattern) => pattern
+    Err(_) => { return answer(false, "could not check — xfx --version") }
+  }
+  if let result = launch(home, fp"{home}/.local/bin/xfx", ["--version"], 6s) {
+    if result.code == 0 and version.matches(result.stdout) {
+      return answer(false, f"not signed in — xfx {result.stdout.trim()} has no auth command; configure providers in ~/.fx/settings.json")
+    }
+  }
+  answer(false, "could not check — xfx --version")
+}
+
 type Request = {name: Str, home: Path}
 
 proc probe(request: Request) -> sync_report.TaskLine {
@@ -204,6 +217,7 @@ proc probe(request: Request) -> sync_report.TaskLine {
     "fx" => fx(home)
     "muse" => muse(home)
     "opencode" => opencode(home)
+    "xfx" => xfx(home)
     else => pi(home)
   }
   sync_report.TaskLine(name: f"auth:{request.name}", state: if found.current { "current" } else { "login" }, detail: found.detail)

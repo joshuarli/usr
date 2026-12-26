@@ -385,6 +385,15 @@ export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Err
   Ok(identity != null and proof.kind == kind and proof.fingerprint == identity)
 }
 
+## Whether sync recorded a claim line for `kind` at `location`, regardless of any proof.
+export proc recorded(ownership: Path, kind: Str, location: Path) -> Result[Bool, Error] {
+  for line in recorded_lines(ownership)? {
+    let parts = line.split("\t", maxsplit: 1)
+    if parts.len() == 2 and parts[0] == kind and parts[1] != "" and Path(parts[1]).display() == location.display() { return Ok(true) }
+  }
+  Ok(false)
+}
+
 proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
   let file = fs.temp_sibling(dest)?
   defer { let _ = file.remove() }
@@ -542,6 +551,13 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
   let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
   var manifest = load(ownership)?
   var proved = false
+  var pruned = false
+  for key in manifest.keys() {
+    if key in dropped {
+      manifest = manifest.remove(key)
+      pruned = true
+    }
+  }
   let recorded = [line for line in wanted.to_list() if line not in existing or line.split("\t", maxsplit: 1)[1] not in dropped]
   for line in recorded |> sort {
     let parts = line.split("\t", maxsplit: 1)
@@ -552,7 +568,7 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
       }
     }
   }
-  if proved {
+  if proved or pruned {
     publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
   }
   Ok()

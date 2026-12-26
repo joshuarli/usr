@@ -17,6 +17,7 @@ const INSTRUCTIONS_TEST = "dotfiles/instructions-test.xsh"
 const LABELS: Map[Str] = {
   claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "OpenCode", "opencode-go": "OpenCode Go", devin: "Devin",
   antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", grok: "Grok Build", muse: "Muse", deepseek: "DeepSeek Harness", openrouter: "OpenRouter",
+  xfx: "XFX",
 }
 
 ## A harness's name in prose.
@@ -25,7 +26,7 @@ export pure harness_label(id: data.Switch) -> Str {
 }
 
 pure statuses(fallback: CapabilityStatus, overrides: Map[CapabilityStatus]) -> Map[CapabilityStatus] {
-  {...{[f"{id}"]: fallback for id in data.HARNESSES}, "opencode-go": Unsupported, ...overrides}
+  {...{[f"{id}"]: if id == data.Xfx { Unsupported } else { fallback } for id in data.HARNESSES}, "opencode-go": Unsupported, ...overrides}
 }
 
 pure parents(path: Str) -> Map[Str] {

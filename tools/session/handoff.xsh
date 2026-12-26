@@ -41,6 +41,7 @@ export proc render(session: transcript.Transcript) -> Result[Str, Error] {
     transcript.Root => "root"
     transcript.Child => "child"
     transcript.Subagent => "subagent"
+    transcript.Compacted => "compaction"
   }
   var lines = [f"# Session handoff: {harness} {session.id}", "",
                "Generated from a local transcript. Source claims are not verification; reconcile the workspace before acting.",
@@ -48,7 +49,7 @@ export proc render(session: transcript.Transcript) -> Result[Str, Error] {
   if users.is_empty() {
     lines = lines + ["- No user message was recorded."]
   } else {
-    lines = lines + [f"- {indented(item.text)}" for item in users]
+    lines = lines + [f"- {indented(item.text)}" + (if item.committed == false { " (uncommitted)" } else { "" }) for item in users]
   }
   let place = if let workspace = session.workspace { if workspace != "" { f"- Workspace: `{workspace}`" } else { "- Workspace: unknown" } } else {
     "- Workspace: unknown"
@@ -61,19 +62,20 @@ export proc render(session: transcript.Transcript) -> Result[Str, Error] {
   if assistants.is_empty() {
     lines = lines + ["- No assistant message was recorded."]
   } else {
-    lines = lines + ["Source assistant messages, in order:", ""] + [f"- {indented(item.text)}" for item in assistants]
+    lines = lines + ["Source assistant messages, in order:", ""] + [f"- {indented(item.text)}" + (if item.committed == false { " (uncommitted)" } else { "" }) for item in assistants]
   }
   if !tools.is_empty() {
     lines = lines + ["", "Source tool calls, in order:", ""]
     for item in tools {
-      let where = if item.script { " (inside a script)" } else { "" }
+      let where = (if item.script { " (inside a script)" } else { "" }) + (if item.committed == false { " (uncommitted)" } else { "" })
       lines = lines + [f"- `{item.tool ?? "unknown"}`{where}: {indented(item.text)}"]
     }
   }
   if !results.is_empty() {
     lines = lines + ["", "Source tool results, in order:", ""]
     for item in results {
-      let status = (item.status ?? "reported") + (if item.script { " (inside a script)" } else { "" })
+      let status = (item.status ?? "reported") + (if item.script { " (inside a script)" } else { "" }) +
+                   (if item.committed == false { " (uncommitted)" } else { "" })
       lines = lines + [f"- {status}: {indented(item.text)}"]
     }
   }
