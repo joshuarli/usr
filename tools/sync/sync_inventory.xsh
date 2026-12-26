@@ -123,11 +123,14 @@ export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
   [[row[2], row[1]] for row in ALPINE_TOOLS if row[0] in tools]
 }
 
+## Owned tools whose plain x86-64 build runs on a CPU older than x86-64-v3.
+export const PORTABLE_TOOLS = ["zzz"]
+
 ## What sync leaves out on a CPU older than x86-64-v3 of the `tools` it would install elsewhere, and why.
 export pure left_out(tools: List[Str]) -> List[sync_report.TaskLine] {
   let packaged = [row for row in ALPINE_TOOLS if row[0] in tools]
   let named = [row[0] for row in packaged]
-  let rest = [tool for tool in tools if tool not in named]
+  let rest = [tool for tool in tools if tool not in named and tool not in PORTABLE_TOOLS]
   let because = "this CPU is older than x86-64-v3"
   var lines: List[sync_report.TaskLine] = []
   if named.len() > 0 {

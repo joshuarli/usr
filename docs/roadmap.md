@@ -717,6 +717,8 @@ Validate current upstream availability, revision, license, claims and applicabil
 
 With `--desktop` it passed against `affb8fc9` in 18 minutes, with Alpine's rebuilt `wlroots0.20-0.20.3-r1`: the same checks, and a login at the screen that starts dwl and runs a typed command in foot. That screen is a virtio one drawn in software, so the laptop's Intel graphics are not proven. An earlier run found that a first desktop setup with 2 CPUs could build dwl before clang had its linker ([#355](https://github.com/joshuarli/usr/pull/355)).
 
+**Owner decision (2026-12-25):** publish a baseline x86-64 `zzz` release so the X200 can suspend on lid close, accepting that every Linux host sync picks up the new release. `laputa-systems/zzz` master `1ad8692` builds x86_64 with `CPU=baseline` and published `release-1ad869290fcfca8183c5d1af624b38bc85d109e7`; the provisioner installs it with `sh sync tools zzz` in the lid step on portable CPUs.
+
 **Left to do:** the physical X200, by the owner. Record the CPU flags, pinned digests, results and whether the desktop draws on its Intel graphics.
 
 Each move of the XSH pin also needs a portable build (XSH's portable release workflow), then `xsh_lock portable`. Without one, remove the portable lock, and an older CPU stops with a message.

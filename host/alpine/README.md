@@ -452,8 +452,9 @@ starts the desktop.
 
 `bootstrap/xsh-run` finds such a CPU by its features; there is nothing to set. The
 server and desktop installs then leave out ctrs, the sync tools and their mold link,
-ghostty-custom, helium, the agent bridge and suspending on lid close, and `plan`, `apply` and `verify` list each as
-`skipped` with the reason. `packages-portable.txt` adds Alpine's builds of the shell tools
+ghostty-custom, helium and the agent bridge, and `plan`, `apply` and `verify` list each as
+`skipped` with the reason. Lid close still works: the lid step installs the plain x86-64
+`zzz` release on its own. `packages-portable.txt` adds Alpine's builds of the shell tools
 that sync would install, without `jaq`, which only edge testing has. Logins start bash with
 ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
 place and name.

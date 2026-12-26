@@ -154,7 +154,7 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   let old: Map[Str] = {SYNC_CPU: "portable"}
   for case in [
     {mode: "server", dropped: ["ctrs", "mold-link", "tools"], added: []},
-    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge", "lid"], added: ["terminal"]},
+    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge"], added: ["terminal"]},
     {mode: "control-plane", dropped: [], added: []},
   ] {
     let c = context(rig, rig.scratch, case.mode, "x86_64")?
@@ -1585,6 +1585,33 @@ proc lid_suspends(rig: Rig) -> Result[Unit, Error] {
   }
 }
 
+proc lid_on_old_cpu(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "lid-portable")?
+  let home = fp"{box.dir}/home"
+  let c = {...context(rig, box.root, "desktop", "x86_64")?, user: prov_sys.Account(name: "josh", uid: 1000, gid: 1000, home: home)}
+  let t = dag.task("lid", [], "lid", [])
+  let calls = fp"{box.dir}/calls"
+  let level = fp"{box.dir}/default"
+  let program = "#!/bin/sh\necho baseline\n"
+  fake(box, "rc-update", f"case $1 in show) cat '{level}' 2>/dev/null ;; add) echo \"$2 | $3\" > '{level}' ;; esac\nexit 0\n")?
+  fake(box, "rc-service", "exit 0\n")?
+  fake(box, "su", f"printf '%s\\n' \"$5\" >> '{calls}'\nmkdir -p '{home}/.local/bin'\nprintf '%s\\n' '{program}' > '{home}/.local/bin/zzz'\n")?
+  fp"{box.root}/sys/bus/acpi/devices/PNP0C0D:00".mkdir(parents: true)?
+  let old = merged(path_with(box)?, {SYNC_CPU: "portable"})
+  let names = env (old) { [task.name for task in prov_tasks.graph(c)?] }?
+  expect("lid" in names, "an old CPU left the lid task out")?
+  env (old) {
+    expect(!prov_tasks.probe_of(c, t)?.current, "a lid without zzz is current")?
+    prov_tasks.apply_of(c, t)?
+    let done = prov_tasks.probe_of(c, t)?
+    expect(done.current, f"the lid is not current after it was applied: {done.detail}")?
+  }
+  expect(calls.read_text()?.trim().ends_with(" tools zzz"), "an old CPU did not install zzz through sync")?
+  same("the copy of zzz", fp"{box.root}/usr/local/sbin/zzz".read_text()?.trim(), program.trim())?
+  print "ok: an old CPU installs the plain x86-64 zzz release for the lid"
+  Ok()
+}
+
 proc executor_matches_buildlib(rig: Rig) -> Result[Unit, Error] {
   let box = sand(rig, "executor")?
   let c = context(rig, box.root, "server", "x86_64")?
@@ -1790,6 +1817,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "experimental cgroup task", experimental_cgroup_task(rig))
   failed = note(failed, "mold link task", mold_link_task(rig))
   failed = note(failed, "lid", lid_suspends(rig))
+  failed = note(failed, "lid on an old CPU", lid_on_old_cpu(rig))
   failed = note(failed, "launcher install", launcher_install(rig))
   failed = note(failed, "reserving control plane", reserving_control_plane(rig))
   failed = note(failed, "ctrs protection", ctrs_protection(rig))

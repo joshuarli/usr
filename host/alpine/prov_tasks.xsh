@@ -53,7 +53,6 @@ const NEEDS_V3 = [
   ["ghostty", "ghostty-custom is an x86-64-v3 build and needs a newer OpenGL; foot takes its place"],
   ["helium", "helium is an x86-64-v3 build"],
   ["bridge", "the bridge serves coding agents, which run on Bun or Node"],
-  ["lid", "zzz is an x86-64-v3 build; closing the lid does nothing"],
 ]
 
 proc fail(message: Str) -> Result[Unit, Error] {
@@ -757,6 +756,7 @@ proc lid_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
 }
 
 proc lid_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  if sync_net.portable()? { let _ = prov_sys.as_user(c, sync_cmd(c, "tools zzz", false))? }
   prov_sys.write_atomic(c, lid_zzz(c), fp"{c.user.home}/.local/bin/zzz".read_bytes()?, 0o755)?
   prov_sys.managed_apply(c, lid_handler(c))?
   prov_sys.ensure_service(c, "acpid", "default", true)

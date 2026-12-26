@@ -196,8 +196,8 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
     sync_inventory.default_tools(sync_inventory.host(platform, triple.split("-")[0], home)?, fp"{root}/host/alpine/tools-server.txt", switches)?
   }
   if sync_net.portable()? {
-    let skipped = sync_inventory.left_out(chosen)
-    if names.len() > 0 { return Err(ToolsError.Invalid([line.detail for line in skipped].join(separator: "; "))) }
+    let skipped = sync_inventory.left_out([name for name in chosen if name not in sync_inventory.PORTABLE_TOOLS])
+    if names.len() > 0 { return Err(ToolsError.Invalid([line.detail for line in skipped].join(separator: "; "))) when skipped.len() > 0 }
     return left_out("tools", arguments, skipped)
   }
   if names.len() > 0 {
