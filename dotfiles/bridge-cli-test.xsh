@@ -170,8 +170,13 @@ proc descriptions_list_the_routes_in_order() -> Result[Unit, Error] {
   defer { config.write(kept)? }
   var switches = {key: true for {key} in json.decode(kept)?.require(Map[Any])?}
   switches["vercel-token-pass"] = false
+  switches["xfx-worker"] = false
   config.write(json.encode(switches)?)?
   xsh_test.has("every route", bridge(["--bridge-schemas"])?.out, "(scout: fx then codex then pi then pi; mechanic: fx then codex then pi then pi; worker: fx then codex then pi then pi; expert: pi then pi)")?
+  switches["xfx-worker"] = true
+  config.write(json.encode(switches)?)?
+  xsh_test.has("opt-in XFX", bridge(["--bridge-schemas"])?.out, "(scout: xfx then fx then codex then pi then pi; mechanic: xfx then fx then codex then pi then pi; worker: xfx then fx then codex then pi then pi; expert: pi then pi)")?
+  switches["xfx-worker"] = false
   switches["opencode-go"] = false
   config.write(json.encode(switches)?)?
   for argv in [["--bridge-schemas"], ["start", "--help"]] {

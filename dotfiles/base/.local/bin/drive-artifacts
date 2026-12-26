@@ -13,13 +13,8 @@ need() {
     command -v "$1" >/dev/null 2>&1 || fail "needs $1 on PATH"
 }
 
-ensure_registry() {
-    mkdir -p "$state_dir"
-    [ -f "$registry" ] || printf '[]\n' >"$registry"
-}
-
 with_lock() {
-    ensure_registry
+    mkdir -p "$state_dir"
     lock_dir=$state_dir/.lock
     tries=0
     while ! mkdir "$lock_dir" 2>/dev/null; do
@@ -27,7 +22,10 @@ with_lock() {
         [ "$tries" -ge 50 ] && fail "registry locked: $lock_dir"
         sleep 0.1
     done
-    trap 'rmdir "$lock_dir"' EXIT HUP INT TERM
+    trap 'rmdir "$lock_dir"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     "$@"
     status=$?
     rmdir "$lock_dir"
@@ -37,6 +35,7 @@ with_lock() {
 
 read_registry() {
     need jaq
+    [ -e "$registry" ] || { printf '[]\n'; return; }
     jaq -e . "$registry" 2>/dev/null || fail "registry is not valid JSON: $registry"
 }
 
@@ -102,7 +101,6 @@ cmd_list() {
         esac
     done
     [ "$#" -eq 0 ] || fail "list takes no arguments"
-    ensure_registry
     old=$(read_registry)
     if [ "$format" = json ]; then
         printf '%s\n' "$old"
@@ -150,7 +148,6 @@ cmd_fetch() {
     done
     [ -n "$file_id" ] || fail "fetch needs --file-id"
     [ -n "$dest" ] || fail "fetch needs --to"
-    ensure_registry
     old=$(read_registry)
     # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
     want=$(printf '%s' "$old" | jaq --arg id "$file_id" -r '[.[] | select(.file_id == $id) | .bytes][0] // empty')

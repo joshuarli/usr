@@ -9,7 +9,7 @@ let python = process.which("python3")?
 let shim_source = fp"{source}/dotfiles/base/.local/lib/harness-shims"
 let names = ["codex", "claude", "copilot", "pi", "opencode", "devin", "agy", "fx", "muse", "dsh"]
 let switch_ids = ["claude", "codex", "pi", "opencode", "opencode-go", "openrouter", "devin", "antigravity", "copilot", "fx", "fx-worker", "grok", "muse", "deepseek",
-                  "subagent-bridge", "devin-free", "codex-bridge-worker", "vercel-token-pass", "xfx"]
+                  "subagent-bridge", "devin-free", "codex-bridge-worker", "vercel-token-pass", "xfx", "xfx-worker"]
 let policy_env = ["CLAUDE_CODE_ENABLE_CFC", "DO_NOT_TRACK"]
 let fake = r"""
 import json, os, sys

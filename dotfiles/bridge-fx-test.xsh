@@ -10,6 +10,7 @@ use xsh_test
 const CASES = [
   "a-writer-checks-commits-and-pushes", "a-steered-turn-keeps-its-session", "a-cancelled-command-leaves-nothing", "a-long-command-is-polled-typed-into-and-stopped",
   "a-scout-cannot-widen-its-access", "a-deadline-ends-a-turn-that-continues", "a-step-limit-ends-a-turn-that-continues",
+  "a-request-is-cut-short-only-by-the-stop",
 ]
 const PROVIDER = r"""baseUrl: "https://opencode.ai/inference/go/openai/v1","""
 const LOGIN = r"""auth: {type: "command", command: fx.authCommand}"""
@@ -26,6 +27,7 @@ type ToolCall = {name: Str, given: Map[Any]}
 enum Step { Uses(ToolCall), Says(Str), Holds }
 type Model = {listener: TcpListener, plan: List[Step], asked: List[Map[Any]], held: List[TcpConnection]}
 type Settled = {model: Model, status: Any}
+error RequestError = CutShort
 
 let source = p".".resolve()?
 let released = fp"{env.get("FX_BINARY") ?? f"{env.get("HOME")?}/.local/bin/fx"}".resolve()?
@@ -75,7 +77,7 @@ proc request_of(conn: TcpConnection) -> Result[Map[Any], Error] {
       if body.len() >= length { return json.decode(body.utf8()?)?.require(Map[Any]) }
     }
     let more = conn.recv(65536, timeout: 10s)?
-    if more.is_empty() { return Err(xsh_test.TestError.Failed("FX closed a request early")) }
+    if more.is_empty() { return Err(RequestError.CutShort("FX closed a request early")) }
     data = bytes.concat([data, more])
   }
 }
@@ -103,14 +105,24 @@ proc answer(conn: TcpConnection, request: Map[Any], delta: Map[Any], reason: Str
   conn.close()
 }
 
-# Answers every request that has arrived.
-proc served(start: Model) -> Result[Model, Error] {
+# Answers every request that has arrived. FX is stopped during the last SPARE steps, so one of those may be a request that it cut short; it
+# asks nothing after that. At any other step a request that is cut short is a failure.
+proc served(start: Model, spare: Int = 0) -> Result[Model, Error] {
   var asked = start.asked
   var held = start.held
   loop {
     match start.listener.accept(timeout: 20ms) {
       Ok(conn) => {
-        let request = request_of(conn)?
+        let request = match request_of(conn) {
+          Ok(whole) => whole
+          Err(failure) => {
+            let stopping = asked.len() < start.plan.len() and asked.len() >= start.plan.len() - spare
+            return Err(failure) when !(failure is RequestError.CutShort and stopping)
+            conn.close()?
+            asked += [{} for _ in range(start.plan.len() - asked.len())]
+            continue
+          }
+        }
         asked += [request]
         xsh_test.expect(asked.len() <= start.plan.len(), f"FX asked more often than planned: {json.encode(results(request))?}")?
         match start.plan[asked.len() - 1] {
@@ -130,7 +142,7 @@ proc settled(lab: bridge_lab.Lab, start: Model, id: Str, spare: Int = 0) -> Resu
   var model = start
   let limit = time.now() + 90000
   while time.now() < limit {
-    model = served(model)?
+    model = served(model, spare: spare)?
     let status = bridge_lab.status(lab, id)?
     if bridge_lab.at(status, ["state"]) not in ["running", "queued"] {
       xsh_test.expect(model.asked.len() >= model.plan.len() - spare, f"{model.asked.len()} of {model.plan.len()} requests before {json.encode(status)?}")?
@@ -317,9 +329,33 @@ proc step_limit(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Erro
   xsh_test.same("the attempts", bridge_lab.at(json.read(lab.state / f"{id}.json")?, ["attempts"]), "1")
 }
 
+proc cut_request(listener: TcpListener) -> Result[Unit, Error] {
+  let conn = net.connect("127.0.0.1", listener.port, timeout: 5s)?
+  conn.send(bytes.from_text("POST /v1/chat/completions HTTP/1.1\r\ncontent-length: 100\r\n\r\n{\"messages\":"), timeout: 5s)?
+  conn.close()
+}
+
+# What the model of this test takes for FX being stopped.
+proc cut_short(listener: TcpListener) -> Result[Unit, Error] {
+  let start = Model(listener:, plan: [Says(DONE), Holds], asked: [], held: [])
+  let last = Model(listener:, plan: [Holds], asked: [], held: [])
+  cut_request(listener)?
+  let stopped = served(last, spare: 1)?
+  xsh_test.same_int("the steps taken", stopped.asked.len(), 1)?
+  for {model, spare} in [{model: start, spare: 0}, {model: start, spare: 1}, {model: last, spare: 0}, {model: stopped, spare: 1}] {
+    cut_request(listener)?
+    match served(model, spare: spare) {
+      Ok(_) => { return Err(xsh_test.TestError.Failed(f"a request was cut short after {model.asked.len()} of {model.plan.len()} steps, {spare} to spare")) }
+      Err(failure) => xsh_test.same("the failure", failure.message, "FX closed a request early")?
+    }
+  }
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let listener = net.listen("127.0.0.1", 0)?
   defer { let _ = listener.close() }
+  return cut_short(listener) when name == "a-request-is-cut-short-only-by-the-stop"
   let lab = open(name, listener)?
   defer {
     for record in bridge_lab.records(lab) ?? [] {
