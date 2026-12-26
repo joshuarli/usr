@@ -2,10 +2,11 @@
 
 **Status.** Lane A3 consumer contract and offline telemetry consumer for the
 [usr XFX + XD adoption campaign](../roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement).
-usr base is `34015beb`; XFX is pinned for this contract at `e81fe44`, whose
-`session.observe/v1` contract is the telemetry producer interface. XFX X6 Sign
-in with ChatGPT is a separate new provider profile, not part of the frozen
-FX-parity denominator, and is not implemented at `e81fe44`. This pass adds this
+usr base is `34015beb`; the telemetry producer interface is XFX's
+`session.observe/v1`. XFX main `952912e` already emits per-request usage rows
+(`request_id`, `purpose`, token and cache counters, `cache_epoch`, `unknown`);
+XFX X6 Sign in with ChatGPT is a separate new provider profile, not part of the
+frozen FX-parity denominator, and is not implemented at `952912e`. This pass adds this
 contract, the [xfx-telemetry](../../tools/xfx-telemetry/README.md) consumer and
 its fixtures/tests. It edits no policy, route, generated configuration, sync
 installer, session, usage or audit tool, and it makes no live sign-in, account
@@ -122,8 +123,10 @@ whose environment and files contain no token while a provider fixture serves
 inference; token rotation/refresh/expiry/revocation/logout cases; mutated
 account/workspace mismatch; scans of worker env, workspace, transcripts, XD
 store and `observe` output for canary token material; a present legacy Codex
-login file that is ignored and never copied. This contract plus the
-implementation fixtures and independent review close CG-03 and CG-10.
+login file that is ignored and never copied. This contract and its
+closing set — these fixtures plus the implementation and independent review
+once XFX X6 lands — close CG-03 and CG-10; neither is claimed closed by this
+pass alone.
 
 ## 4. Per-request cache and usage telemetry usr consumes
 
@@ -181,9 +184,11 @@ text never appears in its output.
 
 ## 5. Aggregation and audit rules
 
-These rules are implemented by `tools/xfx-telemetry` and must also govern usr
-`usage`, `stats`, `session-inspect` cost and `audit-jstack` once they ingest
-request rows.
+`tools/xfx-telemetry` implements rules 1-5 and the per-session lineage reporting
+of rule 7 for one `session.observe/v1` document; rule 6 (subscription limits vs
+API billing) and the cross-session `(session.id, request_id)` aggregation of
+rule 7 govern the future `usage`, `stats`, `session-inspect` cost and
+`audit-jstack` consumers once they ingest request rows.
 
 1. **Count each actual request once by `request_id`.** Exact duplicate rows are
    collapsed and reported; differing rows with the same `request_id` are refused
@@ -357,7 +362,7 @@ aggregates when approved; this contract records the method and no measurement.
 | CG-01 | Section 2 fixes opt-in route, pins, budgets, generated configuration, receipts and unchanged defaults. Policy entries, generated projection and fixture land as follow-ups (Section 10); not implemented in this pass. |
 | CG-02 | Section 7 is the G2 live-check plan: consent, entitlement discovery, bounded checks, stop on limit; parked pending owner credentials/budget and XFX X6. |
 | CG-03 | Section 3 documents the trusted credential lifecycle and keyless worker transport boundary; fixtures and review land with XFX X6 and the coordinated broker boundary. |
-| CG-04 | `tools/xfx-telemetry` consumes per-request rows, separates all five purposes, deduplicates by `request_id`, keeps unknowns explicit and never reads prompts/credentials; tests cover the mixed and golden fixtures. Producer per-request emission lands with X6; folding the report into usage/stats/audit-jstack follows Section 10. |
+| CG-04 | `tools/xfx-telemetry` consumes per-request rows, separates all five purposes, deduplicates by `request_id`, keeps unknowns explicit and never reads prompts/credentials; tests cover the mixed and golden fixtures. Producer per-request emission landed at XFX `952912e` (the X6 route itself is not implemented yet); folding the report into usage/stats/audit-jstack follows Section 10. |
 | CG-05 | `tools/xfx-telemetry` computes token-weighted cache reuse and eligible unchanged-prefix reuse per session with epoch boundaries, warm/cold counts and unknown exclusions; fixtures cover warm append-only, compaction epoch change and unknown cache usage. Restart/XD-resume fixtures and cross-session audit come with CG-11 and the usage/session integration. |
 | CG-06 | Section 8 defines the matched incumbent comparison, isolation, alternating order, scenarios, metrics and gate. No live run; parked after full correctness. |
 | CG-07 | X6 provider parity for interactive and bridge workflows is XFX-owned and verified through usr admission/worker receipts; policy/worker follow-ups are in Section 10. Not satisfied in this pass. |
@@ -369,7 +374,7 @@ aggregates when approved; this contract records the method and no measurement.
 | CG-13 | No Claude Code reader, launcher, hook, MCP or native coordination changes in this pass; Claude Code stays native and unaffected. Re-run its fixtures at each X6 landing. |
 | PI-25 | Sections 5 and 6 keep subscription plan limits/quota events separate from API-key routes and never treat unknown as zero; `tools/xfx-telemetry` tests the unknown/known distinction. `tools/usage` separation is a follow-up. |
 | CX-05 | Out of scope of the subscription pass and unchanged: the direct API-credit `codex-api` capability is not replaced by X6 (X6 forbids API-key fallback). It remains until XFX provides an equivalent launcher under the same contract or the principal approves retiring it. |
-| OB-04 | `tools/xfx-telemetry` produces per-request rows and session totals separating primary, auxiliary, compaction, aborted and interrupted requests with input, output, reasoning, cache read/write and observed model/effort, keeping missing fields unknown. Producer per-request usage lands with X6. |
+| OB-04 | `tools/xfx-telemetry` produces per-request rows and session totals separating primary, auxiliary, compaction, aborted and interrupted requests with input, output, reasoning, cache read/write and observed model/effort, keeping missing fields unknown. Producer per-request usage landed at XFX `952912e`; the X6 route itself is not implemented yet. |
 
 ## 10. Follow-ups once XFX X6 lands (not implemented here)
 
