@@ -249,16 +249,6 @@ Next: 296
 - **Effort:** S
 - **Blocked by:** owner: approve a change to what setup does on a real host
 
-### USR-285 · P3 · The agent-mail MCP server stops answering when its client never reads stderr
-
-- **Area:** Agent mail · MCP server
-- **Where:** tools/mail/mail_mcp.xsh (`run_mcp`, `emit_message`)
-- **Problem:** Once a client has started it, the server looks for mail every 3 seconds and writes a line of about 90 bytes to stderr each time the hub cannot be reached. A client that keeps stderr open and never reads it fills a 64 KiB pipe in about 40 minutes. The next line waits for room, and the server answers no request from then on, not even one that needs no hub. Seen with a full pipe and no hub.
-- **Recommendation:** Write a line only when stderr has room for it, and drop it otherwise.
-- **Fix with:** none
-- **Effort:** S
-- **Blocked by:** none
-
 ### USR-288 · P4 · On a full disk the standards and disk notices are dropped without a word
 
 - **Area:** Agent hooks · standards · disk pressure

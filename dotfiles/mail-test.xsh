@@ -395,7 +395,19 @@ proc write_all_fd(descriptor: Int, data: Bytes) -> Result[Unit, Error] {
   Ok(())
 }
 
-proc mcp_start(rig: Rig, session: Str, name: Str) -> Result[McpProc, Error] {
+# A pipe that stays full: its reader is open and never reads.
+proc fill_pipe(location: Path) -> Result[Unit, Error] {
+  fs.mkfifo(location, 0o600)?
+  let _ = unix.open_fd(location, nonblock: true)?
+  let writer = unix.open_fd(location, write: true, nonblock: true)?
+  for size in [4096, 1] {
+    let piece = bytes.from_text(["x" for _ in range(size)].join(""))
+    while unix.write_fd(writer, piece) is Ok(_) { }
+  }
+  unix.close_fd(writer)
+}
+
+proc mcp_start(rig: Rig, session: Str, name: Str, unread: Bool = false) -> Result[McpProc, Error] {
   let directory = rig.root / ("mcp-" + name)
   directory.mkdir()?
   let input = directory / "in"
@@ -407,7 +419,7 @@ proc mcp_start(rig: Rig, session: Str, name: Str) -> Result[McpProc, Error] {
   let reader = unix.open_fd(output, nonblock: true)?
   let out_holder = unix.open_fd(output, write: true, nonblock: true)?
   let err = directory / "err"
-  err.write("")?
+  if unread { fill_pipe(err)? } else { err.write("")? }
   let command = process.command_argv(MAIL.display(), [MAIL.display(), "mcp"], cwd: source, env: overlay_bytes(rig_overlay(rig, session)), stdin: input, stdout: output, stderr: err)
   let handle = spawn command?
   let _ = unix.close_fd(in_reader)
@@ -1333,6 +1345,20 @@ proc merge_notifications(current: List[Any], extra: List[Any]) -> List[Any] {
   result
 }
 
+# No hub listens on the rig's port, so each look for mail is refused and is an error for stderr.
+proc mcp_unread_stderr(rig: Rig) -> Result[Unit, Error] {
+  write_enrolled_config(rig, rig.url)?
+  let mcp = mcp_start(rig, "recipient", "unread", unread: true)?
+  defer { mcp_close(mcp) }
+  let empty: Map[Any] = {}
+  var buffer = mcp_request(mcp, bytes.from_text(""), 1, "initialize", empty)?.rest
+  for id in [2, 3] {
+    time.sleep(1s)?
+    buffer = mcp_request(mcp, buffer, id, "tools/list", empty)?.rest
+  }
+  Ok(())
+}
+
 proc mcp_basic(rig: Rig) -> Result[Unit, Error] {
   enroll_rig(rig)?
   let hub = start_hub(rig)?
@@ -1745,6 +1771,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "auth-permissions-and-host-boundary" => auth_permissions_and_host_boundary(rig)
     "ancestor-sessions-route-separately" => ancestor_sessions_route_separately(rig)
     "mcp-server" => mcp_basic(rig)
+    "mcp-server-answers-when-nobody-reads-stderr" => mcp_unread_stderr(rig)
     "mcp-rejects-outside-schema" => mcp_schema(rig)
     "agent-mail-check-statuses" => agent_mail_check_statuses(rig)
     "every-enabled-harness-has-declared-wakeup" => every_enabled_harness_has_declared_wakeup(rig)
@@ -1770,6 +1797,7 @@ let cases = if args.len() > 0 { args } else {[
   "auth-permissions-and-host-boundary",
   "ancestor-sessions-route-separately",
   "mcp-server",
+  "mcp-server-answers-when-nobody-reads-stderr",
   "mcp-rejects-outside-schema",
   "agent-mail-check-statuses",
   "every-enabled-harness-has-declared-wakeup",
