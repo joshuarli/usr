@@ -132,9 +132,10 @@ pass alone.
 
 Producer command: `xfx observe --json` emitting `session.observe/v1`. usr reads
 only structured records, never a parallel transcript parser. XFX's X6 direction
-requires one receipt per actual model request, so X6 must populate per-request
-`usage` rows; an aggregate-only emitter stays honest by reporting one row with
-`request_id: null` and the absent fields listed in `unknown`.
+requires one receipt per actual model request; XFX main `952912e` already
+populates per-request `usage` rows for its current providers, and the X6 route
+must do the same; an aggregate-only emitter stays honest by reporting one row
+with `request_id: null` and the absent fields listed in `unknown`.
 
 **Session and lineage identity** (from `session`):
 
@@ -430,4 +431,4 @@ sh sync check --changed
 
 No live command, sign-in, credential read or model request was run. XFX X6 was
 not implemented or modified; only XFX's existing `session.observe/v1` contract at
-`e81fe44` is consumed.
+`952912e` is consumed.
