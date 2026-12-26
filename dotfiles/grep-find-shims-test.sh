@@ -286,6 +286,21 @@ asks_rg '' -rv alpha .
 asks_rg '' -rc alpha .
 asks_rg '' -r alpha a.txt
 asks_rg '' alpha a.txt
+POSIXLY_CORRECT=1
+export POSIXLY_CORRECT
+asks_rg '' -rn alpha .
+unset POSIXLY_CORRECT
+# On macOS /bin/sh is Bash.
+if bash_bin=$(command -v bash); then
+    ln -s "$bash_bin" "$scratch/sh"
+    : > "$scratch/rg.args"
+    PATH="$fake_path" "$scratch/sh" "$shim_dir/grep" -rn alpha . > /dev/null 2>&1 < /dev/null || :
+    if [ -s "$scratch/rg.args" ]; then
+        printf '%s\n' 'ok: grep asks rg when sh is Bash'
+    else
+        fail 'grep does not ask rg when sh is Bash'
+    fi
+fi
 
 # The wrappers pass over themselves: another path to them, a copy, and another version.
 for tool in grep find; do

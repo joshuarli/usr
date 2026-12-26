@@ -261,9 +261,13 @@ case " $*" in
     *' -'*r*) ;;
     *) exec "$system" "$@" ;;
 esac
-if [ -n "${POSIXLY_CORRECT+set}" ] || ! resolve_tool rg 0; then
-    exec "$system" "$@"
+# Bash run as sh, as on macOS, sets this variable for itself. It matters to the system grep only when it is exported.
+if [ -n "${POSIXLY_CORRECT+set}" ]; then
+    case "$(export -p)" in
+        *POSIXLY_CORRECT*) exec "$system" "$@" ;;
+    esac
 fi
+resolve_tool rg 0 || exec "$system" "$@"
 quote_word "$tool"
 rg=$word
 
