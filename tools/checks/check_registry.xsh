@@ -325,6 +325,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-tools-node", "test_xsh_tools_node.xsh", [], fixture: ["harnesses.json"], replayed: true),
     xsh_check("xsh-tools-pi", "test_xsh_tools_pi.xsh", [], fixture: PI_FIXTURE, replayed: true),
     xsh_check("xsh-tools-release", "test_xsh_tools_release.xsh", [], fixture: ["harnesses.json"], replayed: true),
+    xsh_check("xsh-tools-xfx", "test_xsh_tools_xfx.xsh", [], fixture: ["tools/sync/xfx.pin.json", "harnesses.json"]),
     xsh_check("xsh-ownership", "test_xsh_ownership.xsh", [], replayed: true),
     xsh_check("xsh-concurrency", "test_xsh_concurrency.xsh", [], fixture: HOME_FIXTURE, replayed: true),
     xsh_check("xsh-acquire", "test_xsh_acquire.xsh", [], fixture: ["sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"]),
