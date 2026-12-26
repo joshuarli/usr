@@ -21,6 +21,7 @@ The test group runs the check against the real repository and against mutated sc
 ```sh
 TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify
 TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --status
+TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --verify
 TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --evidence PATH
 ```
 
@@ -28,7 +29,7 @@ TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --evidence P
 
 - Requires one row for every required corpus consumer (`pass`, `fail`, `pending`, `blocked` or `owner-decision`) and every gate `G1`-`G9` (also `deferred` for `G8`), rejects duplicate rows, unknown evidence row ids (unrecognized prefixes), unknown corpus row ids and unknown gate ids, and fails on missing rows.
 - Prints one line per required corpus item (`PASS FX-01 ...`, `PENDING PI-13 ...`, `MISSING ...`, `INVALID ...`), then reports counts and the exact pending count (`pending: N of 105 required items not pass`).
-- Requires evidence in the form of a backticked `path:line` or `path:start-end` reference and a `YYYY-MM-DD` date on every `pass` row; gate `G2` `pass` also requires a dated `live-check` record and gate `G6`/`G7` `pass` requires a recorded `approval` reference. Non-`pass` rows may leave the date empty or `-`; any other non-`pass` date must be `YYYY-MM-DD`. Backticked `path:line` citations anywhere in the evidence document must resolve within file bounds.
+- Requires evidence in the form of a backticked `path:line` or `path:start-end` reference, a backticked `check:<id>` naming a check registered in `tools/checks/check_registry.xsh`, and a `YYYY-MM-DD` date on every `pass` row; gate `G2` `pass` also requires a dated `live-check` record and gate `G6`/`G7` `pass` requires a recorded `approval` reference. Closure is executable: `--verify` runs each named check once through `sh ROOT/sync check --only <id>` and fails the pass rows of any check that fails or is skipped on the host. Non-`pass` rows may leave the date empty or `-`; any other non-`pass` date must be `YYYY-MM-DD`. Backticked `path:line` citations anywhere in the evidence document must resolve within file bounds.
 - Exits `0` only when all 105 required items pass, gates `G1`-`G5` and `G9` pass, gates `G6` and `G7` pass with recorded principal approval, and gate `G8` is `deferred`.
 - Exits `3` with `pending principal decision` when every item and other gate is satisfied but `G6` or `G7` is `owner-decision`; exits `1` for incomplete or invalid evidence; exits `2` for usage errors.
 

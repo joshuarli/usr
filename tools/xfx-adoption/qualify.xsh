@@ -21,7 +21,8 @@ type Row = {id: Str, raw_status: Str, status: QualifyStatus?, evidence: Str, dat
 type Entry = {id: Str, raw_status: Str, status: QualifyStatus?, evidence: Str, date: Str, notes: Str, present: Bool}
 type Parsed = {rows: List[Row], failures: List[Str]}
 type Counts = {passed: Int, pending: Int, failed: Int, blocked: Int, owner_decision: Int, missing: Int, invalid: Int}
-type Options = {root: Str, status: Bool, evidence: Str, corpus: Str, help: Bool}
+type Options = {root: Str, status: Bool, verify: Bool, lint: Bool, evidence: Str, corpus: Str, help: Bool}
+type Verified = {id: Str, ok: Bool, detail: Str}
 
 const CONSUMER_COUNT = 105
 const GATE_COUNT = 9
@@ -30,7 +31,7 @@ const EVIDENCE_PATH = "docs/verification/xfx-xd-retirement-2026-12-26.md"
 const PLACEHOLDERS = ["", "-", "—", "none", "pending", "n/a", "tbd"]
 const GROUPS = ["FX", "PI", "CX", "CG", "OB", "XD", "SY"]
 
-const USAGE = """usage: qualify.xsh ROOT [--status] [--evidence PATH] [--corpus PATH]
+const USAGE = """usage: qualify.xsh ROOT [--status|--verify|--lint] [--evidence PATH] [--corpus PATH]
        qualify.xsh --help
 
 Qualify every required consumer and gate in the frozen XFX/XD retirement corpus
@@ -38,14 +39,25 @@ against the per-item evidence table. ROOT is the repository root; PATH values
 are relative to ROOT unless absolute.
 
   --status        print counts per status and per slice group and the gate table
+  --verify        run each check named by a pass row's `check:<id>` reference once
+                  through `sh ROOT/sync check --only <id>`; a failing or skipped
+                  check fails its pass rows
+  --lint          evidence-integrity gate: exit 0 when every row, citation and
+                  check reference is valid and 1 on any evidence error, without
+                  requiring every item to pass
   --evidence PATH override the evidence table (default docs/verification/xfx-xd-retirement-2026-12-26.md)
   --corpus PATH   override the corpus (default docs/xfx-xd-retirement-corpus.json)
   -h, --help      print this help
 
+A pass row needs a YYYY-MM-DD date, a backticked `path:line` evidence citation
+and a backticked `check:<id>` naming a check registered in
+tools/checks/check_registry.xsh; --verify executes those checks so closure is
+executable, not narrative. A non-pass row records what remains.
+
 Exit status: 0 only when all 105 required items pass and all gates are satisfied
 (G6/G7 pass with recorded principal approval, G8 deferred); 3 when all items and
 other gates pass but G6 or G7 is owner-decision (pending principal decision);
-1 for incomplete, missing or invalid evidence; 2 for usage errors."""
+1 for incomplete, missing, invalid or unverified evidence; 2 for usage errors."""
 
 proc invalid(message: Str) -> Error {
   QualifyError.Invalid(message)
@@ -85,6 +97,8 @@ pure status_label(entry: Entry, is_gate: Bool) -> Str {
 proc parse_options(words: List[Str]) -> Result[Options, Error] {
   var root = ""
   var status = false
+  var verify = false
+  var lint = false
   var evidence = ""
   var corpus = ""
   var help = false
@@ -98,6 +112,16 @@ proc parse_options(words: List[Str]) -> Result[Options, Error] {
     }
     if word == "--status" {
       status = true
+      index += 1
+      continue
+    }
+    if word == "--verify" {
+      verify = true
+      index += 1
+      continue
+    }
+    if word == "--lint" {
+      lint = true
       index += 1
       continue
     }
@@ -118,9 +142,9 @@ proc parse_options(words: List[Str]) -> Result[Options, Error] {
     root = word
     index += 1
   }
-  if help { return Ok(Options(root: root, status: status, evidence: evidence, corpus: corpus, help: true)) }
+  if help { return Ok(Options(root: root, status: status, verify: verify, lint: lint, evidence: evidence, corpus: corpus, help: true)) }
   if root == "" { return Err(invalid(f"missing ROOT\n{USAGE}")) }
-  Ok(Options(root: root, status: status, evidence: evidence, corpus: corpus, help: false))
+  Ok(Options(root: root, status: status, verify: verify, lint: lint, evidence: evidence, corpus: corpus, help: false))
 }
 
 proc resolve(root: Path, given: Str, fallback: Str) -> Path {
@@ -250,6 +274,43 @@ proc citation_failures(root: Path, doc_text: Str) -> Result[Int, Error] {
   Ok(citations)
 }
 
+proc registered_checks(root: Path) -> Result[Map[Bool], Error] {
+  let location = root / "tools/checks/check_registry.xsh"
+  let text = match location.read_text() {
+    Ok(value) => value
+    Err(failure) => { return Err(invalid(f"cannot read check registry {location.display()}: {failure.message}")) }
+  }
+  var ids: Map[Bool] = {}
+  let pieces = text.split("chk(\"")
+  if pieces.len() < 2 { return Err(invalid(f"the check registry {location.display()} lists no checks")) }
+  var index = 1
+  while index < pieces.len() {
+    let rest = pieces[index]
+    if let close = rest.find("\"") {
+      let id = rest[..close]
+      if id != "" { ids[id] = true }
+    }
+    index += 1
+  }
+  Ok(ids)
+}
+
+pure check_references(evidence: Str) -> List[Str] {
+  var ids: List[Str] = []
+  let pieces = evidence.split("`")
+  if pieces.len() < 3 { return ids }
+  var index = 1
+  while index + 1 < pieces.len() {
+    let span = pieces[index].trim()
+    if span.starts_with("check:") {
+      let id = span["check:".byte_len()..span.byte_len()].trim()
+      if id != "" { ids = ids.push(id) }
+    }
+    index += 2
+  }
+  ids
+}
+
 proc load_corpus(path: Path) -> Result[Corpus, Error] {
   let text = match path.read_text() {
     Ok(value) => value
@@ -350,7 +411,7 @@ proc evidence_reference(evidence: Str) -> Bool {
   false
 }
 
-proc validate_row(row: Row, is_gate: Bool) -> List[Str] {
+proc validate_row(row: Row, is_gate: Bool, known: Map[Bool]) -> List[Str] {
   var failures: List[Str] = []
   guard let status = row.status else {
     return [f"{row.id}: invalid status {row.raw_status}"]
@@ -361,8 +422,19 @@ proc validate_row(row: Row, is_gate: Bool) -> List[Str] {
   if status == .Pass {
     if placeholder(row.evidence) {
       failures += [f"{row.id}: pass requires evidence"]
-    } else if !evidence_reference(row.evidence) {
-      failures += [f"{row.id}: pass evidence requires a backticked path:line reference"]
+    } else {
+      if !evidence_reference(row.evidence) {
+        failures += [f"{row.id}: pass evidence requires a backticked path:line reference"]
+      }
+      let named = check_references(row.evidence)
+      if named.is_empty() {
+        failures += [f"{row.id}: pass requires a backticked check:<check-id> reference"]
+      }
+      for check_id in named {
+        if !(check_id in known) {
+          failures += [f"{row.id}: unknown check id {check_id}"]
+        }
+      }
     }
     if !valid_date(row.date) {
       failures += [f"{row.id}: pass requires a YYYY-MM-DD date"]
@@ -435,7 +507,22 @@ pure missing_entry(id: Str) -> Entry {
   Entry(id: id, raw_status: "", status: null, evidence: "", date: "", notes: "", present: false)
 }
 
-proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool) -> Result[Int, Error] {
+proc run_check(root: Path, id: Str) -> Result[Verified, Error] {
+  let command = process.command_argv("sh", ["sh", f"{root}/sync", "check", "--only", id], cwd: root, env: {XFX_QUALIFY_NESTED: "1"})
+  let ran = match process.capture(command) {
+    Ok(value) => value
+    Err(failure) => { return Ok(Verified(id: id, ok: false, detail: f"could not start: {failure.message}")) }
+  }
+  if !ran.status.ok { return Ok(Verified(id: id, ok: false, detail: f"exit {ran.status.exit_code() ?? 1}")) }
+  let output = ran.stdout.utf8() ?? ""
+  if f"skipped {id}: " in output { return Ok(Verified(id: id, ok: false, detail: "skipped on this host")) }
+  Ok(Verified(id: id, ok: true, detail: "pass"))
+}
+
+proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool, verify_mode: Bool, lint_mode: Bool) -> Result[Int, Error] {
+  if verify_mode and (env.get("XFX_QUALIFY_NESTED") ?? "") != "" {
+    return Err(invalid("nested --verify is not allowed: a check named by a pass row must not itself run qualify --verify"))
+  }
   let corpus = load_corpus(corpus_path)?
   let doc_text = match evidence_path.read_text() {
     Ok(value) => value
@@ -465,6 +552,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
       failures += [f"unknown corpus row id {row.id}"]
     }
   }
+  let known = registered_checks(root)?
   var citations = 0
   match citation_failures(root, doc_text) {
     Ok(value) => { citations = value }
@@ -475,7 +563,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
   for consumer in corpus.consumers {
     let entry = match rows.get(consumer.id) {
       Ok(row) => {
-        for message in validate_row(row, false) { failures += [message] }
+        for message in validate_row(row, false, known) { failures += [message] }
         Entry(id: row.id, raw_status: row.raw_status, status: row.status, evidence: row.evidence, date: row.date, notes: row.notes, present: true)
       }
       Err(_) => {
@@ -492,7 +580,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
   for gate in corpus.gates {
     let entry = match rows.get(gate.id) {
       Ok(row) => {
-        for message in validate_row(row, true) { failures += [message] }
+        for message in validate_row(row, true, known) { failures += [message] }
         Entry(id: row.id, raw_status: row.raw_status, status: row.status, evidence: row.evidence, date: row.date, notes: row.notes, present: true)
       }
       Err(_) => {
@@ -507,6 +595,32 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
   for gate in corpus.gates {
     gate_map[gate.id] = gates[gate_index]
     gate_index += 1
+  }
+
+  var verified: List[Verified] = []
+  if verify_mode and failures.len() == 0 {
+    var ordered: List[Str] = []
+    var seen_checks: Map[Bool] = {}
+    for entry in items + gates {
+      if !is_status(entry, .Pass) { continue }
+      for check_id in check_references(entry.evidence) {
+        if check_id in known and !(check_id in seen_checks) {
+          seen_checks[check_id] = true
+          ordered = ordered.push(check_id)
+        }
+      }
+    }
+    for check_id in ordered {
+      let result = run_check(root, check_id)?
+      verified = verified.push(result)
+      if !result.ok {
+        for entry in items + gates {
+          if is_status(entry, .Pass) and check_id in check_references(entry.evidence) {
+            failures += [f"{entry.id}: check {check_id} failed ({result.detail})"]
+          }
+        }
+      }
+    }
   }
 
   var principal_pending: List[Str] = []
@@ -530,7 +644,9 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
   }
 
   var code = 1
-  if failures.len() > 0 {
+  if lint_mode {
+    code = if failures.len() == 0 { 0 } else { 1 }
+  } else if failures.len() > 0 {
     code = 1
   } else if pending_count > 0 or gate_unmet.len() > 0 {
     code = 1
@@ -556,6 +672,9 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
   }
   out_lines += [f"items: {counts.passed} pass, {counts.pending} pending, {counts.failed} fail, {counts.blocked} blocked, {counts.owner_decision} owner-decision, {counts.missing} missing, {counts.invalid} invalid"]
   out_lines += [f"pending: {pending_count} of {items.len()} required items not pass"]
+  for result in verified {
+    out_lines += [f"verify {result.id}: {result.detail}"]
+  }
   var gate_parts: List[Str] = []
   var gate_table: List[Str] = []
   for gate in corpus.gates {
@@ -578,7 +697,9 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
   if principal_pending.len() > 0 {
     out_lines += ["pending principal decision: " + principal_pending.join(separator: ", ")]
   }
-  if code == 0 {
+  if code == 0 and lint_mode and failures.len() == 0 {
+    out_lines += [f"ok: evidence valid ({counts.passed} of {items.len()} items pass, {citations} citations valid)"]
+  } else if code == 0 {
     out_lines += [f"ok: {items.len()} required items pass and gates G1-G9 satisfied ({citations} citations valid)"]
   }
   io.write_stdout(out_lines.join(separator: "\n") + "\n")?
@@ -605,7 +726,7 @@ proc run_cli(words: List[Str]) -> Result[Int, Error] {
   let root = Path(options.root)
   let corpus_path = resolve(root, options.corpus, CORPUS_PATH)
   let evidence_path = resolve(root, options.evidence, EVIDENCE_PATH)
-  check(root, corpus_path, evidence_path, options.status)
+  check(root, corpus_path, evidence_path, options.status, options.verify, options.lint)
 }
 
 match run_cli(args) {

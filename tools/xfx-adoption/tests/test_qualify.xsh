@@ -3,11 +3,17 @@
 error TestError = Failed(message: Str)
 
 type Ran = {code: Int, out: Str, err: Str}
+type VerifyCase = {name: Str, script: Str, code: Int, needle: Str}
 type Consumer = {id: Str, capability: Str, incumbent: Str, replacement: Str, required: Bool, check: Str, acceptance: Str}
 type Gate = {id: Str, name: Str, required: Bool, acceptance: Str}
 type Corpus = {schema: Int, gates: List[Gate], consumers: List[Consumer]}
 
 const CITE = "`tools/xfx-adoption/README.md:1`"
+const CHECK = "`check:xfx-adoption`"
+const PASS_CELL = "`tools/xfx-adoption/README.md:1`, `check:xfx-adoption`"
+const FAKE_PASS = "#!/bin/sh\nprintf '== %s\\nok\\n' \"$3\"\nprintf 'suite summary:\\n  %s: exit 0 (0.01s)\\n' \"$3\" >&2\nexit 0\n"
+const FAKE_FAIL = "#!/bin/sh\nexit 1\n"
+const FAKE_SKIP = "#!/bin/sh\nprintf 'skipped %s: no pinned xsh\\n' \"$3\"\nexit 0\n"
 
 let source = Path(args[0])
 let scratch = fs.tempdir()?
@@ -30,14 +36,30 @@ proc host_triple() -> Result[Str, Error] {
   }
 }
 
-proc run_qualify(extra: List[Str]) -> Result[Ran, Error] {
+proc run_qualify_at(root: Path, extra: List[Str]) -> Result[Ran, Error] {
   let triple = host_triple()?
   var argv: List[Str] = ["sh", f"{source}/bootstrap/xsh-run", triple, f"{source}/bootstrap/xsh-runtime.lock",
-                         f"{source}/tools/xfx-adoption/qualify.xsh", source.display()]
+                         f"{source}/tools/xfx-adoption/qualify.xsh", root.display()]
   argv += extra
   let ran = run.capture --text @argv
   let code = ran.status.exit_code()?
   Ok(Ran(code: code, out: ran.stdout, err: ran.stderr))
+}
+
+proc run_qualify(extra: List[Str]) -> Result[Ran, Error] {
+  run_qualify_at(source, extra)
+}
+
+proc fake_root(name: Str, sync_script: Str) -> Result[Path, Error] {
+  let root = temp / name
+  (root / "tools/checks").mkdir(parents: true)?
+  (root / "tools/checks/check_registry.xsh").write("export const CHECKS = [\n    chk(\"xfx-adoption\", [], [], []),\n]\n")?
+  (root / "tools/xfx-adoption").mkdir(parents: true)?
+  (root / "tools/xfx-adoption/README.md").write("# stub\n")?
+  let script = root / "sync"
+  script.write(sync_script)?
+  script.chmod(0o755)?
+  Ok(root)
 }
 
 proc all_pass(corpus: Corpus) -> Str {
@@ -48,18 +70,18 @@ proc all_pass(corpus: Corpus) -> Str {
     "| --- | --- | --- | --- | --- |",
   ]
   for consumer in corpus.consumers {
-    lines += [f"| {consumer.id} | pass | {CITE} | 2026-12-26 | synthetic pass |"]
+    lines += [f"| {consumer.id} | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |"]
   }
   for gate in corpus.gates {
     let status = if gate.id == "G8" { "deferred" } else { "pass" }
     let evidence = if gate.id == "G2" {
-      f"live-check recorded 2026-12-26 at {CITE}"
+      f"live-check recorded 2026-12-26 at {PASS_CELL}"
     } else if gate.id == "G8" {
       f"performance deferred at {CITE}"
     } else if gate.id == "G6" or gate.id == "G7" {
-      f"principal approval recorded at {CITE}"
+      f"principal approval recorded at {PASS_CELL}"
     } else {
-      CITE
+      PASS_CELL
     }
     lines += [f"| {gate.id} | {status} | {evidence} | 2026-12-26 | synthetic {gate.name} |"]
   }
@@ -103,23 +125,27 @@ proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   run_case("missing-row", missing, 1, ["missing evidence row for FX-01", "MISSING FX-01"])?
   let invalid = base.replace("| FX-01 | pass |", with: "| FX-01 | wibble |")
   run_case("invalid-status", invalid, 1, ["invalid status wibble", "INVALID FX-01"])?
-  let no_evidence = base.replace(f"| FX-01 | pass | {CITE} |", with: "| FX-01 | pass | - |")
+  let no_evidence = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: "| FX-01 | pass | - |")
   run_case("pass-without-evidence", no_evidence, 1, ["FX-01: pass requires evidence"])?
-  let no_reference = base.replace(f"| FX-01 | pass | {CITE} |", with: "| FX-01 | pass | done |")
+  let no_reference = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: "| FX-01 | pass | done |")
   run_case("pass-without-reference", no_reference, 1, ["FX-01: pass evidence requires a backticked path:line reference"], ["ok: 105 required items pass"])?
+  let no_check = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | {CITE} |")
+  run_case("pass-without-check", no_check, 1, ["FX-01: pass requires a backticked check:<check-id> reference"])?
+  let unknown_check = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | {CITE}, `check:nope` |")
+  run_case("unknown-check-id", unknown_check, 1, ["FX-01: unknown check id nope"])?
   let missing_gate = [line for line in base.split("\n") if !line.starts_with("| G9 |")].join(separator: "\n") + "\n"
   run_case("missing-gate", missing_gate, 1, ["missing gate row for G9"])?
   let owner = base.replace("| G6 | pass |", with: "| G6 | owner-decision |").replace("| G7 | pass |", with: "| G7 | owner-decision |")
   run_case("principal-decision", owner, 3, ["pending principal decision", "G6 principal-production-default", "G7 principal-retirement"])?
-  let no_approval = base.replace(f"| G6 | pass | principal approval recorded at {CITE} |", with: f"| G6 | pass | {CITE} |")
+  let no_approval = base.replace(f"| G6 | pass | principal approval recorded at {PASS_CELL} |", with: f"| G6 | pass | {PASS_CELL} |")
   run_case("approval-reference", no_approval, 1, ["G6: pass requires a recorded approval reference"])?
-  let g2 = base.replace(f"| G2 | pass | live-check recorded 2026-12-26 at {CITE} |", with: f"| G2 | pass | {CITE} |")
+  let g2 = base.replace(f"| G2 | pass | live-check recorded 2026-12-26 at {PASS_CELL} |", with: f"| G2 | pass | {PASS_CELL} |")
   run_case("g2-live-record", g2, 1, ["G2: pass requires a dated live-check record"])?
   let g8_pass = base.replace("| G8 | deferred |", with: "| G8 | pass |")
   run_case("g8-not-deferred", g8_pass, 1, ["G8 performance-deferred must be deferred"])?
-  let missing_ref = base.replace(f"| FX-01 | pass | {CITE} |", with: "| FX-01 | pass | `tools/xfx-adoption/does-not-exist.xsh:1` |")
+  let missing_ref = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | `tools/xfx-adoption/does-not-exist.xsh:1`, {CHECK} |")
   run_case("missing-reference", missing_ref, 1, ["missing cited path"])?
-  let out_of_bounds = base.replace(f"| FX-01 | pass | {CITE} |", with: "| FX-01 | pass | `harnesses.json:999999` |")
+  let out_of_bounds = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | `harnesses.json:999999`, {CHECK} |")
   run_case("out-of-bounds-reference", out_of_bounds, 1, ["outside 1.."])?
   let duplicate = base + f"| FX-01 | pass | {CITE} | 2026-12-26 | synthetic duplicate |\n"
   run_case("duplicate-row", duplicate, 1, ["duplicate evidence row for FX-01"])?
@@ -129,11 +155,52 @@ proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   run_case("unknown-gate-id", unknown_gate, 1, ["unknown gate id G10"])?
   let unknown_row = base + f"| ZZ-01 | pass | {CITE} | 2026-12-26 | synthetic unknown row |\n"
   run_case("unknown-row", unknown_row, 1, ["ZZ-01: unknown evidence row id"])?
-  let pending_marker_date = base.replace("| FX-01 | pass |", with: "| FX-01 | pending |").replace(f"| FX-01 | pending | {CITE} | 2026-12-26 |", with: f"| FX-01 | pending | {CITE} | - |")
+  let pending_marker_date = base.replace("| FX-01 | pass |", with: "| FX-01 | pending |").replace(f"| FX-01 | pending | {PASS_CELL} | 2026-12-26 |", with: f"| FX-01 | pending | {PASS_CELL} | - |")
   run_case("pending-placeholder-date", pending_marker_date, 1, ["PENDING FX-01"], ["FX-01: invalid date"])?
-  let pending_bad_date = base.replace("| FX-01 | pass |", with: "| FX-01 | pending |").replace(f"| FX-01 | pending | {CITE} | 2026-12-26 |", with: f"| FX-01 | pending | {CITE} | 2026-13-99 |")
+  let pending_bad_date = base.replace("| FX-01 | pass |", with: "| FX-01 | pending |").replace(f"| FX-01 | pending | {PASS_CELL} | 2026-12-26 |", with: f"| FX-01 | pending | {PASS_CELL} | 2026-13-99 |")
   run_case("pending-invalid-date", pending_bad_date, 1, ["FX-01: invalid date 2026-13-99"])?
   stderr_prefix_case(corpus)?
+  Ok()
+}
+
+proc verify_cases(corpus: Corpus) -> Result[Unit, Error] {
+  let evidence = temp / "evidence-verify.md"
+  evidence.write(all_pass(corpus))?
+  let corpus_arg = (source / "docs/xfx-xd-retirement-corpus.json").display()
+  let cases: List[VerifyCase] = [
+    VerifyCase(name: "verify-pass", script: FAKE_PASS, code: 0, needle: "verify xfx-adoption: pass"),
+    VerifyCase(name: "verify-fail", script: FAKE_FAIL, code: 1, needle: "FX-01: check xfx-adoption failed (exit 1)"),
+    VerifyCase(name: "verify-skip", script: FAKE_SKIP, code: 1, needle: "FX-01: check xfx-adoption failed (skipped on this host)"),
+  ]
+  for item in cases {
+    let root = fake_root(item.name, item.script)?
+    let ran = run_qualify_at(root, ["--verify", "--evidence", evidence.display(), "--corpus", corpus_arg])?
+    expect(item.name, ran.code == item.code, f"expected exit {item.code}, got {ran.code}; out={ran.out.trim()}; err={ran.err.trim()}")?
+    expect(item.name, item.needle in (ran.out + ran.err), f"missing '{item.needle}' in: {(ran.out + ran.err).trim()}")?
+    print f"ok: {item.name}"
+  }
+  Ok()
+}
+
+proc lint_mode_case(corpus: Corpus) -> Result[Unit, Error] {
+  let clean = temp / "evidence-lint-clean.md"
+  clean.write(all_pass(corpus))?
+  let ran = run_qualify(["--lint", "--evidence", clean.display()])?
+  expect("lint-clean", ran.code == 0, f"expected exit 0, got {ran.code}; err={ran.err.trim()}")?
+  expect("lint-clean", "ok: evidence valid (105 of 105 items pass" in ran.out, f"missing summary in: {ran.out.trim()}")?
+  let partial = clean.read_text()?.replace(f"| FX-01 | pass | {PASS_CELL} |", with: "| FX-01 | pending | - |")
+  let pending_file = temp / "evidence-lint-pending.md"
+  pending_file.write(partial)?
+  let pending = run_qualify(["--lint", "--evidence", pending_file.display()])?
+  expect("lint-pending", pending.code == 0, f"expected exit 0, got {pending.code}; err={pending.err.trim()}")?
+  expect("lint-pending", "ok: evidence valid (104 of 105 items pass" in pending.out, f"missing summary in: {pending.out.trim()}")?
+  let broken = clean.read_text()?.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | {CITE} |")
+  let broken_file = temp / "evidence-lint-broken.md"
+  broken_file.write(broken)?
+  let bad = run_qualify(["--lint", "--evidence", broken_file.display()])?
+  expect("lint-broken", bad.code == 1, f"expected exit 1, got {bad.code}")?
+  expect("lint-broken", "FX-01: pass requires a backticked check:<check-id> reference" in bad.err, f"missing detail in: {bad.err.trim()}")?
+  print "ok: lint-mode"
   Ok()
 }
 
@@ -168,7 +235,7 @@ while index < args.len() {
     index += 2
     continue
   }
-  if word == "--status" {
+  if word == "--status" or word == "--lint" or word == "--verify" {
     real_args += [word]
     index += 1
     continue
@@ -179,6 +246,8 @@ while index < args.len() {
 
 let corpus = json.decode((source / "docs/xfx-xd-retirement-corpus.json").read_text()?)?.require(Corpus)?
 synthetic_tests(corpus)?
+verify_cases(corpus)?
+lint_mode_case(corpus)?
 status_mode_case(corpus)?
 print "ok: qualify synthetic tests pass"
 if tests_only {
