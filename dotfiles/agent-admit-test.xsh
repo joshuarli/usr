@@ -309,20 +309,22 @@ proc each_job_leaves_one_line_without_its_command(rig: Rig) -> Result[Unit, Erro
   let leaf = fp"{rig.tree}/bench/probe"
   leaf.mkdir(parents: true)?
   fp"{leaf}/memory.peak".write("4096\n")?
+  fp"{leaf}/io.stat".write("7:0 rbytes=9 wbytes=9 rios=1\n259:0 rbytes=10 wbytes=5000000000 rios=1 dbytes=3\n8:0 rbytes=1 wbytes=2\n")?
   let job = ["--class", "bench", "--name", "probe", "--memory-max", "1M", "--", "/bin/sh", "-c", "exit 9", "secret"]
   let waited = admit(rig, with_env(rig.scene, xsh_test.single("ADMIT_TEST_REFUSE", "1")), ["--wait", "30s"] + job)?
   xsh_test.same_int(waited.err, waited.code, 9)?
   let first = recorded(rig, 1)?[0]
   same_list("a waiting job", first[1..5], ["bench", "probe", "1048576", "1048576"])?
   xsh_test.expect(first[5] as Int >= 1, f"seconds waited: {first[5]}")?
-  same_list("its peak and status", first[7..], ["4096", "9"])?
+  same_list("its peak, status and disk traffic", first[7..], ["4096", "9", "11", "5000000002"])?
+  fp"{leaf}/io.stat".remove()?
   let direct = admit(rig, rig.scene, job)?
   xsh_test.same_int(direct.err, direct.code, 9)?
-  same_list("a job that replaces the launcher", recorded(rig, 2)?[1][7..], ["4096", "-"])?
+  same_list("a job that replaces the launcher", recorded(rig, 2)?[1][7..], ["4096", "-", "-", "-"])?
   rig.launches.remove()?
   let refused = admit(rig, with_env(rig.scene, xsh_test.single("ADMIT_TEST_REFUSE", "99")), ["--wait", "1s"] + job)?
   xsh_test.same_int(refused.err, refused.code, 75)?
-  same_list("a refused job", recorded(rig, 3)?[2][6..], ["0", "-", "refused"])?
+  same_list("a refused job", recorded(rig, 3)?[2][6..], ["0", "-", "refused", "-", "-"])?
   let log = fp"{rig.root}/.local/state/agent-admit/jobs.tsv"
   xsh_test.expect("secret" not in log.read_text()?, "the command was recorded")?
   rig.launches.remove()?

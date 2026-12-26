@@ -2,7 +2,7 @@
 ##! describes the setup. Without a configuration file it does nothing.
 ##!
 ##! jobs.tsv is the durable record, so nothing is queued here. An event says which class of job ended, how, when, after
-##! how long and with how much memory. It never holds the leaf's name, a command or a path.
+##! how long, with how much memory and with how much disk traffic. It never holds the leaf's name, a command or a path.
 
 use stats_producer
 
@@ -88,7 +88,8 @@ pure ending(status: Str, exit_code: Int, peak: Int?, granted: Int) -> Ending {
 # The operation of a line, or an error if the line is not a whole record of agent-admit.
 proc operation(config: stats_producer.Config, line: Line) -> Result[stats_producer.Operation, Error] {
   let cells = line.text.split("\t")
-  fail "not a job" if cells.len() != 9 or !CLASS.matches(cells[1]) or !ENDED.matches(cells[0])
+  # Lines from before 2026-12-26 end after the exit status.
+  fail "not a job" if cells.len() not in [9, 11] or !CLASS.matches(cells[1]) or !ENDED.matches(cells[0])
   let at = [part as Int for part in ENDED.captures(cells[0])[1..]]
   let ended_ms = time.from_calendar(at[0], at[1], at[2], hour: at[3], minute: at[4], second: at[5], utc: true)? / 1000000
   let granted = cells[4] as Int
@@ -100,6 +101,10 @@ proc operation(config: stats_producer.Config, line: Line) -> Result[stats_produc
   var work: Map[Int] = {waited_ms: cells[5] as Int * 1000, requested_bytes: cells[3] as Int, granted_bytes: granted}
   if peak != null { work["peak_bytes"] = peak }
   if exited { work["exit_code"] = exit_code }
+  if cells.len() == 11 and cells[9] != "-" {
+    work["read_bytes"] = cells[9] as Int
+    work["written_bytes"] = cells[10] as Int
+  }
   # The clock went back, or the job ran for more than a day.
   let measured = ran_ms >= 0 and ran_ms <= LONGEST_MS
   if !measured { work["duration_unknown"] = 1 }
