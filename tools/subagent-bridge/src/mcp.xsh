@@ -35,7 +35,9 @@ const CHUNK = 65536
 const POLL_LIMIT = 64
 const TURN = 20ms
 const WAITING_LIMIT = 256
-const PEER_LIMIT = 96
+# A running call takes three descriptors: its two files and the process. With every lane full, this many connections leave about 20 of
+# the 256 that macOS gives a process, for more repositories.
+const PEER_LIMIT = 64
 const FAILURE_TAIL = 2000
 const WOULD_BLOCK = [11, 35]
 const NEWLINE = b"\n"

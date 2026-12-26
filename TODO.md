@@ -138,16 +138,6 @@ Next: 267
 - **Fix with:** none
 - **Effort:** S
 
-### USR-266 · P3 · A busy MCP server can run out of descriptors where the limit is 256
-
-- **Area:** subagent-bridge · MCP server
-- **Where:** tools/subagent-bridge/src/mcp.xsh (`PEER_LIMIT`, `limit_of`)
-- **Problem:** The limits on connections and on running calls are each set without the other. macOS starts processes with a soft limit of 256 descriptors. With 95 idle owner connections, four repositories and every lane full, 3 of 8 cancellations failed under that limit on 2026-12-25. Ordinary use stays far below it.
-- **Recommendation:** Choose the limits so that their worst case fits into 256 descriptors, counting the output and error files of each call, the listeners and the pipes of a start. Lower `PEER_LIMIT` first, because idle connections cost the most.
-- **Acceptance:** Under `ulimit -n 256`, with the connections and every lane full in four repositories, all cancellations succeed.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
