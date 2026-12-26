@@ -17,19 +17,17 @@ Pins used by this evidence:
   [`tools/sync/xfx.pin.json`](../../tools/sync/xfx.pin.json); darwin-arm64
   sha256 `498fd566…`, linux-x64 sha256 `ff209171…` from this host; XFX's own
   rebuilds can differ in digest and are recorded where used).
-- XD: `8a4477c` (PR #19; run A used this plus PR #20's branch code) and
+- XD: `8a4477c` (PR #19; run A used this plus PR #20's branch code),
   `4daec72` (PR #20 merged: paired resource sampler and `native_rollback`
-  guard; run B). XD's own pilot document is
-  [`docs/d6-pilot.md`](https://github.com/laputa-systems/xd/blob/4daec72087538ba10eebf30a62c9448bb150f2a4/docs/d6-pilot.md).
+  guard; run B) and `f5565df5` (PR #21 merged: the step-2 rerun lines and
+  paired table). XD's own pilot document is
+  [`docs/d6-pilot.md`](https://github.com/laputa-systems/xd/blob/f5565df575377ca0f5dcb6a09739563172e70447/docs/d6-pilot.md).
 - XSH: the XD/XFX pilot runner `dev/pilot.xsh` and the XFX `c56bf12` archive
   ran on XSH `52c07fac` (XD's pin); usr's own pinned runtime is release
   `5490e600653dcc7ff29de5d278e29ed51073e8ac`
   ([`bootstrap/xsh-runtime.lock`](../../bootstrap/xsh-runtime.lock), binary
   sha256 `64a277b8…` on macOS arm64 and `29f48529…` on Linux x86_64, the
   `usr_xsh` value in the threadripper evidence).
-- XD's `docs/d6-pilot.md` at `4daec72` (linked above) carries the paired
-  resource table; the step-2 rerun lines live in XD docs PR #21, unmerged at
-  the time of writing.
 
 ## What landed in usr
 
