@@ -2,6 +2,7 @@
 
 use cpu_guard
 
+const NO_SUCH_PROCESS = 3
 const STOPPED = 124
 const FAILED = 125
 const USAGE = "usage: cpu-guard [--cores N] [--window S] [--spin S] [--grace S] [--interval S] -- COMMAND [ARG...]"
@@ -53,6 +54,9 @@ error CliError = Usage(message: Str)
 type Options = {help: Bool, cores: Float?, window: Float, spin: Float?, grace: Float, interval: Float, command: List[Str]}
 type State = {members: cpu_guard.Members, exited: Int?}
 type Seen = {state: State, live: List[cpu_guard.Row]}
+# What is left of the tree: live holds the processes known to be its own, single those of them to signal one by one,
+# and group whether to signal the command's process group. unread holds the known ids that nothing could check.
+type Look = {state: State, live: List[Int], single: List[Int], group: Bool, unread: List[Int]}
 type Step = {state: State, detector: cpu_guard.Detector, outcome: Int?}
 
 pure seconds(value: Float) -> Duration {
@@ -145,37 +149,84 @@ proc poll(child: ProcessHandle, state: State) -> Result[State, Error] {
 }
 
 proc refresh(child: ProcessHandle, state: State, ticks: Int) -> Result[Seen, Error] {
-  let tree = cpu_guard.tree_update(child.pid, state.members, cpu_guard.sample(ticks)?)
+  let procs = cpu_guard.sample(ticks)?
+  if f"{process.current_pid()?}" not in procs { fail "the process list is incomplete" }
+  let tree = cpu_guard.tree_update(child.pid, state.members, procs)
   Ok(Seen(state: State(members: tree.members, exited: state.exited), live: tree.live))
 }
 
-proc live_now(child: ProcessHandle, state: State, ticks: Int) -> Result[Seen, Error] {
-  refresh(child, poll(child, state)?, ticks)
+proc exists(pid: Int) -> Bool {
+  match process.kill(pid, "0") {
+    Ok(_) => true
+    Err(failure) => failure.errno != NO_SUCH_PROCESS
+  }
+}
+
+# Whether the command's process group has members. Its id stays taken until the command is reaped and the group is
+# empty, so a process that has the command's own id after that leads somebody else's group.
+proc group_runs(child: ProcessHandle, state: State) -> Bool {
+  if process.kill_group(child.pid, "0") is Err(_) { return false }
+  state.exited == null or !exists(child.pid)
+}
+
+# Without a sample, what is known has to do: the command's group, and each remembered process that can still be read
+# and has the same start time.
+proc look(child: ProcessHandle, before: State, ticks: Int) -> Result[Look, Error] {
+  let state = poll(child, before)?
+  match refresh(child, state, ticks) {
+    Ok(seen) => {
+      let live = [row.pid for row in seen.live]
+      Ok(Look(state: seen.state, live: live, single: live, group: false, unread: []))
+    }
+    Err(_) => {
+      let group = group_runs(child, state)
+      let found = cpu_guard.identities(state.members.keys())
+      var live: List[Int] = []
+      var single: List[Int] = []
+      var unread: List[Int] = []
+      for {key: id, value: start} in state.members {
+        let pid = id.parse_int()?
+        if id not in found {
+          if exists(pid) { unread += [pid] }
+          continue
+        }
+        let identity = found[id]
+        if identity.start != start { continue }
+        live += [pid]
+        if !group or identity.group != child.pid { single += [pid] }
+      }
+      Ok(Look(state: state, live: live, single: single, group: group, unread: unread))
+    }
+  }
+}
+
+pure gone(seen: Look) -> Bool {
+  seen.live.len() == 0 and !seen.group
 }
 
 proc stop(child: ProcessHandle, state: State, grace: Float, ticks: Int) -> Result[State, Error] {
   let deadline = time.monotonic()? + seconds(grace) / 1ms * 1000000
-  var current = state
+  var seen = look(child, state, ticks)?
   for signal in ["TERM", "KILL"] {
-    let first = live_now(child, current, ticks)?
-    current = first.state
-    for row in first.live {
-      let _ = process.kill(row.pid, signal)
+    if seen.group { let _ = process.kill_group(child.pid, signal) }
+    for pid in seen.single {
+      let _ = process.kill(pid, signal)
     }
     if signal == "TERM" {
       loop {
         if time.monotonic()? >= deadline { break }
-        let seen = live_now(child, current, ticks)?
-        current = seen.state
-        if seen.live.len() == 0 { break }
+        seen = look(child, seen.state, ticks)?
+        if gone(seen) { break }
         time.sleep(100ms)?
       }
     }
-    let last = live_now(child, current, ticks)?
-    current = last.state
-    if last.live.len() == 0 { return Ok(current) }
+    seen = look(child, seen.state, ticks)?
+    if gone(seen) { break }
   }
-  Ok(current)
+  if seen.unread.len() > 0 {
+    eprint f"cpu-guard: these processes could not be checked and may still run: {[f"{pid}" for pid in seen.unread].join(" ")}"
+  }
+  Ok(seen.state)
 }
 
 proc reap(child: ProcessHandle, state: State) -> Result[State, Error] {
@@ -213,11 +264,11 @@ proc step(child: ProcessHandle, command: Str, options: Options, cores: Float, ti
     if done != null { state = State(members: state.members, exited: done.status.shell_code()?) }
   }
   if state.exited != null {
-    let after = refresh(child, state, ticks)?
-    let leftover = [row for row in after.live if row.pid != child.pid]
-    if leftover.len() > 0 {
+    let after = look(child, state, ticks)?
+    let leftover = [pid for pid in after.live if pid != child.pid]
+    if leftover.len() > 0 or after.group or after.unread.len() > 0 {
       let stopped = stop(child, after.state, options.grace, ticks)
-      eprint f"cpu-guard: stopping {leftover.len()} leftover descendants of {command}"
+      eprint f"cpu-guard: stopping {if after.group { "the" } else { f"{leftover.len()}" }} leftover descendants of {command}"
       let _ = stopped?
     }
     return Ok(Step(state: after.state, detector: verdict.detector, outcome: state.exited))
