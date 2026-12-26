@@ -155,6 +155,9 @@ xfx-worker a-real-artifact-runs-and-recovers` passed end to end: real `xfx acp`
 outcome succeeded with receipt `termination: verified` and proxy token
 isolation, clean `xfx observe --json`, then SIGKILL of the `xfx acp` child
 mid-turn, `observe` `lifecycle` `interrupted`, and a successful resume.
+The D7 opt-in pilot evidence (bounded live-provider turn and the threadripper
+paired pilot) is in
+[`docs/verification/xfx-xd-d7-pilot-2026-12-26.md`](verification/xfx-xd-d7-pilot-2026-12-26.md).
 
 ## Copy-on-first-use migration boundary
 
