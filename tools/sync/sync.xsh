@@ -257,7 +257,7 @@ proc opencode_env() -> Result[sync_bridges.OpencodeEnv, Error] {
 proc mail_env() -> Result[sync_bridges.MailEnv, Error] {
   let switches = sync_links.read_switches(root)?
   Ok(sync_bridges.MailEnv(home: home()?.display(), data_home: env.get_or("XDG_DATA_HOME", "")?, config_home: env.get_or("XDG_CONFIG_HOME", "")?,
-                          claude: switches.get("claude")?, pi: switches.get("pi")?))
+                          claude: switches.get("claude")?, pi: switches.get("pi")?, xfx: switches.get("xfx")?))
 }
 
 proc worker_env() -> Result[sync_bridges.WorkerEnv, Error] {

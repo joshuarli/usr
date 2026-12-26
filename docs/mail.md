@@ -123,6 +123,7 @@ channel messages.
 | Codex | The tracked `UserPromptSubmit`, `PostToolUse` and `Stop` hooks in `~/.codex/config.toml`, the same commands as Claude's, with trusted hashes kept by `sh tools/hook-fastpath/replay.sh codex-trust --write` |
 | Pi | The `agent-mail.js` extension runs `agent-mail-check --ack` before each agent run and adds the messages as a context message when the exit status is 3; scoped workers skip it |
 | OpenCode | No hook runs. Poll explicitly: call `pending` (without `ack`) at the start of each turn and before reporting completion, then `pending` with `ack` once the messages are handled. `agent-mail-check` is the shell form |
+| XFX | The scoped FX_HOME profile exposes the `agent-mail` MCP server and retains a mail hook entry; interactive sync registration is below |
 | Devin, Antigravity, Copilot, fx, Grok Build, Muse | No `agent-mail` registration; these harnesses neither send nor receive mail |
 
 `sh dotfiles/xsh-test.sh mail` (source `dotfiles/mail-test.xsh`) proves each row
@@ -150,6 +151,7 @@ configures:
 | --- | --- |
 | Claude Code | `agent-mail` in `~/.claude.json` `mcpServers`, written by the `mail-mcp` task in `tools/sync/sync_bridges.xsh` |
 | Pi | `agent-mail` in `~/.pi/agent/mcp.json` `mcpServers`, written by the same task |
+| XFX | `agent-mail` in `~/.fx/profiles/interactive/mcp.json` `mcp`, written by the same task while the `xfx` switch is on |
 | Codex | the tracked `[mcp_servers.agent-mail]` entry in `~/.codex/config.toml` |
 | OpenCode | the tracked `mcp.servers.agent-mail` entry in `~/.config/opencode/opencode.json` |
 

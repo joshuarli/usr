@@ -18,7 +18,7 @@ proc opencode(action: Str) -> Result[Unit, Error] {
 proc mail(action: Str) -> Result[Unit, Error] {
   let switches = sync_links.read_switches(Path(env.get_or("BRIDGE_ROOT", "")?))?
   let setting = sync_bridges.MailEnv(home: env.get_or("HOME", "")?, data_home: env.get_or("XDG_DATA_HOME", "")?,
-                                     config_home: env.get_or("XDG_CONFIG_HOME", "")?, claude: switches.get("claude")?, pi: switches.get("pi")?)
+                                     config_home: env.get_or("XDG_CONFIG_HOME", "")?, claude: switches.get("claude")?, pi: switches.get("pi")?, xfx: switches.get("xfx")?)
   if action == "install" {
     sync_bridges.mail_install(setting)
   } else if action == "check" {

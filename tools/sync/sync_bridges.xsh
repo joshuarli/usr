@@ -25,6 +25,7 @@ const LEGACY_PI_STATE_DIRS = ["inbox", "outbox", "opencode-control"]
 const LEGACY_PI_SOCKETS = ["remote-gateway.sock"]
 const CLAUDE_ENTRY = "{\"type\": \"stdio\", \"command\": \"agent-mail\", \"args\": [\"mcp\"]}"
 const PI_ENTRY = "{\"command\": \"agent-mail\", \"args\": [\"mcp\"], \"exposure\": \"direct\"}"
+const XFX_ENTRY = "{\"command\": \"agent-mail\", \"args\": [\"mcp\"]}"
 
 ## A failure the Python helper reports: `Die` is its handled `ValueError` and `Crash` an uncaught exception whose traceback ends with the message.
 export error BridgeError = Die | Crash
@@ -33,7 +34,7 @@ export error BridgeError = Die | Crash
 export type OpencodeEnv = {root: Str, home: Str, config_home: Str, state_home: Str, session: Bool, path: Str}
 
 ## Agent-mail environment and harness switches; an empty text means unset.
-export type MailEnv = {home: Str, data_home: Str, config_home: Str, claude: Bool, pi: Bool}
+export type MailEnv = {home: Str, data_home: Str, config_home: Str, claude: Bool, pi: Bool, xfx: Bool}
 
 type Document = {found: List[sync_json_text.Token], original: Str?}
 
@@ -517,6 +518,10 @@ proc pi_config(ctx: MailEnv) -> Result[Path, Error] {
   Ok(fp"{home_of(ctx)?}/.pi/agent/mcp.json")
 }
 
+proc xfx_config(ctx: MailEnv) -> Result[Path, Error] {
+  Ok(fp"{home_of(ctx)?}/.fx/profiles/interactive/mcp.json")
+}
+
 proc legacy_root(ctx: MailEnv) -> Result[Path, Error] {
   let home = home_of(ctx)?
   Ok(fp"{base_of(ctx, "XDG_DATA_HOME", ctx.data_home, home + "/.local/share")?}/agent-intercom")
@@ -576,12 +581,12 @@ proc legacy_entry(found: List[sync_json_text.Token], at: Int) -> Bool {
   found[parts[0]].text.ends_with("/agent-intercom-claude/dist/claude-server.mjs")
 }
 
-proc sync_servers(file: Path, label: Str, desired: Str, action: Str) -> Result[Str, Error] {
+proc sync_servers(file: Path, label: Str, desired: Str, action: Str, section: Str = "mcpServers") -> Result[Str, Error] {
   let document = json_object_in(file, label)?
   var found = document.found
-  let first = sync_json_text.lookup(found, 0, "mcpServers")
+  let first = sync_json_text.lookup(found, 0, section)
   if let at = first {
-    return Err(die(f"{file} mcpServers must be an object")) when found[at].kind != "{"
+    return Err(die(f"{file} {section} must be an object")) when found[at].kind != "{"
   }
   let current = entry_of(found, first, MAIL)
   let pi = label == "Pi"
@@ -603,26 +608,26 @@ proc sync_servers(file: Path, label: Str, desired: Str, action: Str) -> Result[S
   }
   if action == "remove" {
     if current != null {
-      found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, MAIL)
+      found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, section) ?? 0, MAIL)
       changed = true
     }
     return Ok("absent") when !changed
-    let servers = sync_json_text.lookup(found, 0, "mcpServers") ?? 0
-    if found[servers + 1].kind == "}" { found = sync_json_text.remove_member(found, 0, "mcpServers") }
+    let servers = sync_json_text.lookup(found, 0, section) ?? 0
+    if found[servers + 1].kind == "}" { found = sync_json_text.remove_member(found, 0, section) }
     write_json(file, found, document.original, f"{file} changed concurrently; retry sync")?
     return Ok("removed")
   }
   if needs_exposure {
-    let servers = sync_json_text.lookup(found, 0, "mcpServers") ?? 0
+    let servers = sync_json_text.lookup(found, 0, section) ?? 0
     let entry = sync_json_text.lookup(found, servers, MAIL) ?? 0
     found = sync_json_text.set_member(found, entry, "exposure", parse("\"direct\"")?)
     changed = true
   }
   if current == null {
-    if let servers = sync_json_text.lookup(found, 0, "mcpServers") {
+    if let servers = sync_json_text.lookup(found, 0, section) {
       found = sync_json_text.set_member(found, servers, MAIL, parse(desired)?)
     } else {
-      found = sync_json_text.set_member(found, 0, "mcpServers", parse("{\"agent-mail\": " + desired + "}")?)
+      found = sync_json_text.set_member(found, 0, section, parse("{\"agent-mail\": " + desired + "}")?)
     }
     changed = true
   }
@@ -848,6 +853,10 @@ proc install_inner(ctx: MailEnv) -> Result[Unit, Error] {
     let result = sync_servers(pi_config(ctx)?, "Pi", PI_ENTRY, "install")?
     if result == "registered" { note("sync: registered agent-mail MCP server for Pi")? }
   }
+  if ctx.xfx {
+    let result = sync_servers(xfx_config(ctx)?, "XFX", XFX_ENTRY, "install", "mcp")?
+    if result == "registered" { note("sync: registered agent-mail MCP server for XFX")? }
+  }
   for launcher in remove_shims(ctx)? { note(f"sync: removed retired Intercom launcher {launcher}")? }
   remove_legacy_trees(ctx)?
   remove_legacy_pi(ctx)?
@@ -861,6 +870,7 @@ proc install_inner(ctx: MailEnv) -> Result[Unit, Error] {
 proc check_inner(ctx: MailEnv) -> Result[Unit, Error] {
   if ctx.claude { let _ = sync_servers(claude_config(ctx)?, "Claude", CLAUDE_ENTRY, "check")? }
   if ctx.pi { let _ = sync_servers(pi_config(ctx)?, "Pi", PI_ENTRY, "check")? }
+  if ctx.xfx { let _ = sync_servers(xfx_config(ctx)?, "XFX", XFX_ENTRY, "check", "mcp")? }
   let directory = bin_dir(ctx)?
   for name in LEGACY_SHIMS {
     return Err(die("retired Intercom launchers are still installed")) when shim_is_ours(fp"{directory}/{name}")
@@ -884,6 +894,12 @@ proc remove_inner_mail(ctx: MailEnv) -> Result[Unit, Error] {
   }
   if sync_servers(pi, "Pi", PI_ENTRY, "remove")? == "removed" {
     note(f"sync: unregistered agent-mail MCP server from {pi}")?
+  }
+  if ctx.xfx {
+    let xfx = xfx_config(ctx)?
+    if sync_servers(xfx, "XFX", XFX_ENTRY, "remove", "mcp")? == "removed" {
+      note(f"sync: unregistered agent-mail MCP server from {xfx}")?
+    }
   }
   Ok()
 }
