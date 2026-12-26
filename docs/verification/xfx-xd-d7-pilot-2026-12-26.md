@@ -190,8 +190,9 @@ quota.
      `subagent-bridge`, `fx`, `fx-worker`, `opencode-go`, `xfx` and
      `xfx-worker` to true (production keeps `xfx` and `xfx-worker` false and
      the other four at their defaults).
-  2. Extract the pinned `xfx-darwin-arm64.tar.xz` (sha256 `498fd566…`, from
-     `tools/sync/xfx.pin.json`) into
+  2. Extract the then-pinned `xfx-darwin-arm64.tar.xz` (sha256 `498fd566…`,
+     the `c56bf12` asset in `tools/sync/xfx.pin.json` at pilot time; later
+     pins pin other releases) into
      `$HOME/.local/share/buildlib/cache/xfx/<sha256>/`, make `xfx` and
      `bin/xsh` executable, and write the sync-managed launcher
      `$HOME/.local/bin/xfx`: `#!/bin/sh` then
