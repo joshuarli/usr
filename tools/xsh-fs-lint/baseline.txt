@@ -11,14 +11,12 @@ predicate tools/sync/sync_pi_tasks.xsh 2
 predicate tools/sync/sync_usr_hook.xsh 2
 chmod tools/sync/sync_app_tools.xsh 2
 chmod tools/sync/sync_archive_tools.xsh 4
-chmod tools/sync/sync_bridges.xsh 1
 chmod tools/sync/sync_bundles.xsh 2
 chmod tools/sync/sync_harness_tools.xsh 2
 chmod tools/sync/sync_library.xsh 1
 chmod tools/sync/sync_node.xsh 4
 chmod tools/sync/sync_omp.xsh 2
 chmod tools/sync/sync_pi.xsh 2
-chmod tools/sync/sync_pi_tasks.xsh 1
 chmod tools/sync/sync_release_tools.xsh 2
 chmod tools/sync/sync_usr_hook.xsh 1
 chmod tools/sync/sync_xfx.xsh 2

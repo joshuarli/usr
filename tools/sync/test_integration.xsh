@@ -239,6 +239,23 @@ proc uninstall_refuses_an_unfinished_link(c: xp.Case) -> Result[Unit, Error] {
   xp.expect(!xp.has_entry(dest) and !xp.has_entry(journal), "the finished link survived uninstall")
 }
 
+proc a_killed_runs_copy_of_the_claude_settings_is_removed(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let settings = fp"{rig.home}/.claude.json"
+  settings.write("{\"mcpServers\": {\"mine\": {\"command\": \"x\"}, \"agent-mail\": {\"type\": \"stdio\", \"command\": \"agent-mail\", \"args\": [\"mcp\"]}}}\n", mode: 0o600)?
+  let copy = fp"{rig.home}/..claude.json.aB3dE6.tmp"
+  copy.write(settings.read_text()?, mode: 0o600)?
+  let mine = fp"{rig.home}/..claude.json.original"
+  mine.write("mine")?
+  let _ = sync(rig, ["uninstall"])?
+  let after = settings.read_text()?
+  xp.has("the user's server", after, "mine")?
+  xp.lacks("sync's server", after, "agent-mail")?
+  xp.expect(!xp.has_entry(copy), "a killed run's copy of the settings was left")?
+  xp.same("a user's own copy", mine.read_text()?, "mine")
+}
+
 proc conflict_and_tolerance(c: xp.Case) -> Result[Unit, Error] {
   let rig = links_rig(c)?
   fp"{rig.home}/.bashrc".write("custom")?
@@ -887,6 +904,7 @@ const CASES = [
   "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal",
   "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing",
   "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link",
+  "XshLinksIntegrationTests.test_a_killed_runs_copy_of_the_claude_settings_is_removed",
   "XshLinksIntegrationTests.test_conflict_and_tolerance",
   "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access",
   "XshLinksIntegrationTests.test_layers_reject_duplicate_owners",
@@ -923,6 +941,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal" => links_converge_before_and_after_source_removal(c)
     "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing" => links_replan_what_an_interrupted_run_was_changing(c)
     "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link" => uninstall_refuses_an_unfinished_link(c)
+    "XshLinksIntegrationTests.test_a_killed_runs_copy_of_the_claude_settings_is_removed" => a_killed_runs_copy_of_the_claude_settings_is_removed(c)
     "XshLinksIntegrationTests.test_conflict_and_tolerance" => conflict_and_tolerance(c)
     "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access" => links_create_parent_directories_with_private_write_access(c)
     "XshLinksIntegrationTests.test_layers_reject_duplicate_owners" => layers_reject_duplicate_owners(c)
