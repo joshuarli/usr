@@ -12,7 +12,7 @@ type Lab = {root: Path, checkout: Path, work: Path, logs: Path, upstream: Upstre
 const CASES = [
   "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "switched-off-starts-nothing", "only-the-pinned-runtime-is-available",
   "a-changed-continuation-is-refused", "a-cancelled-run-resumes", "hard-kill-resume-contract", "proxy-refuses-non-stream",
-  "a-writer-runs-through-the-bridge",
+  "a-writer-runs-through-the-bridge", "rollback-keeps-admitted-sessions-continuable",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const TOKEN = "opencode-go-token-canary-7f3a"
@@ -464,8 +464,8 @@ proc switched_off() -> Result[Unit, Error] {
   let xsh = applet.current_exe()?.display()
   let modules: Map[Str] = {XSH_MODULE_PATH: f"{lab.checkout}/tools/policy"}
   let reasons: Map[Str] = {
-    xfx: "XFX is disabled in harnesses.json", "xfx-worker": "xfx-worker is disabled in harnesses.json",
-    "opencode-go": "OpenCode Go is disabled in harnesses.json", "subagent-bridge": "subagent-bridge is disabled in harnesses.json",
+    xfx: "XFX is disabled in harnesses.json", "opencode-go": "OpenCode Go is disabled in harnesses.json",
+    "subagent-bridge": "subagent-bridge is disabled in harnesses.json",
   }
   for {key: id, value: reason} in reasons {
     switched(lab, id, false)?
@@ -854,6 +854,29 @@ proc real_artifact() -> Result[Unit, Error] {
   Ok()
 }
 
+proc rollback_continuation() -> Result[Unit, Error] {
+  let lab = new_lab("rollback", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let ran = succeeded(lab)?
+  let token = probe(lab, "token", ran:)?
+  xsh_test.expect(token.starts_with("xfx:0.0.21:"), token)?
+  let record = job(ran)?
+  let leaf = at(record, ["proxy", "leaf"])
+  xsh_test.expect(leaf == f"bridge-xfx-proxy-{at(record, ["nonce"])}", f"the proxy leaf is {leaf}")?
+  switched(lab, "xfx-worker", false)?
+  xsh_test.same("admitted session stays available", probe(lab, "available")?, "true")?
+  xsh_test.same("admitted session preflight", probe(lab, "preflight", given: {resume: token})?, "ok")?
+  let again = probe(lab, "start", given: {resume: token})?
+  xsh_test.expect("refused" not in again, again)?
+  let outcome = ended(lab, again, given: {resume: token})?
+  xsh_test.expect(at(outcome, ["state"]) == "succeeded", json.encode(outcome)?)?
+  switched(lab, "xfx", false)?
+  xsh_test.same("without xfx", probe(lab, "available")?, "false")?
+  let refused = json.decode(probe(lab, "start", given: {resume: token})?)?
+  xsh_test.expect("XFX is disabled in harnesses.json" in at(refused, ["refused"]), json.encode(refused)?)?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
@@ -865,6 +888,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "hard-kill-resume-contract" => crash()
     "proxy-refuses-non-stream" => proxy_refuses()
     "a-writer-runs-through-the-bridge" => bridge()
+    "rollback-keeps-admitted-sessions-continuable" => rollback_continuation()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }

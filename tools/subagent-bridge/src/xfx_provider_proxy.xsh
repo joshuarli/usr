@@ -212,12 +212,15 @@ proc main() -> Result[Unit, Error] {
   let temporary = fp"{port_file}.tmp"
   temporary.write(f"{listener.port}\n", mode: 0o600)?
   temporary.rename(to: fp"{port_file}", overwrite: true)?
+  let started_ns = time.monotonic()?
   var ready = true
   while ready {
     let parent_text = (fp"{parent_file}".read_text() ?? "").trim()
     if parent_text != "" {
       let parent = parent_text.parse_int() ?? 0
       if parent <= 0 or !process_table.exists(parent) { break }
+    } else if time.monotonic()? - started_ns > 20000000000 {
+      break
     }
     let accepted = listener.accept(timeout: 1s)
     match accepted {

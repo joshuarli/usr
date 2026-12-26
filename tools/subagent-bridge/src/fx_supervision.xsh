@@ -290,9 +290,10 @@ export proc assert_enabled(root: Path, executor: Str = "fx") -> Result[Unit, Err
   }
   if executor == "xfx" {
     if !data.on(switches, .Xfx) { fail "XFX is disabled in harnesses.json" }
-    if !data.on(switches, .XfxWorker) { fail "xfx-worker is disabled in harnesses.json" }
-  } else {
+  } else if executor == "fx" {
     if !data.on(switches, .Fx) { fail "FX is disabled in harnesses.json" }
+  } else {
+    fail "Unknown worker executor"
   }
   if !data.on(switches, .OpenCodeGo) { fail "OpenCode Go is disabled in harnesses.json" }
   Ok()

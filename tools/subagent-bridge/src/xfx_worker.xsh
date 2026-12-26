@@ -15,7 +15,7 @@ export error XfxError = Refused(message: Str)
 export type Request = {directory: Path, logs: Path, prompt: Str, target: session_record.Target, read_only: Bool, resume: Str?, planned: admission.Planned?}
 
 type Grant = {cwd: Str, home: Str, port: Int, settings: Map[Any], environment: Map[Str]}
-type Proxy = {pid: Int, proc_start: Str?, port: Int}
+type Proxy = {pid: Int, proc_start: Str?, port: Int, leaf: Str}
 
 ## The wall time of an XFX run, which FX workers have too.
 export const WALL_MS = 14400000
@@ -277,6 +277,7 @@ proc private_replace(location: Path, text: Str) -> Result[Unit, Error] {
 proc stop_proxy(proxy: Proxy, directory: Path) {
   let ran = process_table.Run(pid: proxy.pid, output: "", errors: "", started_at: "", proc_start: proxy.proc_start)
   let _ = process_table.terminate(ran, directory, "proxy")
+  let _ = admission.release_leaf(proxy.leaf)
 }
 
 proc start_proxy(request: Request, plan: admission.Planned, home: Path, model: Str) -> Result[Proxy, Error] {
@@ -288,16 +289,18 @@ proc start_proxy(request: Request, plan: admission.Planned, home: Path, model: S
                                                           "--auth-file", auth_path.display(), "--parent-file", parent_file(plan)])?
   var variables = environment("/bin/sh", MAX_STEPS)?
   variables["FX_HOME"] = home.display()
-  let worker = admission.worker(argv, "", supervisor_environment(variables)?)?
+  let leaf = admission.leaf_of("xfx-proxy", fp"{plan.output}")
+  let worker = admission.worker(argv, leaf, supervisor_environment(variables)?)?
   private_file(auth_path, json.encode(words)?)?
   let pid = match admission.start(worker, request.logs, request.logs, fp"{plan.output}.proxy.out", fp"{plan.output}.proxy.err") {
     Ok(found) => found
-    Err(failure) => { let _ = auth_path.remove(); return Err(failure) }
+    Err(failure) => { let _ = auth_path.remove(); let _ = admission.release_leaf(leaf); return Err(failure) }
   }
   let port = match wait_port(port_path) {
     Ok(found) => found
     Err(failure) => {
       let _ = process.kill(pid, "KILL")
+      let _ = admission.release_leaf(leaf)
       let _ = auth_path.remove()
       let _ = port_path.remove()
       let _ = fp"{plan.output}.proxy.out".remove()
@@ -305,7 +308,7 @@ proc start_proxy(request: Request, plan: admission.Planned, home: Path, model: S
       return Err(failure)
     }
   }
-  Ok(Proxy(pid:, proc_start: process_table.start_time(pid), port:))
+  Ok(Proxy(pid:, proc_start: process_table.start_time(pid), port:, leaf:))
 }
 
 proc supervisor_environment(variables: Map[Str]) -> Result[Map[Bytes], Error] {
@@ -337,7 +340,10 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
     home.chmod(0o700)
   }
   let proxy = start_proxy(request, plan, home, request.target.model)?
-  errdefer { stop_proxy(proxy, request.logs) }
+  errdefer {
+    stop_proxy(proxy, request.logs)
+    if !resumed { let _ = home.remove() }
+  }
   let session = if resumed {
     let found = saved(request, request.resume ?? "", proxy.port)?
     private_replace(home / "settings.json", json.encode(found.grant.settings)?)?
@@ -358,7 +364,7 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
     acp_log: log, events: f"{plan.output}.events.ndjson", ungated_tools: [], approve_shell: !request.read_only, mcp_servers: [],
     env: variables, env_files: {}, wallMs: WALL_MS, deadlineAt: time.now() + WALL_MS, maxSteps: session.max_steps,
     exhaustion: {dir: f"{home.display()}/sessions/v2", retry_after_seconds: WALL_MS / 1000},
-    proxy: {pid: proxy.pid, proc_start: proxy.proc_start, port: proxy.port},
+    proxy: {pid: proxy.pid, proc_start: proxy.proc_start, port: proxy.port, leaf: proxy.leaf},
     parent_pid_file: parent_file(plan),
   }
   if session.id != "" { record["resume"] = session.id }

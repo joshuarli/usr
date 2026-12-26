@@ -166,6 +166,7 @@ export pure plan_of(value: Any) -> Result[Plan, Error] {
               codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, xfx: null, terminal: null))
     }
     "xfx-fallback" => {
+      return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
       Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: fx_target(records.field(plan, "fxGateway"))?,
               xfx: xfx_target(records.field(plan, "xfx"))?, codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?,
               terminal: null))
