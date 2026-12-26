@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 268
+Next: 272
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -28,6 +28,16 @@ Next: 268
 - **Recommendation:** First cut context: hand a coordinator over to a fresh session sooner, batch wake-ups, and load less at the start. Compare `session-inspect cost` for a week before and after. Then run one small trial on about 10 real tickets: Opus at low against medium effort, and Opus working directly in a fresh session against a delegated worker. Record accepted result, weighted tokens, wall time and rework. Change a default only for a clear win. Skip effort levels above medium, a native-workflow comparison and a separate caching study. The trial spends model quota, so agree on its size with the owner first.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-268 · P2 · API jobs started together can erase a repository's private ignore rules
+
+- **Area:** API launchers
+- **Where:** `log_path` in tools/api-launchers/api_job.xsh (`codex-api`, `pi-codex-api`)
+- **Problem:** The first job of a repository reads `.git/info/exclude` and writes the whole file again with `.work/` added. The write empties the file first, so a second job that reads at that moment sees no rules and writes back only `.work/`. A line that another tool adds in between is lost too. The file is shared by every worktree, and nothing reports the loss: files such as a local `secrets.env` show up as untracked and can be committed. Six first jobs at once lost all rules in 7 of 40 rounds.
+- **Recommendation:** Only append to the file, as `claude-api` and `worktree-create` do.
+- **Acceptance:** A test holds two jobs between the read and the write while a third process adds a rule; every rule is still there.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -128,6 +138,26 @@ Next: 268
 - **Fix with:** none
 - **Effort:** S
 
+### USR-269 · P3 · Jobs that end together can erase the admission history
+
+- **Area:** Hosts · admission
+- **Where:** `record` in dotfiles/base/.local/bin/agent-admit
+- **Problem:** At 1 MiB a job renames `jobs.tsv` to `jobs.tsv.1`. Two jobs that end together both see the full file. The second then renames the new file, which holds one line, over the 1 MiB that the first has just moved. With eight jobs ending together, 2 of 12 rounds lost all 55,000 old lines. `agent-admit-stats` cannot send lines that are gone.
+- **Recommendation:** Let one job at a time rotate, and look at the size again under the lock.
+- **Acceptance:** A test holds one job in the rotation while another ends; every line is in one of the two files.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-270 · P3 · drive-artifacts can empty a registry that was just written
+
+- **Area:** Owned-tool CLI · drive-artifacts
+- **Where:** `ensure_registry` in dotfiles/base/.local/bin/drive-artifacts
+- **Problem:** Every command creates a missing registry before it takes the lock, with a write that empties the file. When another first command records an artifact in between, that record is gone although the command said `stashed`. Then nothing on the host names the file in Drive.
+- **Recommendation:** Read a missing registry as an empty list, and let only a change write the file.
+- **Acceptance:** `list` on a new host prints `[]` and creates no file; a delayed first `stash` keeps the record of another one.
+- **Fix with:** none
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -198,3 +228,13 @@ Next: 268
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** external: Google publishes a musl manifest for Antigravity
+### USR-271 · P4 · A stopped drive-artifacts command goes on without its lock
+
+- **Area:** Owned-tool CLI · drive-artifacts
+- **Where:** `with_lock` in dotfiles/base/.local/bin/drive-artifacts
+- **Problem:** On HUP, INT and TERM the trap removes the lock and returns, so the command goes on. It can then write the registry it read before another command changed it, which drops that change. It can also remove the lock of the other command.
+- **Recommendation:** Exit in the signal traps and remove the lock in the exit trap.
+- **Acceptance:** A test stops a `stash` while it holds the lock and runs another; the stopped one exits 143 and changes nothing.
+- **Fix with:** none
+- **Effort:** S
+
