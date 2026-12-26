@@ -29,6 +29,14 @@ OWNED_HELP
 # upward; nightly-2026-11-09 when none pins a channel), and finally
 # runs kache config when interactive.
 #
+# A running kache daemon keeps the program it started with. Releases can share
+# a version text, so kache itself does not notice an update. When the
+# running daemon is not the installed program, setup-kache restarts it. A
+# restart breaks off a compile that takes longer than 30 seconds more, and its
+# build fails, so setup-kache first waits until nothing has used the daemon for
+# a few seconds. When builds never pause, the old daemon stays and setup-kache
+# says so; the next run tries again.
+#
 # `setup-kache uninstall` reverses it: stops the daemon, removes the login
 # service, empties the cache with --purge, removes the shims, strips the
 # kache-managed keys from ~/.cargo/config.toml, and deletes both
@@ -335,6 +343,62 @@ strip_cargo_config() {
     fi
 }
 
+# Print field $1 of the daemon's status, a number or a string without escapes.
+daemon_field() {
+    printf '%s\n' "$daemon_status" | tr ',{}' '\n\n\n' \
+        | sed -n 's/^[[:space:]]*"'"$1"'"[[:space:]]*:[[:space:]]*"\{0,1\}\([^"]*[^"[:space:]]\)"\{0,1\}[[:space:]]*$/\1/p'
+}
+
+# Whether the running daemon is another program than the installed one. The
+# epochs are the times of the two files; without a daemon one is null.
+daemon_is_outdated() {
+    daemon_status=$("$dest" daemon status --json 2>/dev/null) || return 1
+    installed_epoch=$(daemon_field epoch)
+    running_epoch=$(daemon_field daemon_epoch)
+    case "$installed_epoch:$running_epoch" in
+        *[!0-9:]*|:*|*:|0:*|*:0) return 1 ;;
+    esac
+    [ "$installed_epoch" != "$running_epoch" ]
+}
+
+# Whether no client is connected to the daemon. Every compile stays connected
+# until it is done. The first socket of that name is the daemon's own; without
+# it nothing is known.
+daemon_is_idle() {
+    if [ "$os" = Darwin ]; then
+        sockets=$(lsof -n -P -U -F n 2>/dev/null | sed 's/^n//')
+    else
+        sockets=$(cat /proc/net/unix 2>/dev/null)
+    fi
+    printf '%s\n' "$sockets" | awk -v socket="$1" '
+        length($0) >= length(socket) && substr($0, length($0) - length(socket) + 1) == socket { count++ }
+        END { exit count != 1 }
+    '
+}
+
+# See the top of this file.
+restart_outdated_daemon() {
+    daemon_is_outdated || return 0
+    log "the running kache daemon is not the installed program, restarting it"
+    daemon_socket=$(daemon_field socket)
+    waited=0
+    idle=0
+    while :; do
+        if [ -n "$daemon_socket" ] && daemon_is_idle "$daemon_socket"; then idle=$((idle + 1)); else idle=0; fi
+        [ "$idle" -lt 3 ] || break
+        if [ "$waited" -ge 60 ]; then
+            warn "a build is still using the old kache daemon, so it was not restarted; run 'kache daemon restart' when no build is running"
+            return 0
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    if ! restart_out=$("$dest" daemon restart 2>&1) || daemon_is_outdated; then
+        printf '%s\n' "$restart_out" >&2
+        warn "the old kache daemon is still running; run 'kache daemon restart'"
+    fi
+}
+
 if [ "${1:-}" = "uninstall" ]; then
     mode=uninstall; shift
     while [ "$#" -gt 0 ]; do
@@ -566,8 +630,11 @@ if [ -n "$asset" ]; then
     [ -f "$tmpdir/unpack/kache-engine-${triple}" ] && [ ! -L "$tmpdir/unpack/kache-engine-${triple}" ] \
         || die "$engine_asset did not contain the kache-engine binary"
     mkdir -p "$cargo_bin"
-    install -m 755 "$tmpdir/unpack/kache-engine-${triple}" "$engine"
-    install -m 755 "$tmpdir/unpack/kache-${triple}" "$dest"
+    # The time of a file says which program a daemon runs: leave the same one.
+    cmp -s "$tmpdir/unpack/kache-engine-${triple}" "$engine" && [ -x "$engine" ] \
+        || install -m 755 "$tmpdir/unpack/kache-engine-${triple}" "$engine"
+    cmp -s "$tmpdir/unpack/kache-${triple}" "$dest" && [ -x "$dest" ] \
+        || install -m 755 "$tmpdir/unpack/kache-${triple}" "$dest"
     rm -rf "$tmpdir"
     trap - EXIT INT TERM
 
@@ -610,6 +677,7 @@ quiet rustup run "$nightly" rustc -vV
 ensure_cargo_config
 quiet kache init --yes --no-shell
 quiet kache install-shims
+restart_outdated_daemon
 # Shells put this directory ahead of rustup's cargo (dotfiles .config/ish),
 # so every cargo command runs through kache's shim and collects its build
 # directory. It holds only cargo, leaving C/C++ compilers off kache. The shim
