@@ -73,7 +73,7 @@ This extends the `rust` standard, which carries Google's Rust Style Guide, for i
 Apply these only when bringing a whole repository up to this standard with `/standardize`, not at the completion gate.
 
 - Fill `Cargo.toml` metadata for published crates: `description`, `license`, `repository`, `documentation`, `keywords`, and `categories` (C-METADATA). Release notes record every significant change (C-RELNOTES).
-- Enable the rustc lints `missing_debug_implementations` and `unreachable_pub`, and the Clippy lints `allow_attributes` and `allow_attributes_without_reason` to enforce `#[expect]`. Fix the findings instead of suppressing them.
+- Enable the rustc lints `missing_debug_implementations` and `unreachable_pub`. Fix the findings instead of suppressing them.
 - Replace `#[allow]` overrides with `#[expect]` and a reason, deleting any the compiler reports as unfulfilled.
 
 **Report:** public items changed and whether each change is breaking; lints enabled; downstream checks run.

@@ -58,7 +58,7 @@ When the user grants run-until-done authority ("don't stop until it's done", "I'
 
 ## Workflow Rules
 
-- Do not run formatters. It's a waste of tokens and unnecessary churn.
+- Do not run formatters or Clippy. It's a waste of tokens and unnecessary churn.
 - Reserve release builds for final verification, or when performance is the primary concern.
 - An agent-authored campaign plan does not authorize its own execution.
 

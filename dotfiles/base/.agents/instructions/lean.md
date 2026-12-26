@@ -4,7 +4,7 @@
 
 - Keep scope fixed; no repo-wide sweeps unless asked. Surface API, type, schema, permission, invariant and transaction-boundary changes; update affected code/tests/docs together. Agent-authored plans do not authorize execution.
 - Prefer precise domain names/types and narrow interfaces. No speculative abstractions, compatibility shims, silent defaults or bookkeeping without a concrete consumer or failure. Delete dead code. Vet dependencies; justify choices and remove unused ones.
-- No formatters, pinned Rust nightly changes or CI work unless asked. "fix ci": reproduce locally (repo Dockerfiles on Linux), commit/push, retrigger with `gh`, iterate until green.
+- No formatters, Clippy, pinned Rust nightly changes or CI work unless asked. "fix ci": reproduce locally (repo Dockerfiles on Linux), commit/push, retrigger with `gh`, iterate until green.
 - No code comments except external constraints, public API contracts, legal/lint/safety requirements, justified suppressions or explanatory issue/PR links. State constraints directly, not roadmap/phase refs. Follow `comment-cleanup` for unresolved constraint warnings; remove other failing comments you touch. Report unavoidable workarounds and removal conditions.
 
 ## Execution
