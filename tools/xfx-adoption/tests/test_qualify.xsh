@@ -11,7 +11,7 @@ type Corpus = {schema: Int, gates: List[Gate], consumers: List[Consumer]}
 const CITE = "`tools/xfx-adoption/README.md:1`"
 const CHECK = "`check:xfx-adoption`"
 const PASS_CELL = "`tools/xfx-adoption/README.md:1`, `check:xfx-adoption`"
-const FAKE_PASS = "#!/bin/sh\nprintf '== %s\\nok\\n' \"$3\"\nprintf 'suite summary:\\n  %s: exit 0 (0.01s)\\n' \"$3\" >&2\nexit 0\n"
+const FAKE_PASS = "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$0.ran\"\nprintf '== %s\\nok\\n' \"$3\"\nprintf 'suite summary:\\n  %s: exit 0 (0.01s)\\n' \"$3\" >&2\nexit 0\n"
 const FAKE_FAIL = "#!/bin/sh\nexit 1\n"
 const FAKE_SKIP = "#!/bin/sh\nprintf 'skipped %s: no pinned xsh\\n' \"$3\"\nexit 0\n"
 
@@ -53,7 +53,7 @@ proc run_qualify(extra: List[Str]) -> Result[Ran, Error] {
 proc fake_root(name: Str, sync_script: Str) -> Result[Path, Error] {
   let root = temp / name
   (root / "tools/checks").mkdir(parents: true)?
-  (root / "tools/checks/check_registry.xsh").write("export const CHECKS = [\n    chk(\"xfx-adoption\", [], [], []),\n]\n")?
+  (root / "tools/checks/check_registry.xsh").write("export const CHECKS = [\n    chk(\"xfx-adoption\", [], [], []),\n    # chk(\"dead-check\", [], [], []),\n    xsh_check(\"xsh-links\", \"test_xsh_links.xsh\", []),\n]\n")?
   (root / "tools/xfx-adoption").mkdir(parents: true)?
   (root / "tools/xfx-adoption/README.md").write("# stub\n")?
   let script = root / "sync"
@@ -177,8 +177,28 @@ proc verify_cases(corpus: Corpus) -> Result[Unit, Error] {
     let ran = run_qualify_at(root, ["--verify", "--evidence", evidence.display(), "--corpus", corpus_arg])?
     expect(item.name, ran.code == item.code, f"expected exit {item.code}, got {ran.code}; out={ran.out.trim()}; err={ran.err.trim()}")?
     expect(item.name, item.needle in (ran.out + ran.err), f"missing '{item.needle}' in: {(ran.out + ran.err).trim()}")?
+    if item.code == 0 {
+      let executions = (root / "sync.ran").read_text()?.trim().split("\n")
+      let shown = executions.join(separator: ",")
+      expect(item.name, executions.len() == 1 and executions[0] == "xfx-adoption", f"expected one execution, got {shown}")?
+    }
     print f"ok: {item.name}"
   }
+  let helper = temp / "evidence-helper-check.md"
+  helper.write(all_pass(corpus).replace(f"`check:xfx-adoption`", with: "`check:xsh-links`"))?
+  let helper_root = fake_root("verify-helper", FAKE_PASS)?
+  let helper_ran = run_qualify_at(helper_root, ["--lint", "--evidence", helper.display(), "--corpus", corpus_arg])?
+  expect("helper-registered-check", helper_ran.code == 0, f"expected exit 0, got {helper_ran.code}; err={helper_ran.err.trim()}")?
+  let dead = temp / "evidence-dead-check.md"
+  dead.write(all_pass(corpus).replace(f"`check:xfx-adoption`", with: "`check:dead-check`"))?
+  let dead_ran = run_qualify_at(helper_root, ["--lint", "--evidence", dead.display(), "--corpus", corpus_arg])?
+  expect("commented-out-check", dead_ran.code == 1, f"expected exit 1, got {dead_ran.code}")?
+  expect("commented-out-check", "unknown check id dead-check" in dead_ran.err, f"missing detail in: {dead_ran.err.trim()}")?
+  print "ok: helper-registered-check"
+  let modes = run_qualify(["--verify", "--lint"])?
+  expect("mode-exclusive", modes.code == 2, f"expected exit 2, got {modes.code}")?
+  expect("mode-exclusive", "mutually exclusive" in modes.err, f"missing detail in: {modes.err.trim()}")?
+  print "ok: mode-exclusive"
   Ok()
 }
 

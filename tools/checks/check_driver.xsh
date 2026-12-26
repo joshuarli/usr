@@ -868,7 +868,7 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
       at += 1
     } else if word == "--only" and at < arguments.len() {
       only_given = true
-      for name in arguments[at].split(",") { only = only.push(name) when name != "" }
+      for name in arguments[at].split(",") { only = only.push(name) when name != "" and !(name in only) }
       at += 1
     } else if word == "--json" {
       as_json = true
@@ -882,6 +882,9 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
   if only_given {
     return Err(CheckError.Usage(SUITE_USAGE)) when only.is_empty() or mode != .Suite or as_json or shard != null or !bases.is_empty()
     let selected = by_id(registry, only)?
+    for check in selected {
+      return Err(CheckError.Usage(f"--only cannot run per-file check {check.id}")) when check.per_file
+    }
     let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", cpu.count())?
     return run_suite(root, selected, host_facts(registry)?, jobs, sink)
   }

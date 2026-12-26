@@ -732,7 +732,8 @@ proc a_stale_docs_check_names_the_command_that_fixes_it() -> Result[Unit, Error]
 
 proc the_command_line_rejects_what_it_does_not_define() -> Result[Unit, Error] {
   for words in [["--bogus"], ["--json"], ["--base", "HEAD"], ["--plan", "--changed"], ["--base"], ["--full", "--json"], ["--full", "--changed"], ["--shard"], ["--shard", "3/2"], ["--changed", "--shard", "1/2"], ["docs", "extra"], ["docs", "--check", "--check"],
-                ["--only"], ["--only", ""], ["--only", "nope"], ["--only", "xfx-adoption", "--json"], ["--plan", "--only", "xfx-adoption"], ["--only", "xfx-adoption", "--shard", "1/2"], ["--changed", "--only", "xfx-adoption"]] {
+                ["--only"], ["--only", ""], ["--only", "nope"], ["--only", "shellcheck"], ["--only", "xfx-adoption", "--json"], ["--plan", "--only", "xfx-adoption"], ["--only", "xfx-adoption", "--shard", "1/2"], ["--changed", "--only", "xfx-adoption"],
+                ["--full", "--only", "xfx-adoption"], ["--only", "xfx-adoption", "--base", "HEAD"]] {
     xsh_test.expect(driver.drive(words, source, quiet) is Err(_), f"{listed(words)} was accepted")?
   }
   Ok()
@@ -741,6 +742,7 @@ proc the_command_line_rejects_what_it_does_not_define() -> Result[Unit, Error] {
 proc only_runs_the_named_checks() -> Result[Unit, Error] {
   xsh_test.same_int("one check", driver.drive(["--only", "policy-generated"], source, quiet)?, 0)
   xsh_test.same_int("two checks", driver.drive(["--only", "policy-generated,policy-pins"], source, quiet)?, 0)
+  xsh_test.same_int("a repeated id runs once", driver.drive(["--only", "policy-generated,policy-generated"], source, quiet)?, 0)
   Ok()
 }
 

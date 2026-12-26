@@ -1,6 +1,6 @@
 ##! Qualify the frozen XFX/XD retirement corpus against the per-item evidence table.
 ##!
-##! Usage: qualify.xsh ROOT [--status] [--evidence PATH] [--corpus PATH]
+##! Usage: qualify.xsh ROOT [--status|--verify|--lint] [--evidence PATH] [--corpus PATH]
 
 error QualifyError = Invalid(message: Str)
 
@@ -41,18 +41,21 @@ are relative to ROOT unless absolute.
   --status        print counts per status and per slice group and the gate table
   --verify        run each check named by a pass row's `check:<id>` reference once
                   through `sh ROOT/sync check --only <id>`; a failing or skipped
-                  check fails its pass rows
+                  check fails its pass rows. Evidence errors stop verification
+                  before any check runs
   --lint          evidence-integrity gate: exit 0 when every row, citation and
                   check reference is valid and 1 on any evidence error, without
-                  requiring every item to pass
+                  requiring every item to pass. The check id is only required
+                  to be registered; what backs a pass row is review's job
   --evidence PATH override the evidence table (default docs/verification/xfx-xd-retirement-2026-12-26.md)
   --corpus PATH   override the corpus (default docs/xfx-xd-retirement-corpus.json)
   -h, --help      print this help
 
 A pass row needs a YYYY-MM-DD date, a backticked `path:line` evidence citation
 and a backticked `check:<id>` naming a check registered in
-tools/checks/check_registry.xsh; --verify executes those checks so closure is
-executable, not narrative. A non-pass row records what remains.
+tools/checks/check_registry.xsh (via `chk(` or `xsh_check(`); --verify executes
+those checks so closure can be re-run, not just read. A non-pass row records
+what remains. --status, --verify and --lint are mutually exclusive.
 
 Exit status: 0 only when all 105 required items pass and all gates are satisfied
 (G6/G7 pass with recorded principal approval, G8 deferred); 3 when all items and
@@ -144,6 +147,8 @@ proc parse_options(words: List[Str]) -> Result[Options, Error] {
   }
   if help { return Ok(Options(root: root, status: status, verify: verify, lint: lint, evidence: evidence, corpus: corpus, help: true)) }
   if root == "" { return Err(invalid(f"missing ROOT\n{USAGE}")) }
+  let modes = (if status { 1 } else { 0 }) + (if verify { 1 } else { 0 }) + (if lint { 1 } else { 0 })
+  if modes > 1 { return Err(invalid(f"--status, --verify and --lint are mutually exclusive\n{USAGE}")) }
   Ok(Options(root: root, status: status, verify: verify, lint: lint, evidence: evidence, corpus: corpus, help: false))
 }
 
@@ -281,17 +286,20 @@ proc registered_checks(root: Path) -> Result[Map[Bool], Error] {
     Err(failure) => { return Err(invalid(f"cannot read check registry {location.display()}: {failure.message}")) }
   }
   var ids: Map[Bool] = {}
-  let pieces = text.split("chk(\"")
-  if pieces.len() < 2 { return Err(invalid(f"the check registry {location.display()} lists no checks")) }
-  var index = 1
-  while index < pieces.len() {
-    let rest = pieces[index]
-    if let close = rest.find("\"") {
-      let id = rest[..close]
-      if id != "" { ids[id] = true }
+  for line in text.split("\n") {
+    let trimmed = line.trim()
+    if trimmed.starts_with("#") { continue }
+    for marker in ["xsh_check(\"", "chk(\""] {
+      if let at = line.find(marker) {
+        let rest = line[at + marker.byte_len()..]
+        if let close = rest.find("\"") {
+          let id = rest[..close]
+          if id != "" { ids[id] = true }
+        }
+      }
     }
-    index += 1
   }
+  if ids.is_empty() { return Err(invalid(f"the check registry {location.display()} lists no checks")) }
   Ok(ids)
 }
 
@@ -508,7 +516,7 @@ pure missing_entry(id: Str) -> Entry {
 }
 
 proc run_check(root: Path, id: Str) -> Result[Verified, Error] {
-  let command = process.command_argv("sh", ["sh", f"{root}/sync", "check", "--only", id], cwd: root, env: {XFX_QUALIFY_NESTED: "1"})
+  let command = process.command_argv("sh", ["sh", f"{root}/sync", "check", "--only", id], cwd: root)
   let ran = match process.capture(command) {
     Ok(value) => value
     Err(failure) => { return Ok(Verified(id: id, ok: false, detail: f"could not start: {failure.message}")) }
@@ -520,9 +528,6 @@ proc run_check(root: Path, id: Str) -> Result[Verified, Error] {
 }
 
 proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool, verify_mode: Bool, lint_mode: Bool) -> Result[Int, Error] {
-  if verify_mode and (env.get("XFX_QUALIFY_NESTED") ?? "") != "" {
-    return Err(invalid("nested --verify is not allowed: a check named by a pass row must not itself run qualify --verify"))
-  }
   let corpus = load_corpus(corpus_path)?
   let doc_text = match evidence_path.read_text() {
     Ok(value) => value
@@ -723,7 +728,11 @@ proc run_cli(words: List[Str]) -> Result[Int, Error] {
     io.write_stdout(USAGE + "\n")?
     return Ok(0)
   }
-  let root = Path(options.root)
+  let given = Path(options.root)
+  let root = match given.resolve() {
+    Ok(value) => value
+    Err(_) => given
+  }
   let corpus_path = resolve(root, options.corpus, CORPUS_PATH)
   let evidence_path = resolve(root, options.evidence, EVIDENCE_PATH)
   check(root, corpus_path, evidence_path, options.status, options.verify, options.lint)
