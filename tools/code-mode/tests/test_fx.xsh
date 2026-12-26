@@ -364,8 +364,7 @@ proc check_evidence(report: Map[Any]) -> Result[Unit, Error] {
 
 proc test_fx_checks_pass_and_fail(root: Str) -> Result[Unit, Error] {
   guard let binary_option = pinned_binary(root)? else {
-    print "SKIP fx-checks-pass-and-fail: pinned FX binary is not installed"
-    return Ok()
+    return Err(xsh_test.TestError.Failed("pinned FX binary is missing or does not match tools/subagent-bridge/experiment/fx/pin.json; install it with `sh sync tools fx` or point USR_FX_BINARY at it"))
   }
   let binary = binary_option
   let scratch = fs.tempdir()?
