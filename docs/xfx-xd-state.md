@@ -5,9 +5,10 @@ reads them without scraping raw stores or writing into them, and the rules for
 migration, backup/restore and retention. The producer contract is
 [`session.observe/v1`](https://github.com/laputa-systems/xfx/blob/64387399298d65823769bf1555e1fda228242666/docs/session-observation.md)
 at XFX revision `64387399298d65823769bf1555e1fda228242666`, emitted at XFX `main`
-`e81fe44705354581b728f1200842a11e1a6f1c9b`; XFX `main` `952912e` later adds
-per-request usage rows (request id, purpose, token/cache/unknown fields, and
-aborted/interrupted rows) additively within v1. Frozen consumer fixtures live in
+`e81fe44705354581b728f1200842a11e1a6f1c9b`; XFX `main` `8639817` later adds
+per-request usage rows (request id, purpose, uncached `input_tokens`,
+`prompt_tokens`, token/cache/unknown fields, configured and observed
+model/effort, and aborted/interrupted rows) additively within v1. Frozen consumer fixtures live in
 [`tools/session/fixtures/observe-v1`](../tools/session/fixtures/observe-v1/README.md) and
 follow xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`).
 
@@ -33,8 +34,9 @@ are private (mode 0700/0600) and contain no credentials.
 
 XD stores are SQLite databases owned by XD. usr never opens them directly. It
 uses `xd.xsh` JSON lines (`observe`, `list`, `unresolved`) and the XFX `xd`
-observation array documented in `session.observe/v1`; reads are read-only,
-WAL-safe, start no owner or daemon, and create no files.
+observation array documented in `session.observe/v1`; usr only invokes those
+read commands, which start no owner or daemon but may take xd's
+`<store>.gate` lock sidecar and open the store in WAL mode.
 
 ## Reading interface
 
@@ -54,11 +56,13 @@ checkpoint, transcript, blob or log files, and never opens XD SQLite files:
   subagents and compaction children. Sessions rank by their last recorded
   timestamp; the fallback when a candidate set records no timestamps is the
   session directory mtime.
-- `scan xfx --since TIME [--until TIME] FILTER` reads one validated
-  `session.observe/v1` document at a time as a single structured record; the
-  window compares the latest recorded timestamp in the document. `--match` is
-  refused because a document is not a raw line stream. Filters can traverse
-  `.entries`, `.usage`, `.tool_calls`, `.skills`, `.lifecycle` and `.xd`.
+- `scan xfx --since TIME [--until TIME] FILTER` validates one
+  `session.observe/v1` document per session and feeds the sessions in the
+  window to the filter as single structured records; memory follows the
+  selected documents, not one record. The window compares the latest recorded
+  timestamp in each document. `--match` is refused because a document is not a
+  raw line stream. Filters can traverse `.entries`, `.usage`, `.tool_calls`,
+  `.skills`, `.lifecycle` and `.xd`.
 - `cost xfx --since TIME [--until TIME] [--json]` counts each model request
   once by `request_id` (a duplicate in a forked or resumed view is skipped), and
   reports `primary`, `auxiliary`, `compaction`, `aborted` and `interrupted`
@@ -83,13 +87,20 @@ checkpoint, transcript, blob or log files, and never opens XD SQLite files:
   uninstall. They never require FX, Pi or Codex to run.
 
 The producer command must be on `PATH` as `xfx`; the XD JSON-line interface is
-`xd.xsh`. A missing executable or unreadable store exits non-zero with a
-diagnostic; consumers never guess a session or substitute another store.
+`xd.xsh`. A missing executable, a missing store and an unreadable store exit
+non-zero with a diagnostic for `scan` and `cost`; `inspect` refuses a missing
+session; consumers never guess a session or substitute another store.
+Timestamps in `session.observe/v1` may be epoch milliseconds (legacy and
+per-request rows), epoch seconds (the current XFX compact emitter writes the
+session directory mtime in seconds) or ISO 8601; usr normalizes all three.
+XFX is asked to emit one unit (milliseconds) in its next emitter change.
 
 ## Copy-on-first-use migration boundary
 
-Migration from the FX-compatible log to the canonical XFX store is explicit and
-copy-on-first-use:
+XFX's roadmap still lists the canonical XDG writer and copy-on-first-use
+migration as remaining producer work at `8639817`; usr performs no migration
+itself and never writes XFX or XD stores. The rules below are the boundary the
+producer's migration must follow when it lands:
 
 1. The session is copied from the legacy location under a temporary name, its
    digest is verified, and the copy is published atomically under
@@ -110,7 +121,7 @@ copy-on-first-use:
 The consumer fixtures in `tools/session/tests/test.xsh` create legacy
 `~/.fx`, `~/.pi` and `~/.codex` files, run the XFX inspect, latest, handoff,
 scan and cost paths, and assert that none of the legacy files change or
-disappear.
+disappear. No fixture performs a migration because none is implemented yet.
 
 ## Backup and restore
 
@@ -141,13 +152,16 @@ Restore never overwrites an existing canonical store:
   lifecycle, committed/uncommitted entries and effect records rather than
   claiming a restore was clean.
 
-The fixtures in `dotfiles/cleanup-sessions-test.xsh` and
-`tools/session/tests/test.xsh` exercise restored XFX session evidence and
-unresolved XD effects in scratch homes and prove the restored evidence stays in
-doubt (`effect-<turn>-<key>.json` records, unresolved/live xd references) and
-is retained (`xfx-retains-active-lock-and-inflight-effects`,
-`xfx-retains-sessions-referenced-by-xd`) while readers expose it without
-claiming a clean restore.
+No automated backup/restore test exists yet; backup and restore are operator
+procedures on the boundary above. `dotfiles/cleanup-sessions-test.xsh` and
+`tools/session/tests/test.xsh` cover the retention side in scratch homes:
+active writer locks, `effect-<turn>-<key>.json` records, live/unresolved XD
+references and unverifiable XD stores retain expired sessions
+(`xfx-retains-active-lock-and-inflight-effects`,
+`xfx-retains-sessions-referenced-by-xd`,
+`xfx-retains-when-xd-store-is-not-regular`). The readers expose lifecycle
+events, committed flags and the XD `xd` array with effect states; they do not
+read XFX `effect-*.json` files directly.
 
 ## Retention and refusal rules
 
@@ -167,10 +181,15 @@ text) when any of these hold:
   record;
 - `xd.xsh unresolved` reports an effect whose payload references the session,
   or `xd.xsh list` reports a live task whose input references it;
-- an existing canonical XD store cannot be queried through `xd.xsh` (missing
-  executable, failed command, malformed JSON or unmappable payload), so the
-  consumer cannot prove the session is unreferenced; the retained note names
-  the failure.
+- an existing canonical XD store cannot be verified: `xd.xsh` is missing or
+  its command fails or returns malformed or unmappable rows, a store path is
+  not a regular file (a symlink or directory), or the XD state home itself is
+  not a real directory; the consumer then cannot prove the session is
+  unreferenced and retains it, with the retained note naming the failure.
+
+Only canonical 32-hex session directories under `sessions/v2` are candidates;
+temporary staging and other directories (`.tmp`, `notes`, symlinks) are never
+removed.
 
 XD stores themselves are not deleted by age: finished tasks are pruned with
 `xd.xsh prune`, and unresolved effects stay until `resolve`. Historical FX,

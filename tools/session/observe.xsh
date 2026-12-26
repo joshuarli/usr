@@ -114,10 +114,14 @@ proc check_string_list(value: Any, where: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-## A recorded timestamp as microseconds since the epoch: an integer is epoch milliseconds, a string is ISO 8601, null stays null.
+## A recorded timestamp as microseconds since the epoch: an integer below 100000000000 is epoch seconds (the XFX compact emitter's folder mtime), a larger integer is epoch milliseconds (the legacy and per-request form), a string is ISO 8601, null stays null.
 export proc time_micros(value: Any) -> Result[Int?, Error] {
   if value == null { return Ok(null) }
-  if let ms = view.integer(value) { return Ok(instant.millis_to_micros(ms)) }
+  if let ticks = view.integer(value) {
+    let magnitude = if ticks < 0 { 0 - ticks } else { ticks }
+    if magnitude < 100000000000 { return Ok(ticks * 1000000) }
+    return Ok(instant.millis_to_micros(ticks))
+  }
   if let text = view.string(value) {
     if text == "" { return Ok(null) }
     return Ok(instant.parse_timestamp(text)?)
@@ -133,7 +137,7 @@ proc check_time(value: Any, where: Str) -> Result[Unit, Error] {
 
 proc time_text(value: Any) -> Result[Str?, Error] {
   if let micros = time_micros(value)? {
-    return Ok(time.format(micros, "%Y-%m-%dT%H:%M:%SZ", true)?)
+    return Ok(time.format(micros * 1000, "%Y-%m-%dT%H:%M:%SZ", true)?)
   }
   Ok(null)
 }
@@ -513,7 +517,10 @@ export proc read(root: Path, identifier: Str) -> Result[transcript.Transcript, E
   let created = time_text(session.get("created_at") ?? null)?
   let updated = time_text(session.get("updated_at") ?? null)?
   let xd_error = view.string(doc.get("xd_error") ?? null)
-  if let note = xd_error { unknowns = unknowns + ["xd observation unavailable: " + note] }
+  if let note = xd_error {
+    let labelled = if note.starts_with("xd observation unavailable") { note } else { "xd observation unavailable: " + note }
+    unknowns = unknowns + [labelled]
+  }
   let extent = [transcript.text_extent("kind", "observe-v1")?, transcript.number_extent("entries", entries.len()),
                 transcript.number_extent("usage", usage.len()), transcript.number_extent("tool_calls", calls.len()),
                 transcript.number_extent("skills", skills.len()), transcript.number_extent("lifecycle", lifecycle.len()),
@@ -530,19 +537,27 @@ proc discovered(root: Path) -> Result[List[Discovered], Error] {
   let places = roots(root)
   var found: List[Discovered] = []
   var seen: List[Str] = []
+  var present = 0
   for base in [fp"{places.xfx}/sessions/v2", fp"{places.legacy}/sessions/v2"] {
     let listing = match fs.children(base) {
       Ok(rows) => [row for row in rows]
-      Err(_) => []
+      Err(failure) => {
+        if failure.errno == 2 or failure.errno == 20 { continue }
+        return Err(failed(f"cannot read XFX session store {base}: {failure.message}"))
+      }
     }
+    present += 1
     for row in listing {
       if row.kind != "dir" { continue }
       let name = row.name
-      if name == ".tmp" or ".." in name or !SESSION_ID.matches(name) { continue }
+      if name == ".tmp" or name.starts_with(".") or ".." in name or !SESSION_ID.matches(name) { continue }
       if name in seen { continue }
       seen = seen + [name]
       found = found + [Discovered(id: name, path: row.path)]
     }
+  }
+  if present == 0 {
+    return Err(failed(f"no XFX session store at {places.xfx}/sessions/v2 or {places.legacy}/sessions/v2"))
   }
   Ok(found |> sort-by .id)
 }

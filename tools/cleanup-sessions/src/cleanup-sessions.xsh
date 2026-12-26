@@ -368,8 +368,18 @@ proc collect_refs(output: Str, field: Str, sessions: List[Str], ok: Bool, notes:
 proc probe_xd(home: Path) -> XdGuard {
   let root = xd_state_home(home)
   var xd_guard = XdGuard(available: true, sessions: [], notes: [])
+  let root_kind = kind_at(root)
+  if root_kind != null and root_kind != "dir" {
+    return XdGuard(available: false, sessions: [],
+                   notes: [f"xd state home {root} is not a trusted directory ({root_kind}); cannot verify xd stores"])
+  }
   for store in [fp"{root}/interactive.sqlite", fp"{root}/fleet.sqlite"] {
-    if kind_at(store) != "file" { continue }
+    let store_kind = kind_at(store)
+    if store_kind == null { continue }
+    if store_kind != "file" {
+      return XdGuard(available: false, sessions: [],
+                     notes: [f"xd store {store} is not a regular file ({store_kind}); cannot verify xd stores"])
+    }
     let store_text = store.display()
     if process.which("xd.xsh") is Err(_) {
       xd_guard = XdGuard(available: false, sessions: xd_guard.sessions,
@@ -442,7 +452,9 @@ proc clean_xfx(home: Path, cutoff: Int, dry_run: Bool) -> Result[Report, Error] 
   }
   var report = Report(harness: "xfx", removed: 0, bytes: 0, errors: [], skipped: null, retained: 0, notes: [])
   let xd_guard = probe_xd(home)
-  let candidates = expand(base, ["*"], true) |> sort-by .display()
+  let identifier_pattern = regex.compile("^[0-9a-f]{32}$")?
+  let candidates = [candidate for candidate in (expand(base, ["*"], true) |> sort-by .display())
+                    if identifier_pattern.matches(candidate.basename())]
   for candidate in candidates {
     let identifier = candidate.basename()
     let measured = match newest(candidate, cutoff) {

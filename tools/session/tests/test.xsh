@@ -767,6 +767,10 @@ proc xfx_fixtures_validate_and_normalize() -> Result[Unit, Error] {
   expect(view.text_member(permission, "decision") == "allow" and view.text_member(permission, "outcome") == "allowed", "xfx permission")?
   expect(view.elements(view.member(positive, "skills")).len() == 1 and view.elements(view.member(positive, "lifecycle")).len() == 1, "xfx skills and lifecycle")?
   expect(view.elements(view.member(positive, "xd")).is_empty(), "xfx xd empty")?
+  let first_event = events_of(positive)[0]
+  expect(view.text_member(first_event, "timestamp") == "2026-12-26T10:00:01Z", "xfx event timestamp " + (view.text_member(first_event, "timestamp") ?? "null"))?
+  expect(view.text_member(view.member(positive, "session"), "updated_at") == "2026-12-26T10:05:00Z",
+         "xfx session updated_at " + (view.text_member(view.member(positive, "session"), "updated_at") ?? "null"))?
 
   let truncated = xfx_inspect(home, env_words, "b2c3d4e5f60718293a4b5c6d7e8f90a1") ?
   let truncated_events = events_of(truncated)
@@ -815,6 +819,36 @@ proc xfx_fixtures_validate_and_normalize() -> Result[Unit, Error] {
   let legacy = xfx_inspect(home, env_words, "18293a4b5c6d7e8f90a1b2c3d4e5f607") ?
   expect(view.text_member(view.member(legacy, "session"), "provenance") == "legacy", "legacy provenance")?
   expect(view.text_member(view.member(legacy, "session"), "store_root") == "/home/me/.fx", "legacy store root")?
+  Ok()
+}
+
+proc xfx_seconds_fallback_and_missing_store() -> Result[Unit, Error] {
+  let home = fresh("xfx-seconds")?
+  let env_words = fake_stores(home)?
+  let session_id = "31415926535897932384626433832795"
+  let seconds_doc = r"""{"schema":"session.observe/v1","version":1,"session":{"id":"@ID@","store_root":"/state","provenance":"xfx","workspace":{"cwd":"/repo","worktree":null},"lineage":{"parent_id":null,"relation":null,"resumed_from":null},"producer":{"harness":"xfx","version":"0.0.21"},"created_at":null,"updated_at":1798287000},"entries":[],"usage":[{"request_id":"r-1","model":"m","effort":"low","purpose":"primary","turn_id":1,"timestamp":null,"input_tokens":10,"output_tokens":2,"reasoning_tokens":null,"cache_read_tokens":null,"cache_write_tokens":null,"cache_epoch":null,"status":"completed","unknown":["reasoning_tokens","cache_read_tokens","cache_write_tokens"]}],"tool_calls":[],"skills":[],"lifecycle":[],"xd":[],"xd_error":null}""".replace("@ID@", with: session_id)
+  install_document(home, session_id, seconds_doc)?
+  state_session(home, session_id)?
+  let window = ["--since", "2026-12-26T09:00:00Z", "--until", "2026-12-26T13:00:00Z"]
+  let cost_run = tool(home, ["cost", "xfx", @window, "--json"], overlay: env_words)?
+  expect(cost_run.code == 0, f"seconds cost: {cost_run.code} {cost_run.err}")?
+  let report = json.decode(cost_run.out)?
+  expect(view.integer(view.member(report, "session_timestamp_fallback_calls")) == 1 and
+         view.integer(view.member(report, "unknown_timestamp_calls")) == 0, "seconds fallback: " + cost_run.out)?
+  let models = view.elements(view.member(report, "models"))
+  expect(models.len() == 1 and view.integer(view.member(view.member(models[0], "totals"), "calls")) == 1, "seconds model: " + cost_run.out)?
+  let scan_run = tool(home, ["scan", "xfx", @window, ".session.id"], overlay: env_words)?
+  expect(scan_run.code == 0 and scan_run.out.trim() == session_id, f"seconds scan: {scan_run.code} {scan_run.out} {scan_run.err}")?
+
+  let bare = fresh("xfx-bare")?
+  let missing_scan = tool(bare, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", ".session.id"])?
+  expect(missing_scan.code == 1 and "no XFX session store" in missing_scan.err, f"missing scan: {missing_scan.code} {missing_scan.err}")?
+  let missing_cost = tool(bare, ["cost", "xfx", "--since", "2026-12-26T09:00:00Z", "--json"])?
+  expect(missing_cost.code == 1 and "no XFX session store" in missing_cost.err, f"missing cost: {missing_cost.code} {missing_cost.err}")?
+  fp"{bare}/.local/state/xfx/sessions".mkdir(true)?
+  fp"{bare}/.local/state/xfx/sessions/v2".write("not a directory\n")?
+  let unreadable = tool(bare, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", ".session.id"])?
+  expect(unreadable.code == 1 and "no XFX session store" in unreadable.err, f"unreadable scan: {unreadable.code} {unreadable.err}")?
   Ok()
 }
 
@@ -1094,6 +1128,7 @@ let results = [
   report("help and version carry the owned footer", help_and_version_carry_the_owned_footer()),
   report("xfx fixtures validate and normalize", xfx_fixtures_validate_and_normalize()),
   report("xfx errors and version mismatch", xfx_errors_and_version_mismatch()),
+  report("xfx seconds fallback and missing store", xfx_seconds_fallback_and_missing_store()),
   report("xfx latest, handoff and state home", xfx_latest_handoff_and_state_home()),
   report("xfx cost counts each request once and separately", xfx_cost_counts_each_request_once_and_separately()),
   report("xfx scan reads structured documents", xfx_scan_reads_structured_documents()),

@@ -25,7 +25,7 @@ layout, env overrides, migration boundary, backup/restore and retention rules.
 The `session.observe/v1` golden fixtures are frozen from the signed contract
 (`docs/session-observation.md` at XFX `6438739`) and the landed emitter at XFX
 `e81fe44705354581b728f1200842a11e1a6f1c9b`; the embedded xd element fixture
-follows xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`). XFX `main` `952912e`
+follows xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`). XFX `main` `8639817`
 later emits per-request usage rows additively within v1 (request id, purpose,
 token/cache/unknown fields, and aborted/interrupted rows); the consumer accepts
 both shapes, and the fixtures keep the earlier summary-row shape. See
@@ -58,7 +58,8 @@ stderr, and a missing store exits 1. For XFX it reads one validated
 window compares the document's latest recorded timestamp, `--match` is refused,
 and filters traverse `.entries`, `.usage`, `.tool_calls`, `.skills`,
 `.lifecycle` and `.xd`; only the JSON observation record path is covered, not a
-raw XFX stream.
+raw XFX stream. For XFX the selected observations are held in memory together,
+so memory follows the window's selected sessions.
 
 `cost` shows where the tokens of Claude Code sessions went: one row per session
 and subagent, grouped by model, in the same window and budget as `scan`. It counts a
@@ -78,7 +79,7 @@ request without a recorded timestamp uses the session `updated_at` for the
 window and is counted in `session_timestamp_fallback_calls`; when neither is
 recorded it is counted in `unknown_timestamp_calls` outside the window. The
 current emitter reports per-turn totals in `usage` with `request_id`, reasoning
-and cache fields null and listed in `unknown`; XFX `952912e` later emits
+and cache fields null and listed in `unknown`; XFX `8639817` later emits
 per-request rows additively within v1. Every emitted row is still counted once.
 This is the JSON observation record path; it does not depend on an emitter
 stream shape.

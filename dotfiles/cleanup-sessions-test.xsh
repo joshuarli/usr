@@ -160,6 +160,56 @@ exit 0
       check_presence(real_session, false)?
       Ok()
     }
+    "xfx-retains-when-xd-store-is-not-regular" => {
+      let kept_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01"
+      let kept = fp"{state}/sessions/v2/{kept_id}"
+      let _ = touch(fp"{kept}/checkpoint.json", old)?
+      let _ = age_tree(kept, old)?
+      let target = fp"{home}/elsewhere.sqlite"
+      let _ = touch(target, old, contents: "fixture")?
+      let store = fp"{home}/.local/state/xd/interactive.sqlite"
+      store.parent().mkdir(parents: true)?
+      let _ = store.symlink(to: target)?
+      let linked = invoke(home, ["--json"])?
+      xsh_test.same_int(linked.err, linked.code, 0)?
+      let linked_report = json.decode(linked.out)?.require(Report)?
+      var linked_retained = 0
+      for row in linked_report.harnesses { if row.harness == "xfx" { linked_retained = row.retained } }
+      xsh_test.same_int("symlinked xd store retained", linked_retained, 1)?
+      check_presence(kept, true)?
+      store.remove()?
+      store.mkdir()?
+      let directory = invoke(home, ["--json"])?
+      xsh_test.same_int(directory.err, directory.code, 0)?
+      let directory_report = json.decode(directory.out)?.require(Report)?
+      var directory_retained = 0
+      for row in directory_report.harnesses { if row.harness == "xfx" { directory_retained = row.retained } }
+      xsh_test.same_int("directory xd store retained", directory_retained, 1)?
+      check_presence(kept, true)?
+      Ok()
+    }
+    "xfx-skips-non-session-directories" => {
+      let canonical_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa02"
+      let canonical = fp"{state}/sessions/v2/{canonical_id}"
+      let _ = touch(fp"{canonical}/checkpoint.json", old)?
+      let _ = age_tree(canonical, old)?
+      let staging = fp"{state}/sessions/v2/.tmp/{canonical_id}"
+      let _ = touch(fp"{staging}/checkpoint.json", old)?
+      let _ = age_tree(fp"{state}/sessions/v2/.tmp", old)?
+      let note = fp"{state}/sessions/v2/notes"
+      let _ = touch(fp"{note}/checkpoint.json", old)?
+      let _ = age_tree(note, old)?
+      let result = invoke(home, ["--json"])?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var removed = 0
+      for row in report.harnesses { if row.harness == "xfx" { removed = row.removed } }
+      xsh_test.same_int("canonical removed only", removed, 1)?
+      check_presence(canonical, false)?
+      check_presence(staging, true)?
+      check_presence(note, true)?
+      Ok()
+    }
     "xfx-preserves-legacy-stores" => {
       let old_session = fp"{state}/sessions/v2/{session_id}"
       let _ = touch(fp"{old_session}/checkpoint.json", old)?
@@ -281,6 +331,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "xfx-retains-sessions-referenced-by-xd" => xfx_case(name)
     "xfx-retains-when-xd-cannot-be-verified" => xfx_case(name)
     "xfx-never-follows-symlinks" => xfx_case(name)
+    "xfx-retains-when-xd-store-is-not-regular" => xfx_case(name)
+    "xfx-skips-non-session-directories" => xfx_case(name)
     "xfx-preserves-legacy-stores" => xfx_case(name)
     "a-session-directory-with-a-recent-file-is-kept" => {
       let session = fp"{home}/.local/share/muse/sessions/2026/11/01/s1"
@@ -410,6 +462,7 @@ let cases = if args.len() > 0 { args } else {[
   "removes-only-sessions-older-than-the-default-week-in-every-harness", "muse-projections-age-out-with-their-sessions",
   "xfx-removes-only-expired-canonical-sessions", "xfx-retains-active-lock-and-inflight-effects",
   "xfx-retains-sessions-referenced-by-xd", "xfx-retains-when-xd-cannot-be-verified", "xfx-never-follows-symlinks",
+  "xfx-retains-when-xd-store-is-not-regular", "xfx-skips-non-session-directories",
   "xfx-preserves-legacy-stores",
   "a-session-directory-with-a-recent-file-is-kept", "dry-run-reports-without-removing",
   "unqualified-copilot-state-is-preserved-and-reported", "age-argument-moves-the-cutoff",
