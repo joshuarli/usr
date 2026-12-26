@@ -154,10 +154,11 @@ proc attachments(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let b = attachment_ticket("ABC-2", "P1", "Second")
   let c = attachment_ticket("ABC-3", "P0", "New", acceptance: true)
   let a_edited = attachment_ticket("ABC-1", "P0", "First")
-  let a_gap = "\nProse for ABC-1.\n\n```text\n## Inside the example, not a section\nEXAMPLE_FOR_ABC_1\n```\n\n"
+  let a_gap = "\nProse for ABC-1.\n\n  - Nested first\n  - Nested second\n\n    Indented example\n\n```text\n## Inside the example, not a section\nEXAMPLE_FOR_ABC_1\n\n    Indented inside fence\n```\n\n"
+  let a_input = a_gap.replace("\n\n  - Nested first", with: "\n \t\n\n  - Nested first")
   let b_gap = "\nEXAMPLE_FOR_ABC_2\n\n"
   let footer = "## Footer\n\nFooter note.\n"
-  fp"{directory}/TODO.md".write(head + a + a_gap + b + b_gap + footer)?
+  fp"{directory}/TODO.md".write(head + a + a_input + b + b_gap + footer)?
   let sorted = head + b + b_gap + a + a_gap + footer
   check_attachment_change(launcher, directory, ["fmt"], "", sorted)?
   check_attachment_change(launcher, directory, ["fmt"], "", sorted)?

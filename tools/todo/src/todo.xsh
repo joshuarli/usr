@@ -143,7 +143,9 @@ proc save(location: Path, head: Str, tickets: List[backlog.Ticket], footer: Str)
     }
   }
   let text = head + parts.join(separator: "") + footer
-  let normalized = regex.compile("\n[ \t]*(?:\n[ \t]*)+")?.replace(text, with: "\n\n")
+  # A blank line ends at its newline; indentation on the next nonblank
+  # line belongs to the attachment, including nested lists and code examples.
+  let normalized = regex.compile("\n(?:[ \t]*\n)+(?:[ \t]*\\z)?")?.replace(text, with: "\n\n")
   let mode = fs.stat(location, follow_symlinks: true)?.mode.bit_and(4095)
   let directory = fs.open_root(location.dirname())?
   directory.write_atomic(Path(location.basename()).require(RelPath)?, normalized, mode: mode)
