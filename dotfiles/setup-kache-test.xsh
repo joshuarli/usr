@@ -317,6 +317,39 @@ proc strip_preserves_unrelated_config(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+# cargo can read the file at any moment, and setup can be stopped at any moment.
+proc cargo_config_is_never_half_written(rig: Rig) -> Result[Unit, Error] {
+  let config = fp"{rig.home}/.cargo/config.toml"
+  let seen = fp"{rig.root}/seen"
+  config.parent().mkdir(parents: true)?
+  config.write("[build]\nrustc-wrapper = \"/old/kache\"\njobs = 4\n[net]\noffline = true\n", mode: 0o640)?
+  seen.write("")?
+  fake(rig, "cat", f"#!/bin/sh\ncase \"$1\" in *setup-kache.toml*) if grep -q '^offline = true$' '{config}'; then echo whole; else echo broken; fi >>'{seen}' ;; esac\nexec /bin/cat \"$@\"\n")?
+  let _ = setup_kache(rig)?
+  xsh_test.has("while the file is changed", seen.read_text()?, "whole")?
+  xsh_test.lacks("while the file is changed", seen.read_text()?, "broken")?
+  xsh_test.same_int("its mode", mode_of(config)?, 0o640)?
+  let written = config.read_text()?
+  for line in ["jobs = 4", "offline = true", f"rustc-wrapper = \"{rig.cargo_bin}/kache\""] { xsh_test.has("the settings", written, line + "\n")? }
+  seen.write("")?
+  let _ = setup_kache(rig)?
+  xsh_test.same("writes of an unchanged file", seen.read_text()?, "")?
+
+  let linked = fp"{rig.root}/linked.toml"
+  config.rename(to: linked, overwrite: false)?
+  config.symlink(to: linked)?
+  let result = run_script(rig, ["uninstall"])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.lacks("while the settings are removed", seen.read_text()?, "broken")?
+  xsh_test.expect(config.is_symlink()?, "uninstall replaced the link")?
+  xsh_test.same("the linked file", linked.read_text()?, "[build]\njobs = 4\n[net]\noffline = true\n\n")?
+  xsh_test.same_int("files beside it", [entry for entry in fs.children(rig.root)? if entry.name.starts_with("linked.toml")].len(), 1)
+}
+
+proc mode_of(location: Path) -> Result[Int, Error] {
+  Ok(fs.stat(location)?.mode.bit_and(0o777))
+}
+
 proc help_examples(rig: Rig) -> Result[Unit, Error] {
   for args in [["-h"], ["uninstall", "-h"]] {
     let result = run_script(rig, args)?
@@ -570,6 +603,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "failed-checksum-does-not-publish-record" => failed_checksum_does_not_publish_record(rig)
     "failed-strip-preserves-config-and-reports-failure" => failed_strip_preserves_config_and_reports_failure(rig)
     "strip-preserves-unrelated-config" => strip_preserves_unrelated_config(rig)
+    "cargo-config-is-never-half-written" => cargo_config_is_never_half_written(rig)
     "help-examples" => help_examples(rig)
     "record-lists-installed-digests-and-detects-replacement" => record_lists_installed_digests_and_detects_replacement(rig)
     "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it" => cargo_shim_links_only_cargo_to_kache_and_uninstall_removes_it(rig)
@@ -589,7 +623,8 @@ let cases = if args.len() > 0 { args } else {[
   "default-nightly-flag-ignores-the-checkout-pin", "default-is-the-current-pin-without-a-checkout-pin", "failed-release-feed-is-not-accepted",
   "failed-installed-version-does-not-publish-record", "failed-later-version-calls-stop-setup", "failed-key-insertion-stops-setup",
   "failed-version-does-not-remove-binary", "failed-checksum-does-not-publish-record",
-  "failed-strip-preserves-config-and-reports-failure", "strip-preserves-unrelated-config", "help-examples",
+  "failed-strip-preserves-config-and-reports-failure", "strip-preserves-unrelated-config", "cargo-config-is-never-half-written",
+  "help-examples",
   "record-lists-installed-digests-and-detects-replacement", "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it",
   "tar-xz-install", "newest-release-without-this-platform-is-skipped", "release-without-checksums-yet-is-skipped",
   "no-release-with-this-platform-names-the-triple-and-releases", "only-the-newest-ten-releases-are-checked",

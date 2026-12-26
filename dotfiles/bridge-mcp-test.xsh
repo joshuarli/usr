@@ -19,7 +19,7 @@ const CASES = [
   "a-held-generation-blocks-only-its-call", "a-lost-scratch-directory-is-not-missed", "every-request-gets-an-answer", "waiting-calls-delay-nothing-else",
   "a-lost-client-loses-no-receipt", "a-burst-for-one-repository-waits-for-places", "queued-calls-are-dropped", "held-calls-are-dropped",
   "a-killed-server-s-scratch-directories-are-removed", "a-full-server-fits-into-256-descriptors",
-  "calls-still-being-read-are-dropped",
+  "calls-still-being-read-are-dropped", "commands-that-create-the-journal-together-are-all-kept",
 ]
 const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
 const FAKE = r"""use json_record as records
@@ -76,6 +76,17 @@ note("effects", id)?
 if crash == "crash after" { fail("subagent-bridge: Error: lost\n")? }
 if crash == "wait" { release("effect")? }
 print (json.encode({receipt: "accepted", command_id: id})?)
+"""
+# Under BRIDGE_TEST_COLLIDE the processes that found no journal all wait just before they create it. The server goes on last.
+const COLLISION = r"""
+proc collide(location: Path) -> Result[Unit, Error] {
+  return Ok() when location.name != "commands.jsonl" or !(env.get("BRIDGE_TEST_COLLIDE") is Ok(_))
+  let control = fp"{env.get("BRIDGE_TEST_CONTROL")?}"
+  let role = if env.get("USR_BRIDGE_OWNER_ID") is Ok(_) { "effect" } else { "server" }
+  let _ = (control / f"{role}-{process.current_pid()?}").write_new("")?
+  while !(control / f"create-{role}").exists()? { time.sleep(10ms)? }
+  Ok()
+}
 """
 const REPAIRS = r"""note("calls", "repair")?
 let given = io.stdin_bytes()?
@@ -272,9 +283,9 @@ proc write_session(repository: Repository, digit: Int, owner: Any) -> Result[Str
   Ok(id)
 }
 
-proc owned(out: Path? = null) -> Result[Owned, Error] {
+proc owned(out: Path? = null, extra: Map[Str] = {}) -> Result[Owned, Error] {
   let repository = new_repository()?
-  let server = serve(faked, ["--repo", repository.root.display()], out:)?
+  let server = serve(faked, ["--repo", repository.root.display()], extra, out:)?
   let id = opened(repository, 1)?[0]
   let job = write_session(repository, 1, {owner_id: id, owner_generation: 1})?
   let ran = owner(faked, repository, id, ["jobs"])?
@@ -892,6 +903,39 @@ proc counted(label: Str, server: Server, name: Str, line: Str, count: Int) -> Re
   Err(xsh_test.TestError.Failed(f"{label}: {seen} of {count} started: {text_of(fp"{server.home}/err")?}"))
 }
 
+proc creators(server: Server, role: Str, count: Int) -> Result[Unit, Error] {
+  for _ in range(1000) {
+    return Ok() when [entry for entry in fs.children(server.home)? if entry.name.starts_with(f"{role}-")].len() == count
+    time.sleep(10ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"no {count} creators of the journal: {role}"))
+}
+
+# Two effects and the server, which journals a refusal, all find no journal before any of them creates it.
+proc commands_that_create_the_journal_together_are_all_kept() -> Result[Unit, Error] {
+  let owned = owned(extra: {BRIDGE_TEST_COLLIDE: "1"})?
+  let home = owned.server.home
+  let client = connect(owned)?
+  defer { unix.close_fd(client)? }
+  for id in ["one", "two"] { unix.write_all_fd(client, bytes.from_text(steer(owned, id, "text")? + "\n"))? }
+  creators(owned.server, "effect", 2)?
+  let stale = {...owned, target: owned.target.set("run_id", "run_0")}
+  unix.write_all_fd(client, bytes.from_text(steer(stale, "stale", "text")? + "\n"))?
+  creators(owned.server, "server", 1)?
+  fp"{home}/create-effect".write("")?
+  for id in ["one", "two"] { wait_for("effects", home / "effects", id)? }
+  fp"{home}/create-server".write("")?
+  for id in ["one", "two"] { xsh_test.same(id, commanded(owned, "steer", id, "text")?, accepted(id))? }
+  xsh_test.same("stale", receipt(owned, ["command", "--command", "stale"])?, rejected("stale-target"))?
+  let journal = owner_directory(owned.repository) / owned.id / "commands.jsonl"
+  let lines = [json.decode(line)?.require(Map[Any])? for line in journal.read_text()?.split("\n") if line != ""]
+  let entries = [f"{line["type"].require(Str)?} {line["command_id"].require(Str)?}" for line in lines]
+  xsh_test.same("journal", (entries |> sort()).join(", "), "admitted one, admitted two, result one, result stale, result two")?
+  xsh_test.same_int("journal mode", fs.stat(journal)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same_int("other files", [entry for entry in fs.children(journal.parent())?].len(), 1)?
+  leave(owned.server)
+}
+
 # A call whose line the server cannot read by itself.
 proc ask_oddly(server: Server, id: Int, note: Str = "") -> Result[Unit, Error] {
   send(server, "{\"jsonrpc\":\"2.0\",\"id\":" + f"{id}" + r""","method":"tools/call","params":{"name":"quick","arguments":{"note":" """ + note + r""" \ud83d"}}}""")
@@ -935,8 +979,6 @@ proc a_full_server_fits_into_256_descriptors() -> Result[Unit, Error] {
   let run_id = json.get(json.decode(owner(faked, places[0].repository, places[0].id, ["jobs"])?.out)?.require(List[Any])?[0], ["run_id"])?
   let target: Map[Any] = {job_id: job, run_id, owner_generation: 1}
   let owned = {...places[0], target}
-  # Commands that start together can lose one while they all create the journal, so the first of them runs alone.
-  xsh_test.same("first command", commanded(owned, "steer", "first", "text")?, accepted("first"))?
   let commands = connect(owned)?
   defer { unix.close_fd(commands)? }
   for index in range(16) { unix.write_all_fd(commands, bytes.from_text(steer(owned, f"held-{index}", "wait")? + "\n"))? }
@@ -1014,6 +1056,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-burst-for-one-repository-waits-for-places" => a_burst_for_one_repository_waits_for_places()
     "queued-calls-are-dropped" => queued_calls_are_dropped()
     "held-calls-are-dropped" => held_calls_are_dropped()
+    "commands-that-create-the-journal-together-are-all-kept" => commands_that_create_the_journal_together_are_all_kept()
     "calls-still-being-read-are-dropped" => calls_still_being_read_are_dropped()
     "a-full-server-fits-into-256-descriptors" => a_full_server_fits_into_256_descriptors()
     "a-killed-server-s-scratch-directories-are-removed" => a_killed_server_s_scratch_directories_are_removed()
@@ -1029,6 +1072,10 @@ let programs = fp"{faked}/tools/subagent-bridge/src"
 let repair = (programs / "mcp_repair.xsh").read_text()?
 let watched_repair = repair.replace("error RepairError = Invalid\n", with: "error RepairError = Invalid\n" + REPAIRS)
 (programs / "mcp_repair.xsh").write(FAKE + watched_repair.replace("io.stdin_bytes()?.decode", with: "given.decode"))?
+let creating = "  match staged.hardlink(at: location) {\n"
+let record = (programs / "json_record.xsh").read_text()?
+xsh_test.has("where a file is created", record, creating)?
+(programs / "json_record.xsh").write(record.replace(creating, with: "  collide(location)?\n" + creating) + COLLISION)?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0
 for name in cases {
