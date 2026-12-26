@@ -1,0 +1,14 @@
+# The paths that make a pull request wait for the macOS job of ci.yml, in the table format of
+# Buildlib's ci-filter action: the first matching rule decides. The job runs after every merge
+# to main, so a macOS failure from any other path shows there.
+@groups macos
+
+.github/workflows/ci.yml             macos
+.github/ci-changed-paths.txt         macos
+host/macos/**                        macos
+bootstrap/**                         macos
+sync                                 macos
+tools/sync/**                        macos
+*macos*                              macos
+*darwin*                             macos
+*                                    -

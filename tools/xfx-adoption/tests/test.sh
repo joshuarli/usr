@@ -6,7 +6,7 @@ root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
 group=$1
 shift
 case "$group" in
-    inventory) ;;
+    inventory|qualify) ;;
     *) printf 'xfx-adoption test: unknown group: %s\n' "$group" >&2; exit 2 ;;
 esac
 host=$(uname -sm)

@@ -147,6 +147,13 @@ Date: 2026-10-25. This Mac uses Tailscale 1.104.1. `threadripper` uses 1.102.5. 
 - [x] Key login from `threadripper`: generated `~/.ssh/id_ed25519` there (no passphrase) and appended its public key to `~/.ssh/authorized_keys` on this Mac. Verified with `ssh -o BatchMode=yes josh@sentry` from `threadripper`.
 - [ ] Key login from `m1-max`: append its public key to `~/.ssh/authorized_keys` here, then verify with `ssh -o BatchMode=yes josh@sentry`.
 
+## Update 2026-12-26: Threadripper as exit node
+
+`threadripper` forwards IPv6 and advertises itself as an exit node, so that cloud hosts without an IPv4 address can reach GitHub. [policy.json](policy.json) lets only `boxes` and `tag:cloud-worker` use it. iac's [cloud engine document](https://github.com/joshuarli/iac/blob/master/docs/cloud-engine.md) says how it is set up.
+
+- [ ] Apply the policy with `make -C tailscale apply`. Do this first: under the former policy every device could use the exit node.
+- [ ] Then approve the exit node for `threadripper` in the admin console, under the machine's route settings.
+
 ## Finish the remaining decisions and admin work
 
 - [ ] Review the tailnet policy through the Tailscale API. The installed client CLI has no policy command. Use a read-only token with `policy_file:read` and its required device-read scopes. Review grants, ACLs, and SSH rules before proposing changes.
