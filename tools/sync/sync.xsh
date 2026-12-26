@@ -109,8 +109,15 @@ proc observe_links() -> Result[check_graph.Probe, Error] {
 }
 
 proc reconcile_links(progress_to_stderr: Bool) -> Result[Unit, Error] {
+  let first = plan_links()?
+  apply_links(first, progress_to_stderr)?
+  # A plan leaves out the links an interrupted run was changing; once those are recovered, plan them like any other.
+  if first.pending.len() > 0 { apply_links(plan_links()?, progress_to_stderr)? }
+  Ok()
+}
+
+proc apply_links(plan: sync_links.Plan, progress_to_stderr: Bool) -> Result[Unit, Error] {
   let state = link_state()?
-  let plan = plan_links()?
   if plan.conflicts.len() > 0 {
     return Err(sync_links.LinkError.Apply("link conflicts: " + plan.conflicts.join(separator: "; ")))
   }

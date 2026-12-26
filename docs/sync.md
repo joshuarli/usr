@@ -392,7 +392,9 @@ Before mutation, the planner checks duplicate or overlapping destinations, forei
 
 New link and replacement writes stage a uniquely identified symlink in the destination directory, persist a small inode-identified journal in the sync state directory, and create the destination via an exclusive hard link. Ownership records and their fingerprints are durably written before the staged inode and journal are retired. If interrupted after destination creation but before recording ownership, `sync plan` reports `RECOVER`, and `sync links` recovers only the same staged inode; a foreign replacement is never adopted. A crash before journaling leaves only an inert `.sync-link-<hex>` stage symlink, which the next `sync links` that writes into that directory removes; it cannot create an untracked destination. A journal entry killed before it was renamed into place is a hidden temporary file that recovery ignores and the next writer removes. Inspect journal or filesystem conflicts rather than deleting arbitrary pending files.
 
-If interruption removes the stage but leaves its journal, recovery accepts only the destination with the exact recorded device, inode and link text. A foreign replacement with identical text is refused. Inspect any identity conflict instead of deleting unknown pending state.
+A run stopped before it removed the link it was replacing leaves that old link in place: when the ownership proof still matches it, or it is a legacy adapter with its exact old target, recovery replaces it with the staged link. A link or file the user put there instead is refused and kept.
+
+If interruption removes the stage but leaves its journal, recovery accepts the destination with the exact recorded device, inode and link text. When the destination is absent or still the old link, nothing was published, so recovery drops the journal. After any recovery `sync links` plans again and finishes in the same run. A foreign replacement with identical text is refused. Inspect any identity conflict instead of deleting unknown pending state.
 
 ### Ownership writer serialization
 

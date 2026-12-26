@@ -198,6 +198,33 @@ proc links_converge_before_and_after_source_removal(c: xp.Case) -> Result[Unit, 
   xp.check(c.fixture, home_state(rig)?)
 }
 
+# Journals a link at `.bashrc` as a killed run leaves it: `staged` keeps the staged link, otherwise the destination already is that link.
+proc journal_link(rig: Rig, staged: Bool) -> Result[Path, Error] {
+  let dest = fp"{rig.home}/.bashrc"
+  let text = dest.readlink()?
+  let stage = ".sync-link-" + repeated("0", 32).join("")
+  let link = if staged { fp"{rig.home}/{stage}" } else { dest }
+  if staged { link.symlink(to: text)? }
+  let meta = fs.stat(link, follow_symlinks: false)?
+  let folder = fp"{rig.home}/.local/state/sync/dl-owned.pending-links"
+  folder.mkdir()?
+  let journal = fp"{folder}/{hash.sha256(bytes.from_text(dest.display())).hex()}.json"
+  journal.write(json.encode({path: dest.display(), target: rig.home.display(), stage: stage, text: text.display(), device: meta.dev, inode: meta.ino})? + "\n",
+                mode: 0o600)?
+  Ok(journal)
+}
+
+proc links_replan_what_an_interrupted_run_was_changing(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let journal = journal_link(rig, true)?
+  fp"{rig.root}/dotfiles/base/.bashrc".rename(to: fp"{rig.root}/dotfiles/linux/.bashrc")?
+  git(rig, ["-C", rig.root.display(), "add", "dotfiles"])?
+  let _ = sync(rig, ["links"])?
+  xp.expect(!xp.has_entry(journal), "the journal was not removed")?
+  xp.same("link", fp"{rig.home}/.bashrc".resolve()?.display(), f"{rig.root}/dotfiles/linux/.bashrc")
+}
+
 proc conflict_and_tolerance(c: xp.Case) -> Result[Unit, Error] {
   let rig = links_rig(c)?
   fp"{rig.home}/.bashrc".write("custom")?
@@ -844,6 +871,7 @@ proc desktop_apply_attempts_every_default_tool_on_macos(c: xp.Case) -> Result[Un
 const CASES = [
   "XshLinksIntegrationTests.test_links_report_and_state",
   "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal",
+  "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing",
   "XshLinksIntegrationTests.test_conflict_and_tolerance",
   "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access",
   "XshLinksIntegrationTests.test_layers_reject_duplicate_owners",
@@ -878,6 +906,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "XshLinksIntegrationTests.test_links_report_and_state" => links_report_and_state(c)
     "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal" => links_converge_before_and_after_source_removal(c)
+    "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing" => links_replan_what_an_interrupted_run_was_changing(c)
     "XshLinksIntegrationTests.test_conflict_and_tolerance" => conflict_and_tolerance(c)
     "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access" => links_create_parent_directories_with_private_write_access(c)
     "XshLinksIntegrationTests.test_layers_reject_duplicate_owners" => layers_reject_duplicate_owners(c)
