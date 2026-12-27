@@ -71,7 +71,7 @@
       "state": "apply"
      },
      {
-      "detail": "tools.lock.json has no jaq asset for x86_64-unknown-linux-musl",
+      "detail": "tools.lock.json has no jaq asset for <target>",
       "name": "tool:jaq",
       "state": "apply"
      },
@@ -81,7 +81,7 @@
       "state": "apply"
      },
      {
-      "detail": "tools.lock.json has no rg asset for x86_64-unknown-linux-musl",
+      "detail": "tools.lock.json has no rg asset for <target>",
       "name": "tool:rg",
       "state": "apply"
      },
@@ -201,7 +201,7 @@
       "state": "apply"
      },
      {
-      "detail": "tools.lock.json has no jaq asset for x86_64-unknown-linux-musl",
+      "detail": "tools.lock.json has no jaq asset for <target>",
       "name": "tool:jaq",
       "state": "apply"
      },
@@ -211,7 +211,7 @@
       "state": "apply"
      },
      {
-      "detail": "tools.lock.json has no rg asset for x86_64-unknown-linux-musl",
+      "detail": "tools.lock.json has no rg asset for <target>",
       "name": "tool:rg",
       "state": "apply"
      },

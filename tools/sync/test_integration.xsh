@@ -709,8 +709,8 @@ proc home_rig(c: xp.Case) -> Result[Rig, Error] {
 
 proc observe(c: xp.Case, rig: Rig, arguments: List[Str], status: Int = 0, with_home: Bool = true, with_stderr: Bool = false) -> Result[List[Any], Error] {
   let ran = sync(rig, arguments, status: status)?
-  var output = xp.host_text(ran.out)?
-  if xp.has_entry(fp"{rig.root}/bin/uname") { output = output.replace(rig.triple, with: PLAN_TARGET) }
+  let target = if xp.has_entry(fp"{rig.root}/bin/uname") { PLAN_TARGET } else { "<target>" }
+  let output = xp.host_text(ran.out)?.replace(rig.triple, with: target)
   var tasks: List[Any] = []
   var shown: Any = output
   if "--json" in arguments {
