@@ -196,14 +196,13 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   let home = env.path("HOME")?
   let platform = if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }
   let switches = sync_links.read_switches(root)?
-  let chosen = if names.len() > 0 { names } else {
+  let asked = if names.len() > 0 { names } else {
     sync_inventory.default_tools(sync_inventory.host(platform, triple.split("-")[0], home)?, fp"{root}/host/alpine/tools-server.txt", switches)?
   }
-  if sync_net.portable()? {
-    let skipped = sync_inventory.left_out([name for name in chosen if name not in sync_inventory.PORTABLE_TOOLS])
-    if names.len() > 0 { return Err(ToolsError.Invalid([line.detail for line in skipped].join(separator: "; "))) when skipped.len() > 0 }
-    return left_out("tools", arguments, skipped)
-  }
+  let portable = sync_net.portable()?
+  let skipped = if portable { sync_inventory.left_out(asked) } else { [] }
+  return Err(ToolsError.Invalid([line.detail for line in skipped].join(separator: "; "))) when names.len() > 0 and skipped.len() > 0
+  let chosen = if portable { sync_inventory.portable(asked) } else { asked }
   if names.len() > 0 {
     var disabled: List[Str] = []
     for name in names {
@@ -231,7 +230,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   for name in graph.order {
     tasks = tasks.set(name, check_graph.Task(probe: observe, apply: install, verify: observe, resources: [], reconcile: name != "pi-auth"))
   }
-  execute("tools", arguments, ownership, ownership, graph, tasks, [])
+  execute("tools", arguments, ownership, ownership, graph, tasks, skipped)
 }
 
 ## Reconcile a selected graph under the writer lease at `writer` and the claims lease beside `ownership`, print the `command` report, and return the exit status.

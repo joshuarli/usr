@@ -27,8 +27,8 @@ const COMPLETE = "setup: provisioning is complete"
 const STOPPED = ["will be tried again at the next start", "the continuation service is disabled"]
 # A screen with kernel mode setting and no 3D, in place of the laptop's.
 const SCREEN = ["-device", "virtio-gpu-pci"]
-# What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. The linked Git
-# configuration sends github.com over SSH, which needs the account that this person does not have.
+# What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. They have no
+# GitHub account, so github.com is read over HTTPS.
 const USES = [
   "test -L ~/.config/git/config || test -L ~/.config/git",
   "for tool in rg fd jq python3 uv gh curl git clang shellcheck less; do printf '%s: ' $tool; $tool --version 2>&1 | head -1 | grep . || exit 1; done; tmux -V && ssh -V",
@@ -36,13 +36,13 @@ const USES = [
   "python3 -c 'import ssl, sqlite3, lzma; print(ssl.OPENSSL_VERSION)' && uv venv -q --clear /tmp/venv && /tmp/venv/bin/python -c 'print(1)'",
   "tmux new-session -d -s x200 'sleep 60' && tmux list-sessions && tmux kill-session -t x200",
   "printf 'int main(void) { return 0; }' > /tmp/one.c && clang -o /tmp/one /tmp/one.c && /tmp/one",
-  "rm -rf /tmp/clone && GIT_CONFIG_GLOBAL=/dev/null git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
+  "rm -rf /tmp/clone && git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
   "cd /tmp/clone && git commit -q --allow-empty -m 'fix(test): accept a good subject'",
   "cd /tmp/clone && ! git commit -q --allow-empty -m 'Bad subject.'",
   "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new git@github.com 2>&1 | grep 'Permission denied (publickey)'",
 ]
 # What a processor that cannot run it must not get, as programs or as their libraries.
-const OMITTED = ["bun", "bunx", "opencode", "codex", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
+const OMITTED = ["bun", "bunx", "opencode", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
 # Every file and link of the home and what it holds, without what programs keep for themselves.
 const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
@@ -327,6 +327,7 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   let _ = by_ssh(rig, f"doas sh ~/usr/host/alpine/verify.sh {test.mode}")?
   if test.mode == .Desktop { use_screen(rig)? }
   for command in USES { let _ = by_ssh(rig, command)? }
+  if test.mode == .Desktop { let _ = by_ssh(rig, "codex --version && codex exec --help > /dev/null")? }
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync doctor")?
   let _ = by_ssh(rig, f"{HOME_STATE}.before")?

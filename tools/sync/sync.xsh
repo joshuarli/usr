@@ -195,7 +195,8 @@ proc standard_tools() -> Result[List[Str], Error] {
 }
 
 proc tool_list() -> Result[List[Str], Error] {
-  if sync_net.portable()? { Ok([]) } else { standard_tools() }
+  let tools = standard_tools()?
+  Ok(if sync_net.portable()? { sync_inventory.portable(tools) } else { tools })
 }
 
 proc left_out() -> Result[List[sync_report.TaskLine], Error] {
@@ -343,7 +344,6 @@ proc appliable(name: Str) -> Bool {
 }
 
 proc auth_lines() -> List[sync_report.TaskLine] {
-  if sync_net.portable() ?? false { return [] }
   let switches = match sync_links.read_switches(root) {
     Ok(found) => found
     Err(failure) => { return [sync_report.TaskLine(name: "auth:error", state: "login", detail: f"could not check — {python_class(failure)}: {failure.message}")] }
@@ -394,7 +394,7 @@ proc home_command() -> Result[Int, Error] {
   let shape = sync_home.shape(platform, switches)?
   let full = sync_home.declare(shape, chosen, setup, false)?
   var goals = if sync_net.portable()? {
-    sync_home.portable_goals(shape)
+    sync_home.portable_goals(shape, tool_list()?)
   } else if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
   if inspect_zig { goals = goals.push("tool:zig") }
   if inspect_xfx { goals = goals.push("tool:xfx") }

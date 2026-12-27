@@ -1099,10 +1099,10 @@ proc old_cpu_sync(c: xp.Case) -> Result[Unit, Error] {
     return Ok()
   }
   let layout = on_old_cpu(setup(c)?)?
-  xp.same("list", sync_at(c, layout, ["list"], 0)?.out, "")?
+  xp.same("list", sync_at(c, layout, ["list"], 0)?.out, "codex\nzzz\n")?
   let refused = sync_at(c, layout, ["tools", "rg", "bun"], 1)?
   xp.has("tools refusal", refused.err, "this CPU is older than x86-64-v3: Alpine packages provide rg (ripgrep); this CPU is older than x86-64-v3, which these are built for or run on: bun")?
-  for arguments in [["tools", "--json"], ["bridge", "--json"], ["plan", "--json"]] {
+  for arguments in [["bridge", "--json"], ["plan", "--json"]] {
     let report = json.decode(sync_at(c, layout, arguments, 0)?.out)?.require(Map[Any])?
     let tasks = report.get("tasks")?.require(List[Map[Str]])?
     let states = [f"{task.get("name")?} {task.get("state")?}" for task in tasks]

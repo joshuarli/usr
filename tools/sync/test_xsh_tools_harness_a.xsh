@@ -318,6 +318,21 @@ proc codex_default(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  rig.setenv(c, "DL_PROFILE", "desktop")?
+  rig.setenv(c, "SYNC_CPU", "portable")?
+  codex_default(c)?
+  let refused = rig.tools_run(c, ["codex", "opencode"], 1)?
+  xp.has("refusal", refused.err, "this CPU is older than x86-64-v3")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "", "a refused request installed codex")?
+  let ran = rig.tools_run(c, [], 0)?
+  xp.has("report", ran.out, "skipped")?
+  xp.has("report", ran.out, "opencode")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")
+}
+
 proc codex_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.use_platform(c, .Linux)?
@@ -1509,6 +1524,7 @@ proc recorded_cases() -> Result[List[Str], Error] {
 const UNRECORDED = [
   "test_claude_timeout",
   "test_codex_retains_two_releases",
+  "test_an_old_cpu_installs_the_portable_defaults",
   "test_latest_harness_replaces_identified_older_installs",
   "test_latest_harness_keeps_old_install_on_bad_digest",
   "test_latest_harness_does_not_download_current_asset",
@@ -1525,6 +1541,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_claude_without_bash_fails_like_python" => claude_without_bash(c)
     "test_a_missing_file_command_warns_about_kept_launchers_like_python" => a_missing_file_command_warns_about_kept_launchers(c)
     "test_codex_retains_two_releases" => codex_retains_two_releases(c)
+    "test_an_old_cpu_installs_the_portable_defaults" => an_old_cpu_installs_the_portable_defaults(c)
     "test_codex_install_repeat_and_legacy_reinstall_match_python" => codex_install_repeat_and_legacy_reinstall(c)
     "test_current_codex_keeps_its_record" => current_codex_keeps_its_record(c)
     "test_a_symlinked_directory_launcher_is_replaced_like_python" => a_symlinked_directory_launcher_is_replaced(c)

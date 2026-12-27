@@ -123,8 +123,13 @@ export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
   [[row[2], row[1]] for row in ALPINE_TOOLS if row[0] in tools]
 }
 
-## Owned tools whose plain x86-64 build runs on a CPU older than x86-64-v3.
-export const PORTABLE_TOOLS = ["zzz"]
+## Tools whose x86-64 build runs on a CPU older than x86-64-v3.
+export const PORTABLE_TOOLS = ["codex", "zzz"]
+
+## Those of `tools` that sync installs on a CPU older than x86-64-v3.
+export pure portable(tools: List[Str]) -> List[Str] {
+  [tool for tool in tools if tool in PORTABLE_TOOLS]
+}
 
 ## What sync leaves out on a CPU older than x86-64-v3 of the `tools` it would install elsewhere, and why.
 export pure left_out(tools: List[Str]) -> List[sync_report.TaskLine] {

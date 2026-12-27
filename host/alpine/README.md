@@ -456,10 +456,11 @@ starts the desktop.
 ### A CPU older than x86-64-v3
 
 `bootstrap/xsh-run` finds such a CPU by its features; there is nothing to set. The
-server and desktop installs then leave out ctrs, the sync tools and their mold link,
+server and desktop installs then leave out ctrs, most sync tools, their mold link,
 ghostty-custom, helium and the agent bridge, and `plan`, `apply` and `verify` list each as
-`skipped` with the reason. Lid close still works: the lid step installs the plain x86-64
-`zzz` release on its own. `packages-portable.txt` adds Alpine's builds of the shell tools
+`skipped` with the reason. Sync still installs the plain x86-64 `zzz` release and, on the
+desktop, `codex`; on a server run `sh sync tools codex`. Lid close works even when the
+`tools` step is skipped, because the lid step installs `zzz` itself. `packages-portable.txt` adds Alpine's builds of the shell tools
 that sync would install, without `jaq`, which only edge testing has. Logins start bash with
 ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
 place and name.
@@ -673,7 +674,7 @@ sync there. An instruction that
 the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
 
 `--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
-of the graphical session. The screen is a virtio one without 3D, where wlroots draws in software.
+of the graphical session, and starts the installed `codex`. The screen is a virtio one without 3D, where wlroots draws in software.
 
 By default everything comes from what is published. `--revision HEAD` tests the committed
 checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and
