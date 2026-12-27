@@ -126,6 +126,7 @@ export proc list_runs(opts: arguments.ListOptions) -> Result[List[Row], Error] {
   var seen: List[Str] = []
   for raw in roots {
     let root = runner.absolute_path(raw)?
+    if opts.dirs.len() > 0 and !(root.is_dir() ?? false) { return Err(runner.RunnerError.Failed(f"no directory {raw}")) }
     for run_dir in run_dirs_under(root) {
       if run_dir.display() in seen { continue }
       seen = seen.push(run_dir.display())
