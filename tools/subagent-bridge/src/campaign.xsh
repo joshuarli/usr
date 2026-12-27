@@ -215,10 +215,13 @@ proc ack(ids: List[Str]) -> Result[Int, Error] {
   let file = acked_file()?
   let directory = file.parent()
   make_private(directory)?
-  let merged = [id for id in read_acked()? + ids if id != ""] |> sort() |> unique-by .
-  with state = fs.open_root(directory)? {
-    state.write_atomic(p"acked".require()?, [f"{id}\n" for id in merged].join(""), mode: 0o600)
-  }?
+  # Several orchestrators share this file; without the lock, one that acknowledges at the same moment loses the other's IDs.
+  with _lock = fs.lock(directory)? {
+    let merged = [id for id in read_acked()? + ids if id != ""] |> sort() |> unique-by .
+    with state = fs.open_root(directory)? {
+      state.write_atomic(p"acked".require()?, [f"{id}\n" for id in merged].join(""), mode: 0o600)
+    }?
+  }
   Ok(0)
 }
 

@@ -404,6 +404,48 @@ proc test_codex_failure_refusal_unknown_and_resume(launcher: Path, scratch: Path
   Ok()
 }
 
+# A run directory records one lane: a second launch would replace its record and session, and a second resume would
+# put two agents on one session.
+proc test_one_lane_per_run_directory(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let fake_bin = fp"{scratch}/bin_one_lane"
+  let home_dir = fp"{scratch}/home_one_lane"
+  let work_dir = fp"{scratch}/work_one_lane"
+  for directory in [fake_bin, home_dir, work_dir] { mkdir_p(directory)? }
+  let brief = fp"{scratch}/one-lane.md"
+  let other = fp"{scratch}/other-lane.md"
+  brief.write("first\n")?
+  other.write("second\n")?
+  let log = fp"{scratch}/one-lane.log"
+  let run_dir = fp"{scratch}/run one lane"
+  let command = ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--out", run_dir.display(), "--brief"]
+  let first = base_env(fake_bin, home_dir, {FAKE_CODEX_LOG: log.display(), FAKE_CODEX_THREAD: "thread-first"})
+  let second = base_env(fake_bin, home_dir, {FAKE_CODEX_LOG: log.display(), FAKE_CODEX_THREAD: "thread-second"})
+
+  write_exec(fp"{fake_bin}/codex", "#!/bin/sh\nexit 9\n")?
+  assert_eq_int("lane without a session", invoke(launcher, command + [other.display()], first)?.code, 1)?
+  install_fake_codex(fake_bin)?
+  let started = invoke(launcher, command + [brief.display()], first)?
+  assert_eq_int(f"directory of a lane without a session is used again: {started.stderr}", started.code, 0)?
+
+  let refused = invoke(launcher, command + [other.display()], second)?
+  assert_eq_int(f"second lane: {refused.stderr}", refused.code, 3)?
+  assert_true("the refusal names the way on", "already records a lane" in refused.stderr and "agent-run resume" in refused.stderr)?
+  let record_path = fp"{run_dir}/run.json"
+  assert_eq_str("kept thread", str_at(map_at(read_json_map(record_path)?, "ids")?, "thread_id")?, "thread-first")?
+  assert_eq_str("kept brief", fp"{run_dir}/brief.md".read_text()?, "first\n")?
+
+  # This test is the launcher that still runs the lane.
+  let settled = record_path.read_text()?
+  record_path.write(settled.replace("\"state\": \"exited\"", with: "\"state\": \"running\""))?
+  assert_true("the record reads running", record_path.read_text()? != settled)?
+  fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
+  let calls = log.read_text()?
+  let resumed = invoke(launcher, ["resume", run_dir.display(), "--brief", other.display()], second)?
+  assert_eq_int(f"resume of a running lane: {resumed.stderr}", resumed.code, 3)?
+  assert_true("the refusal says why", "still running" in resumed.stderr)?
+  assert_eq_str("no second agent", log.read_text()?, calls)
+}
+
 proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let root = fp"{scratch}/agy"
   let fake_bin = fp"{root}/bin"
@@ -2505,6 +2547,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: codex tier resolution, config bypass, evidence, status, wait"
   test_codex_failure_refusal_unknown_and_resume(launcher, scratch)?
   print "ok: codex failure, provider refusal, unknown, and resume"
+  test_one_lane_per_run_directory(launcher, scratch)?
+  print "ok: a run directory keeps its one lane, and a running lane is not resumed"
   test_agy_tier_profile_evidence_failure_and_resume(launcher, scratch)?
   print "ok: agy tier resolution, profile, evidence, failure, and resume"
   test_local_status_during_run(launcher, scratch)?

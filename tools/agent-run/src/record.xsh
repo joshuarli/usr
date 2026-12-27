@@ -4,7 +4,7 @@ use evidence
 use sync_json_text
 
 ## Record decode and validation errors.
-export error RecordError = Invalid
+export error RecordError = Invalid | Failed
 
 ## Requested model and optional reasoning effort.
 export type Requested = {model: Str, effort: Str?}
@@ -173,7 +173,10 @@ export proc encode_json(rec: RunRecord) -> Result[Str, Error] {
 export proc save(run_dir: Path, rec: RunRecord) -> Result[Unit, Error] {
   let text = encode_json(rec)?
   let root = fs.open_root(run_dir)?
-  root.write_atomic(Path("run.json").require(RelPath)?, text, mode: 420)
+  match root.write_atomic(Path("run.json").require(RelPath)?, text, mode: 420) {
+    Ok(_) => Ok()
+    Err(failure) => Err(RecordError.Failed(f"cannot write {run_dir}/run.json: {failure.message}"))
+  }
 }
 
 proc req_map(table: Map[Any], key: Str) -> Result[Map[Any], Error] {

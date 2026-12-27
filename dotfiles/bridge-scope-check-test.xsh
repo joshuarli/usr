@@ -7,7 +7,7 @@ type Refusal = {marker: Map[Str], reason: Str}
 type LaneRecord = {id: Str, kind: Str, cwd: Str, branch: Str?, title: Str, registered_at: Str, last_scope_check: Report?}
 
 const CASES = [
-  "reports-changed-and-out-of-scope-paths", "reports-lane-drift", "keeps-hostile-file-names-apart", "refuses-damaged-scopes",
+  "reports-changed-and-out-of-scope-paths", "checks-the-whole-worktree-from-a-directory-inside-it", "reports-lane-drift", "keeps-hostile-file-names-apart", "refuses-damaged-scopes",
   "refuses-wrong-arguments", "registers-a-private-lane-record", "campaign-list-shows-registered-lanes", "rechecks-a-record-written-by-the-typescript-command",
   "refuses-damaged-lane-records-and-leaves-them-alone", "refuses-a-state-directory-git-does-not-ignore",
   "concurrent-checks-never-expose-a-partial-record", "honours-native-parents-and-the-bridge-switch",
@@ -107,6 +107,16 @@ proc reports_changed_and_out_of_scope_paths() -> Result[Unit, Error] {
   same_paths("deleted", check(lane)?.changed_paths, ["src/a", "src/new"])?
   let _ = write_scope(lane.root, lane.base, ["src/a", "src/new/"])?
   same_paths("directory entry does not own a file", check(lane)?.out_of_scope_paths, ["src/new"])
+}
+
+proc checks_the_whole_worktree_from_a_directory_inside_it() -> Result[Unit, Error] {
+  let lane = new_lane("inside")?
+  fp"{lane.root}/src/new".write("n\n")
+  fp"{lane.root}/README".write("outside\n")
+  fp"{lane.root}/.gitignore".write(".work/\nbuild/\n")
+  let inside = report_of(scope_check([f"{lane.root}/src", lane.scope.display(), "lane"], temp)?)?
+  same_paths("changed", inside.changed_paths, [".gitignore", "README", "src/new"])?
+  same_paths("out of scope", inside.out_of_scope_paths, [".gitignore", "README"])
 }
 
 proc drifted(lane: Lane, extra: List[Str], reason: Str) -> Result[Unit, Error] {
@@ -332,6 +342,7 @@ proc honours_native_parents_and_the_bridge_switch() -> Result[Unit, Error] {
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "reports-changed-and-out-of-scope-paths" => reports_changed_and_out_of_scope_paths()
+    "checks-the-whole-worktree-from-a-directory-inside-it" => checks_the_whole_worktree_from_a_directory_inside_it()
     "reports-lane-drift" => reports_lane_drift()
     "keeps-hostile-file-names-apart" => keeps_hostile_file_names_apart()
     "refuses-damaged-scopes" => refuses_damaged_scopes()

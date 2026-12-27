@@ -213,6 +213,32 @@ proc create_resumes_an_interrupted_clean_worktree(rig: Rig) -> Result[Unit, Erro
   content(fp"{destination}/cache/file", "source\n")
 }
 
+# Git removes the worktree of an interrupted "worktree add" and keeps the branch that it made for it.
+proc create_uses_the_branch_an_interrupted_run_left(rig: Rig) -> Result[Unit, Error] {
+  let repo = rig.repo.display()
+  let _ = git(rig, repo, ["branch", "worktree-again"])?
+  succeeded(create(rig, "again")?)?
+  xsh_test.same("branch", git(rig, f"{repo}/.work/wt/again", ["symbolic-ref", "--short", "HEAD"])?, "worktree-again")?
+  let _ = git(rig, repo, ["branch", "worktree-ahead"])?
+  let _ = git(rig, repo, ["commit", "--quiet", "--allow-empty", "-m", "later"])?
+  let refused = create(rig, "ahead")?
+  xsh_test.expect(refused.code != 0, "a branch at another commit was used")?
+  xsh_test.has("stderr", refused.err, "already exists")
+}
+
+# A killed "git worktree add" leaves files out and the worktree locked, as another one that is still running does.
+proc create_names_a_checkout_that_never_finished(rig: Rig) -> Result[Unit, Error] {
+  let destination = worktree(rig, "killed")?
+  let _ = git(rig, rig.repo.display(), ["worktree", "lock", "--reason", "initializing", destination.display()])?
+  fp"{destination}/tracked".remove()?
+  let refused = create(rig, "killed")?
+  xsh_test.same_int(refused.err, refused.code, 1)?
+  xsh_test.has("stderr", refused.err, f"git -C '{rig.repo}' worktree remove -f -f '{destination}'")?
+  let _ = git(rig, rig.repo.display(), ["worktree", "remove", "-f", "-f", destination.display()])?
+  succeeded(create(rig, "killed")?)?
+  content(fp"{destination}/tracked", "base\n")
+}
+
 proc create_refuses_an_existing_worktree_with_changes(rig: Rig) -> Result[Unit, Error] {
   let destination = worktree(rig, "dirty")?
   fp"{destination}/untracked".write("x\n")?
@@ -515,6 +541,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "retry-fills-the-rest-of-a-directory" => retry_fills_the_rest_of_a_directory(rig)
     "post-checkout-runs-before-preparation" => post_checkout_runs_before_preparation(rig)
     "create-resumes-an-interrupted-clean-worktree" => create_resumes_an_interrupted_clean_worktree(rig)
+    "create-uses-the-branch-an-interrupted-run-left" => create_uses_the_branch_an_interrupted_run_left(rig)
+    "create-names-a-checkout-that-never-finished" => create_names_a_checkout_that_never_finished(rig)
     "create-refuses-an-existing-worktree-with-changes" => create_refuses_an_existing_worktree_with_changes(rig)
     "create-refuses-an-existing-worktree-at-a-different-base" => create_refuses_an_existing_worktree_at_a_different_base(rig)
     "source-is-the-invoking-worktree-or-an-explicit-one" => source_is_the_invoking_worktree_or_an_explicit_one(rig)
@@ -543,6 +571,7 @@ let cases = if args.len() > 0 { args } else {[
   "seeds-only-paths-that-are-both-ignored-and-listed", "listed-directories-may-have-accented-names", "tracked-files-and-existing-destinations-are-never-replaced",
   "other-registered-worktrees-are-not-seeded", "interrupted-leftover-is-removed-even-when-the-destination-exists",
   "retry-fills-the-rest-of-a-directory", "post-checkout-runs-before-preparation", "create-resumes-an-interrupted-clean-worktree",
+  "create-uses-the-branch-an-interrupted-run-left", "create-names-a-checkout-that-never-finished",
   "create-refuses-an-existing-worktree-with-changes", "create-refuses-an-existing-worktree-at-a-different-base",
   "source-is-the-invoking-worktree-or-an-explicit-one", "copy-fallback-is-a-policy-choice", "copy-fallback-on-a-file-system-that-cannot-clone",
   "default-policy-does-not-duplicate-without-copy-on-write", "symlinked-destination-directory-is-not-followed",
