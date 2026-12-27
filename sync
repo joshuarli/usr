@@ -172,8 +172,8 @@ refuse_account_paths() {
     standard=${pair%%:*}
     value=${pair#*:}
     [ -n "$value" ] || continue
-    value=$(CDPATH='' cd -- "$value" 2>/dev/null && pwd -P) || value=${value%/}
-    owned=$(CDPATH='' cd -- "$account_home/$standard" 2>/dev/null && pwd -P) || owned=$account_home/$standard
+    if resolved=$(CDPATH='' cd -- "$value" 2>/dev/null && pwd -P); then value=$resolved; else value=${value%/}; fi
+    if resolved=$(CDPATH='' cd -- "$account_home/$standard" 2>/dev/null && pwd -P); then owned=$resolved; else owned=$account_home/$standard; fi
     case $value/ in
       "$owned"/*)
         printf 'sync: HOME is %s but %s is %s, in the home of %s; set %s inside HOME\n' "${HOME:-}" "$variable" "$value" "$account" "$variable" >&2
