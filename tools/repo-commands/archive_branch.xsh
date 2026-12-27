@@ -34,8 +34,9 @@ const SECRET_PATTERNS = [
   "token=",
 ]
 
-# These starts also occur in plain words, such as task-notes, so the rest of the token must follow.
-const TOKEN_RX = rx"\b(sk-[A-Za-z0-9_-]{16,}|gh[ousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|tskey-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{35})"
+# "sk-" also ends plain words, such as task-notes and disk-pressure. So the rest of a token must follow it, and no small
+# letter may stand before it, unless that letter belongs to a written escape such as \n or %3d.
+const TOKEN_RX = rx"(^|[^a-z]|\\[nrt]|%[0-9A-Fa-f]{2})sk-[A-Za-z0-9_-]{16,}|gh[ousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|tskey-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{35}"
 
 proc run_capture(argv: List[Str], index_file: Path?) -> Result[Ran, Error] {
   let scratch = fs.tempdir()?
