@@ -46,7 +46,7 @@ const OMITTED = ["bun", "bunx", "claude", "devin", "pi", "omp", "fx", "xfx", "ag
 const JOURNEY = "https://raw.githubusercontent.com/joshuarli/opencode-build/2ce62119cdfb2310c83abc8a3a18e80c04979ea8/journey.ts"
 const JOURNEY_SHA256 = "12981c253dc41e525f244fac75c196c8005597ab505ca34a85d7e36b5d26f764"
 # Every file and link of the home and what it holds, without what programs keep for themselves.
-const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './.codex/tmp/arg0-linux/codex-arg0*/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
+const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './.local/share/opencode/log/*' ! -path './.codex/tmp/arg0-linux/codex-arg0*/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
 type Test = {rig: guest.Rig, revision: Str, mode: Mode}

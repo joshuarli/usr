@@ -328,7 +328,7 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   let source = fp"{c.root}/tools/sync/{SOURCE_FILE}"
   let text = source.read_text()?
   let url = constant(text, "PORTABLE_OPENCODE_URL")?
-  let bundle = rig.packed(c, [rig.text_file("opencode", "#!/bin/sh\necho opencode v2.6.7\n")], .Gzip)?
+  let bundle = rig.packed(c, [rig.text_file("opencode", "#!/bin/sh\necho unrecognized-version\n")], .Gzip)?
   rig.put(c, url, bundle)?
   let rejected = rig.tools_run(c, ["opencode"], 1)?
   xp.has("digest", rejected.err + rejected.out, "checksum mismatch")?
@@ -354,7 +354,11 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   xp.has("changed build", updated.err, "Downloading opencode")?
   xp.has("updated pin", state.read_text()?, rig.digest(bundle))?
   rig.unserve(c, url)?
-  let _ = rig.tools_run(c, ["opencode"], 0)?
+  let repeat = rig.tools_run(c, ["opencode"], 0)?
+  xp.has("repeat", repeat.err, "opencode is current")?
+  rig.home(c, ".opencode/bin/opencode").remove()?
+  let missing = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("missing", missing.err + missing.out, "download failed")?
   xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")?
   rig.unserve(c, "https://api.github.com/repos/openai/codex/releases/tags/rust-v" + CODEX_VERSION)?
   let binary = f".codex/packages/standalone/releases/{CODEX_VERSION}-{codex_target(.Linux)}/bin/codex"

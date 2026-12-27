@@ -262,6 +262,10 @@ proc current_version(installed: Str, latest: Str) -> Bool {
   "-" not in installed
 }
 
+pure portable_opencode_record() -> Str {
+  f"opencode-{PORTABLE_OPENCODE_VERSION}-portable-{PORTABLE_OPENCODE_SHA256}"
+}
+
 proc recorded_version(site: sync_locked.Site, tool: Str) -> Result[Str, Error] {
   let record = sync_locked.state_text(site, tool)
   let arch = arch_of(site)
@@ -294,6 +298,7 @@ proc claude_latest() -> Result[Str, Error] {
 ## Report the version of a runnable Claude Code, Codex or OpenCode launcher. Release lookup failures are informational.
 export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool) -> Str {
   if tool == "opencode" and (sync_net.portable() ?? false) {
+    if is_current(site, tool, portable_opencode_record()) { return f"installed {PORTABLE_OPENCODE_VERSION} (portable)" }
     let have = installed_version(site, fp"{site.dest}/opencode", "opencode v") ?? ""
     return if have == "" { "installed (version unknown)" } else { f"installed {have}, portable pin {PORTABLE_OPENCODE_VERSION}" }
   }
@@ -900,6 +905,10 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   let binary = fp"{bin_dir}/opencode"
   let launcher = fp"{site.dest}/opencode"
   let previous = sync_locked.state_text(site, "opencode")
+  if portable and managed and previous == portable_opencode_record() and !is_link(binary) and sync_inventory.runnable(binary) {
+    sync_locked.current(site, "opencode is current")
+    return Ok(sync_locked.Effect(claims: retired.claims, removed: retired.removed, changed: retired.claims.len() > 0 or retired.removed.len() > 0))
+  }
   var have = if legacy { installed_version(site, launcher, "")? } else { "" }
   if sync_locked.lexists(binary) {
     if !legacy and (managed or !sync_locked.lexists(launcher)) and !is_link(binary) and is_file(binary) {
@@ -915,12 +924,9 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   }
   let release = if portable { null } else { latest_release(site, "opencode")? }
   let version = if let upstream = release { upstream.version } else { PORTABLE_OPENCODE_VERSION }
-  let portable_record = f"opencode-{version}-portable-{PORTABLE_OPENCODE_SHA256}"
-  let current = if portable { managed and previous == portable_record and have == version } else { current_version(have, version) }
-  let selected = if current { have } else { version }
-  let record = if portable { portable_record } else { f"opencode-{selected}-{target}" }
-  if current {
+  if !portable and current_version(have, version) {
     sync_locked.current(site, "opencode is current")
+    let record = f"opencode-{have}-{target}"
     if legacy {
       if previous != record {
         return Ok(sync_locked.Effect(claims: retired.claims.push(sync_locked.write_state(site, "opencode", record)?),
@@ -935,6 +941,7 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
     }
     return Ok(sync_locked.UNCHANGED)
   }
+  let record = if portable { portable_opencode_record() } else { f"opencode-{version}-{target}" }
   let zipped = site.platform == "darwin"
   let extension = if zipped { "zip" } else { "tar.gz" }
   let asset = f"opencode-{target}.{extension}"
