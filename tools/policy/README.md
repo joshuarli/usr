@@ -108,9 +108,10 @@ The worker bridge substitutes its per-run proxy on `providers.opencode-go.base_u
 also generate `gateway` and `openrouter` writer profiles from `xfxWorker.gatewayTiers`,
 `xfxWorker.openRouterTiers` and `xfx.connections`: both pin the single approved
 `deepseek/deepseek-v4.1-flash-1214` checkpoint at the worker pin (max, also the expert pin) and authenticate with `auth: {type: file}` at the
-absolute placeholder key paths `XFX_TOKEN_PASS_KEY_PATH` and `XFX_OPENROUTER_KEY_PATH` (the launcher must
-substitute a private mode-0600 file; generated config never carries key material; the bridge does
-not yet admit these two routes or write their key files). The
+absolute placeholder key paths `XFX_TOKEN_PASS_KEY_PATH` and `XFX_OPENROUTER_KEY_PATH` (the bridge
+admits both routes and writes a per-run mode-0600 key file outside the worker FX_HOME from the
+`VERCEL_TOKEN_PASS_API_KEY` / `OPENROUTER_API_KEY` vault value, removed at teardown; generated config
+never carries key material). The
 `subscription` profile pins `XFX_SUBSCRIPTION_MODEL` at `XFX_SUBSCRIPTION_EFFORT`, uses broker auth
 with the `http://127.0.0.1:0/v1` loopback placeholder and emits `max_agent_steps` from
 `XfxSubscriptionBudgets`; the bridge enforces the step limit and wall deadline and records the
