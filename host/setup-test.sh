@@ -452,6 +452,9 @@ mkdir -p "$tmp/ghhome/.local/bin" "$tmp/ghhome/.ssh"
 cat >"$tmp/ghhome/.local/bin/gh" <<'GH'
 #!/bin/sh
 printf '%s token=%s\n' "$*" "${GH_TOKEN:-}" >>"$LOG"
+case "$*" in
+"auth status --hostname github.com --json hosts --jq "*) printf '%s\n' "${FAKE_ACCESS:-}"; exit 0 ;;
+esac
 case $1 in
 auth | ssh-key) [ "${GH_TOKEN:-}" = good-token ] || exit 1 ;;
 esac
@@ -503,6 +506,9 @@ status=0
 key_upload FAKE_UID=0 || status=$?
 [ "$status" -eq 0 ] || fail "unattended run without GH_TOKEN failed: $(cat "$tmp/key.out")"
 ! uploaded || fail 'a run without credentials registered the key'
+
+key_upload FAKE_UID=0 FAKE_ACCESS=refresh || fail 'missing scope stopped setup'
+grep -q 'auth refresh' "$tmp/key.out" || fail 'missing scope did not offer refresh'
 
 status=0
 key_upload FAKE_UID=0 FAKE_TTY=1 || status=$?

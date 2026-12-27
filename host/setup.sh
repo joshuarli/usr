@@ -45,26 +45,32 @@ as_setup_user() {
     fi
 }
 
+github_access() {
+    as_setup_user "timeout 30 '$gh' auth status --hostname github.com --json hosts --jq '.hosts[\"github.com\"][] | select(.active and .state == \"success\") | if ((.scopes // \"\") | split(\", \") | index(\"admin:public_key\")) then \"ready\" else \"refresh\" end'"
+}
+
 github_login() {
     login="'$gh' auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key"
     refresh="'$gh' auth refresh --hostname github.com --scopes admin:public_key"
-    if ! auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1"); then
+    access=$(github_access) || access=
+    if [ -z "$access" ]; then
         if have_tty; then
             say 'log in to GitHub and approve public-key access'
-            as_setup_user "$login" </dev/tty || :
+            as_setup_user "timeout 900 $login" </dev/tty || :
+            access=$(github_access) || access=
         fi
-        auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") || {
+        if [ -z "$access" ]; then
             login_later "$login"
             return 1
-        }
+        fi
     fi
 
-    case $auth_status in *admin:public_key*) return 0 ;; esac
+    [ "$access" != ready ] || return 0
     if have_tty; then
         say 'refresh GitHub access to allow SSH-key upload'
-        as_setup_user "$refresh" </dev/tty || :
-        auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") || :
-        case $auth_status in *admin:public_key*) return 0 ;; esac
+        as_setup_user "timeout 900 $refresh" </dev/tty || :
+        access=$(github_access) || access=
+        [ "$access" != ready ] || return 0
     fi
     login_later "$refresh"
     return 1
