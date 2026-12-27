@@ -415,7 +415,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("daily-commands", [CLI_STATUS], xt("daily-commands", []), ["dotfiles/daily-commands-test.xsh", @XSH_TEST, "dotfiles/base/.local/bin/ecount",
       "dotfiles/base/.local/bin/git-review", "dotfiles/base/.local/bin/stream", "dotfiles/darwin/.local/bin/freeport", "dotfiles/darwin/.local/bin/safari-cloud-tabs", "dotfiles/base/.local/bin/vdl",
       "dotfiles/base/.local/bin/optimize-epub", "dotfiles/base/.local/bin/git-bench", "dotfiles/base/.local/bin/git-tune", "dotfiles/base/.config/git/config",
-      "dotfiles/base/.config/tmux/tmux.conf", "tailscale/Makefile"], tmpdir: true),
+      "dotfiles/base/.config/tmux/tmux.conf", "dotfiles/base/.local/bin/subagent-bridge-reload", "tailscale/Makefile"], tmpdir: true),
     chk("harness-lean", [HARNESS_SHIMS], xt("harness-lean", []), [@HARNESS_SWITCHES, "dotfiles/base/.local/lib/harness-shims/", "dotfiles/base/.local/bin/agent-admit",
       "dotfiles/harness-lean-test.xsh", @XSH_TEST, "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish",
       "dotfiles/base/.config/xshi/config.ish"], tmpdir: true),

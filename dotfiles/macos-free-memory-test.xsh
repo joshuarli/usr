@@ -205,7 +205,7 @@ proc help_and_usage_errors(world: World) -> Result[Unit, Error] {
     for line in HELP_LINES { xsh_test.has("help", result.out, line)? }
     xsh_test.same("stderr", result.err, "")?
   }
-  for args in [["--top"], ["--top", "x"], ["--top", "--apply"]] {
+  for args in [["--top"], ["--top", "x"], ["--top", "--apply"], ["--aply"], ["--top=20"], ["20"], ["--top", "2", "3"]] {
     let result = report(world, args)?
     xsh_test.same_int(result.err, result.code, 2)?
     xsh_test.same("stderr", result.err.trim(), "usage: macos-free-memory [--top N] [--apply]")?
@@ -256,6 +256,29 @@ proc missing_helpers_are_reported(world: World) -> Result[Unit, Error] {
   xsh_test.has("brew", result.out, "== brew services ==\n  brew not found\n")?
   xsh_test.has("watchman", result.out, "== watchman ==\n  stale daemon still alive (PID 700) but client binary is gone; kill 700\n")?
   xsh_test.lacks("candidates", result.out, "watchman daemon\n")
+}
+
+proc a_process_whose_size_changed_is_listed(world: World) -> Result[Unit, Error] {
+  helpers(world, true)?
+  let result = report(world, ["--top", "3"])?
+  xsh_test.has("887M-", result.out, "      300     887M cmprs=34M Helium\n")
+}
+
+proc a_name_on_a_command_line_is_not_the_program(world: World) -> Result[Unit, Error] {
+  helpers(world, false)?
+  let editor = hold_dummy(world, "301.7")?
+  defer { editor.child.cancel("KILL") }
+  let serving = hold_dummy(world, "301.8")?
+  defer { serving.child.cancel("KILL") }
+  let script = hold_dummy(world, "301.9")?
+  defer { script.child.cancel("KILL") }
+  fp"{world.data}/ps.txt".write(f"  {editor.pid}  9000 01:00 vim /home/josh/dev/opencode/opencode.json\n  {serving.pid}  8000 01:00 tail -f opencode/serve.log\n  {script.pid}  7000 01:00 node /opt/homebrew/bin/opencode observe\n  12  6000 01:00 vim CLAUDE.md .claude/settings.json\n  13  5000 01:00 less codex/app-server.md\n  14  4000 01:00 rg watchman --foreground\n")?
+  let result = report(world, ["--top", "1", "--apply"])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.has("candidates", result.out, f"== Kill candidates (never python-build) ==\n  1. opencode PID {script.pid} (7M, 01:00)\n     kill {script.pid}\n\n== Apply (SIGINT, high-confidence only) ==\n  opencode PID {script.pid}: SIGINT sent, exited\n  done")?
+  xsh_test.has("watchman", result.out, "== watchman ==\n  not running\n")?
+  xsh_test.running("editor", editor.child)?
+  xsh_test.running("log reader", serving.child)
 }
 
 proc hold_dummy(world: World, marker: Str) -> Result[Dummy, Error] {
@@ -319,6 +342,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "top-count-slices-both-tables" => top_count_slices_both_tables(world)
     "sizes-round-half-to-even-like-python" => sizes_round_half_to_even_like_python(world)
     "missing-helpers-are-reported" => missing_helpers_are_reported(world)
+    "a-process-whose-size-changed-is-listed" => a_process_whose_size_changed_is_listed(world)
+    "a-name-on-a-command-line-is-not-the-program" => a_name_on_a_command_line_is_not_the_program(world)
     "apply-signals-only-confirmed-targets" => apply_signals_only_confirmed_targets(world)
     "apply-stops-a-stale-watchman-and-reports-when-nothing-is-safe" => apply_stops_a_stale_watchman_and_reports_when_nothing_is_safe(world)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
@@ -327,7 +352,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "help-and-usage-errors", "report-matches-the-recorded-python-output", "top-count-slices-both-tables",
-  "sizes-round-half-to-even-like-python", "missing-helpers-are-reported", "apply-signals-only-confirmed-targets",
+  "sizes-round-half-to-even-like-python", "missing-helpers-are-reported", "a-process-whose-size-changed-is-listed",
+  "a-name-on-a-command-line-is-not-the-program", "apply-signals-only-confirmed-targets",
   "apply-stops-a-stale-watchman-and-reports-when-nothing-is-safe",
 ]}
 var failures = 0
