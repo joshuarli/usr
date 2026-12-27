@@ -507,7 +507,9 @@ proc write_export(name: Str, rows: List[Row]) -> Result[Unit, Error] {
   }
   var lines = ["# Netscape HTTP Cookie File"]
   for row in rows {
-    lines = lines.push(f"{row.domain}\tTRUE\t{row.path}\t{row.secure}\t{row.expires}\t{row.name}\t{row.value}")
+    # Only a domain with a leading dot covers its subdomains; yt-dlp refuses the whole file when the two disagree.
+    let subdomains = if row.domain.starts_with(".") { "TRUE" } else { "FALSE" }
+    lines = lines.push(f"{row.domain}\t{subdomains}\t{row.path}\t{row.secure}\t{row.expires}\t{row.name}\t{row.value}")
   }
   target.write(lines.join("\n") + "\n", 384)
 }

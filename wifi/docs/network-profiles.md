@@ -35,6 +35,8 @@ applies no settings. Auto-apply refuses to change anything without a known SSID.
 
 Profiles live in `profiles/<slug>.json`, where the slug is the lowercase SSID
 with non-alphanumerics collapsed to `-` (`Tea & Vessel 5G` → `tea-vessel-5g`).
+A name without any letter from a to z or digit becomes `ssid-` and its bytes in
+hexadecimal. `apply` refuses a profile whose `ssid` is another network's.
 
 ```json
 {
@@ -66,7 +68,9 @@ bin/wifi profile uninstall
 `install` writes `~/Library/LaunchAgents/com.josh.wifi-profile.plist` and loads
 it. It polls the SSID every 15 seconds, applies a profile only when the SSID
 changes, and logs to `~/.local/state/wifi-profiles/`. `apply --force` re-applies
-the current profile; `--quiet` is used by the agent.
+the current profile; `--quiet` is used by the agent and reports a lasting problem
+once. When macOS refuses a setting, the profile doesn't count as applied, so the
+next run tries again.
 
 ## Tailscale DNS caveat
 

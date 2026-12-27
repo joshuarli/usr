@@ -12,7 +12,7 @@ fetch:
 	@TS_API_KEY=$$(vault get TS_API_KEY 2>/dev/null); \
 	[ -n "$$TS_API_KEY" ] || { echo "Failed to get TS_API_KEY from vault" >&2; exit 1; }; \
 	mkdir -p .work/tmp; \
-	curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Accept: application/json' $(API) -o $(REMOTE); \
+	curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Accept: application/json' $(API) -o $(REMOTE) || { cat $(REMOTE) >&2; exit 1; }; \
 	jaq empty $(REMOTE)
 
 require-iac: ## Fail unless iac describes the usr scope
@@ -30,6 +30,7 @@ require-iac: ## Fail unless iac describes the usr scope
 apply: require-iac check
 	@TS_API_KEY=$$(vault get TS_API_KEY 2>/dev/null); \
 	[ -n "$$TS_API_KEY" ] || { echo "Failed to get TS_API_KEY from vault" >&2; exit 1; }; \
-	ETAG=$$(curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Accept: application/hujson' -D - -o /dev/null $(API) | tr -d '\r' | rg -i '^etag:' | cut -d' ' -f2-); \
-	if [ -n "$$ETAG" ]; then SETMATCH="-H \"If-Match: $$ETAG\""; else SETMATCH=""; fi; \
-	curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Content-Type: application/hujson' $$SETMATCH --data-binary "@$(POLICY)" $(API)
+	headers=$$(curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Accept: application/hujson' -D - -o /dev/null $(API)) || { echo "Failed to read the live policy; nothing applied" >&2; exit 1; }; \
+	ETAG=$$(printf '%s\n' "$$headers" | tr -d '\r' | rg -i '^etag:' | cut -d' ' -f2-); \
+	[ -n "$$ETAG" ] || { echo "Tailscale sent no ETag for the live policy; nothing applied" >&2; exit 1; }; \
+	curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Content-Type: application/hujson' -H "If-Match: $$ETAG" --data-binary "@$(POLICY)" $(API)
