@@ -1,18 +1,22 @@
 #!/bin/sh
 # Walk through branch commits one by one, oldest first.
 # Uses merge-base to find where the branch diverges from the default remote branch.
+# A local main often lags behind, so it only serves a repository that has no origin.
 
 set -eu
 
 if [ $# -gt 0 ]; then
     base=$1
-elif git rev-parse --verify main >/dev/null 2>&1; then
-    base=main
-elif git rev-parse --verify master >/dev/null 2>&1; then
-    base=master
 else
-    echo "Could not find main or master branch. Specify a base branch." >&2
-    exit 1
+    base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD || :)
+    for candidate in ${base:+"$base"} origin/main origin/master main master; do
+        base=
+        ! git rev-parse -q --verify "$candidate^{commit}" >/dev/null 2>&1 || { base=$candidate; break; }
+    done
+    if [ -z "$base" ]; then
+        echo "Could not find a main or master branch. Specify a base branch." >&2
+        exit 1
+    fi
 fi
 
 merge_base=$(git merge-base "$base" HEAD)
