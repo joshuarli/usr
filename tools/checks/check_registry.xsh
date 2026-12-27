@@ -120,6 +120,7 @@ const BENCH = Area(label: "`make bench` workloads (`tools/bench`)", note: "run `
 const EXPERIMENT = Area(label: "`tools/experiment` candidate-versus-accepted runner", note: "run `experiment run --hypothesis TEXT`")
 const CI_CAMPAIGN = Area(label: "`ci-campaign` GitHub Actions evidence and experiment records")
 const SESSION = Area(label: "`tools/session` session inspector")
+const XFX_ADOPT = Area(label: "`xfx-adopt` legacy FX session adoption (`tools/xfx-adopt`)")
 const XFX_ADOPTION = Area(label: "XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`)")
 const GROK = Area(label: "`tools/grok-pilot` Grok Build runner, lab and qualification gates")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
@@ -591,6 +592,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.agents/skills/optimize-ci/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
     chk("session", [SESSION], ["sh", "tools/session/tests/test.sh"], ["tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"], tmpdir: true),
+    chk("xfx-adopt", [XFX_ADOPT], ["sh", "tools/xfx-adopt/tests/test.sh"], ["tools/xfx-adopt/", "docs/xfx-xd-state.md",
+      "tools/sync/xfx.pin.json", "tools/session/", "dotfiles/base/.local/bin/session-inspect", "dotfiles/base/.local/bin/cleanup-sessions",
+      "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("xfx-adoption", [XFX_ADOPTION], ["sh", "tools/xfx-adoption/tests/test.sh", "inventory"], ["tools/xfx-adoption/",
       "docs/xfx-xd-retirement-corpus.json", "docs/verification/xfx-xd-inventory-2026-12-26.md", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock"], tmpdir: true),
@@ -657,5 +661,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "xfx-adoption-d6", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
 ]

@@ -245,23 +245,46 @@ under the shared pin remain.
 
 ## Copy-on-first-use migration boundary
 
-XFX's roadmap still lists the canonical XDG writer and copy-on-first-use
-migration as remaining producer work at `8639817`; usr performs no migration
-itself and never writes XFX or XD stores. The rules below are the boundary the
-producer's migration must follow when it lands:
+XFX's roadmap at `39e4096` listed the canonical XDG state layout with
+copy-on-first-use migration as remaining usr adoption work, and xfx
+`docs/session-observation.md` states the copy-on-first-use rule. usr implements
+it as the explicit, opt-in utility `xfx-adopt` (`tools/xfx-adopt/adopt.xsh`,
+run as `sh tools/xfx-adopt/run.sh [--json]`); `sync`, `session-inspect` and
+`cleanup-sessions` never run it. It copies legacy FX-compatible sessions from
+`$FX_HOME/sessions/v2/<id>/` (default `~/.fx`) into
+`$XFX_STATE_HOME/sessions/v2/<id>/` (default `~/.local/state/xfx`), honouring
+both overrides (absolute paths without `.` or `..` segments, non-overlapping
+homes); a missing legacy store is a no-op that creates no state home. XD's own
+state home adoption is xd-owned (`xd.state.adopt` in `xd/state.xsh`, `xd.xsh
+adopt NAME LEGACY`, xd `docs/design.md` §State home) and usr never performs or
+touches it.
 
-1. The session is copied from the legacy location under a temporary name, its
-   digest is verified, and the copy is published atomically under
-   `$XFX_STATE_HOME/sessions/v2/<id>/`.
+The rules below are the migration boundary:
+
+1. The session is copied from the legacy location under a temporary hidden
+   sibling, each copied file's SHA-256 digest is verified against its source,
+   files and directories are fsynced, and the copy is published atomically
+   with `rename_noreplace` under `$XFX_STATE_HOME/sessions/v2/<id>/`. File
+   modes are 0600 and directory modes 0700. `log.jsonl` and all sibling regular
+   files and `blobs/` are copied except the top-level `lock`.
 2. The original `$FX_HOME` files stay in place: migration never overwrites,
-   truncates, moves or deletes `~/.fx`. It does not touch `~/.pi` or `~/.codex`
-   history either.
-3. Session IDs are preserved exactly. If a canonical compact store already
-   exists for an ID, it wins and the legacy log is not copied over it.
-4. An interrupted activation leaves only a temporary unpublished directory;
-   the legacy original and any previously published canonical session remain
-   intact. Re-running migration publishes the verified copy or reports the
-   existing canonical session.
+   truncates, moves or deletes `~/.fx`. It does not touch `~/.pi`, `~/.codex`
+   or the XD stores (`$XD_STATE_HOME`, `$XDG_STATE_HOME/xd`) either. Symlinked
+   roots, session directories and entries, active writer locks (`lock` and
+   `writer-<id>.lock`), and malformed, truncated or foreign logs (missing final
+   newline, invalid JSON, or a `session_created` ID mismatch) are refused with
+   no canonical entry.
+3. Session IDs are preserved exactly (safe IDs `[A-Za-z0-9_-]{1,128}`). If a
+   canonical compact store already exists for an ID (`checkpoint.json`,
+   `outcome.json` or `transcript/`), it wins and the legacy log is not copied
+   over it. An existing canonical `log.jsonl` with the same digest is
+   `already`; a differing log is `refused` without overwrite, and any other
+   existing canonical entry is never overwritten.
+4. An interrupted activation leaves only a hidden temporary unpublished
+   directory (`.ID.RANDOM.tmp` under `sessions/v2`); the legacy original and
+   any previously published canonical session remain intact. A failed copy
+   removes its temporary directory; re-running migration publishes the verified
+   copy or reports the existing canonical session.
 5. Canonical tooling (`session-inspect` XFX/XD readers and `cleanup-sessions`
    XFX coverage) never uses the legacy paths as an XFX deletion target. The
    legacy readers stay separate and read-only.
@@ -269,7 +292,15 @@ producer's migration must follow when it lands:
 The consumer fixtures in `tools/session/tests/test.xsh` create legacy
 `~/.fx`, `~/.pi` and `~/.codex` files, run the XFX inspect, latest, handoff,
 scan and cost paths, and assert that none of the legacy files change or
-disappear. No fixture performs a migration because none is implemented yet.
+disappear. The migration fixture in `tools/xfx-adopt/tests/test.xsh`
+(`check:xfx-adopt`) proves fresh copies and digests with `$FX_HOME`, Pi, Codex
+and XD untouched, no-op reruns, canonical compact and identical-log
+precedence, refusal of differing logs, corrupt or truncated logs, symlinks,
+active locks, read-only targets and invalid paths, recovery from an interrupted
+staging directory and failed copy, historical FX/Pi/Codex readers and
+`cleanup-sessions` preservation after adoption, and (with `XFX_REAL_ARTIFACT`)
+the pinned `xfx observe --json` reporting the migrated session from the
+canonical state home with `provenance: "legacy"`.
 
 ## Backup and restore
 

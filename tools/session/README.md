@@ -234,3 +234,11 @@ The tool is XSH on the runtime pinned in `bootstrap/xsh-runtime.lock`; the tests
 The XFX and XD tests serve the shared golden fixtures from `fixtures/observe-v1` and
 `fixtures/xd` through scratch `xfx` and `xd.xsh` executables, so the consumer
 boundary is exercised without a live harness binary.
+
+## Legacy FX adoption
+
+`xfx-adopt` ([tools/xfx-adopt](../xfx-adopt/README.md)) performs the explicit
+copy-on-first-use adoption of `$FX_HOME/sessions/v2` sessions into the
+canonical `$XFX_STATE_HOME/sessions/v2`, leaving `$FX_HOME` in place and
+read-only; `session-inspect` stays read-only and keeps reading the legacy
+store. See [XFX and XD state](../../docs/xfx-xd-state.md) for the boundary.
