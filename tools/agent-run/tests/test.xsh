@@ -898,6 +898,9 @@ proc test_claude_slots(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   assert_eq_str("list row state source is live", str_at(first, "state_source")?, "live")?
   assert_eq_str("list row slot", str_at(first, "slot")?, "1")?
   assert_eq_str("list row host", str_at(first, "host")?, "localhost")?
+  let mistyped = invoke(launcher, ["list", f"{r.root}/no such"], rig_env(r, {}))?
+  assert_eq_int("list of a missing directory exits", mistyped.code, 1)?
+  assert_true("list of a missing directory names it", f"no directory {r.root}/no such" in mistyped.stderr)?
   let table = invoke(launcher, ["list", r.root.display()], rig_env(r, {}))?
   assert_true("list table has a header and every lane", "RUN" in table.stdout and "lane_a" in table.stdout and "lane_c" in table.stdout and "failed" in table.stdout)?
 

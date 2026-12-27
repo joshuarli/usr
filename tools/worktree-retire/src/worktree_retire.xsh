@@ -510,7 +510,7 @@ proc finish_half_removed(lane_path: Path, dry_run: Bool, euid: Int) -> Result[Li
 
 ## Retires one lane worktree, or describes what a dry run would do; returns the report lines or a Kept error.
 export proc retire_lane(request: Str, into: Str?, discard_ignored: Bool, dry_run: Bool, caller: Path, euid: Int) -> Result[List[Str], Error] {
-  let lane_path = Path(request).resolve()?
+  let lane_path = Path(request).resolve() ?? { |failure| return Err(keep(f"no worktree at {request}: {failure.message}")) }
   let absolute = if request.starts_with("/") { Path(request).normalize() } else { fp"{fs.cwd()?}/{request}".normalize() }
   if absolute.display() != lane_path.display() { return Err(keep(f"refusing {request}: use the canonical lane worktree path {lane_path}")) }
   if under(caller, lane_path) { return Err(keep(f"refusing {lane_path}: current directory is inside the worktree")) }

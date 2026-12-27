@@ -5,7 +5,7 @@ exec "$yt_dlp" --ignore-config --ignore-errors \
     --remote-components 'ejs:github' \
     --js-runtimes node \
     -f 'bv*[height<=1080]+ba/b[height<=1080]' \
-    --write-subs --write-auto-subs --sub-langs "orig" --sub-format srt --convert-subs srt \
+    --write-subs --write-auto-subs --sub-langs ".*-orig" --sub-format srt --convert-subs srt \
     --add-metadata \
     --embed-thumbnail \
     --embed-metadata \

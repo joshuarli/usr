@@ -703,6 +703,7 @@ proc symlink_alias_is_refused(rig: Rig) -> Result[Unit, Error] {
   let alias = fp"{rig.repo}/.work/wt/alias"
   let _ = cmd(["ln", "-s", checkout.display(), alias.display()])?
   kept(retire(rig, alias)?, "canonical lane worktree path")?
+  kept(retire(rig, fp"{rig.repo}/.work/wt/mistyped")?, f"no worktree at {rig.repo}/.work/wt/mistyped")?
   present(checkout, "lane")
 }
 
