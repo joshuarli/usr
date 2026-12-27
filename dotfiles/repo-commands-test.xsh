@@ -91,6 +91,59 @@ proc pr_watch_case() -> Result[Unit, Error] {
   Ok()
 }
 
+# Each poll takes the next line of the plan: HEAD, then the answer; the last line repeats.
+proc waited(label: Str, plan: List[Str], flags: List[Str]) -> Result[xsh_test.Run, Error] {
+  let dir = fp"{scratch.host_path()?}/wait-{label}"
+  dir.mkdir(parents: true)?
+  fp"{dir}/plan".write(plan.join(separator: "\n") + "\n")?
+  let script = r"""#!/bin/sh
+set -eu
+printf '%s\n' "$*" >> "$PLAN_DIR/log"
+if [ "$1 $2" = "pr view" ]; then
+  n=$(cat "$PLAN_DIR/n" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$PLAN_DIR/n"
+fi
+line=$(sed -n "$(cat "$PLAN_DIR/n")p" "$PLAN_DIR/plan"); [ -n "$line" ] || line=$(tail -n 1 "$PLAN_DIR/plan")
+head=${line%% *}; answer=${line#* }
+if [ "$1 $2" = "pr view" ]; then printf '{"headRefOid":"%s"}\n' "$head"; exit 0; fi
+case $answer in
+  none) echo "no checks reported on the 'topic' branch" >&2; exit 1 ;;
+  broken) echo "HTTP 502" >&2; exit 1 ;;
+esac
+sep=; printf '['
+for item in $answer; do printf '%s{"name":"%s","bucket":"%s","link":"https://example.test/%s"}' "$sep" "${item%%=*}" "${item#*=}" "${item%%=*}"; sep=,; done
+printf ']\n'
+case $answer in *pending*) exit 8 ;; *fail*) exit 1 ;; esac
+"""
+  fp"{dir}/bin".mkdir(parents: true)?
+  xsh_test.write_exec(fp"{dir}/bin/gh", script)?
+  run_tool("pr-watch", ["owner/repo#7", "--wait", "--interval", "0"] + flags, dir, {PATH: f"{dir}/bin:{base_path}", PLAN_DIR: dir.display()})
+}
+
+proc pr_wait_case() -> Result[Unit, Error] {
+  let late = waited("late", ["a none", "a ci=pass", "a ci=pass lint=pending", "a ci=pass lint=pass", "b ci=pass lint=pass", "b ci=pass lint=pass docs=skipping"], [])?
+  xsh_test.same("late checks and a new head are waited for", late.out, "{\"failures\":[],\"head\":\"b\",\"passed\":3,\"pending\":[],\"pr\":\"owner/repo#7\",\"verdict\":\"pass\"}\n")?
+  xsh_test.same_int("pass exit", late.code, 0)?
+  let failed = waited("fail", ["a ci=pending lint=pending", "a ci=fail lint=pending"], ["--required"])?
+  xsh_test.same("the first failure ends the wait", failed.out, "{\"failures\":[{\"name\":\"ci\",\"url\":\"https://example.test/ci\"}],\"head\":\"a\",\"passed\":0,\"pending\":[\"lint\"],\"pr\":\"owner/repo#7\",\"verdict\":\"fail\"}\n")?
+  xsh_test.same_int("fail exit", failed.code, 4)?
+  xsh_test.has("--required reaches gh", fp"{scratch.host_path()?}/wait-fail/log".read_text()?, "--required")?
+  xsh_test.same_int("failure with no check pending", waited("allfail", ["a ci=fail"], [])?.code, 4)?
+  let unknown = waited("unknown", ["a ci=neutral"], [])?
+  xsh_test.same_int("an unknown status is not a pass", unknown.code, 1)?
+  xsh_test.has("the unknown status is named", unknown.err, "unknown status for ci: neutral")?
+  xsh_test.same_int("cancelled exit", waited("cancel", ["a ci=cancel"], [])?.code, 4)?
+  let slow = waited("slow", ["a ci=pending"], ["--timeout", "0"])?
+  xsh_test.same_int("timeout exit", slow.code, 5)?
+  xsh_test.has("timeout names what is pending", slow.out, "\"pending\":[\"ci\"]")?
+  xsh_test.same_int("no checks exit", waited("none", ["a none"], [])?.code, 6)?
+  xsh_test.same_int("one failed request is retried", waited("flaky", ["a broken", "a ci=pass"], [])?.code, 0)?
+  let broken = waited("broken", ["a broken"], [])?
+  xsh_test.same_int("repeated request failures exit", broken.code, 1)?
+  xsh_test.has("the request failure is shown", broken.err, "HTTP 502")?
+  for flags in [["--timeout", "soon"], ["--since", "2026-05-01T00:00:00Z"]] { xsh_test.same_int(flags.join(separator: " "), waited("usage", ["a ci=pass"], flags)?.code, 2)? }
+  xsh_test.same_int("--required without --wait", run_tool("pr-watch", ["owner/repo#7", "--required"], scratch.host_path()?, {})?.code, 2)
+}
+
 proc git(repo: Path, args: List[Str]) -> Result[xsh_test.Run, Error] {
   xsh_test.exec(["git", "-C", repo.display()] + args, repo, overlay: {PATH: base_path}, limit: 60s)
 }
@@ -226,6 +279,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "gh-thread-reply-resolve-react" => gh_thread_case()
     "pr-watch-filters-since" => pr_watch_case()
+    "pr-watch-waits-for-a-verdict" => pr_wait_case()
     "repo-status-evidence" => repo_status_case()
     "archive-branch-roundtrip-and-secret-refusal" => archive_branch_case()
     "archive-branch-keeps-existing-branches" => archive_branch_keeps_existing_branches()
@@ -236,7 +290,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else { [
-  "gh-thread-reply-resolve-react", "pr-watch-filters-since", "repo-status-evidence", "archive-branch-roundtrip-and-secret-refusal",
+  "gh-thread-reply-resolve-react", "pr-watch-filters-since", "pr-watch-waits-for-a-verdict", "repo-status-evidence", "archive-branch-roundtrip-and-secret-refusal",
   "archive-branch-keeps-existing-branches", "archive-branch-stores-the-named-file", "help-ends-with-the-maintainer-footer",
 ] }
 var failures = 0

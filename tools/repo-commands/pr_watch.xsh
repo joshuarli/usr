@@ -8,10 +8,22 @@ type Ran = {code: Int, out: Str, err: Str}
 
 const USAGE = """
 usage: pr-watch OWNER/REPO#N [--since YYYY-MM-DDTHH:MM:SSZ]
+       pr-watch OWNER/REPO#N --wait [--required] [--timeout SECONDS] [--interval SECONDS]
        pr-watch -h | --version
 
 Prints one JSON object with reviews, review_comments, issue_comments and checks.
 With --since, only items created at or after the timestamp are printed.
+
+--wait polls the checks (every 30 seconds) and prints one JSON object when they
+finish: pr, head, verdict, passed, failures and pending. It stops at the first
+failure. Checks count as passed only when two polls in a row agree on the head
+commit and the number of checks, because workflows register late after a push.
+--required reads only the required checks. Verdicts and exit statuses:
+  pass     0  every check passed or was skipped
+  fail     4  a check failed or was cancelled
+  timeout  5  checks were still pending after --timeout (default 1800)
+  none     6  four polls in a row found no checks
+Other failures exit 1, and a wrong command line exits 2.
 """
 
 proc usage(detail: Str) -> Error {
@@ -110,6 +122,93 @@ proc check_rows(pr: Str, repo: Str, since: Str) -> Result[List[Any], Error] {
   Ok(rows)
 }
 
+enum Bucket: Str { Passed = "pass", Skipped = "skipping", Pending = "pending", Failed = "fail", Cancelled = "cancel" }
+enum Verdict: Str { Pass = "pass", Fail = "fail", Timeout = "timeout", NoChecks = "none" }
+
+type Check = {name: Str, url: Str, bucket: Bucket}
+type Poll = {head: Str, checks: List[Check]}
+type Named = {name: Str, url: Str}
+type Waiting = {pr: Str, repo: Str, spec: Str, required: Bool, limit: Int, interval: Int}
+
+proc check_of(item: Map[Any]) -> Result[Check, Error] {
+  let name = text_field(item, "name")
+  let word = text_field(item, "bucket")
+  let known: Bucket? = match word {
+    "pass" => .Passed
+    "skipping" => .Skipped
+    "pending" => .Pending
+    "fail" => .Failed
+    "cancel" => .Cancelled
+    else => null
+  }
+  if let bucket = known { return Ok(Check(name: name, url: text_field(item, "link"), bucket: bucket)) }
+  Err(WatchError.Command(f"gh reported an unknown status for {name}: {word}"))
+}
+
+proc poll_checks(wanted: Waiting) -> Result[Poll, Error] {
+  let view = gh_json(["pr", "view", wanted.pr, "--repo", wanted.repo, "--json", "headRefOid"])?
+  let head = text_field(view.require(Map[Any])?, "headRefOid")
+  let only: List[Str] = if wanted.required { ["--required"] } else { [] }
+  let ran = run_capture(["gh", "pr", "checks", wanted.pr, "--repo", wanted.repo, "--json", "name,bucket,link"] + only)?
+  if ran.code == 1 and "checks reported on the" in ran.err { return Ok(Poll(head: head, checks: [])) }
+  if ran.out.trim() == "" {
+    return Err(WatchError.Command(f"gh pr checks {wanted.pr} failed ({ran.code}): {ran.err.trim()}"))
+  }
+  Ok(Poll(head: head, checks: [check_of(item)? for item in json.decode(ran.out)?.require(List[Map[Any]])?]))
+}
+
+pure in_buckets(poll: Poll, buckets: List[Bucket]) -> List[Check] {
+  [check for check in poll.checks if check.bucket in buckets]
+}
+
+pure exit_status(verdict: Verdict) -> Int {
+  match verdict {
+    Pass => 0
+    Fail => 4
+    Timeout => 5
+    NoChecks => 6
+  }
+}
+
+proc finish(wanted: Waiting, poll: Poll, verdict: Verdict) -> Result[Int, Error] {
+  let failures = [Named(name: check.name, url: check.url) for check in in_buckets(poll, [.Failed, .Cancelled])]
+  let pending = [check.name for check in in_buckets(poll, [.Pending])]
+  print json.encode({pr: wanted.spec, head: poll.head, verdict: verdict, passed: in_buckets(poll, [.Passed, .Skipped]).len(), failures: failures, pending: pending})?
+  Ok(exit_status(verdict))
+}
+
+proc wait_checks(wanted: Waiting) -> Result[Int, Error] {
+  let deadline = time.now()? + wanted.limit * 1000
+  var last: Poll? = null
+  var agreed = 0
+  var errors = 0
+  while true {
+    match poll_checks(wanted) {
+      Err(failure) => {
+        errors += 1
+        if errors >= 3 { return Err(failure) }
+      }
+      Ok(poll) => {
+        errors = 0
+        if in_buckets(poll, [.Failed, .Cancelled]).len() > 0 { return finish(wanted, poll, .Fail) }
+        var same = false
+        if let previous = last { same = previous.head == poll.head and previous.checks.len() == poll.checks.len() }
+        let settled = in_buckets(poll, [.Pending]).len() == 0
+        agreed = if !settled { 0 } else if same { agreed + 1 } else { 1 }
+        last = poll
+        if poll.checks.len() > 0 and agreed >= 2 { return finish(wanted, poll, .Pass) }
+        if poll.checks.len() == 0 and agreed >= 4 { return finish(wanted, poll, .NoChecks) }
+      }
+    }
+    if time.now()? >= deadline {
+      if let poll = last { return finish(wanted, poll, .Timeout) }
+      return Err(WatchError.Command(f"no answer from gh within {wanted.limit} seconds"))
+    }
+    time.sleep(wanted.interval * 1s)
+  }
+  Err(WatchError.Command("unreachable"))
+}
+
 proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   if argv == ["-h"] or argv == ["--help"] {
     footer.help(USAGE)
@@ -122,11 +221,28 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
     return Err(usage(f"invalid PR spec {spec}: expected OWNER/REPO#N"))
   }
   var since = ""
+  var waits = false
+  var required = false
+  var limit = 1800
+  var interval = 30
+  var wait_only = ""
   var index = 1
   while index < argv.len() {
     if argv[index] == "--since" {
       if index + 1 >= argv.len() { return Err(usage("--since requires a timestamp")) }
       since = argv[index + 1]
+      index += 1
+    } else if argv[index] == "--wait" {
+      waits = true
+    } else if argv[index] == "--required" {
+      required = true
+      wait_only = argv[index]
+    } else if argv[index] in ["--timeout", "--interval"] {
+      wait_only = argv[index]
+      let raw = if index + 1 < argv.len() { argv[index + 1] } else { "" }
+      let seconds = raw.parse_int() ?? -1
+      if seconds < 0 { return Err(usage(f"{wait_only} requires a number of seconds")) }
+      if wait_only == "--timeout" { limit = seconds } else { interval = seconds }
       index += 1
     } else {
       return Err(usage(f"unknown argument {argv[index]}"))
@@ -135,6 +251,9 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   }
   let repo = parts[0]
   let number = parts[1]
+  if waits and since != "" { return Err(usage("--wait and --since do not combine")) }
+  if !waits and wait_only != "" { return Err(usage(f"{wait_only} requires --wait")) }
+  if waits { return wait_checks(Waiting(pr: number, repo: repo, spec: spec, required: required, limit: limit, interval: interval)) }
   let base = f"repos/{repo}/pulls/{number}"
   let reviews = review_rows(table(gh_json(["api", base + "/reviews"])?), since)
   let review_comments = comment_rows(table(gh_json(["api", base + "/comments"])?), since)
