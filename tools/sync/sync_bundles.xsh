@@ -640,18 +640,6 @@ proc install_zig(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.
   activate(site, zig, release_dir, state, false, claims)
 }
 
-proc asset_id(url: Str) -> Str {
-  match sync_fetch.probe(url) {
-    Ok(response) => {
-      for header in response.headers {
-        if header.name.lower() == "etag" { return header.value.trim() }
-      }
-      ""
-    }
-    Err(_) => ""
-  }
-}
-
 proc install_binary(site: sync_locked.Site, name: Str, member: Bytes, record: Str) -> Result[List[sync_ownership.Owned], Error] {
   let holder = fs.tempdir_in(site.dest)?
   defer { holder.close()? }
@@ -741,7 +729,7 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     tag = tags[0]
   }
   let url = f"https://github.com/astral-sh/uv/releases/download/{tag}/{asset}.tar.gz"
-  let record = asset_id(url)
+  let record = sync_release.asset_record(url)?
   if record == "" {
     return unchecked(site, tool, f"{asset}.tar.gz is not available in {tag}")
   }

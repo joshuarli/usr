@@ -15,6 +15,7 @@ use sync_node
 use sync_omp
 use sync_ownership
 use sync_pi
+use sync_release
 use sync_release_tools
 use sync_report
 use sync_usr_hook
@@ -120,7 +121,15 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
   }
   let effect = match installed {
     Ok(found) => found
-    Err(failure) => { return Err(ToolsError.Invalid(python_message(tool, failure))) }
+    Err(failure) => {
+      return Err(ToolsError.Invalid(python_message(tool, failure))) when !(failure is sync_release.LookupError.Unreached)
+      # Nobody knows which release is newest, so an installed tool stays. The coding harnesses report a failure instead.
+      if tool not in sync_harness_tools.TOOLS and sync_inventory.runnable(fp"{site.dest}/{tool}") {
+        sync_locked.warn(site, f"Warning: keeping installed {tool} ({failure.message}; will retry next run)")
+        return Ok()
+      }
+      return Err(ToolsError.Invalid(python_message(tool, sync_locked.skip(site, tool, failure.message))))
+    }
   }
   let moved = effect.changed or footprint(site, tool)? != before
   let proving = !effect.changed and effect.claims.len() > 0

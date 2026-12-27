@@ -575,7 +575,7 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   }
   let base = f"https://github.com/joshuarli/ghostty/releases/download/{tag}"
   let url = f"{base}/{GHOSTTY_ASSET}"
-  let record = sync_fetch.asset_id(url)
+  let record = sync_release.asset_record(url)?
   if record == "" {
     return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}; pinned release {tag}: {sync_release.holds(base)}") when pinned_tag != ""
     return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}")
@@ -794,10 +794,10 @@ proc desktop_release(site: sync_locked.Site, arch: Str) -> Result[Release?, Erro
     pinned_sha = wanted.sha256
   }
   let chosen = if pinned_tag != "" { pinned_tag } else {
-    sync_release.newest_stable(sync_release.fetch_text("https://github.com/vercel-labs/agent-desktop/releases.atom"))?
+    sync_release.newest_stable(sync_release.read_text("https://github.com/vercel-labs/agent-desktop/releases.atom")?)?
   }
   return Ok(null) when chosen == ""
-  let decoded = match json.decode(sync_release.fetch_text(f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{chosen}")) {
+  let decoded = match json.decode(sync_release.read_text(f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{chosen}")?) {
     Ok(found) => found
     Err(_) => { return Ok(null) }
   }

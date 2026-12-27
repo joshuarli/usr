@@ -255,7 +255,10 @@ proc resolved_tag(context: Context) -> Result[Str?, Error] {
 proc wanted_tag(context: Context, installed: Str) -> Result[Str, Error] {
   let pinned = env.get_or("KACHE_VERSION", "")?
   return Ok(pinned) when pinned != ""
-  let tags = sync_release.release_tags(KACHE_FEED, "release-", "")?
+  let tags = match sync_release.release_tags(KACHE_FEED, "release-", "") {
+    Ok(found) => found
+    Err(failure) => { return if failure is sync_release.LookupError.Unreached { Ok("") } else { Err(failure) } }
+  }
   return Ok("") when tags.len() == 0
   return Ok(tags[0]) when tags[0] == installed
   Ok(resolved_tag(context)? ?? tags[0])
