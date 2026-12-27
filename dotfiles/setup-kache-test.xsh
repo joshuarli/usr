@@ -55,9 +55,11 @@ fi
 let fake_curl = r"""#!/bin/sh
 out=
 auth=
+report=
 while [ $# -gt 0 ]; do
     case "$1" in
         -o) out=$2; shift 2 ;;
+        -w) report=$2; shift 2 ;;
         --header|-H) auth=$2; shift 2 ;;
         -*) shift ;;
         *) url=$1; shift ;;
@@ -74,9 +76,11 @@ esac
 let fake_release_curl = r"""#!/bin/sh
 out=
 auth=
+report=
 while [ $# -gt 0 ]; do
     case "$1" in
         -o) out=$2; shift 2 ;;
+        -w) report=$2; shift 2 ;;
         --header|-H) auth=$2; shift 2 ;;
         -*) shift ;;
         *) url=$1; shift ;;
@@ -89,6 +93,11 @@ case "$url" in
     */releases/download/*)
         release=${url%/*}
         release=${release##*/}
+        status=200
+        [ -e "$FIXTURE/releases/$release/${url##*/}" ] || status=404
+        [ ! -e "$FIXTURE/releases/$release/busy" ] || status=429
+        [ -z "$report" ] || printf '%s' "$status"
+        [ "$status" = 200 ] || exit 22
         cp "$FIXTURE/releases/$release/${url##*/}" "$out" ;;
     *) exit 22 ;;
 esac
@@ -604,6 +613,15 @@ proc release_without_checksums_yet_is_skipped(rig: Rig) -> Result[Unit, Error] {
   xsh_test.has("skip line", result.err, "release-newest has no SHA256SUMS")
 }
 
+proc release_that_cannot_be_read_stops_the_choice(rig: Rig) -> Result[Unit, Error] {
+  publish(rig, ["release-newest", "release-middle"], [])?
+  fp"{rig.fixture}/releases/release-newest/busy".write("")?
+  let result = run_script(rig, [])?
+  xsh_test.expect(result.code != 0, "an older release was installed")?
+  xsh_test.has("message", result.err, "cannot read the SHA256SUMS of release-newest (HTTP status 429)")?
+  xsh_test.expect([url for url in requests_of(rig)? if "release-middle" in url].len() == 0, "an older release was asked for")
+}
+
 proc no_release_with_this_platform_names_the_triple_and_releases(rig: Rig) -> Result[Unit, Error] {
   publish(rig, ["release-newest", "release-middle", "release-oldest"], ["release-newest", "release-middle", "release-oldest"])?
   let result = run_script(rig, [])?
@@ -733,6 +751,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "tar-xz-install" => tar_xz_install(rig)
     "newest-release-without-this-platform-is-skipped" => newest_release_without_this_platform_is_skipped(rig)
     "release-without-checksums-yet-is-skipped" => release_without_checksums_yet_is_skipped(rig)
+    "release-that-cannot-be-read-stops-the-choice" => release_that_cannot_be_read_stops_the_choice(rig)
     "no-release-with-this-platform-names-the-triple-and-releases" => no_release_with_this_platform_names_the_triple_and_releases(rig)
     "only-the-newest-ten-releases-are-checked" => only_the_newest_ten_releases_are_checked(rig)
     "explicit-version-stays-strict-and-names-what-the-release-has" => explicit_version_stays_strict_and_names_what_the_release_has(rig)
@@ -751,7 +770,7 @@ let cases = if args.len() > 0 { args } else {[
   "a-header-with-a-comment-is-the-same-section",
   "help-examples",
   "record-lists-installed-digests-and-detects-replacement", "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it",
-  "tar-xz-install", "newest-release-without-this-platform-is-skipped", "release-without-checksums-yet-is-skipped",
+  "tar-xz-install", "newest-release-without-this-platform-is-skipped", "release-without-checksums-yet-is-skipped", "release-that-cannot-be-read-stops-the-choice",
   "no-release-with-this-platform-names-the-triple-and-releases", "only-the-newest-ten-releases-are-checked",
   "explicit-version-stays-strict-and-names-what-the-release-has", "forge-routes-feed-and-downloads-with-its-token",
   "daemon-of-another-release-is-restarted-once-it-is-idle",
