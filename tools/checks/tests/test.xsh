@@ -873,6 +873,49 @@ proc changed_reuses_a_pass_on_the_same_tree_and_reruns_failures() -> Result[Unit
   xsh_test.same("runs after an edit", contents(log)?.fields().join(separator: " "), "ok bad bad ok bad")
 }
 
+proc changed_does_not_cache_a_pass_after_an_edit_during_the_check() -> Result[Unit, Error] {
+  let root = repository("checks-run-mid-check-edit")?
+  let directory = fresh("checks-mid-check-edit-sink")?
+  let once = fp"{fresh("checks-mid-check-edit-gate")?}/once"
+  let selected = [reg.Check(id: "edited", areas: [], argv: ["sh", "-c",
+    r"""if test ! -e "$1"; then touch "$1"; printf 'good\n' > a.txt; fi; test "$(cat a.txt)" = good""", "check", once.display()], covers: ["a.txt"])]
+  let value = fp"{root}/a.txt"
+  value.write("bad\n")?
+  let before = driver.fingerprint(root)?
+  xsh_test.same_int("first run", changed_run(root, selected, 1, false, directory)?, 0)?
+  xsh_test.same("changed while running", value.read_text()?, "good\n")?
+  value.write("bad\n")?
+  xsh_test.same("restored original tree", driver.fingerprint(root)?, before)?
+  xsh_test.same_int("restored bad input must rerun and fail", changed_run(root, selected, 1, false, directory)?, 1)?
+  xsh_test.expect(!fp"{root}/.git/sync-check-passes".exists()?, "a changed or failing check published a cache marker")?
+  xsh_test.expect("not caching edited: checkout changed during the check" in contents(fp"{directory}/err")?, "the changed tree was not reported")
+}
+
+proc changed_does_not_cache_when_the_post_check_fingerprint_fails() -> Result[Unit, Error] {
+  let root = repository("checks-run-post-fingerprint-error")?
+  let directory = fresh("checks-post-fingerprint-error-sink")?
+  let support = fresh("checks-post-fingerprint-error-bin")?
+  let stop = fp"{support}/stop"
+  let real_git = process.which("git")?.display()
+  fp"{support}/git".write(r"""#!/bin/sh
+if test -f "$CHECKS_FINGERPRINT_STOP" && test "$3" = status; then
+    printf '%s\n' 'fixture fingerprint failure' >&2
+    exit 42
+fi
+exec "$CHECKS_REAL_GIT" "$@"
+""", mode: 0o755)?
+  fp"{root}/a.txt".write("two\n")?
+  let selected = [reg.Check(id: "ok", areas: [], argv: ["sh", "-c", "touch \"$CHECKS_FINGERPRINT_STOP\""], covers: ["a.txt"])]
+  let search = support.display() + ":" + (env.get("PATH") ?? "")
+  let code = env ({PATH: search, CHECKS_FINGERPRINT_STOP: stop.display(), CHECKS_REAL_GIT: real_git}) {
+    changed_run(root, selected, 1, false, directory)?
+  }?
+  xsh_test.same_int("the passing command retains its exit status", code, 0)?
+  xsh_test.expect("ok: exit 0" in contents(fp"{directory}/out")?, "the passing command was not reported")?
+  xsh_test.expect(!fp"{root}/.git/sync-check-passes".exists()?, "the failed post-check fingerprint published a cache marker")?
+  xsh_test.expect("not caching ok: cannot fingerprint checkout after the check" in contents(fp"{directory}/err")?, "the fingerprint failure was not reported")
+}
+
 proc changed_runs_independent_checks_at_the_same_time() -> Result[Unit, Error] {
   let root = repository("checks-run-meet")?
   let directory = fresh("checks-meet-sink")?
@@ -1067,6 +1110,8 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "changed-reads-staged-unstaged-untracked-and-base-commits" => changed_reads_staged_unstaged_untracked_and_base_commits()
     "changed-from-several-bases-keeps-paths-that-differ-from-all" => changed_from_several_bases_keeps_paths_that_differ_from_all()
     "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures" => changed_reuses_a_pass_on_the_same_tree_and_reruns_failures()
+    "changed-does-not-cache-a-pass-after-an-edit-during-the-check" => changed_does_not_cache_a_pass_after_an_edit_during_the_check()
+    "changed-does-not-cache-when-the-post-check-fingerprint-fails" => changed_does_not_cache_when_the_post_check_fingerprint_fails()
     "changed-runs-independent-checks-at-the-same-time" => changed_runs_independent_checks_at_the_same_time()
     "changed-starts-the-costliest-check-first" => changed_starts_the_costliest_check_first()
     "changed-reports-progress-on-stderr-as-checks-finish" => changed_reports_progress_on_stderr_as_checks_finish()
@@ -1134,6 +1179,8 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "changed-reads-staged-unstaged-untracked-and-base-commits",
          "changed-from-several-bases-keeps-paths-that-differ-from-all",
          "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures",
+         "changed-does-not-cache-a-pass-after-an-edit-during-the-check",
+         "changed-does-not-cache-when-the-post-check-fingerprint-fails",
          "changed-runs-independent-checks-at-the-same-time",
          "changed-starts-the-costliest-check-first",
          "changed-reports-progress-on-stderr-as-checks-finish",
