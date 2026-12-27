@@ -104,7 +104,7 @@ emitter wrote the session directory mtime in seconds; the same applies to
 `xfx: false` and `xfx-worker: false`. With `subagent-bridge`, `xfx`,
 `opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`,
 `mechanic` and `worker`; `expert` stays Pi-only. With the switches off, the
-incumbent FX/Pi ladder is unchanged.
+incumbent FX/Pi ladder is unchanged. With the extra switches on, the XFX ladder adds the dedicated-key `gateway` route (after `vercel-token-pass`), the dedicated-key `openrouter` route (after `openrouter`, with the producer's strict ZDR and spend gates), and the opt-in `subscription` broker in that order before FX; admission pins the single `deepseek/deepseek-v4.1-flash-1214` checkpoint with the tier effort, records `xfxGateway`/`xfxOpenRouter` in the immutable admission plan, and materializes each dedicated key as one token in a mode-0600 file inside a mode-0700 directory outside the worker `FX_HOME` (settings `providers[provider].auth.path` names that absolute path, the key is never in records, env or logs, teardown removes the file and directory, and a missing or malformed key fails closed before launch; the worker's same-uid shell tool can still read that path, which is not a filesystem sandbox).
 
 The opt-in subscription route adds the XFX `subscription` provider behind the
 `xfx-subscription` switch, which `harnesses.json` also keeps `false`; direct

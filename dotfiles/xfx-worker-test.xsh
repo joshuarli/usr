@@ -20,12 +20,19 @@ const CASES = [
   "rollback-is-refused-without-an-incumbent-or-attempt",
   "subscription-keyless-broker-and-receipts", "subscription-admission-refusals", "subscription-typed-provider-stops",
   "subscription-cancellation", "subscription-bridge-route-and-resume",
+  "gateway-route-materializes-key-and-runs", "openrouter-route-materializes-key-and-runs", "xfx-route-switches-and-order",
+  "a-quota-stop-falls-back-to-the-next-route", "xfx-fallback-exhaustion", "an-admitted-plan-survives-switch-changes",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const REAL_ROLLBACK_CASE = "a-real-xfx-session-rolls-back-to-fx"
 const TOKEN = "opencode-go-token-canary-7f3a"
 const MODEL = "deepseek-v4.1-flash"
 const PROVIDER = "opencode-go"
+const GATEWAY_PROVIDER = "gateway"
+const OPENROUTER_PROVIDER = "openrouter"
+const CHECKPOINT = "deepseek/deepseek-v4.1-flash-1214"
+const GATEWAY_KEY = "token-pass-canary-5d2a7e91"
+const OPENROUTER_KEY = "sk-or-v1-openrouter-canary-9b7c"
 const RUNTIME = "0.0.21"
 const TEXT = "PROOF fixture\nACCEPTANCE: met"
 const BASE_URL = "baseUrl: \"https://opencode.ai/inference/go/openai/v1\""
@@ -39,14 +46,16 @@ const PROBE = r"""use fx_run
 use host_admission as admission
 use process_table
 use session_record
+use worker_routes
+use worker_start
 use xfx_worker
 
-type Given = {directory: Str, logs: Str, provider: Str, model: Str, effort: Str, runtime: Str, read_only: Bool, resume: Str?, output: Str?}
+type Given = {directory: Str, logs: Str, tier: Str, provider: Str, model: Str, effort: Str, runtime: Str, read_only: Bool, resume: Str?, output: Str?}
 
 let given = json.decode(args[1])?.require(Given)?
 let target = session_record.Target(executor: .Xfx, provider: given.provider, model: given.model, effort: given.effort, runtime: given.runtime)
 let planned = if let output = given.output { admission.Planned(output:, errors: f"{output}.err", started_at: "2026-01-02T03:04:05.000Z") } else { null }
-let request = xfx_worker.Request(directory: fp"{given.directory}", logs: fp"{given.logs}", prompt: "do work", target:, read_only: given.read_only, resume: given.resume, planned:)
+let request = xfx_worker.Request(directory: fp"{given.directory}", logs: fp"{given.logs}", prompt: "do work", target:, tier: given.tier, read_only: given.read_only, resume: given.resume, planned:)
 let ran: process_table.Run? = if args.len() > 2 { json.decode(args[2])?.require(process_table.Run)? } else { null }
 match args[0] {
   "start" => match xfx_worker.start(request) {
@@ -61,6 +70,12 @@ match args[0] {
   "outcome" => print (json.encode(fx_run.outcome(ran.require()?, target))?)
   "token" => print (fx_run.continuation(ran.require()?, target)? ?? "")
   "cancel" => print (xfx_worker.cancel(ran.require()?, fp"{given.directory}"))
+  "routes" => {
+    let switches = worker_routes.switches()?
+    let targets = worker_start.routes_of(given.tier, switches)?
+    print (json.encode([{executor: f"{target.executor}", provider: target.provider ?? "", model: target.model, effort: target.effort} for target in targets])?)
+  }
+  "plan" => print (json.encode(worker_routes.plan(given.tier, worker_routes.switches()?)?)?)
   else => exit 2
 }
 """
@@ -178,8 +193,8 @@ case "$*" in
   *) exit 1 ;;
 esac
 """
-const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY", "FX_OPENCODE_SESSION",
-  "XFX_BROKER_KEY", "XFX_STATE_HOME"]
+const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "OPENROUTER_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY",
+  "FX_OPENCODE_SESSION", "XFX_BROKER_KEY", "XFX_STATE_HOME"]
 
 let source = p".".resolve()?
 let scratch = fs.tempdir()?
@@ -314,6 +329,8 @@ proc new_lab(name: Str, mode: Str = "sse") -> Result[Lab, Error] {
   let lab = Lab(root:, checkout:, work:, logs:, upstream:, payload:, digest:)
   write_launcher(root, payload)?
   xsh_test.write_exec(root / ".local/bin/opencode", OPENCODE)?
+  xsh_test.write_exec(root / ".local/bin/vault", "#!/bin/sh\nexit 1\n")?
+  (root / "xfx-upstream.port").write(f"{upstream.port}\n")?
   bridge_checkout.install(source, checkout)?
   for id in ["xfx", "xfx-worker", "opencode-go"] { switched(lab, id, true)? }
   rewrite_base_url(checkout, upstream.port)?
@@ -324,7 +341,7 @@ proc new_lab(name: Str, mode: Str = "sse") -> Result[Lab, Error] {
 
 proc probe(lab: Lab, operation: Str, given: Map[Any] = {}, ran: Str? = null, changes: Map[Str] = {}, timeout: Duration = 60s) -> Result[Str, Error] {
   var request: Map[Any] = {
-    directory: lab.work.display(), logs: lab.logs.display(), provider: PROVIDER, model: MODEL, effort: "high", runtime: RUNTIME,
+    directory: lab.work.display(), logs: lab.logs.display(), tier: "worker", provider: PROVIDER, model: MODEL, effort: "high", runtime: RUNTIME,
     read_only: false, resume: null, output: null,
   }
   for {key, value} in given { request[key] = value }
@@ -636,6 +653,40 @@ proc mode(lab: Lab, name: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+proc provider_mode(lab: Lab, provider: Str, name: Str) -> Result[Unit, Error] {
+  (lab.root / f"mode-{provider}").write(name)?
+  Ok()
+}
+
+proc root_mode(root: Path, name: Str) -> Result[Unit, Error] {
+  (root / "mode").write(name)?
+  Ok()
+}
+
+proc root_provider_mode(root: Path, provider: Str, name: Str) -> Result[Unit, Error] {
+  (root / f"mode-{provider}").write(name)?
+  Ok()
+}
+
+proc routes_line(lab: Lab, tier: Str = "worker") -> Result[Str, Error] {
+  let listed = json.decode(probe(lab, "routes", given: {tier: tier})?)?
+  let rows = listed.require(List[Any])?
+  Ok([f"{json.get(row, ["executor"], "").require(Str)?}:{json.get(row, ["provider"], "").require(Str)?}/{json.get(row, ["model"], "").require(Str)?}/{json.get(row, ["effort"], "").require(Str)?}" for row in rows].join(" "))
+}
+
+proc plan_of_lab(lab: Lab, tier: Str = "worker") -> Result[Map[Any], Error] {
+  let shown = json.decode(probe(lab, "plan", given: {tier: tier})?)?
+  shown.require(Map[Any])
+}
+
+proc exhaust_routes(lab: bridge_lab.Lab, keys: List[Str]) -> Result[Unit, Error] {
+  lab.state.mkdir(parents: true)?
+  var routes: Map[Any] = {}
+  for key in keys { routes[key] = {until: 9999999999999, reason: "fixture exhaustion", recorded_at: "2026-01-01T00:00:00.000Z"} }
+  (lab.state / "exhaustion.json").write(json.encode({schema_version: 1, routes: routes, probes: {}})? + "\n")?
+  Ok()
+}
+
 proc switched_off() -> Result[Unit, Error] {
   let lab = new_lab("switched-off", "sse")?
   defer { stop_upstream(lab.upstream) }
@@ -857,6 +908,7 @@ proc new_bridge_lab(name: Str) -> Result[BridgeLab, Error] {
   let digest = payload_digest()
   let payload = write_payload(lab.root, digest)?
   write_launcher(lab.root, payload)?
+  (lab.root / "xfx-upstream.port").write(f"{upstream.port}\n")?
   rewrite_base_url(lab.checkout, upstream.port)?
   install_pin(lab.checkout, digest)?
   bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go"])?
@@ -1775,6 +1827,380 @@ proc subscription_bridge() -> Result[Unit, Error] {
   Ok()
 }
 
+proc gateway_route() -> Result[Unit, Error] {
+  let found = new_bridge_lab("bridge-gateway")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  xsh_test.write_exec(lab.root / ".local/bin/opencode", "#!/bin/sh\nexit 1\n")?
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass"])?
+  root_mode(lab.root, "gate")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes)?
+  let record = json.read(lab.state / f"{id}.json")?
+  let plan = json.get(record, ["plan"], {}).require(Map[Any])?
+  xsh_test.same("the gateway plan kind", at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same("the gateway plan provider", at(plan, ["xfxGateway", "provider"]), GATEWAY_PROVIDER)?
+  xsh_test.same("the gateway plan model", at(plan, ["xfxGateway", "model"]), CHECKPOINT)?
+  xsh_test.same("the gateway plan effort", at(plan, ["xfxGateway", "effort"]), "max")?
+  xsh_test.same("the gateway plan runtime", at(plan, ["xfxGateway", "runtimeVersion"]), RUNTIME)?
+  xsh_test.expect("xfxOpenRouter" not in plan and "subscription" not in plan, "the gateway plan admitted disabled routes")?
+  xsh_test.same("the gateway selection provider", at(record, ["execution", "selection", "provider"]), GATEWAY_PROVIDER)?
+  xsh_test.same("the gateway selection model", at(record, ["execution", "selection", "model"]), CHECKPOINT)?
+  xsh_test.same("the gateway selection effort", at(record, ["execution", "selection", "effort"]), "max")?
+  let output = at(record, ["execution", "run", "output"])
+  let job_record = json.read(fp"{output}.job.json")?
+  let home = at(job_record, ["fxHome"])
+  let settings = json.read(fp"{home}/settings.json")?
+  let key_file = at(settings, ["providers", GATEWAY_PROVIDER, "auth", "path"])
+  xsh_test.same("the gateway settings model", at(settings, ["models", GATEWAY_PROVIDER]), CHECKPOINT)?
+  xsh_test.same("the gateway settings effort", at(settings, ["effort"]), "max")?
+  xsh_test.same("the gateway settings protocol", at(settings, ["providers", GATEWAY_PROVIDER, "protocol"]), "vercel-ai-gateway")?
+  xsh_test.same("the gateway settings base url", at(settings, ["providers", GATEWAY_PROVIDER, "base_url"]), "https://ai-gateway.vercel.sh/v1")?
+  xsh_test.same("the gateway settings auth", at(settings, ["providers", GATEWAY_PROVIDER, "auth", "type"]), "file")?
+  xsh_test.expect(key_file.starts_with("/") and !key_file.starts_with(home + "/"), f"the gateway key file is {key_file}")?
+  xsh_test.same("the gateway job cleanup", json.encode(json.get(job_record, ["cleanup_files"], null))?, json.encode([key_file])?)?
+  xsh_test.same_int("the gateway key file mode", fs.stat(fp"{key_file}", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same_int("the gateway key directory mode", fs.stat(fp"{key_file}".parent(), follow_symlinks: false)?.mode.bit_and(0o777), 0o700)?
+  xsh_test.same("the gateway key file content", fp"{key_file}".read_text()?, GATEWAY_KEY + "\n")?
+  xsh_test.expect(json.get(job_record, ["proxy"], null) == null, "the gateway route started a proxy")?
+  let env_text = json.encode(json.get(job_record, ["env"], null))?
+  let env_files_text = json.encode(json.get(job_record, ["env_files"], null))?
+  let job_text = fp"{output}.job.json".read_text()?
+  let record_text = (lab.state / f"{id}.json").read_text()?
+  let settings_text = fp"{home}/settings.json".read_text()?
+  for text in [env_text, env_files_text, job_text, record_text, settings_text] {
+    xsh_test.expect(GATEWAY_KEY not in text and "VERCEL_TOKEN_PASS_API_KEY" not in text, "the gateway key reached a bridge record")?
+  }
+  (lab.root / "xfx-release").write("go\n")?
+  let ended = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows("the gateway worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let requests = requests_of(found.upstream)?
+  xsh_test.same_int("the gateway upstream requests", requests.len(), 1)?
+  xsh_test.same("the gateway authorization", headers_of(requests[0]).get("authorization") ?? "", f"Bearer {GATEWAY_KEY}")?
+  xsh_test.same("the gateway request model", at(json.decode(json.get(requests[0], ["body"], "{}").require(Str)?)?, ["model"]), CHECKPOINT)?
+  xsh_test.expect(!(fp"{key_file}".exists() ?? true), "the gateway key file survived teardown")?
+  xsh_test.expect(!(fp"{key_file}".parent().exists() ?? true), "the gateway key directory survived teardown")?
+  xsh_test.same("the gateway key files left", files_with(lab.state, GATEWAY_KEY)?.join(" "), "")?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the gateway receipt reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("the gateway receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.expect(GATEWAY_KEY not in fp"{output}".read_text()?, "the gateway receipt holds the key")?
+  let refusals = new_lab("gateway-refusals", "sse")?
+  defer { stop_upstream(refusals.upstream) }
+  switched(refusals, "vercel-token-pass", true)?
+  let given: Map[Any] = {provider: GATEWAY_PROVIDER, model: CHECKPOINT, effort: "max", runtime: RUNTIME, tier: "worker", read_only: false}
+  let unkeyed = json.decode(probe(refusals, "start", given: given)?)?
+  xsh_test.same("the missing gateway key", at(unkeyed, ["refused"]), "Token Pass credentials unavailable: set the restricted VERCEL_TOKEN_PASS_API_KEY in vault or the environment")?
+  xsh_test.same("the missing gateway key leaves files", files(refusals.logs)?, "")?
+  let changed_model: Map[Any] = {provider: GATEWAY_PROVIDER, model: "other", effort: "max", runtime: RUNTIME, tier: "worker", read_only: false}
+  let wrong_model = json.decode(probe(refusals, "start", given: changed_model, changes: {VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY})?)?
+  xsh_test.same("the gateway model refusal", at(wrong_model, ["refused"]), "Unsupported XFX gateway model or effort")?
+  xsh_test.same("the gateway model refusal leaves files", files(refusals.logs)?, "")?
+  let changed_effort: Map[Any] = {provider: GATEWAY_PROVIDER, model: CHECKPOINT, effort: "high", runtime: RUNTIME, tier: "worker", read_only: false}
+  let wrong_effort = json.decode(probe(refusals, "start", given: changed_effort, changes: {VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY})?)?
+  xsh_test.same("the gateway effort refusal", at(wrong_effort, ["refused"]), "Unsupported XFX gateway model or effort")?
+  switched(refusals, "vercel-token-pass", false)?
+  let disabled = json.decode(probe(refusals, "start", given: given, changes: {VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY})?)?
+  xsh_test.same("the gateway switch refusal", at(disabled, ["refused"]), "XFX gateway route is disabled in harnesses.json")?
+  xsh_test.same("the gateway switch refusal leaves files", files(refusals.logs)?, "")?
+  Ok()
+}
+
+proc openrouter_route() -> Result[Unit, Error] {
+  let found = new_bridge_lab("bridge-openrouter")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  xsh_test.write_exec(lab.root / ".local/bin/opencode", "#!/bin/sh\nexit 1\n")?
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "openrouter"])?
+  root_mode(lab.root, "gate")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", OPENROUTER_API_KEY: OPENROUTER_KEY}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes)?
+  let record = json.read(lab.state / f"{id}.json")?
+  let plan = json.get(record, ["plan"], {}).require(Map[Any])?
+  xsh_test.same("the openrouter plan kind", at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same("the openrouter plan provider", at(plan, ["xfxOpenRouter", "provider"]), OPENROUTER_PROVIDER)?
+  xsh_test.same("the openrouter plan model", at(plan, ["xfxOpenRouter", "model"]), CHECKPOINT)?
+  xsh_test.same("the openrouter plan effort", at(plan, ["xfxOpenRouter", "effort"]), "max")?
+  xsh_test.expect("xfxGateway" not in plan and "subscription" not in plan, "the openrouter plan admitted disabled routes")?
+  xsh_test.same("the openrouter selection provider", at(record, ["execution", "selection", "provider"]), OPENROUTER_PROVIDER)?
+  xsh_test.same("the openrouter selection model", at(record, ["execution", "selection", "model"]), CHECKPOINT)?
+  xsh_test.same("the openrouter selection effort", at(record, ["execution", "selection", "effort"]), "max")?
+  let output = at(record, ["execution", "run", "output"])
+  let job_record = json.read(fp"{output}.job.json")?
+  let home = at(job_record, ["fxHome"])
+  let settings = json.read(fp"{home}/settings.json")?
+  let key_file = at(settings, ["providers", OPENROUTER_PROVIDER, "auth", "path"])
+  xsh_test.same("the openrouter settings model", at(settings, ["models", OPENROUTER_PROVIDER]), CHECKPOINT)?
+  xsh_test.same("the openrouter settings effort", at(settings, ["effort"]), "max")?
+  xsh_test.same("the openrouter settings protocol", at(settings, ["providers", OPENROUTER_PROVIDER, "protocol"]), "openai-chat-completions")?
+  xsh_test.same("the openrouter settings base url", at(settings, ["providers", OPENROUTER_PROVIDER, "base_url"]), "https://openrouter.ai/api/v1")?
+  xsh_test.same("the openrouter settings auth", at(settings, ["providers", OPENROUTER_PROVIDER, "auth", "type"]), "file")?
+  xsh_test.expect(key_file.starts_with("/") and !key_file.starts_with(home + "/"), f"the openrouter key file is {key_file}")?
+  xsh_test.same_int("the openrouter key file mode", fs.stat(fp"{key_file}", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same_int("the openrouter key directory mode", fs.stat(fp"{key_file}".parent(), follow_symlinks: false)?.mode.bit_and(0o777), 0o700)?
+  xsh_test.same("the openrouter key file content", fp"{key_file}".read_text()?, OPENROUTER_KEY + "\n")?
+  xsh_test.expect(json.get(job_record, ["proxy"], null) == null, "the openrouter route started a proxy")?
+  let env_text = json.encode(json.get(job_record, ["env"], null))?
+  let job_text = fp"{output}.job.json".read_text()?
+  let record_text = (lab.state / f"{id}.json").read_text()?
+  let settings_text = fp"{home}/settings.json".read_text()?
+  for text in [env_text, job_text, record_text, settings_text] {
+    xsh_test.expect(OPENROUTER_KEY not in text and "OPENROUTER_API_KEY" not in text, "the openrouter key reached a bridge record")?
+  }
+  (lab.root / "xfx-release").write("go\n")?
+  let ended = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows("the openrouter worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let requests = requests_of(found.upstream)?
+  xsh_test.same_int("the openrouter upstream requests", requests.len(), 1)?
+  xsh_test.same("the openrouter authorization", headers_of(requests[0]).get("authorization") ?? "", f"Bearer {OPENROUTER_KEY}")?
+  xsh_test.same("the openrouter request model", at(json.decode(json.get(requests[0], ["body"], "{}").require(Str)?)?, ["model"]), CHECKPOINT)?
+  xsh_test.expect(!(fp"{key_file}".exists() ?? true), "the openrouter key file survived teardown")?
+  xsh_test.expect(!(fp"{key_file}".parent().exists() ?? true), "the openrouter key directory survived teardown")?
+  xsh_test.same("the openrouter key files left", files_with(lab.state, OPENROUTER_KEY)?.join(" "), "")?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the openrouter receipt reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("the openrouter receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.expect(OPENROUTER_KEY not in fp"{output}".read_text()?, "the openrouter receipt holds the key")?
+  let resume_answer = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes: changes)?
+  bridge_lab.shows("the openrouter resume", resume_answer, {status: "admitted", backend: "xfx"})?
+  let resumed = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows("the resumed openrouter worker", resumed, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let record2 = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the resumed openrouter plan", json.encode(json.get(record2, ["plan"], null))?, json.encode(json.get(record, ["plan"], null))?)?
+  xsh_test.same("the resumed openrouter provider", at(record2, ["execution", "selection", "provider"]), OPENROUTER_PROVIDER)?
+  let output2 = at(record2, ["execution", "run", "output"])
+  xsh_test.expect(output2 != output, "the resumed openrouter run reused the output")?
+  let job2 = json.read(fp"{output2}.job.json")?
+  let settings2 = json.read(fp"{at(job2, ["fxHome"])}/settings.json")?
+  let key_file2 = at(settings2, ["providers", OPENROUTER_PROVIDER, "auth", "path"])
+  xsh_test.expect(key_file2 != key_file and !(fp"{key_file2}".exists() ?? true), "the resumed openrouter key file is wrong")?
+  xsh_test.same_int("the resumed openrouter upstream requests", requests_of(found.upstream)?.len(), 2)?
+  xsh_test.same("the resumed openrouter key files left", files_with(lab.state, OPENROUTER_KEY)?.join(" "), "")?
+  let refusals = new_lab("openrouter-refusals", "sse")?
+  defer { stop_upstream(refusals.upstream) }
+  switched(refusals, "openrouter", true)?
+  let given: Map[Any] = {provider: OPENROUTER_PROVIDER, model: CHECKPOINT, effort: "max", runtime: RUNTIME, tier: "worker", read_only: false}
+  let unkeyed = json.decode(probe(refusals, "start", given: given)?)?
+  xsh_test.same("the missing openrouter key", at(unkeyed, ["refused"]), "OpenRouter credentials are not configured in this worker (vault OPENROUTER_API_KEY unavailable; run `vault set OPENROUTER_API_KEY`, then `vault unlock OPENROUTER_API_KEY --for 30m` or start the worker through `vault OPENROUTER_API_KEY --`); admission refused")?
+  xsh_test.same("the missing openrouter key leaves files", files(refusals.logs)?, "")?
+  let changed_model: Map[Any] = {provider: OPENROUTER_PROVIDER, model: "other", effort: "max", runtime: RUNTIME, tier: "worker", read_only: false}
+  let wrong_model = json.decode(probe(refusals, "start", given: changed_model, changes: {OPENROUTER_API_KEY: OPENROUTER_KEY})?)?
+  xsh_test.same("the openrouter model refusal", at(wrong_model, ["refused"]), "Unsupported XFX openrouter model or effort")?
+  let changed_effort: Map[Any] = {provider: OPENROUTER_PROVIDER, model: CHECKPOINT, effort: "high", runtime: RUNTIME, tier: "worker", read_only: false}
+  let wrong_effort = json.decode(probe(refusals, "start", given: changed_effort, changes: {OPENROUTER_API_KEY: OPENROUTER_KEY})?)?
+  xsh_test.same("the openrouter effort refusal", at(wrong_effort, ["refused"]), "Unsupported XFX openrouter model or effort")?
+  switched(refusals, "openrouter", false)?
+  let disabled = json.decode(probe(refusals, "start", given: given, changes: {OPENROUTER_API_KEY: OPENROUTER_KEY})?)?
+  xsh_test.same("the openrouter switch refusal", at(disabled, ["refused"]), "XFX OpenRouter route is disabled in harnesses.json")?
+  xsh_test.same("the openrouter switch refusal leaves files", files(refusals.logs)?, "")?
+  Ok()
+}
+
+proc switches_order() -> Result[Unit, Error] {
+  let lab = new_lab("route-order", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let names = ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "xfx-subscription", "fx", "fx-worker", "codex",
+               "codex-bridge-worker", "pi", "subagent-bridge"]
+  for name in names { switched(lab, name, false)? }
+  for name in names { switched(lab, name, true)? }
+  let all_on = "xfx:opencode-go/deepseek-v4.1-flash/high xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high"
+  xsh_test.same("the full worker ladder", routes_line(lab)?, all_on)?
+  let full_plan = plan_of_lab(lab)?
+  for key in ["xfx", "xfxGateway", "xfxOpenRouter", "subscription", "fx", "codex", "pi"] { xsh_test.expect(key in full_plan, f"the full plan lacks {key}")? }
+  xsh_test.same("the scout gateway effort", at(plan_of_lab(lab, "scout")?, ["xfxGateway", "effort"]), "low")?
+  xsh_test.same("the mechanic gateway effort", at(plan_of_lab(lab, "mechanic")?, ["xfxGateway", "effort"]), "high")?
+  xsh_test.same("the worker gateway effort", at(plan_of_lab(lab, "worker")?, ["xfxGateway", "effort"]), "max")?
+  switched(lab, "vercel-token-pass", false)?
+  xsh_test.same("the ladder without Token Pass", routes_line(lab)?,
+                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high")?
+  let no_gateway = plan_of_lab(lab)?
+  xsh_test.expect("xfxGateway" not in no_gateway and "xfxOpenRouter" in no_gateway, "the plan without Token Pass is wrong")?
+  switched(lab, "vercel-token-pass", true)?
+  switched(lab, "openrouter", false)?
+  xsh_test.same("the ladder without OpenRouter", routes_line(lab)?,
+                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high")?
+  let no_openrouter = plan_of_lab(lab)?
+  xsh_test.expect("xfxOpenRouter" not in no_openrouter and "xfxGateway" in no_openrouter, "the plan without OpenRouter is wrong")?
+  switched(lab, "vercel-token-pass", false)?
+  xsh_test.same("the ladder without either", routes_line(lab)?,
+                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high")?
+  let neither = plan_of_lab(lab)?
+  xsh_test.expect("xfxGateway" not in neither and "xfxOpenRouter" not in neither, "the plan admitted a disabled key route")?
+  switched(lab, "vercel-token-pass", true)?
+  switched(lab, "openrouter", true)?
+  switched(lab, "xfx-worker", false)?
+  let no_xfx = plan_of_lab(lab)?
+  xsh_test.same("the plan without xfx-worker", at(no_xfx, ["kind"]), "fx-fallback")?
+  xsh_test.expect("xfx" not in no_xfx and "xfxGateway" not in no_xfx and "xfxOpenRouter" not in no_xfx, "the plan admitted XFX without xfx-worker")?
+  xsh_test.same("the ladder without xfx-worker", routes_line(lab)?,
+                "fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high")?
+  switched(lab, "xfx-worker", true)?
+  switched(lab, "xfx-subscription", false)?
+  let no_subscription = plan_of_lab(lab)?
+  xsh_test.expect("subscription" not in no_subscription and "xfxGateway" in no_subscription and "xfxOpenRouter" in no_subscription, "the plan without subscription is wrong")?
+  xsh_test.same("the ladder without subscription", routes_line(lab)?,
+                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high")?
+  Ok()
+}
+
+proc quota_fallback() -> Result[Unit, Error] {
+  let gateway = new_bridge_lab("quota-gateway")?
+  defer { stop_upstream(gateway.upstream) }
+  let lab = gateway.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass"])?
+  root_provider_mode(lab.root, PROVIDER, "quota")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes)?
+  let ended = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows("the gateway fallback", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the quota fallback plan kind", at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same("the quota fallback started on opencode-go", at(record, ["plan", "xfx", "model"]), MODEL)?
+  xsh_test.same("the quota fallback gateway pin", at(record, ["plan", "xfxGateway", "model"]), CHECKPOINT)?
+  xsh_test.same("the quota fallback provider", at(record, ["execution", "selection", "provider"]), GATEWAY_PROVIDER)?
+  xsh_test.same("the quota fallback model", at(record, ["execution", "selection", "model"]), CHECKPOINT)?
+  xsh_test.same("the quota fallback effort", at(record, ["execution", "selection", "effort"]), "max")?
+  xsh_test.same("the quota fallback reason", at(record, ["fallback_reason"]), "XFX provider/model exhausted or unavailable; continued on XFX before edits.")?
+  xsh_test.has("the quota fallback detail", at(record, ["fallback_detail"]), "provider quota exhaustion")?
+  let store = json.read(lab.state / "exhaustion.json")?
+  let entries = json.get(store, ["routes"], {}).require(Map[Any])?
+  let key = "xfx:opencode-go/deepseek-v4.1-flash"
+  xsh_test.expect(key in entries, f"the exhausted opencode-go route was not recorded: {json.encode(store)?}")?
+  xsh_test.has("the exhaustion reason", at(entries[key].require(Map[Any])?, ["reason"]), "provider quota exhaustion")?
+  let output = at(record, ["execution", "run", "output"])
+  let job_record = json.read(fp"{output}.job.json")?
+  xsh_test.same("the quota fallback job model", at(job_record, ["selection", "model"]), CHECKPOINT)?
+  let args = [value.require(Str)? for value in json.get(job_record, ["args"], []).require(List[Any])?].join(" ")
+  xsh_test.has("the quota fallback job arguments", args, f"--model {CHECKPOINT}")?
+  let requests = requests_of(gateway.upstream)?
+  xsh_test.same_int("the quota fallback upstream requests", requests.len(), 1)?
+  xsh_test.same("the quota fallback authorization", headers_of(requests[0]).get("authorization") ?? "", f"Bearer {GATEWAY_KEY}")?
+  xsh_test.same("the quota fallback request model", at(json.decode(json.get(requests[0], ["body"], "{}").require(Str)?)?, ["model"]), CHECKPOINT)?
+  let fx_found = new_bridge_lab("quota-fx")?
+  defer { stop_upstream(fx_found.upstream) }
+  let fx_lab = fx_found.lab
+  bridge_lab.routes(fx_lab, ["xfx", "xfx-worker", "opencode-go", "fx", "fx-worker"])?
+  bridge_lab.step(fx_lab, "fx", "end-turn")?
+  root_provider_mode(fx_lab.root, PROVIDER, "quota")?
+  let fx_changes: Map[Str] = {XDG_DATA_HOME: f"{fx_lab.root}/.local/share"}
+  let fx_id = bridge_lab.start(fx_lab, tier: "worker", scope: {attempt_limit: 2}, changes: fx_changes)?
+  let fx_ended = bridge_lab.ended(fx_lab, fx_id, changes: fx_changes)?
+  bridge_lab.shows("the FX fallback", fx_ended, {state: "succeeded", acceptance_claim: "met", backend: "fx"})?
+  let fx_record = json.read(fx_lab.state / f"{fx_id}.json")?
+  let fx_plan = json.get(fx_record, ["plan"], {}).require(Map[Any])?
+  xsh_test.expect("xfxGateway" not in fx_plan and "xfxOpenRouter" not in fx_plan and "subscription" not in fx_plan, "the FX fallback plan admitted disabled routes")?
+  xsh_test.same("the FX fallback executor", at(fx_record, ["execution", "executor"]), "fx")?
+  xsh_test.same("the FX fallback provider", at(fx_record, ["execution", "selection", "provider"]), PROVIDER)?
+  xsh_test.same("the FX fallback model", at(fx_record, ["execution", "selection", "model"]), MODEL)?
+  xsh_test.same("the FX fallback effort", at(fx_record, ["execution", "selection", "effort"]), "high")?
+  xsh_test.same("the FX fallback reason", at(fx_record, ["fallback_reason"]), "XFX provider/model exhausted or unavailable; continued on FX before edits.")?
+  Ok()
+}
+
+proc fallback_exhaustion() -> Result[Unit, Error] {
+  let found = new_bridge_lab("exhaustion-chain")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "xfx-subscription", "fx", "fx-worker"])?
+  root_provider_mode(lab.root, PROVIDER, "quota")?
+  root_provider_mode(lab.root, GATEWAY_PROVIDER, "quota")?
+  root_provider_mode(lab.root, OPENROUTER_PROVIDER, "quota")?
+  (lab.root / "xfx-subscription-status.json").write(json.encode(sub_status(configured: false))? + "\n")?
+  bridge_lab.step(lab, "fx", "end-turn")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY, OPENROUTER_API_KEY: OPENROUTER_KEY}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes)?
+  let ended = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows("the exhausted chain", ended, {state: "succeeded", acceptance_claim: "met", backend: "fx"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  let plan = json.get(record, ["plan"], {}).require(Map[Any])?
+  xsh_test.same("the chain plan go provider", at(plan, ["xfx", "provider"]), PROVIDER)?
+  xsh_test.same("the chain plan gateway provider", at(plan, ["xfxGateway", "provider"]), GATEWAY_PROVIDER)?
+  xsh_test.same("the chain plan openrouter provider", at(plan, ["xfxOpenRouter", "provider"]), OPENROUTER_PROVIDER)?
+  xsh_test.same("the chain plan subscription provider", at(plan, ["subscription", "provider"]), SUB_PROVIDER)?
+  xsh_test.same("the chain plan fx model", at(plan, ["fx", "model"]), MODEL)?
+  xsh_test.same("the chain executor", at(record, ["execution", "executor"]), "fx")?
+  xsh_test.same("the chain provider", at(record, ["execution", "selection", "provider"]), PROVIDER)?
+  xsh_test.same("the chain model", at(record, ["execution", "selection", "model"]), at(plan, ["fx", "model"]))?
+  xsh_test.same("the chain effort", at(record, ["execution", "selection", "effort"]), "high")?
+  xsh_test.same("the chain fallback reason", at(record, ["fallback_reason"]), "XFX provider/model exhausted or unavailable; continued on FX before edits.")?
+  let store = json.read(lab.state / "exhaustion.json")?
+  let entries = json.get(store, ["routes"], {}).require(Map[Any])?
+  for key in ["xfx:opencode-go/deepseek-v4.1-flash", "xfx:gateway/deepseek/deepseek-v4.1-flash-1214", "xfx:openrouter/deepseek/deepseek-v4.1-flash-1214"] {
+    xsh_test.expect(key in entries, f"the exhausted route {key} was not recorded: {json.encode(store)?}")?
+    xsh_test.has(f"the exhaustion reason of {key}", at(entries[key].require(Map[Any])?, ["reason"]), "provider quota exhaustion")?
+  }
+  xsh_test.expect("xfx:subscription/gpt-5" not in entries, "a refused subscription route was recorded as quota exhausted")?
+  let keys = ["xfx:opencode-go/deepseek-v4.1-flash", "xfx:gateway/deepseek/deepseek-v4.1-flash-1214", "xfx:openrouter/deepseek/deepseek-v4.1-flash-1214", "xfx:subscription/gpt-5"]
+  let codex_found = new_bridge_lab("exhaustion-codex")?
+  defer { stop_upstream(codex_found.upstream) }
+  bridge_lab.routes(codex_found.lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "xfx-subscription", "codex", "codex-bridge-worker"])?
+  exhaust_routes(codex_found.lab, keys)?
+  let codex_changes: Map[Str] = {XDG_DATA_HOME: f"{codex_found.lab.root}/.local/share"}
+  let codex_id = bridge_lab.start(codex_found.lab, tier: "worker", scope: {attempt_limit: 1}, changes: codex_changes)?
+  let codex_ended = bridge_lab.ended(codex_found.lab, codex_id, changes: codex_changes)?
+  bridge_lab.shows("the exhausted Codex fallback", codex_ended, {state: "succeeded", acceptance_claim: "met", backend: "codex"})?
+  let codex_record = json.read(codex_found.lab.state / f"{codex_id}.json")?
+  xsh_test.same("the Codex fallback executor", at(codex_record, ["execution", "executor"]), "codex")?
+  xsh_test.same("the Codex fallback model", at(codex_record, ["execution", "selection", "model"]), "gpt-6.1-terra")?
+  xsh_test.same("the Codex fallback reason", at(codex_record, ["fallback_reason"]), "Earlier enabled routes are unavailable; continued on Codex before edits.")?
+  let pi_found = new_bridge_lab("exhaustion-pi")?
+  defer { stop_upstream(pi_found.upstream) }
+  bridge_lab.serve(pi_found.lab, ["opencode-go"])?
+  bridge_lab.step(pi_found.lab, "pi", "say 'proof\\nACCEPTANCE: met'")?
+  bridge_lab.routes(pi_found.lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "xfx-subscription"])?
+  exhaust_routes(pi_found.lab, keys)?
+  let pi_changes: Map[Str] = {XDG_DATA_HOME: f"{pi_found.lab.root}/.local/share"}
+  let pi_id = bridge_lab.start(pi_found.lab, tier: "worker", scope: {attempt_limit: 1}, changes: pi_changes)?
+  let pi_ended = bridge_lab.ended(pi_found.lab, pi_id, changes: pi_changes)?
+  bridge_lab.shows("the exhausted Pi fallback", pi_ended, {state: "succeeded", acceptance_claim: "met", backend: "pi"})?
+  let pi_record = json.read(pi_found.lab.state / f"{pi_id}.json")?
+  xsh_test.same("the Pi fallback backend", at(pi_record, ["backend"]), "pi")?
+  xsh_test.same("the Pi fallback provider", at(pi_record, ["execution", "selection", "providerID"]), PROVIDER)?
+  xsh_test.same("the Pi fallback model", at(pi_record, ["execution", "selection", "id"]), MODEL)?
+  xsh_test.same("the Pi fallback reason", at(pi_record, ["fallback_reason"]), "Earlier enabled routes are unavailable; continued on an approved Pi provider before edits.")?
+  Ok()
+}
+
+proc immutable_plan() -> Result[Unit, Error] {
+  let found = new_bridge_lab("immutable-plan")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "fx", "fx-worker"])?
+  bridge_lab.step(lab, "fx", "end-turn")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes)?
+  bridge_lab.shows("the first worker", bridge_lab.ended(lab, id, changes: changes)?, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let first = json.read(lab.state / f"{id}.json")?
+  let plan_before = json.encode(json.get(first, ["plan"], null))?
+  let plan_a = json.get(first, ["plan"], {}).require(Map[Any])?
+  xsh_test.expect("xfxGateway" not in plan_a and "xfxOpenRouter" not in plan_a and "subscription" not in plan_a, "the first plan admitted disabled routes")?
+  for key in ["xfx", "fx", "codex", "pi"] { xsh_test.expect(key in plan_a, f"the first plan lacks {key}")? }
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "xfx-subscription", "fx", "fx-worker"])?
+  root_provider_mode(lab.root, PROVIDER, "quota")?
+  let changes2: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY, OPENROUTER_API_KEY: OPENROUTER_KEY}
+  let answer = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes: changes2)?
+  bridge_lab.shows("the resumed session", answer, {status: "admitted", backend: "xfx"})?
+  let ended = bridge_lab.ended(lab, id, changes: changes2)?
+  bridge_lab.shows("the resumed fallback", ended, {state: "succeeded", acceptance_claim: "met", backend: "fx"})?
+  let after = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the stored admission plan", json.encode(json.get(after, ["plan"], null))?, plan_before)?
+  xsh_test.same("the resumed fallback executor", at(after, ["execution", "executor"]), "fx")?
+  xsh_test.same("the resumed fallback provider", at(after, ["execution", "selection", "provider"]), PROVIDER)?
+  xsh_test.same("the resumed fallback model", at(after, ["execution", "selection", "model"]), MODEL)?
+  xsh_test.same("the resumed fallback effort", at(after, ["execution", "selection", "effort"]), "high")?
+  xsh_test.has("the resumed fallback reason", at(after, ["fallback_reason"]), "XFX provider/model exhausted or unavailable; continued on FX before edits.")?
+  root_provider_mode(lab.root, PROVIDER, "end-turn")?
+  let second_id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 1}, changes: changes2)?
+  bridge_lab.shows("the new worker", bridge_lab.ended(lab, second_id, changes: changes2)?, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let second = json.read(lab.state / f"{second_id}.json")?
+  let plan_b = json.get(second, ["plan"], {}).require(Map[Any])?
+  for key in ["xfxGateway", "xfxOpenRouter", "subscription"] { xsh_test.expect(key in plan_b, f"the new plan lacks {key}")? }
+  xsh_test.same("the new selection provider", at(second, ["execution", "selection", "provider"]), GATEWAY_PROVIDER)?
+  xsh_test.same("the new selection model", at(second, ["execution", "selection", "model"]), CHECKPOINT)?
+  xsh_test.same("the new selection effort", at(second, ["execution", "selection", "effort"]), "max")?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
@@ -1803,6 +2229,12 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "subscription-typed-provider-stops" => subscription_stops()
     "subscription-cancellation" => subscription_cancellation()
     "subscription-bridge-route-and-resume" => subscription_bridge()
+    "gateway-route-materializes-key-and-runs" => gateway_route()
+    "openrouter-route-materializes-key-and-runs" => openrouter_route()
+    "xfx-route-switches-and-order" => switches_order()
+    "a-quota-stop-falls-back-to-the-next-route" => quota_fallback()
+    "xfx-fallback-exhaustion" => fallback_exhaustion()
+    "an-admitted-plan-survives-switch-changes" => immutable_plan()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     "a-real-xfx-session-rolls-back-to-fx" => real_bridge_rollback()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))

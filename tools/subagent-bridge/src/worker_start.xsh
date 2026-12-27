@@ -46,7 +46,7 @@ proc lane_report(directory: Path, target: session_record.Target, served: List[St
 pure first_of(targets: List[session_record.Target], lanes: List[Map[Any]], wanted: Str) -> Map[Any]? {
   for index in range(targets.len()) {
     let target = targets[index]
-    let kind = if target.executor == .Pi and target.provider == "openrouter" { "terminal" } else if target.provider == "gateway" { "fx_gateway" } else { f"{target.executor}" }
+    let kind = if target.executor == .Pi and target.provider == "openrouter" { "terminal" } else if target.executor == .Fx and target.provider == "gateway" { "fx_gateway" } else { f"{target.executor}" }
     return lanes[index] when kind == wanted
   }
   null

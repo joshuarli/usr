@@ -3,6 +3,10 @@
 ##! Usage: xfx-acp-fixture.xsh MODE FX_HOME -- acp --provider P --model M --effort E [--log-file L]
 
 const SESSION_ID = "0123456789abcdef0123456789abcdef"
+const CHECKPOINT = "deepseek/deepseek-v4.1-flash-1214"
+const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1"
+const OPENROUTER_URL = "https://openrouter.ai/api/v1"
+const KEY_TOKEN = rx"^[A-Za-z0-9._~+/=-]{8,4096}$"
 
 type Args = {mode: Str, home: Str, provider: Str, model: Str, effort: Str, log: Str}
 type Answer = {text: Str, refusal: Str, byte_len: Int}
@@ -213,10 +217,58 @@ proc subscription_reply(args: Args, home: Str) -> Result[Answer, Error] {
   Ok(Answer(text:, refusal: "", byte_len: text_body.byte_len()))
 }
 
+proc direct_stop(code: Str) -> Answer {
+  let message = f"provider response failed: {code}"
+  let _ = io.write_stderr(f"xfx acp: provider stop: {message}\n")
+  Answer(text: "", refusal: message, byte_len: 0)
+}
+
+proc direct_reply(args: Args, home: Str, settings: Map[Any], provider: Str) -> Result[Answer, Error] {
+  let tag = if provider == "gateway" { "gateway" } else { "openrouter" }
+  let expected_url = if provider == "gateway" { GATEWAY_URL } else { OPENROUTER_URL }
+  let expected_protocol = if provider == "gateway" { "vercel-ai-gateway" } else { "openai-chat-completions" }
+  if text_of(get_or_null(settings, "provider")) != provider or args.provider != provider { return Ok(direct_stop(f"{tag}_settings_invalid")) }
+  let models = as_object(get_or_null(settings, "models"))
+  if text_of(get_or_null(models, provider)) != CHECKPOINT or args.model != CHECKPOINT { return Ok(direct_stop(f"{tag}_settings_invalid")) }
+  let effort = text_of(get_or_null(settings, "effort"))
+  if effort != args.effort or effort not in ["low", "high", "max"] { return Ok(direct_stop(f"{tag}_settings_invalid")) }
+  let providers = as_object(get_or_null(settings, "providers"))
+  let connection = as_object(get_or_null(providers, provider))
+  if text_of(get_or_null(connection, "protocol")) != expected_protocol or text_of(get_or_null(connection, "base_url")) != expected_url {
+    return Ok(direct_stop(f"{tag}_settings_invalid"))
+  }
+  let auth = as_object(get_or_null(connection, "auth"))
+  if text_of(get_or_null(auth, "type")) != "file" { return Ok(direct_stop(f"{tag}_settings_invalid")) }
+  let key_path = text_of(get_or_null(auth, "path"))
+  if !key_path.starts_with("/") or ".." in key_path.split("/") { return Ok(direct_stop(f"{tag}_key_invalid")) }
+  let info = match fs.stat(fp"{key_path}", follow_symlinks: false) {
+    Ok(found) => found
+    Err(_) => { return Ok(direct_stop(f"{tag}_key_invalid")) }
+  }
+  if info.kind != "file" or info.mode.bit_and(0o777) != 0o600 or info.size <= 0 or info.size > 4096 {
+    return Ok(direct_stop(f"{tag}_key_invalid"))
+  }
+  let key = (fp"{key_path}".read_text() ?? "").trim()
+  if !KEY_TOKEN.matches(key) { return Ok(direct_stop(f"{tag}_key_invalid")) }
+  let home_env = env.get_or("HOME", "") ?? ""
+  if home_env == "" { return Ok(direct_stop(f"{tag}_upstream_invalid")) }
+  let port = ((fp"{home_env}/xfx-upstream.port".read_text() ?? "").trim()).parse_int() ?? 0
+  if port <= 0 { return Ok(direct_stop(f"{tag}_upstream_invalid")) }
+  let body = json.encode({model: args.model, stream: true, stream_options: {include_usage: true}, messages: [{role: "user", content: "say hello"}]})?
+  let answer = net.request({method: "POST", url: f"http://127.0.0.1:{port}/chat/completions",
+                            headers: [{name: "Content-Type", value: "application/json"}, {name: "Authorization", value: f"Bearer {key}"}],
+                            body: bytes.from_text(body), timeout: 10s, redirects: 0, max_body_bytes: 1048576})?
+  if answer.status != 200 { return Ok(direct_stop(f"{tag}_http_{answer.status}")) }
+  let text_body = answer.body.utf8() ?? ""
+  if !("data: [DONE]" in text_body) { return Ok(direct_stop(f"{tag}_stream_invalid")) }
+  Ok(Answer(text: "", refusal: "", byte_len: answer.body.len()))
+}
+
 proc provider_reply(args: Args, home: Str) -> Result[Answer, Error] {
   let settings = json.decode(fp"{home}/settings.json".read_text()?)?.require(Map[Any])?
   let provider = settings.get("provider")?.require(Str)?
   if provider == "subscription" { return subscription_reply(args, home) }
+  if provider == "gateway" or provider == "openrouter" { return direct_reply(args, home, settings, provider) }
   let providers = settings.get("providers")?.require(Map[Any])?
   let connection = providers.get(provider)?.require(Map[Any])?
   let base = connection.get("base_url")?.require(Str)?
@@ -237,7 +289,17 @@ proc reply(id_value: Any, result: Any) {
   send({jsonrpc: "2.0", id: id_value, result: result})
 }
 
+proc effective_mode(args: Args) -> Str {
+  let home_env = env.get_or("HOME", "") ?? ""
+  if home_env != "" {
+    let specific = (fp"{home_env}/mode-{args.provider}".read_text() ?? "").trim()
+    if specific != "" { return specific }
+  }
+  args.mode
+}
+
 proc main_loop(args: Args) -> Result[Unit, Error] {
+  let mode = effective_mode(args)
   var pending_prompt: Any = null
   loop {
     let line = io.stdin_line()?
@@ -263,7 +325,7 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       Err(_) => {}
     }
     if method == "initialize" {
-      let agent_version = if args.mode == "wrong-agent" { "0.0.20" } else { "0.0.21" }
+      let agent_version = if mode == "wrong-agent" { "0.0.20" } else { "0.0.21" }
       reply(id_value, {protocolVersion: 1, agentCapabilities: {loadSession: true, sessionCapabilities: {resume: {}}},
                  agentInfo: {name: "xfx", version: agent_version}, authMethods: []})
       continue
@@ -273,7 +335,7 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
         Ok(value) => if value is Str { value.require(Str) ?? "" } else { "" }
         Err(_) => ""
       }
-      if args.mode == "session-error" {
+      if mode == "session-error" {
         send({jsonrpc: "2.0", id: id_value, error: {code: -32602, message: "Session refused"}})
         continue
       }
@@ -284,11 +346,11 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       continue
     }
     if method == "session/prompt" {
-      if args.mode == "crash" { exit 0 }
-      if args.mode == "deadline" { pending_prompt = id_value; continue }
-      if args.mode == "quota" { append_model_call(args, "quota_exhausted")?; pending_prompt = id_value; continue }
-      if args.mode == "rate-limit" { append_model_call(args, "rate_limited")?; pending_prompt = id_value; continue }
-      if args.mode == "gate" {
+      if mode == "crash" { exit 0 }
+      if mode == "deadline" { pending_prompt = id_value; continue }
+      if mode == "quota" { append_model_call(args, "quota_exhausted")?; pending_prompt = id_value; continue }
+      if mode == "rate-limit" { append_model_call(args, "rate_limited")?; pending_prompt = id_value; continue }
+      if mode == "gate" {
         let home_env = env.get_or("HOME", "") ?? ""
         for _ in range(1500) {
           if home_env == "" or ((fp"{home_env}/xfx-release").exists() ?? false) { break }
@@ -300,9 +362,9 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
         reply(id_value, {stopReason: "refusal", errorCode: body.refusal})
         continue
       }
-      if args.mode == "hold" { pending_prompt = id_value; continue }
-      if args.mode == "detached" { let _ = detach(args)? }
-      if args.mode == "escaped" { let _ = escape(args)? }
+      if mode == "hold" { pending_prompt = id_value; continue }
+      if mode == "detached" { let _ = detach(args)? }
+      if mode == "escaped" { let _ = escape(args)? }
       send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "tool_call", toolCallId: "t0", name: "read_file", status: "pending"}}})
       let final_text = if body.text != "" { body.text } else { "PROOF fixture\nACCEPTANCE: met" }
       send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "agent_message_chunk",

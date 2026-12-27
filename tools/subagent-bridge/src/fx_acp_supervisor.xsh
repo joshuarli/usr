@@ -27,7 +27,7 @@ type Job = {
   wall_ms: Int, output: Str, errors: Str, prompt: Str, resume: Str?, acp_log: Str, events: Str,
   fx_home: Str?, selection: Selection, exhaustion: fx.ExhaustionWatch?, ungated_tools: List[Str],
   approve_shell: Bool, raw: Map[Any], raw_text: Str, executor: Str, proxy_pid: Int?, proxy_start: Str?, proxy_leaf: Str?,
-  parent_pid_file: Str?,
+  parent_pid_file: Str?, cleanup_files: List[Str],
 }
 type Watch = {fd: Int, events: List[Str]}
 type Decision = {option_id: Str, reason: Str?}
@@ -54,6 +54,7 @@ var job_proxy_pid: Int? = null
 var job_proxy_start: Str? = null
 var job_proxy_leaf: Str? = null
 var job_parent_pid_file: Str? = null
+var job_cleanup_files: List[Str] = []
 var job_provider = ""
 var job_model = ""
 var job_effort = ""
@@ -142,6 +143,12 @@ proc parse_job(text: Str) -> Result[Job, Error] {
     proxy_leaf = records.text(proxy, "leaf")
   }
   let parent_pid_file = records.text(job, "parent_pid_file")
+  var cleanup_files: List[Str] = []
+  let raw_cleanup = records.field(job, "cleanup_files")
+  if raw_cleanup != null {
+    let items = raw_cleanup.require(List[Any])?
+    for item in items { cleanup_files += [item.require(Str)?] }
+  }
   var exhaustion: fx.ExhaustionWatch? = null
   let raw_exhaustion = records.field(job, "exhaustion")
   if raw_exhaustion != null {
@@ -160,7 +167,7 @@ proc parse_job(text: Str) -> Result[Job, Error] {
          acp_log: records.field(job, "acp_log").require(Str)?,
          events: records.field(job, "events").require(Str)?,
          fx_home:, selection:, exhaustion:, ungated_tools: tools, approve_shell: approve,
-         raw: job, raw_text: text, executor: executor_text, proxy_pid:, proxy_start:, proxy_leaf:, parent_pid_file:))
+         raw: job, raw_text: text, executor: executor_text, proxy_pid:, proxy_start:, proxy_leaf:, parent_pid_file:, cleanup_files:))
 }
 
 proc error_text(failure: Error) -> Str {
@@ -1117,6 +1124,15 @@ proc cleanup_broker_key() {
   }
 }
 
+proc cleanup_key_files() {
+  for path in job_cleanup_files {
+    if path != "" {
+      let _ = fp"{path}".remove()
+      let _ = fp"{path}".parent().remove()
+    }
+  }
+}
+
 proc stop_proxy() {
   if job_proxy_pid != null {
     let proxy = process_table.Run(pid: job_proxy_pid ?? 0, output: "", errors: "", started_at: "", proc_start: job_proxy_start)
@@ -1131,6 +1147,7 @@ proc stop_proxy() {
     let _ = admission.release_leaf(leaf)
   }
   cleanup_broker_key()
+  cleanup_key_files()
 }
 
 proc shutdown() -> Result[Unit, Error] {
@@ -1208,6 +1225,7 @@ proc main() -> Result[Int, Error] {
   job_proxy_start = parsed.proxy_start
   job_proxy_leaf = parsed.proxy_leaf
   job_parent_pid_file = parsed.parent_pid_file
+  job_cleanup_files = parsed.cleanup_files
   job_provider = parsed.selection.provider
   job_model = parsed.selection.model
   job_effort = parsed.selection.effort
