@@ -163,7 +163,7 @@ proc tmux_typing(f: Fixture, keys: Str, shown: Str, query: List[Str]) -> Result[
   let config = fp"{source}/dotfiles/base/.config/tmux/tmux.conf".read_text()?
   # tmux before 3.5 stops at this option.
   fp"{f.root}/tmux.conf".write([line + "\n" for line in config.lines() if !line.starts_with("set -g extended-keys-format")].join(""))?
-  let base = ["tmux", "-S", "s", "-f", "tmux.conf"]
+  let base = [process.which("tmux")?.display(), "-S", "s", "-f", "tmux.conf"]
   let pty = unix.open_pty()?
   defer { unix.close_fd(pty.master)? }
   let client = process.command_argv("/usr/bin/env", ["/usr/bin/env"] + base + ["new-session", "sleep 60"], cwd: f.root,
