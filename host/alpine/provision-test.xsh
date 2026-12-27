@@ -224,6 +224,7 @@ proc recognizes_a_checkout(rig: Rig) -> Result[Unit, Error] {
     {shadow: "", mode: "control-plane", says: "has an empty password"},
     {shadow: "!", mode: "control-plane", says: "sshd refuses its keys too"},
     {shadow: "*", mode: "desktop", says: "no usable password"},
+    {shadow: "$fixture", mode: "desktp", says: "not desktp"},
   ] {
     put(box, "/etc/shadow", f"josh:{case.shadow}:\n")?
     let said = match preflight_in(box, host, case.mode) {

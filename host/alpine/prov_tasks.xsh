@@ -855,7 +855,7 @@ proc boot_apply(c: prov_sys.Context) -> Result[Unit, Error] {
 ## Apply the same boot policy before the edge kernel's first start.
 export proc prepare_edge_boot(c: prov_sys.Context) -> Result[Unit, Error] {
   let before = boot_probe(c)?
-  if before.conflict { return fail(before.detail) }
+  if before.conflict { return Err(prov_sys.ProvisionError.Refusal(before.detail)) }
   if before.current { return Ok() }
   boot_apply(c)?
   let after = boot_probe(c)?
