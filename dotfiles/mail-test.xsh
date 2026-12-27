@@ -1359,6 +1359,23 @@ proc mcp_unread_stderr(rig: Rig) -> Result[Unit, Error] {
   Ok(())
 }
 
+# Requests that arrive together are split at their lines, and a read that ends inside a character is put together again.
+proc mcp_reads_accented_requests(rig: Rig) -> Result[Unit, Error] {
+  enroll_rig(rig)?
+  let hub = start_hub(rig)?
+  defer { stop_hub(hub) }
+  # Reads take 65536 bytes, so at least one of three ends inside a three-byte character.
+  let texts = ["José’s café — déjà vu", "second", "€".repeat(70000)?]
+  var input = ""
+  for index in range(texts.len()) {
+    input += json.encode({jsonrpc: "2.0", id: index, method: "ping", params: {text: texts[index]}})? + "\n"
+  }
+  let ran = xsh_test.exec([MAIL.display(), "mcp"], source, overlay: rig_overlay(rig, "reader"), input: input, limit: 30s)?
+  xsh_test.same_int(ran.err, ran.code, 0)?
+  let ids = [field_of(json.decode(line)?, "id")?.require(Int)? for line in ran.out.lines()]
+  xsh_test.expect(ids == [0, 1, 2], f"answered requests: {json.encode(ids)?}")
+}
+
 proc mcp_basic(rig: Rig) -> Result[Unit, Error] {
   enroll_rig(rig)?
   let hub = start_hub(rig)?
@@ -1773,6 +1790,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "ancestor-sessions-route-separately" => ancestor_sessions_route_separately(rig)
     "mcp-server" => mcp_basic(rig)
     "mcp-server-answers-when-nobody-reads-stderr" => mcp_unread_stderr(rig)
+    "mcp-reads-accented-requests" => mcp_reads_accented_requests(rig)
     "mcp-rejects-outside-schema" => mcp_schema(rig)
     "agent-mail-check-statuses" => agent_mail_check_statuses(rig)
     "every-enabled-harness-has-declared-wakeup" => every_enabled_harness_has_declared_wakeup(rig)
@@ -1799,6 +1817,7 @@ let cases = if args.len() > 0 { args } else {[
   "ancestor-sessions-route-separately",
   "mcp-server",
   "mcp-server-answers-when-nobody-reads-stderr",
+  "mcp-reads-accented-requests",
   "mcp-rejects-outside-schema",
   "agent-mail-check-statuses",
   "every-enabled-harness-has-declared-wakeup",
