@@ -23,6 +23,8 @@ export type Next = proc(ctx: NextContext) -> Result[fx_harness.Step?, Error]
 export type SetupContext = {dir: Path, home: Path, profile: Path, state: Path, workspace: Path, root: Path}
 ## Session setup callback.
 export type Setup = proc(ctx: SetupContext) -> Result[Unit, Error]
+## Builds a complete settings.json from the listener port and workspace.
+export type SettingsBuilder = proc(port: Int, workspace: Path) -> Result[Map[Any], Error]
 
 ## One completed or timed-out XFX session.
 export type Outcome = {pid: Int, dir: Path, home: Path, profile: Path, state: Path, workspace: Path, root: Path, logPath: Path,
@@ -428,6 +430,8 @@ export proc run_session(
   env_extra: Map[Str] = {},
   signal_label: Str = "xfx-checks",
   extra_roots: List[Path] = [],
+  ask_args: List[Str]? = null,
+  settings_builder: SettingsBuilder? = null,
 ) -> Result[Outcome, Error] {
   let listener = net.listen("127.0.0.1", 0)?
   defer { let _ = listener.close() }
@@ -454,7 +458,10 @@ export proc run_session(
   if let callback = setup {
     callback(SetupContext(dir: dir, home: home, profile: profile, state: state, workspace: workspace, root: dir))?
   }
-  let final_settings = build_settings(port, workspace, settings)
+  var final_settings = build_settings(port, workspace, settings)
+  if let builder = settings_builder {
+    final_settings = builder(port, workspace)?
+  }
   fp"{profile}/settings.json".write(json.encode(final_settings)?)?
   if use_mcp {
     let wrapper = dir / "mcp-fixture.sh"
@@ -492,7 +499,12 @@ export proc run_session(
     env_bytes[key] = bytes.from_text(value)
   }
 
-  var session_args: List[Str] = ["ask", "--json", "--provider", "omlx", "--model", "fixture-model", "--effort", "high", "--timeout", "60"]
+  let base_args: List[Str] = if let explicit = ask_args {
+    explicit
+  } else {
+    ["ask", "--json", "--provider", "omlx", "--model", "fixture-model", "--effort", "high", "--timeout", "60"]
+  }
+  var session_args = base_args
   if let session_id = resume {
     if session_id != "" {
       session_args = session_args + ["--resume", session_id]
