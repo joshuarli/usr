@@ -2,6 +2,8 @@
 Description=Run cpu-watch every minute
 
 [Timer]
+# The time since the last run starts nothing before the first one.
+OnActiveSec=60s
 OnUnitActiveSec=60s
 Persistent=true
 RandomizedDelaySec=30s
