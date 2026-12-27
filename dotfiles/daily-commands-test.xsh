@@ -256,7 +256,8 @@ proc tailscale_apply_refuses_a_changed_policy(f: Fixture) -> Result[Unit, Error]
   stub(f, "curl", r"""printf '%s\n' "$@" >> calls
 case "$*" in
 *'-D -'*) [ ! -e offline ] || exit 7; printf 'HTTP/2 200\r\netag: "abc123"\r\n\r\n' ;;
-*-o*) while [ "$1" != -o ]; do shift; done; echo '{"message":"API token invalid"}' > "$2"; exit 22 ;;
+*application/json*) [ ! -e unreachable ] || { echo 'could not connect' >&2; exit 7; }
+    echo '{"message":"API token invalid"}'; exit 22 ;;
 esac""")?
   fp"{f.root}/policy.json".write("{}\n")?
   let make = ["make", "-f", f"{source}/tailscale/Makefile"]
@@ -271,7 +272,16 @@ esac""")?
   xsh_test.lacks("offline calls", fp"{f.root}/calls".read_text()?, "--data-binary")?
   let fetched = xsh_test.exec(make + ["fetch"], f.root, overlay: environment(f))?
   xsh_test.expect(fetched.code != 0, "a refused fetch passed")?
-  xsh_test.has("fetch", fetched.err, "API token invalid")
+  xsh_test.has("fetch", fetched.err, "API token invalid")?
+  # A policy from an earlier fetch is not Tailscale's answer to this one.
+  let kept = fp"{f.root}/.work/tmp/policy.remote.json"
+  kept.write("earlier policy\n")?
+  fp"{f.root}/unreachable".write("")?
+  let cut_off = xsh_test.exec(make + ["fetch"], f.root, overlay: environment(f))?
+  xsh_test.expect(cut_off.code != 0, "a fetch without an answer passed")?
+  xsh_test.has("unreachable", cut_off.err, "could not connect")?
+  xsh_test.lacks("unreachable", cut_off.out + cut_off.err, "earlier policy")?
+  xsh_test.same("the earlier policy", kept.read_text()?, "earlier policy\n")
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {

@@ -12,7 +12,8 @@ fetch:
 	@TS_API_KEY=$$(vault get TS_API_KEY 2>/dev/null); \
 	[ -n "$$TS_API_KEY" ] || { echo "Failed to get TS_API_KEY from vault" >&2; exit 1; }; \
 	mkdir -p .work/tmp; \
-	curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Accept: application/json' $(API) -o $(REMOTE) || { cat $(REMOTE) >&2; exit 1; }; \
+	answer=$$(curl -sS --fail-with-body -u "$$TS_API_KEY:" -H 'Accept: application/json' $(API)) || { printf '%s\n' "$$answer" >&2; exit 1; }; \
+	printf '%s\n' "$$answer" > $(REMOTE); \
 	jaq empty $(REMOTE)
 
 require-iac: ## Fail unless iac describes the usr scope

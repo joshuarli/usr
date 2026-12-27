@@ -1,6 +1,7 @@
 const INTERFACE = "en0"
 const SERVICE = "Wi-Fi"
 const LABEL = "com.josh.wifi-profile"
+const REFUSED_WAIT_MS = 600000
 const SUMMARY_FIELDS = [
   ["META_DATE", "date"], ["WIFI_SSID", "ssid"], ["LINK_PHY", "link"],
   ["LINK_CHANNEL", "channel"], ["LINK_WIDTH", "width"], ["LINK_SIGNAL_DBM", "signal"],
@@ -28,6 +29,7 @@ type Proxy = {host: Str = "", port: Int = 0}
 type ProfileConfig = {ssid: Str = "", dns: List[Str] = [], web_proxy: Proxy?, secure_web_proxy: Proxy?, notes: Str = ""}
 type Metric = {key: Str, value: Str}
 type PingStats = {avg: Str, max: Str, stddev: Str, loss: Str}
+type Refusal = {at: Int, ssid: Str, profile: Str}
 type Attempt = {ok: Bool, text: Str}
 type Scan = {channels: Map[Int, Int], total: Int, cleanest: Str}
 
@@ -416,6 +418,7 @@ proc reported_before(state: Path, message: Str) -> Result[Bool, Error] {
 proc apply_quietly(root: Path, state: Path, options: ProfileOptions) -> Result[Unit, Error] {
   match apply_profile(root, state, options) {
     Ok(_) => Ok()
+    Err(WifiError.AlreadyReported) => Err(WifiError.AlreadyReported())
     Err(failure) => {
       if reported_before(state, failure.message)? { return Err(WifiError.AlreadyReported()) }
       state.mkdir(parents: true)?
@@ -425,8 +428,33 @@ proc apply_quietly(root: Path, state: Path, options: ProfileOptions) -> Result[U
   }
 }
 
+proc forget(file: Path) -> Result[Unit, Error] {
+  if file.exists()? { file.unlink()? }
+  Ok()
+}
+
+proc last_refusal(state: Path) -> Result[Refusal?, Error] {
+  let file = fp"{state}/refused"
+  if !file.exists()? { return Ok(null) }
+  guard let value = json.decode(file.read_text()?) else { return Ok(null) }
+  match value.require(Refusal) {
+    Ok(refusal) => Ok(refusal)
+    Err(_) => Ok(null)
+  }
+}
+
+# Asking again every few seconds would flush the DNS cache each time, so the agent leaves a refused profile alone for a while.
+proc refused_lately(state: Path, ssid: Str, profile: Str) -> Result[Bool, Error] {
+  guard let refusal = last_refusal(state)? else { return Ok(false) }
+  let age = time.now() - refusal.at
+  Ok(refusal.ssid == ssid and refusal.profile == profile and age >= 0 and age < REFUSED_WAIT_MS)
+}
+
 proc apply_profile(root: Path, state: Path, options: ProfileOptions) -> Result[Unit, Error] {
   let ssid = requested_ssid(options)?
+  if let refusal = last_refusal(state)? {
+    if refusal.ssid != ssid and !options.dry_run { forget(fp"{state}/refused")? }
+  }
   if ssid == "" {
     return Err(WifiError.UserMessage("No SSID detected; refusing to change settings. Set WIFI_SSID or use --ssid."))
   }
@@ -434,16 +462,19 @@ proc apply_profile(root: Path, state: Path, options: ProfileOptions) -> Result[U
   if !file.exists()? {
     return Err(WifiError.UserMessage(f"No profile for {ssid} ({file}). Run: wifi profile scaffold --ssid {shlex.quote(ssid)}"))
   }
-  let config = json.decode(file.read_text()?)?.require(ProfileConfig)?
+  let text = file.read_text()?
+  let config = json.decode(text)?.require(ProfileConfig)?
   if config.ssid != "" and config.ssid != ssid {
     return Err(WifiError.UserMessage(f"{file} is for {config.ssid}, not {ssid}; no settings changed"))
   }
   let name = slug(ssid)
   let applied = fp"{state}/current"
   if !options.force and applied.exists()? and applied.read_text()?.trim() == name {
+    if !options.dry_run { forget(fp"{state}/problem")? }
     if !options.quiet { print f"Already applied: {name}" }
     return Ok()
   }
+  if options.quiet and !options.force and refused_lately(state, ssid, text)? { return Err(WifiError.AlreadyReported()) }
   let servers = if config.dns.len() == 0 { ["empty"] } else { config.dns }
   var commands = [["networksetup", "-setdnsservers", SERVICE].extend(servers)]
   for proxy in [
@@ -467,19 +498,25 @@ proc apply_profile(root: Path, state: Path, options: ProfileOptions) -> Result[U
     output += [shown]
     if !options.dry_run {
       let result = attempt(argv)?
-      let text = result.text.trim()
-      if text != "" { output += [text] }
-      if argv[0] == "networksetup" and (!result.ok or "** Error" in text) {
-        refused += [if text == "" { shown } else { f"{shown}: {text.split("\n").join(" ")}" }]
+      let answer = result.text.trim()
+      if answer != "" { output += [answer] }
+      if argv[0] == "networksetup" and (!result.ok or "** Error" in answer) {
+        refused += [if answer == "" { shown } else { f"{shown}: {answer.split("\n").join(" ")}" }]
       }
     }
   }
   let failure = if refused.len() > 0 { f"Profile {name} was not fully applied: {refused.join("; ")}" } else { "" }
   if failure == "" or !options.quiet or !reported_before(state, failure)? { print (output.join("\n")) }
-  if failure != "" { return Err(WifiError.UserMessage(failure)) }
+  if failure != "" {
+    state.mkdir(parents: true)?
+    fp"{state}/refused".write(json.encode(Refusal(at: time.now(), ssid: ssid, profile: text))?)?
+    return Err(WifiError.UserMessage(failure))
+  }
   if !options.dry_run {
     state.mkdir(parents: true)?
     applied.write(name + "\n")?
+    forget(fp"{state}/problem")?
+    forget(fp"{state}/refused")?
     if !options.quiet { print f"Applied profile {name}" }
   }
   print "Note: Tailscale MagicDNS (order 100000) still outranks Wi-Fi DNS (200000) while connected."

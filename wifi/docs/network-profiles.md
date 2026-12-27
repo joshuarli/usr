@@ -69,8 +69,9 @@ bin/wifi profile uninstall
 it. It polls the SSID every 15 seconds, applies a profile only when the SSID
 changes, and logs to `~/.local/state/wifi-profiles/`. `apply --force` re-applies
 the current profile; `--quiet` is used by the agent and reports a lasting problem
-once. When macOS refuses a setting, the profile doesn't count as applied, so the
-next run tries again.
+once per visit. When macOS refuses a setting, the profile doesn't count as
+applied. The agent tries it again after ten minutes, or at once when the network
+or the profile file changes; a run by hand always tries.
 
 ## Tailscale DNS caveat
 

@@ -368,11 +368,6 @@ esac""")?
   xsh_test.same_int("refused exit", refused.code, 1)?
   xsh_test.lacks("refused stdout", refused.out, "Applied profile")?
   xsh_test.has("refused stderr", refused.err, "Profile tea-vessel-5g was not fully applied: networksetup -setdnsservers Wi-Fi empty: ** Error: Command requires admin privileges.\n")?
-  let agent = wifi(rig, ["profile", "apply", "--quiet"])?
-  xsh_test.has("agent stderr", agent.err, "was not fully applied")?
-  let later = wifi(rig, ["profile", "apply", "--quiet"])?
-  xsh_test.same_int("agent repeat exit", later.code, 1)?
-  xsh_test.same("agent repeat output", later.out + later.err, "")?
   stub_all(rig)?
   let back = wifi(rig, ["profile", "apply"], ssid: "Home")?
   succeeds("back home", back)?
@@ -380,6 +375,59 @@ esac""")?
   let applied = wifi(rig, ["profile", "apply"])?
   succeeds("retry", applied)?
   xsh_test.has("retry stdout", applied.out, "Applied profile tea-vessel-5g\n")
+}
+
+proc the_agent_leaves_a_refused_profile_alone_for_a_while(rig: Rig) -> Result[Unit, Error] {
+  let agent = ["profile", "apply", "--quiet"]
+  let tried = "networksetup -setdnsservers Wi-Fi empty\n"
+  succeeds("scaffold", wifi(rig, ["profile", "scaffold"])?)?
+  succeeds("scaffold home", wifi(rig, ["profile", "scaffold", "--ssid", "Home"])?)?
+  stub(rig, "networksetup", r"""printf 'networksetup %s\n' "$*" >> "$STUB_LOG"
+[ "$1" = -getairportnetwork ] && { printf '%s\n' "$STUB_AIRPORT"; exit; }
+[ "$WIFI_SSID" = Home ] || { printf '** Error: Command requires admin privileges.\n'; exit 14; }""")?
+  let first = wifi(rig, agent)?
+  xsh_test.has("first", first.err, "was not fully applied")?
+  xsh_test.has("first effects", log_of(rig)?, tried)?
+  rig.log.write("")?
+  let waiting = wifi(rig, agent)?
+  xsh_test.same_int("waiting exit", waiting.code, 1)?
+  xsh_test.same("waiting output", waiting.out + waiting.err, "")?
+  xsh_test.same("waiting effects", log_of(rig)?, "networksetup -getairportnetwork en0\n")?
+  let _ = wifi(rig, ["profile", "apply"])?
+  xsh_test.has("by hand", log_of(rig)?, tried)?
+  let refused = fp"{rig.home}/.local/state/wifi-profiles/refused"
+  let noted = refused.read_text()?
+  rig.log.write("")?
+  refused.write(rx"""(?:"at": *)[0-9]+""".replace(noted, with: "\"at\":1"))?
+  let later = wifi(rig, agent)?
+  xsh_test.same_int("later exit", later.code, 1)?
+  xsh_test.same("later output", later.out + later.err, "")?
+  xsh_test.has("later effects", log_of(rig)?, tried)?
+  let file = fp"{rig.root}/wifi/profiles/tea-vessel-5g.json"
+  file.write(file.read_text()? + "\n")?
+  rig.log.write("")?
+  let _ = wifi(rig, agent)?
+  xsh_test.has("a changed profile", log_of(rig)?, tried)?
+  succeeds("home", wifi(rig, agent, ssid: "Home")?)?
+  rig.log.write("")?
+  let returned = wifi(rig, agent)?
+  xsh_test.has("a second visit", returned.err, "was not fully applied")?
+  xsh_test.has("a second visit's effects", log_of(rig)?, tried)
+}
+
+proc the_agent_logs_a_problem_once_per_visit(rig: Rig) -> Result[Unit, Error] {
+  let agent = ["profile", "apply", "--quiet"]
+  succeeds("scaffold", wifi(rig, ["profile", "scaffold", "--ssid", "Home"])?)?
+  succeeds("home", wifi(rig, agent, ssid: "Home")?)?
+  for visit in ["first", "second"] {
+    xsh_test.has(f"{visit} visit", wifi(rig, agent, ssid: "Cafe")?.err, "No profile for Cafe")?
+    let again = wifi(rig, agent, ssid: "Cafe")?
+    xsh_test.same_int(f"{visit} visit repeat exit", again.code, 1)?
+    xsh_test.same(f"{visit} visit repeat", again.out + again.err, "")?
+    # Home still counts as applied here, so nothing is set again.
+    succeeds("back home", wifi(rig, agent, ssid: "Home")?)?
+  }
+  Ok()
 }
 
 proc networks_with_similar_names_keep_their_own_settings(rig: Rig) -> Result[Unit, Error] {
@@ -431,6 +479,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "apply-resets-empty-dns-and-both-proxies-and-reports-missing-profiles" => apply_resets_empty_dns_and_both_proxies_and_reports_missing_profiles(rig)
     "install-writes-and-loads-the-launch-agent-and-uninstall-removes-it" => install_writes_and_loads_the_launch_agent_and_uninstall_removes_it(rig)
     "refused-settings-are-not-recorded-as-applied" => refused_settings_are_not_recorded_as_applied(rig)
+    "the-agent-leaves-a-refused-profile-alone-for-a-while" => the_agent_leaves_a_refused_profile_alone_for_a_while(rig)
+    "the-agent-logs-a-problem-once-per-visit" => the_agent_logs_a_problem_once_per_visit(rig)
     "networks-with-similar-names-keep-their-own-settings" => networks_with_similar_names_keep_their_own_settings(rig)
     "install-reports-an-agent-that-does-not-load" => install_reports_an_agent_that_does_not_load(rig)
     "help-and-usage-errors-use-distinct-exit-codes" => help_and_usage_errors_use_distinct_exit_codes(rig)
@@ -450,6 +500,8 @@ let cases = if args.len() > 0 { args } else {[
   "apply-resets-empty-dns-and-both-proxies-and-reports-missing-profiles",
   "install-writes-and-loads-the-launch-agent-and-uninstall-removes-it",
   "refused-settings-are-not-recorded-as-applied",
+  "the-agent-leaves-a-refused-profile-alone-for-a-while",
+  "the-agent-logs-a-problem-once-per-visit",
   "networks-with-similar-names-keep-their-own-settings",
   "install-reports-an-agent-that-does-not-load",
   "help-and-usage-errors-use-distinct-exit-codes",
