@@ -217,14 +217,28 @@ else
     [ ! -e "$product" ] || fail "unexpected runtime cache entry: $product"
     private "$cache" || not_private 'runtime cache' "$cache"
     stage=$(mktemp -d "$cache/.xsh-run.XXXXXXXX")
-    fetching=''
-    trap 'rm -rf "$stage"' 0
+    fetching='' candidate=''
+    # A hook gets a few seconds, too little for the whole runtime on many connections. So a download that
+    # stops, however it ends, leaves its file, and the next one copies the longest and goes on from there.
+    # Only the finished file is verified. The process ID in the name tells which files nobody writes any more.
+    drop_abandoned() {
+        for left in "$cache"/.xsh-partial-*; do
+            writer=${left#"$cache"/.xsh-partial-*.}
+            kill -0 "${writer%%.*}" 2>/dev/null || rm -f "$left"
+        done
+    }
+    drop_stage() {
+        rm -rf "$stage"
+        # Nobody needs a part that is empty or whose runtime another launcher has published meanwhile.
+        if [ -n "$candidate" ] && { [ ! -s "$candidate" ] || [ -e "$product" ]; }; then rm -f "$candidate"; fi
+    }
+    trap drop_stage 0
     interrupted() {
         if [ -n "$fetching" ]; then
             kill -TERM "$fetching" 2>/dev/null || :
             wait "$fetching" 2>/dev/null || :
         fi
-        rm -rf "$stage"
+        drop_stage
         printf 'xsh-run: interrupted by SIG%s; no runtime was published\n' "$1" >&2
         trap - "$1" 0
         kill -"$1" "$$"
@@ -234,10 +248,20 @@ else
     trap 'interrupted INT 130' INT
     trap 'interrupted QUIT 131' QUIT
     trap 'interrupted TERM 143' TERM
-    candidate=$stage/xsh
     if [ -n "${SYNC_XSH_ASSET:-}" ]; then
+        candidate=$stage/xsh
         cp "$SYNC_XSH_ASSET" "$candidate"
     else
+        fetch() {
+            [ -z "$auth_header" ] || set -- --header "$auth_header" "$@"
+            curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --speed-limit 1024 --speed-time 30 \
+                --proto '=https' --proto-redir '=https' --max-filesize "$size" --output "$candidate" "$@" "$fetch_url" &
+            fetching=$!
+            status=0
+            wait "$fetching" || status=$?
+            fetching=''
+            return "$status"
+        }
         fetch_url=$url
         auth_header=''
         forge_host=$(printf '%s' "${GH_HOST:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
@@ -262,18 +286,32 @@ else
                     ;;
             esac
         fi
-        if [ -n "$auth_header" ]; then
-            curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --max-time 120 --proto '=https' --proto-redir '=https' \
-                --header "$auth_header" --max-filesize "$size" --output "$candidate" "$fetch_url" &
-        else
-            curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --max-time 120 --proto '=https' --proto-redir '=https' \
-                --max-filesize "$size" --output "$candidate" "$fetch_url" &
+        candidate=$(mktemp "$cache/.xsh-partial-$digest.$$.XXXXXXXX")
+        longest='' kept=0
+        for left in "$cache/.xsh-partial-$digest".*; do
+            [ -f "$left" ] && [ ! -L "$left" ] || continue
+            length=$(wc -c < "$left") || continue
+            [ "$((length + 0))" -le "$kept" ] || longest=$left kept=$((length + 0))
+        done
+        if [ -n "$longest" ]; then
+            cp "$longest" "$candidate" 2>/dev/null || : > "$candidate"
+            kept=$(wc -c < "$candidate")
         fi
-        fetching=$!
-        wait "$fetching"
-        fetching=''
+        drop_abandoned
+        # A server that can't send the rest alone (33), or more bytes than the runtime has, means starting over.
+        status=33
+        if [ "$((kept + 0))" -eq "$size" ]; then
+            status=0
+        elif [ "$((kept + 0))" -gt 0 ] && [ "$((kept + 0))" -lt "$size" ]; then
+            fetch --continue-at - || status=$?
+        fi
+        if [ "$status" -eq 33 ]; then
+            : > "$candidate"
+            fetch || status=$?
+        fi
+        [ "$status" -eq 0 ] || exit "$status"
     fi
-    verify "$candidate" || fail 'runtime size or SHA-256 mismatch'
+    verify "$candidate" || { rm -f "$candidate"; fail 'runtime size or SHA-256 mismatch'; }
     chmod 700 "$candidate"
     touch -t 200001010000 "$candidate"
     "$candidate" --startup || fail 'verified runtime failed its startup smoke check'
@@ -284,6 +322,7 @@ else
     mv "$candidate" "$stage/$digest"
     ln "$stage/$digest" "$cache" 2>/dev/null || :
     rm -rf "$stage"
+    drop_abandoned
     trap - 0 HUP INT QUIT TERM
     if [ -L "$product" ] || [ ! -f "$product" ] || [ ! -x "$product" ] || ! verify_and_stamp; then
         fail 'failed to publish a verified runtime'

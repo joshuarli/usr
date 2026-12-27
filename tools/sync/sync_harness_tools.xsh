@@ -182,15 +182,15 @@ proc release_document(text: Str, version: Str) -> GithubRelease? {
 }
 
 # The API's latest release, which GitHub never makes a prerelease or a draft.
-proc api_latest_release(repo: Str, prefix: Str) -> GithubRelease? {
-  let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/latest")
+proc api_latest_release(repo: Str, prefix: Str) -> Result[GithubRelease?, Error] {
+  let text = sync_release.read_text(f"https://api.github.com/repos/{repo}/releases/latest")?
   let named: Result[Str, Error] = try { json.decode(text)?.require(Map[Any])?.get("tag_name")?.require(Str)? }
   let tag = named ?? ""
-  if !regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) { return null }
-  release_document(text, tag[prefix.count_chars()..])
+  if !regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) { return Ok(null) }
+  Ok(release_document(text, tag[prefix.count_chars()..]))
 }
 
-proc github_release(tool: Str) -> GithubRelease? {
+proc github_release(tool: Str) -> Result[GithubRelease?, Error] {
   let repo = if tool == "codex" { "openai/codex" } else { "anomalyco/opencode" }
   let prefix = if tool == "codex" { "rust-v" } else { "v" }
   # Discover the newest release from the Atom feed, then read that
@@ -198,8 +198,8 @@ proc github_release(tool: Str) -> GithubRelease? {
   # endpoint exhausts the shared API rate limit on fresh hosts.
   for tag in sync_release.release_tags(f"https://github.com/{repo}/releases.atom", prefix, "")? {
     if !regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) { continue }
-    let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/tags/{tag}")
-    if let found = release_document(text, tag[prefix.count_chars()..]) { return found }
+    let text = sync_release.read_text(f"https://api.github.com/repos/{repo}/releases/tags/{tag}")?
+    if let found = release_document(text, tag[prefix.count_chars()..]) { return Ok(found) }
   }
   # The feed lists only the newest ten releases; a run of prereleases can fill it
   # with no stable tag, so only then ask the API which release is latest.
@@ -207,7 +207,7 @@ proc github_release(tool: Str) -> GithubRelease? {
 }
 
 proc latest_release(site: sync_locked.Site, tool: Str) -> Result[GithubRelease, Error] {
-  if let release = github_release(tool) { return Ok(release) }
+  if let release = github_release(tool)? { return Ok(release) }
   Err(sync_locked.skip(site, tool, "could not resolve the latest GitHub release"))
 }
 
@@ -305,6 +305,14 @@ proc claude_latest() -> Result[Str, Error] {
   Ok(if regex.compile(f"^{VERSION_CORE}$")?.matches(text) { text } else { "" })
 }
 
+# The newest release's version, or empty when it is not known.
+proc github_version(tool: Str) -> Str {
+  match github_release(tool) {
+    Ok(found) => if let release = found { release.version } else { "" }
+    Err(_) => ""
+  }
+}
+
 ## Report the version of a runnable Claude Code, Codex or OpenCode launcher. Release lookup failures are informational.
 export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool) -> Str {
   if tool == "opencode" and (sync_net.portable() ?? false) {
@@ -319,7 +327,7 @@ export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool
   }
   let detail = if have == "" { "installed (version unknown)" } else { f"installed {have}" }
   if !query_latest { return detail }
-  let latest = if tool == "claude" { claude_latest() ?? "" } else if let release = github_release(tool) { release.version } else { "" }
+  let latest = if tool == "claude" { claude_latest() ?? "" } else { github_version(tool) }
   if latest == "" { return f"{detail}, latest release unknown" }
   if have == "" { return f"{detail}, latest {latest}" }
   if current_version(have, latest) { return f"{detail} (current)" }

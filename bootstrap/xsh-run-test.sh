@@ -347,7 +347,7 @@ forge_size=$((forge_size + 0))
 forge_digest=$(sha256sum < "$work/forge-asset")
 forge_digest=${forge_digest%% *}
 printf 'x86_64-unknown-linux-musl https://github.com/laputa-systems/xsh/releases/download/release-test/xsh-test %s %s 0000000000000000000000000000000000000000\n' "$forge_size" "$forge_digest" > "$work/forge.lock"
-printf '%s\n' '#!/bin/sh' 'out=' 'url=' 'header=' 'while [ "$#" -gt 0 ]; do' '  case "$1" in' '    --output|-o) out=$2; shift 2 ;;' '    --header|-H) header=$2; shift 2 ;;' '    --connect-timeout|--retry|--max-time|--proto|--proto-redir|--max-filesize) shift 2 ;;' '    -*) shift ;;' '    *) url=$1; shift ;;' '  esac' 'done' 'printf "url=%s\nheader=%s\n" "$url" "${header-}" >> "$CURL_LOG"' 'cp "$FORGE_ASSET" "$out"' > "$work/forge-bin/curl"
+printf '%s\n' '#!/bin/sh' 'out=' 'url=' 'header=' 'while [ "$#" -gt 0 ]; do' '  case "$1" in' '    --output|-o) out=$2; shift 2 ;;' '    --header|-H) header=$2; shift 2 ;;' '    --connect-timeout|--retry|--speed-limit|--speed-time|--proto|--proto-redir|--max-filesize) shift 2 ;;' '    -*) shift ;;' '    *) url=$1; shift ;;' '  esac' 'done' 'printf "url=%s\nheader=%s\n" "$url" "${header-}" >> "$CURL_LOG"' 'cp "$FORGE_ASSET" "$out"' > "$work/forge-bin/curl"
 chmod 700 "$work/forge-bin/curl"
 run_forge() {
     case "$shell" in
@@ -429,3 +429,69 @@ fi
     exit 1
 }
 printf 'xsh-run forge tests passed\n'
+
+# A download that is stopped, as a hook with a short limit does, goes on where it was instead of starting over.
+mkdir "$work/slow-bin"
+cat > "$work/slow-bin/curl" <<'CURL'
+#!/bin/sh
+out='' resume=''
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --output) out=$2; shift 2 ;;
+        --continue-at) resume=yes; shift 2 ;;
+        --connect-timeout|--retry|--speed-limit|--speed-time|--proto|--proto-redir|--max-filesize) shift 2 ;;
+        *) shift ;;
+    esac
+done
+[ -n "$resume" ] || : > "$out"
+have=$(wc -c < "$out")
+have=$((have + 0))
+echo "$have" >> "$CURL_LOG"
+[ -z "$resume" ] || [ -z "${NO_RANGES:-}" ] || exit 33
+if [ -n "${STOP_AFTER:-}" ]; then
+    tail -c "+$((have + 1))" "$FORGE_ASSET" | head -c "$STOP_AFTER" >> "$out"
+    echo "$PPID" > "$READY.part"
+    mv "$READY.part" "$READY"
+    exec sleep 30
+fi
+tail -c "+$((have + 1))" "$FORGE_ASSET" >> "$out"
+CURL
+chmod 700 "$work/slow-bin/curl"
+slow() (
+    unset SYNC_XSH_ASSET GH_HOST
+    SYNC_XSH_CACHE=$work/slow-cache CURL_LOG=$work/slow.log FORGE_ASSET=$work/forge-asset READY=$work/ready
+    PATH=$work/slow-bin:$PATH
+    export SYNC_XSH_CACHE CURL_LOG FORGE_ASSET READY PATH
+    run_forge
+)
+stopped() {
+    rm -f "$work/ready"
+    STOP_AFTER=4 slow 2>/dev/null &
+    waiting=0
+    until [ -e "$work/ready" ]; do
+        [ "$waiting" -lt 100 ] || { printf 'xsh-run did not start the download\n' >&2; exit 1; }
+        waiting=$((waiting + 1))
+        sleep 0.1
+    done
+    kill -TERM "$(cat "$work/ready")"
+    wait "$!" || :
+}
+expect_starts() {
+    [ "$(tr '\n' ' ' < "$work/slow.log")" = "$1" ] || {
+        printf 'xsh-run downloads began at bytes %s, expected %s\n' "$(tr '\n' ' ' < "$work/slow.log")" "$1" >&2
+        exit 1
+    }
+}
+stopped
+stopped
+slow
+expect_starts '0 4 8 '
+[ "$(find "$work/slow-cache" -name '.xsh-*' | wc -l)" -eq 0 ] || {
+    printf 'xsh-run left download files behind\n' >&2
+    exit 1
+}
+rm -rf "$work/slow-cache" "$work/slow.log"
+stopped
+NO_RANGES=1 slow
+expect_starts '0 4 0 '
+printf 'xsh-run interrupted download tests passed\n'

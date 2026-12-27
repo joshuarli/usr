@@ -160,7 +160,7 @@ proc install_raw_release(site: sync_locked.Site, prog: Str, install_name: Str, o
                          asset: Str) -> Result[sync_locked.Effect, Error] {
   let base = f"https://github.com/{owner}/{repo}/releases/download/{tag}"
   let url = f"{base}/{asset}"
-  let record = sync_fetch.asset_id(url)
+  let record = sync_release.asset_record(url)?
   return unchecked(site, prog, f"{asset} is not available in {tag}") when record == ""
   if is_current(site, install_name, record) {
     sync_locked.current(site, f"{install_name} is current ({tag})")
