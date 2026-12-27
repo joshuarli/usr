@@ -236,8 +236,8 @@ xd_driver.drive(owner, <task>, options) }`, `xdrt.close(owner)`, then print
 the Report as one JSON line. `stop_on_idle: true` drives until idle/Done and
 `store_path: store` points the gate at the store's sidecars. Runtime pins:
 usr's `bootstrap/xsh-*.lock` pins shared XSH
-`release-7ba9a9736234a99d5fa9aa6fc1cff44a65c119bd` (xfx `main` `39e4096`/`287e93e`
-pins the same release; xd `main` `5a118420` still pins `52c07fac`);
+`release-12ec751eb459b63b7dc98f3336f4f07507a530ba` (XD dense all-null fix; xfx
+bumps from `7ba9a9736` next; xd `main` `5a118420` still pins `52c07fac`);
 `XSH_MODULE_PATH` is the XMCP module tree (`XFX_MODULES`, the
 checkout's `modules`, the installed pinned XFX payload or the xfx dev cache),
 the XFX checkout's `src` and `integrations/xd/src`, and the XD checkout. The
