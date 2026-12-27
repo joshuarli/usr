@@ -16,10 +16,12 @@ Examples:
 """
 const VM_LINE = rx"^(.+?):\s+(\d+)"
 const TOP_LINE = rx"^\s*\d+\s+\S+"
-const SIZE_TOKEN = rx"^(0B|\d+(?:\.\d+)?[KMG])$"
-const SIZE_PARTS = rx"^([\d.]+)([KMG])$"
+# top marks a size that changed since it started with + or -.
+const SIZE_TOKEN = rx"^(0B|\d+(?:\.\d+)?[KMG])[+-]?$"
+const SIZE_PARTS = rx"^([\d.]+)([KMG])[+-]?$"
 const PS_LINE = rx"^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)"
 const MEMSIZE = rx"hw\.memsize:\s*(\d+)"
+const PROGRAM_NAME = rx"[^/]+$"
 const BASE_NAME = rx"^[^@\s]*"
 const CLIP_300 = rx"^.{0,300}"
 const CLIP_120 = rx"^.{0,120}"
@@ -143,6 +145,28 @@ pure rss_mb(task: Task) -> Float {
   task.rss_kb.float() / 1024.0
 }
 
+# Whether a command line runs this program, itself or through node or bun. A name elsewhere on the
+# line, such as a file being edited, doesn't count.
+pure runs(command: Str, program: Str) -> Bool {
+  let names = [base_program(word) for word in command.fields()]
+  if names.len() == 0 { return false }
+  if names[0] in [program, "." + program] { return true }
+  names.len() > 1 and names[0] in ["node", "bun"] and names[1] in [program, "." + program]
+}
+
+pure base_program(word: Str) -> Str {
+  let found = PROGRAM_NAME.find(word)
+  if found.len() == 0 { "" } else { word.byte_slice(found[0].start, length: found[0].end - found[0].start).lower() }
+}
+
+pure running(rows: List[Task], program: Str) -> List[Task] {
+  [row for row in rows if runs(row.args, program)]
+}
+
+pure serves(task: Task) -> Bool {
+  "serve" in task.args.fields()
+}
+
 pure find_procs(rows: List[Task], needles: List[Str]) -> List[Task] {
   [row for row in rows if [needle for needle in needles if needle in row.args.lower()].len() == needles.len()]
 }
@@ -171,7 +195,7 @@ proc live_args(pid: Int) -> Str {
 proc sigint_one(pid: Int, expect: Str) -> Result[Str, Error] {
   let current = live_args(pid)
   if current == "" { return Ok(f"PID {pid}: already gone") }
-  if !(expect in current.lower()) { return Ok(f"PID {pid}: skipped, command changed ({clip(current, CLIP_80)})") }
+  if !runs(current, expect) { return Ok(f"PID {pid}: skipped, command changed ({clip(current, CLIP_80)})") }
   if is_protected(current) { return Ok(f"PID {pid}: skipped, protected ({clip(current, CLIP_80)})") }
   match process.kill(pid, "INT") {
     Ok(_) => {}
@@ -187,17 +211,17 @@ proc apply_targets(procs: List[Task]) -> Plan {
   let own = own_chain()
   var late: List[Target] = []
   var first: List[Target] = []
-  for task in find_procs(procs, ["opencode", "serve"]) {
+  for task in [task for task in running(procs, "opencode") if serves(task)] {
     let target = Target(pid: task.pid, args: task.args, expect: "opencode", label: "opencode serve")
     if task.pid in own { late += [target] } else { first += [target] }
   }
-  for task in find_procs(procs, ["opencode"]) {
-    if "serve" in task.args.lower() or task.pid in own { continue }
+  for task in running(procs, "opencode") {
+    if serves(task) or task.pid in own { continue }
     first += [Target(pid: task.pid, args: task.args, expect: "opencode", label: "opencode")]
   }
   if !installed("watchman") {
-    for task in procs {
-      if "watchman --foreground" in task.args and !(task.pid in own) {
+    for task in running(procs, "watchman") {
+      if "--foreground" in task.args.fields() and !(task.pid in own) {
         first += [Target(pid: task.pid, args: task.args, expect: "watchman", label: "stale watchman")]
       }
     }
@@ -311,7 +335,7 @@ pure clip_name(name: Str) -> Str {
 }
 
 proc watchman_status(procs: List[Task]) -> Str {
-  let daemons = [task for task in procs if task.args.ends_with("/watchman") or "watchman --foreground" in task.args]
+  let daemons = [task for task in running(procs, "watchman") if task.args.ends_with("/watchman") or "--foreground" in task.args.fields()]
   if daemons.len() == 0 and capture(["pgrep", "-x", "watchman"]).trim() == "" { return "  not running" }
   if !installed("watchman") {
     let ids = [f"{task.pid}" for task in daemons].join(", ")
@@ -338,6 +362,10 @@ pure parse(argv: List[Str]) -> Options {
     return options
   }
   let index = [position for position in range(argv.len()) if argv[position] == "--top"]
+  for position in range(argv.len()) {
+    let value = position > 0 and argv[position - 1] == "--top"
+    if argv[position] not in ["--top", "--apply"] and !value { options.usage = true }
+  }
   if index.len() > 0 {
     let at = index[0]
     if at + 1 >= argv.len() { options.usage = true } else {
@@ -381,16 +409,15 @@ proc report(options: Options) -> Result[Int, Error] {
   print watchman_status(procs)
   print "\n== Kill candidates (never python-build) =="
   var candidates: List[Pair] = []
-  for task in find_procs(procs, ["opencode", "serve"]) {
+  for task in [task for task in running(procs, "opencode") if serves(task)] {
     candidates += [Pair(what: f"opencode serve PID {task.pid} ({fixed0(rss_mb(task))}M RSS, elapsed {task.etime})",
                         fix: f"kill {task.pid}  # stop unused `opencode serve --service`, restart on demand")]
   }
-  for task in find_procs(procs, ["opencode"]) {
-    let listed = [pair for pair in candidates if f"{task.pid}" in pair.what]
-    if "serve" in task.args.lower() or listed.len() > 0 { continue }
+  for task in running(procs, "opencode") {
+    if serves(task) { continue }
     candidates += [Pair(what: f"opencode PID {task.pid} ({fixed0(rss_mb(task))}M, {task.etime})", fix: f"kill {task.pid}")]
   }
-  let claude = [task for task in find_procs(procs, ["claude"]) if !("shell-snapshots" in task.args)]
+  let claude = [task for task in running(procs, "claude") if !("shell-snapshots" in task.args)]
   if claude.len() > 1 {
     let ascending = claude |> sort-by .rss_kb
     for task in ascending[1..ascending.len()] {
@@ -401,7 +428,7 @@ proc report(options: Options) -> Result[Int, Error] {
     let task = claude[0]
     candidates += [Pair(what: f"claude PID {task.pid} ({fixed0(rss_mb(task))}M, {task.etime})", fix: f"kill {task.pid}  # only if that session is idle")]
   }
-  for task in find_procs(procs, ["codex", "app-server"]) {
+  for task in [task for task in running(procs, "codex") if "app-server" in task.args.fields()] {
     candidates += [Pair(what: f"codex app-server PID {task.pid} ({fixed0(rss_mb(task))}M)", fix: f"kill {task.pid}")]
   }
   if capture(["pgrep", "-x", "watchman"]).trim() != "" {
