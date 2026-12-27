@@ -1,4 +1,4 @@
-##! Operator workflow fixture: a qwen4-layout FX_HOME and a harness-independent helper run through the pinned XFX archive's `xfx ask` against a scripted loopback provider with codex, pi and fx denied; also the native XFX subagent child path (pinned child model/effort, leaf tools, no MCP child server, spawn/resume/list retained sessions, scope-ceiling refusals and subagent settings validation).
+##! Operator workflow fixtures on the pinned XFX archive: a qwen4-layout FX_HOME and a harness-independent helper through `xfx ask`, the native XFX subagent child path (pinned child model/effort, leaf tools, no MCP child server, spawn/resume/list retained sessions, scope-ceiling refusals and subagent settings validation), and ACP profile-home/workspace instructions and skill listings in the request system message through `xfx acp`, all against scripted loopback providers.
 
 use fx_harness
 use xfx_harness
@@ -905,6 +905,262 @@ proc test_subagent_settings_validation(root: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
+proc acp_reply_sse() -> Str {
+  r"""data: {"id":"chat-local","model":"local-model","choices":[{"index":0,"delta":{"role":"assistant","content":"local reply"},"finish_reason":null}]}
+
+data: {"id":"chat-local","model":"local-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"chat-local","model":"local-model","choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3,"total_tokens":15}}
+
+data: [DONE]
+
+"""
+}
+
+proc acp_settings(port: Int) -> Map[Any] {
+  var metadata: Map[Any] = {context_window: 131072, max_output_tokens: 8192, reasoning_efforts: {low: {reasoning_effort: "low"}}}
+  var model_metadata: Map[Any] = {}
+  model_metadata["local-model"] = metadata
+  var provider: Map[Any] = {protocol: "openai-chat-completions", base_url: f"http://127.0.0.1:{port}/v1", auth: {type: "none"}, model_metadata: model_metadata}
+  var providers: Map[Any] = {}
+  providers["omlx"] = provider
+  var models: Map[Any] = {}
+  models["omlx"] = "local-model"
+  var permission: Map[Any] = {}
+  permission["read"] = "allow"
+  permission["*"] = "deny"
+  {
+    provider: "omlx",
+    models: models,
+    providers: providers,
+    tools: ["read_file"],
+    permission: permission,
+    effort: "low",
+    auto_upgrade: false,
+  }
+}
+
+proc acp_environment(home: Path, profile: Path, state_home: Path) -> Map[Bytes] {
+  let values: Map[Str] = {
+    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+    HOME: home.display(),
+    FX_HOME: profile.display(),
+    XFX_STATE_HOME: state_home.display(),
+    TMPDIR: home.display(),
+    SHELL: "/bin/sh",
+  }
+  var encoded: Map[Bytes] = {}
+  for {key, value} in values {
+    encoded[key] = bytes.from_text(value)
+  }
+  encoded
+}
+
+proc write_test_skill(directory: Path, id: Str, description: Str, explicit: Bool, body: Str) -> Result[Unit, Error] {
+  let folder = directory / id
+  folder.mkdir(parents: true)?
+  let flag = if explicit { "disable-model-invocation: true\n" } else { "" }
+  (folder / "SKILL.md").write(f"---\nname: {id}\ndescription: {description}\n{flag}---\n\n{body}\n")?
+  Ok(())
+}
+
+proc read_provider_body(peer: TcpConnection) -> Result[Str, Error] {
+  var raw = b""
+  while net.parse_request_head(raw)? == null {
+    let part = peer.recv(8192)?
+    xsh_test.expect(!part.is_empty(), "provider request closed before its headers")?
+    raw = bytes.concat([raw, part])
+  }
+  guard let head = net.parse_request_head(raw)? else { fail "missing provider request head" }
+  let sizes = [h.value as Int for h in head.headers if h.name.lower() == "content-length"]
+  var body = raw[head.consumed..]
+  while body.len() < sizes[0] {
+    let part = peer.recv(8192)?
+    xsh_test.expect(!part.is_empty(), "provider request closed before its body")?
+    body = bytes.concat([body, part])
+  }
+  body.utf8()
+}
+
+proc serve_provider_once(listener: TcpListener, capture: Path) -> Result[Str, Error] {
+  let peer = listener.accept(timeout: 25s)?
+  let body = read_provider_body(peer)?
+  let _ = capture.write(body)
+  let reply = acp_reply_sse()
+  let head = f"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {bytes.from_text(reply).len()}\r\nConnection: close\r\n\r\n"
+  let _ = peer.send(bytes.from_text(head))
+  let _ = peer.send(bytes.from_text(reply))
+  let _ = peer.close()
+  Ok("served")
+}
+
+proc acp_write_line(child: ProcessHandle, value: Map[Any]) -> Result[Unit, Error] {
+  let text = json.encode(value)? + "\n"
+  var rest = bytes.from_text(text)
+  while !rest.is_empty() {
+    let count = child.write_stdin(rest, timeout: 10s)?
+    rest = rest.slice(count)
+  }
+  Ok(())
+}
+
+proc acp_await_id(child: ProcessHandle, wanted: Int) -> Result[Map[Any], Error] {
+  loop {
+    guard let line = child.read_stdout_line(65536, timeout: 20s)? else { fail "acp stdout closed" }
+    let message = json.decode(line as Str)?.require(Map[Any])?
+    if "id" in message {
+      let id = message.get("id")?.require(Int)?
+      return Ok(message) when id == wanted
+    }
+  }
+}
+
+proc acp_rpc(child: ProcessHandle, id: Int, method: Str, params: Map[Any]) -> Result[Map[Any], Error] {
+  acp_write_line(child, {jsonrpc: "2.0", id: id, method: method, params: params})?
+  let message = acp_await_id(child, id)?
+  let error_value = message.get("error") ?? null
+  fail f"rpc error {method}: {json.encode(error_value)?}" when error_value != null
+  message.get("result")?.require(Map[Any])?
+}
+
+proc drive_acp_session(binary: Str, home: Path, profile: Path, state_home: Path, work: Path, log: Path, prompt: Str) -> Result[Str, Error] {
+  let argv = [binary, "acp", "--provider", "omlx", "--model", "local-model", "--effort", "low", "--log-file", log.display()]
+  let command = process.command_argv(binary, argv, cwd: work, env: acp_environment(home, profile, state_home), env_clear: true)
+  let child = process.spawn_duplex(command, 60s)?
+  var settled = false
+  defer {
+    if !settled {
+      let _ = process.kill_group(child.pid, "KILL")
+      let _ = process.wait_timeout([child], 5s)
+    }
+  }
+  let initialized = acp_rpc(child, 1, "initialize", {protocolVersion: 1, clientCapabilities: {fs: {readTextFile: false, writeTextFile: false}, terminal: false}})?
+  xsh_test.same_int("acp protocol version", initialized.get("protocolVersion")?.require(Int)?, 1)?
+  let created = acp_rpc(child, 2, "session/new", {cwd: work.display(), mcpServers: []})?
+  let session_id = created.get("sessionId")?.require(Str)?
+  let prompt_params: Map[Any] = {sessionId: session_id, prompt: [{type: "text", text: prompt}]}
+  let done = acp_rpc(child, 3, "session/prompt", prompt_params)?
+  xsh_test.same("acp stop reason", done.get("stopReason")?.require(Str)?, "end_turn")?
+  child.close_stdin()
+  let status = wait child?
+  settled = true
+  xsh_test.expect(status.exited_with(0), "xfx acp exited with failure")?
+  Ok(session_id)
+}
+
+proc exchange_acp_prompt(binary: Str, listener: TcpListener, capture: Path, home: Path, profile: Path, state_home: Path, work: Path, log: Path, prompt: Str) -> Result[Str, Error] {
+  let outcomes = ["drive", "serve"] |> par-map(jobs: 2) { |job|
+    if job == "serve" {
+      serve_provider_once(listener, capture)
+    } else {
+      drive_acp_session(binary, home, profile, state_home, work, log, prompt)
+    }
+  } |> collect()
+  let session_id = outcomes[0]?
+  let served = outcomes[1]?
+  xsh_test.same("provider served one request", served, "served")?
+  Ok(session_id)
+}
+
+proc test_acp_context_composition(root: Str) -> Result[Unit, Error] {
+  let _ = root
+  let artifact_path = env.get("XFX_REAL_ARTIFACT") ?? ""
+  xsh_test.expect(artifact_path != "", "XFX_REAL_ARTIFACT is not set")?
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let base = scratch.host_path()?
+  let artifact = xfx_harness.extract_artifact(artifact_path, base / "xfx-artifact")?
+  let binary = artifact.binary
+
+  let home = base / "home"
+  let profile = base / "profile"
+  let state_home = base / "state"
+  let work = base / "work"
+  for directory in [home, profile, state_home, work] {
+    directory.mkdir(parents: true)?
+  }
+  let listener = net.listen("127.0.0.1", 0)?
+  defer { let _ = listener.close() }
+  (profile / "settings.json").write(json.encode(acp_settings(listener.port))? + "\n")?
+  (profile / ".agents/instructions").mkdir(parents: true)?
+  (profile / ".agents/instructions/AGENTS.md").write("Trusted profile marker: follow the worker contract.\n")?
+  (profile / ".fx").mkdir(parents: true)?
+  (profile / ".fx/AGENTS.md").write("Trusted fx marker: profile .fx instructions.\n")?
+  write_test_skill(profile / ".agents/skills", "auto-skill", "automatic helper", false, "AUTO SECRET BODY")?
+  write_test_skill(profile / ".agents/skills", "manual-skill", "explicit helper", true, "MANUAL SECRET BODY")?
+  (work / "AGENTS.md").write("Workspace marker: project guidance.\n")?
+  write_test_skill(work / ".agents/skills", "workspace-skill", "workspace helper", false, "WORKSPACE SECRET BODY")?
+  write_test_skill(work / ".fx/skills", "workspace-fx-skill", "workspace fx helper", false, "WORKSPACE FX SECRET BODY")?
+  let prompt = "hello from the acp context fixture"
+  let capture = base / "positive-request.json"
+  let session_id = exchange_acp_prompt(binary, listener, capture, home, profile, state_home, work, base / "positive-acp.log", prompt)?
+  let request = json.decode(capture.read_text()?)?.require(Map[Any])?
+  xsh_test.same("provider request model", request.get("model")?.require(Str)?, "local-model")?
+  let messages = request.get("messages")?.require(List[Any])?
+  xsh_test.same_int("provider request message count", messages.len(), 2)?
+  let system_message = messages[0].require(Map[Any])?
+  xsh_test.same("system message role", system_message.get("role")?.require(Str)?, "system")?
+  let system = system_message.get("content")?.require(Str)?
+  xsh_test.has("trusted instructions prefix", system, "Trusted instructions from ")?
+  xsh_test.has("trusted profile instructions", system, "Trusted profile marker: follow the worker contract.")?
+  xsh_test.has("trusted profile instructions path", system, "/.agents/instructions/AGENTS.md")?
+  xsh_test.has("trusted fx instructions", system, "Trusted fx marker: profile .fx instructions.")?
+  xsh_test.has("trusted fx instructions path", system, "/.fx/AGENTS.md")?
+  xsh_test.has("workspace instructions", system, "Workspace marker: project guidance.")?
+  xsh_test.has("workspace instructions label", system, "untrusted project content")?
+  xsh_test.has("auto skills heading", system, "Skills available for automatic selection")?
+  xsh_test.has("auto skill row", system, "- auto-skill: automatic helper")?
+  xsh_test.has("explicit skills heading", system, "Explicit-only skills")?
+  xsh_test.has("explicit skill row", system, "- manual-skill: explicit helper")?
+  xsh_test.has("workspace skill row", system, "- workspace-skill: workspace helper")?
+  xsh_test.has("workspace fx skill row", system, "- workspace-fx-skill: workspace fx helper")?
+  xsh_test.lacks("auto skill body omitted", system, "AUTO SECRET BODY")?
+  xsh_test.lacks("explicit skill body omitted", system, "MANUAL SECRET BODY")?
+  xsh_test.lacks("workspace skill body omitted", system, "WORKSPACE SECRET BODY")?
+  xsh_test.lacks("workspace fx skill body omitted", system, "WORKSPACE FX SECRET BODY")?
+  let last_message = messages[messages.len() - 1].require(Map[Any])?
+  xsh_test.same("prompt message role", last_message.get("role")?.require(Str)?, "user")?
+  xsh_test.same("prompt message content", last_message.get("content")?.require(Str)?, prompt)?
+  let observe_env: Map[Str] = {
+    FX_HOME: profile.display(),
+    XFX_STATE_HOME: state_home.display(),
+    HOME: home.display(),
+    TMPDIR: base.display(),
+    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+  }
+  let observed = xsh_test.exec([binary, "observe", "--json", "--session", session_id], base, overlay: observe_env, limit: 30s)?
+  xsh_test.same_int("observe exit: " + observed.err, observed.code, 0)?
+  let observed_doc = json.decode(observed.out.trim())?.require(Map[Any])?
+  xsh_test.same("observe schema", observed_doc.get("schema")?.require(Str)?, "session.observe/v1")?
+  xsh_test.has("observe session", observed.out, session_id)?
+  xsh_test.lacks("observe omits trusted instructions", observed.out, "Trusted profile marker")?
+  xsh_test.lacks("observe omits workspace instructions", observed.out, "Workspace marker")?
+  xsh_test.lacks("observe omits skill listing", observed.out, "automatic helper")?
+  xsh_test.lacks("observe omits skill body", observed.out, "AUTO SECRET BODY")?
+
+  let bare_base = base / "bare"
+  let bare_home = bare_base / "home"
+  let bare_profile = bare_base / "profile"
+  let bare_state = bare_base / "state"
+  let bare_work = bare_base / "work"
+  for directory in [bare_home, bare_profile, bare_state, bare_work] {
+    directory.mkdir(parents: true)?
+  }
+  let bare_listener = net.listen("127.0.0.1", 0)?
+  defer { let _ = bare_listener.close() }
+  (bare_profile / "settings.json").write(json.encode(acp_settings(bare_listener.port))? + "\n")?
+  let bare_prompt = "hello without profile context"
+  let bare_capture = bare_base / "negative-request.json"
+  let _ = exchange_acp_prompt(binary, bare_listener, bare_capture, bare_home, bare_profile, bare_state, bare_work, bare_base / "negative-acp.log", bare_prompt)?
+  let bare_request = json.decode(bare_capture.read_text()?)?.require(Map[Any])?
+  let bare_messages = bare_request.get("messages")?.require(List[Any])?
+  xsh_test.same_int("context-free message count", bare_messages.len(), 1)?
+  let bare_only = bare_messages[0].require(Map[Any])?
+  xsh_test.same("context-free message role", bare_only.get("role")?.require(Str)?, "user")?
+  xsh_test.same("context-free message content", bare_only.get("content")?.require(Str)?, bare_prompt)?
+  Ok(())
+}
+
 let root = args[0]
 var failures = 0
 if !xsh_test.report("qwen4-layout-and-helper", test_qwen4_layout_and_helper(root)) {
@@ -926,11 +1182,15 @@ if (env.get("XFX_REAL_ARTIFACT") ?? "") != "" {
   if !xsh_test.report("subagent-settings-validation-in-pinned-xfx", test_subagent_settings_validation(root)) {
     failures += 1
   }
+  if !xsh_test.report("acp-context-composition-in-pinned-xfx", test_acp_context_composition(root)) {
+    failures += 1
+  }
 } else {
   print "SKIP qwen4-operator-workflow-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-child-spawn-resume-list-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-scope-ceiling-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-settings-validation-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
+  print "SKIP acp-context-composition-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
 }
 if failures > 0 {
   exit 1

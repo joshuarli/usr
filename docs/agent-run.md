@@ -126,3 +126,5 @@ Run the fixture suite from the repository root:
 ```sh
 TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh
 ```
+
+The suite also runs `tools/agent-run/tests/xfx_workflow.sh`: the offline qwen4-layout check, plus the pinned-archive `qwen4-operator-workflow-in-pinned-xfx` and `acp-context-composition-in-pinned-xfx` cases when `XFX_REAL_ARTIFACT` names the pinned XFX archive.
