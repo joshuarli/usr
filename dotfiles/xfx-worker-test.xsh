@@ -22,6 +22,10 @@ const CASES = [
   "subscription-cancellation", "subscription-bridge-route-and-resume",
   "gateway-route-materializes-key-and-runs", "openrouter-route-materializes-key-and-runs", "xfx-route-switches-and-order",
   "a-quota-stop-falls-back-to-the-next-route", "xfx-fallback-exhaustion", "an-admitted-plan-survives-switch-changes",
+  "expert-admits-xfx-routes-in-order", "an-expert-completes-on-xfx", "an-expert-falls-back-from-xfx-to-pi", "an-expert-stays-pi-only-with-xfx-switches-off",
+  "an-xfx-writer-runs-allowed-and-rejected-guards", "an-xfx-scout-permission-request-is-denied",
+  "an-xfx-session-hands-off-across-client-restarts", "an-xfx-worker-reports-live-state-and-steers",
+  "an-xfx-cancelled-worker-releases-and-resumes", "xfx-usage-receipt-equals-primary-rows",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const REAL_ROLLBACK_CASE = "a-real-xfx-session-rolls-back-to-fx"
@@ -35,6 +39,11 @@ const GATEWAY_KEY = "token-pass-canary-5d2a7e91"
 const OPENROUTER_KEY = "sk-or-v1-openrouter-canary-9b7c"
 const RUNTIME = "0.0.21"
 const TEXT = "PROOF fixture\nACCEPTANCE: met"
+const OWNER = "11111111-1111-4111-8111-111111111111"
+const NEXT_OWNER = "22222222-2222-4222-8222-222222222222"
+const RULE = r"""#!/bin/sh
+case "$(cat)" in *rule-denied*) printf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"fixture rule"}}' ;; esac
+"""
 const BASE_URL = "baseUrl: \"https://opencode.ai/inference/go/openai/v1\""
 const SUB_PROVIDER = "subscription"
 const SUB_MODEL = "gpt-5"
@@ -329,6 +338,7 @@ proc new_lab(name: Str, mode: Str = "sse") -> Result[Lab, Error] {
   let lab = Lab(root:, checkout:, work:, logs:, upstream:, payload:, digest:)
   write_launcher(root, payload)?
   xsh_test.write_exec(root / ".local/bin/opencode", OPENCODE)?
+  xsh_test.write_exec(root / ".local/bin/usr-hook", RULE)?
   xsh_test.write_exec(root / ".local/bin/vault", "#!/bin/sh\nexit 1\n")?
   (root / "xfx-upstream.port").write(f"{upstream.port}\n")?
   bridge_checkout.install(source, checkout)?
@@ -900,11 +910,57 @@ proc proxy_refuses() -> Result[Unit, Error] {
 
 type BridgeLab = {lab: bridge_lab.Lab, upstream: Upstream}
 
+proc updates_of(output: Str) -> Result[List[Any], Error] {
+  let text = fp"{output}.events.ndjson".read_text() ?? ""
+  var updates: List[Any] = []
+  for line in text.split("\n") {
+    if line.trim() == "" { continue }
+    updates += [json.get(json.decode(line)?, ["update"], null)]
+  }
+  Ok(updates)
+}
+
+proc decision_lines(output: Str) -> Result[List[Str], Error] {
+  var lines: List[Str] = []
+  for update in updates_of(output)? {
+    if at(update, ["sessionUpdate"]) != "permission_request_decided" { continue }
+    let option = at(update, ["decision", "optionId"])
+    let reason = at(update, ["decision", "reason"])
+    let command = at(update, ["params", "toolCall", "rawInput", "command"])
+    lines += [f"{option}|{reason}|{command}"]
+  }
+  Ok(lines)
+}
+
+proc tool_statuses(output: Str) -> Result[List[Str], Error] {
+  var order: List[Str] = []
+  var statuses: Map[Str] = {}
+  for update in updates_of(output)? {
+    let kind = at(update, ["sessionUpdate"])
+    if kind != "tool_call" and kind != "tool_call_update" { continue }
+    let id = at(update, ["toolCallId"])
+    if id not in order { order += [id] }
+    let status = at(update, ["status"])
+    if status != "" { statuses[id] = status }
+  }
+  Ok([f"{id}={statuses.get(id) ?? ""}" for id in order])
+}
+
+proc waited(lab: bridge_lab.Lab, id: Str, changes: Map[Str] = {}, tries: Int = 1000) -> Result[Any, Error] {
+  for _ in range(tries) {
+    let found = bridge_lab.status(lab, id, changes: changes)?
+    return Ok(found) when at(found, ["state"]) not in ["running", "queued"]
+    time.sleep(50ms)?
+  }
+  Err(xsh_test.TestError.Failed("the worker did not end"))
+}
+
 proc new_bridge_lab(name: Str) -> Result[BridgeLab, Error] {
   let lab = bridge_lab.create(source, temp, name)?
   let upstream = start_upstream(lab.root, "sse")?
   errdefer { stop_upstream(upstream) }
   xsh_test.write_exec(lab.root / ".local/bin/opencode", OPENCODE)?
+  xsh_test.write_exec(lab.root / ".local/bin/usr-hook", RULE)?
   let digest = payload_digest()
   let payload = write_payload(lab.root, digest)?
   write_launcher(lab.root, payload)?
@@ -2201,6 +2257,483 @@ proc immutable_plan() -> Result[Unit, Error] {
   Ok()
 }
 
+proc expert_order() -> Result[Unit, Error] {
+  let lab = new_lab("expert-order", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let names = ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "pi"]
+  for name in names { switched(lab, name, true)? }
+  let full = "xfx:opencode-go/deepseek-v4.1-flash/max xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:opencode-go/deepseek-v4.1-flash/max pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max"
+  xsh_test.same("the expert routes with XFX on", routes_line(lab, "expert")?, full)?
+  let plan = plan_of_lab(lab, "expert")?
+  xsh_test.same("the expert plan kind", at(plan, ["kind"]), "xfx-fallback")?
+  for name in ["xfx", "xfxGateway", "xfxOpenRouter"] { xsh_test.expect(name in plan, f"the expert plan lacks {name}")? }
+  xsh_test.expect("subscription" not in plan, "the expert plan admitted the subscription route")?
+  xsh_test.same("the expert go pin", [at(plan, ["xfx", "provider"]), at(plan, ["xfx", "model"]), at(plan, ["xfx", "effort"]), at(plan, ["xfx", "runtimeVersion"])].join(" "),
+                f"opencode-go deepseek-v4.1-flash max {RUNTIME}")?
+  xsh_test.same("the expert gateway pin", [at(plan, ["xfxGateway", "provider"]), at(plan, ["xfxGateway", "model"]), at(plan, ["xfxGateway", "effort"]), at(plan, ["xfxGateway", "runtimeVersion"])].join(" "),
+                f"gateway {CHECKPOINT} max {RUNTIME}")?
+  xsh_test.same("the expert openrouter pin", [at(plan, ["xfxOpenRouter", "provider"]), at(plan, ["xfxOpenRouter", "model"]), at(plan, ["xfxOpenRouter", "effort"]), at(plan, ["xfxOpenRouter", "runtimeVersion"])].join(" "),
+                f"openrouter {CHECKPOINT} max {RUNTIME}")?
+  let pi_pins = json.get(plan, ["pi"], []).require(List[Any])?
+  xsh_test.same_int("the expert Pi pins", pi_pins.len(), 3)?
+  xsh_test.same("the expert Pi pin efforts", [at(pin, ["variant"]) for pin in pi_pins].join(" "), "max max max")?
+  switched(lab, "vercel-token-pass", false)?
+  xsh_test.same("the expert routes without Token Pass", routes_line(lab, "expert")?,
+                "xfx:opencode-go/deepseek-v4.1-flash/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:opencode-go/deepseek-v4.1-flash/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max")?
+  let no_gateway = plan_of_lab(lab, "expert")?
+  xsh_test.expect("xfxGateway" not in no_gateway and "xfxOpenRouter" in no_gateway, "the expert plan without Token Pass is wrong")?
+  switched(lab, "vercel-token-pass", true)?
+  switched(lab, "openrouter", false)?
+  xsh_test.same("the expert routes without OpenRouter", routes_line(lab, "expert")?,
+                "xfx:opencode-go/deepseek-v4.1-flash/max xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max pi:opencode-go/deepseek-v4.1-flash/max pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/max")?
+  let no_openrouter = plan_of_lab(lab, "expert")?
+  xsh_test.expect("xfxOpenRouter" not in no_openrouter and "xfxGateway" in no_openrouter, "the expert plan without OpenRouter is wrong")?
+  switched(lab, "openrouter", true)?
+  switched(lab, "xfx-worker", false)?
+  let pi_only_plan = plan_of_lab(lab, "expert")?
+  xsh_test.same("the expert plan with xfx-worker off", at(pi_only_plan, ["kind"]), "pi-only")?
+  xsh_test.same("the expert Pi-only terminal effort", at(pi_only_plan, ["terminal", "variant"]), "max")?
+  xsh_test.expect("xfx" not in pi_only_plan and "xfxGateway" not in pi_only_plan and "xfxOpenRouter" not in pi_only_plan, "the expert plan admitted XFX with xfx-worker off")?
+  xsh_test.same("the expert routes with xfx-worker off", routes_line(lab, "expert")?,
+                "pi:opencode-go/deepseek-v4.1-flash/max pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max")?
+  switched(lab, "xfx-worker", true)?
+  switched(lab, "xfx", false)?
+  xsh_test.same("the expert routes with xfx off", routes_line(lab, "expert")?,
+                "pi:opencode-go/deepseek-v4.1-flash/max pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max")?
+  switched(lab, "xfx", true)?
+  switched(lab, "opencode-go", false)?
+  xsh_test.same("the expert routes without OpenCode Go", routes_line(lab, "expert")?,
+                "pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max")?
+  Ok()
+}
+
+proc expert_bridge() -> Result[Unit, Error] {
+  let found = new_bridge_lab("expert-xfx")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let checked = bridge_lab.ask(lab, ["model-check", lab.repository.display(), "expert"], changes: changes)?
+  xsh_test.same("the expert primary backend", at(checked, ["primary", "backend"]), "xfx")?
+  xsh_test.same("the expert primary provider", at(checked, ["primary", "provider"]), PROVIDER)?
+  xsh_test.same("the expert primary effort", at(checked, ["primary", "effort"]), "max")?
+  xsh_test.same("the expert Pi fallback provider", at(checked, ["pi_fallback", "model", "providerID"]), PROVIDER)?
+  xsh_test.same("the expert Pi fallback effort", at(checked, ["pi_fallback", "model", "variant"]), "max")?
+  let id = bridge_lab.start(lab, tier: "expert", scope: {attempt_limit: 2}, changes: changes)?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the expert tier", at(record, ["tier"]), "expert")?
+  xsh_test.same("the expert plan kind", at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same("the expert selection provider", at(record, ["execution", "selection", "provider"]), PROVIDER)?
+  xsh_test.same("the expert selection model", at(record, ["execution", "selection", "model"]), MODEL)?
+  xsh_test.same("the expert selection effort", at(record, ["execution", "selection", "effort"]), "max")?
+  xsh_test.same("the expert backend", at(record, ["backend"]), "xfx")?
+  xsh_test.same("the expert fallback reason", at(record, ["fallback_reason"]), "")?
+  let plan = json.get(record, ["plan"], {}).require(Map[Any])?
+  xsh_test.expect("xfxGateway" not in plan and "xfxOpenRouter" not in plan and "subscription" not in plan, "the expert plan admitted a disabled route")?
+  xsh_test.same("the expert plan xfx effort", at(record, ["plan", "xfx", "effort"]), "max")?
+  let plan_pi = json.get(record, ["plan", "pi"], []).require(List[Any])?
+  xsh_test.same("the expert plan Pi efforts", [at(pin, ["variant"]) for pin in plan_pi].join(" "), "max max max")?
+  let output = at(record, ["execution", "run", "output"])
+  let job_record = json.read(fp"{output}.job.json")?
+  xsh_test.same("the expert job provider", at(job_record, ["selection", "provider"]), PROVIDER)?
+  xsh_test.same("the expert job effort", at(job_record, ["selection", "effort"]), "max")?
+  let args = [value.require(Str)? for value in json.get(job_record, ["args"], []).require(List[Any])?]
+  xsh_test.same("the expert launcher arguments", args.join(" "), f"acp --provider {PROVIDER} --model {MODEL} --effort max --log-file {output}.acp.log")?
+  let home = at(job_record, ["fxHome"])
+  let settings = json.read(fp"{home}/settings.json")?
+  let template = json.read(lab.checkout / "dotfiles/base/.fx/profiles/expert/settings.json")?
+  for field in ["schema", "provider", "models", "effort", "tools", "permission", "interactive"] {
+    xsh_test.same(f"expert {field}", json.encode(json.get(settings, [field], null))?, json.encode(json.get(template, [field], null))?)?
+  }
+  xsh_test.same("the expert settings effort", at(settings, ["effort"]), "max")?
+  xsh_test.same("the expert settings tools", [at(settings, ["tools", 0]), at(settings, ["tools", 1]), at(settings, ["tools", 2]), at(settings, ["tools", 3])].join(" "), "read_file write_file edit_file shell")?
+  let ended = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the expert worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx", effort: "max", model: MODEL})?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the expert lease was not released")?
+  let requests = requests_of(found.upstream)?
+  xsh_test.same_int("the expert upstream requests", requests.len(), 1)?
+  xsh_test.same("the expert upstream model", at(json.decode(json.get(requests[0], ["body"], "{}").require(Str)?)?, ["model"]), MODEL)?
+  xsh_test.same_int("the expert Pi turns", bridge_lab.turns(lab, "pi"), 0)?
+  Ok()
+}
+
+proc expert_fallback() -> Result[Unit, Error] {
+  let found = new_bridge_lab("expert-fallback")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass"])?
+  bridge_lab.serve(lab, ["opencode-go"])?
+  bridge_lab.step(lab, "pi", "say 'proof\\nACCEPTANCE: met'")?
+  root_provider_mode(lab.root, PROVIDER, "quota")?
+  root_provider_mode(lab.root, GATEWAY_PROVIDER, "quota")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY, OPENROUTER_API_KEY: OPENROUTER_KEY}
+  let id = bridge_lab.start(lab, tier: "expert", scope: {attempt_limit: 2}, changes: changes)?
+  let admitted = json.read(lab.state / f"{id}.json")?
+  let plan_before = json.encode(json.get(admitted, ["plan"], null))?
+  xsh_test.same("the expert fallback starts on XFX OpenCode Go", at(admitted, ["execution", "selection", "provider"]), PROVIDER)?
+  xsh_test.same("the expert fallback plan effort", at(admitted, ["execution", "selection", "effort"]), "max")?
+  let ended = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the expert Pi fallback", ended, {state: "succeeded", acceptance_claim: "met", backend: "pi", effort: "max"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the stored expert plan", json.encode(json.get(record, ["plan"], null))?, plan_before)?
+  xsh_test.same("the fallback plan kind", at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same("the fallback backend", at(record, ["backend"]), "pi")?
+  xsh_test.same("the fallback execution", at(record, ["execution", "kind"]), "pi")?
+  xsh_test.same("the fallback provider", at(record, ["execution", "selection", "providerID"]), PROVIDER)?
+  xsh_test.same("the fallback model", at(record, ["execution", "selection", "id"]), MODEL)?
+  xsh_test.same("the fallback effort", at(record, ["execution", "selection", "variant"]), "max")?
+  xsh_test.same("the fallback reason", at(record, ["fallback_reason"]), "XFX provider/model exhausted or unavailable; continued on an approved Pi provider before edits.")?
+  xsh_test.same("the fallback attempts", at(record, ["attempts"]), "1")?
+  let store = json.read(lab.state / "exhaustion.json")?
+  let entries = json.get(store, ["routes"], {}).require(Map[Any])?
+  for key in [f"xfx:{PROVIDER}/{MODEL}", f"xfx:{GATEWAY_PROVIDER}/{CHECKPOINT}"] {
+    xsh_test.expect(key in entries, f"the exhausted expert route {key} was not recorded: {json.encode(store)?}")?
+    xsh_test.has(f"the exhaustion reason of {key}", at(entries[key].require(Map[Any])?, ["reason"]), "provider quota exhaustion")?
+  }
+  xsh_test.same_int("the Pi turns", bridge_lab.turns(lab, "pi"), 1)?
+  Ok()
+}
+
+proc expert_pi_only() -> Result[Unit, Error] {
+  let found = new_bridge_lab("expert-pi")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["opencode-go"])?
+  bridge_lab.serve(lab, ["opencode-go"])?
+  bridge_lab.step(lab, "pi", "say 'proof\\nACCEPTANCE: met'")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: "expert", scope: {attempt_limit: 1}, changes: changes)?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the Pi-only expert plan kind", at(record, ["plan", "kind"]), "pi-only")?
+  let plan = json.get(record, ["plan"], {}).require(Map[Any])?
+  xsh_test.expect("xfx" not in plan and "xfxGateway" not in plan and "xfxOpenRouter" not in plan, "the Pi-only expert plan admitted an XFX route")?
+  xsh_test.same("the Pi-only expert backend", at(record, ["backend"]), "pi")?
+  xsh_test.same("the Pi-only expert execution", at(record, ["execution", "kind"]), "pi")?
+  let ended = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the Pi-only expert", ended, {state: "succeeded", acceptance_claim: "met", backend: "pi", effort: "max"})?
+  xsh_test.same("the Pi-only expert provider", bridge_lab.at(ended, ["model", "providerID"]), PROVIDER)?
+  xsh_test.same("the Pi-only expert model", bridge_lab.at(ended, ["model", "id"]), MODEL)?
+  xsh_test.same_int("the Pi turns", bridge_lab.turns(lab, "pi"), 1)?
+  Ok()
+}
+
+proc permission_writer() -> Result[Unit, Error] {
+  let found = new_bridge_lab("permissions-writer")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  let _ = bridge_checkout.git(lab.repository, ["config", "user.name", "t"])?
+  let _ = bridge_checkout.git(lab.repository, ["config", "user.email", "t@example.invalid"])?
+  root_mode(lab.root, "permissions")?
+  let allowed_shell = r"""mkdir -p src && printf 'allowed\n' > src/allowed.txt"""
+  let allowed_git = "git add src/allowed.txt && git commit -qm 'feat: allowed'"
+  let denied_shell = "touch src/rule-denied"
+  let denied_git = "git commit -q --amend --no-verify"
+  let commands: List[Str] = [allowed_shell, allowed_git, denied_shell, denied_git]
+  (lab.root / "xfx-commands.json").write(json.encode(commands)?)?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, scope: {attempt_limit: 1}, changes: changes)?
+  let ended = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the guarded XFX writer", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx", commits_since_base: "1", changed_paths: "[\"src/allowed.txt\"]"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  let output = at(record, ["execution", "run", "output"])
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the guarded writer reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("the guarded writer termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.same_int("the permission requests", json.get(receipt, ["permission_requests"], 0).require(Int)?, 4)?
+  let decisions = decision_lines(output)?
+  xsh_test.same_int("the guarded decisions", decisions.len(), 4)?
+  xsh_test.same("the allowed shell decision", decisions[0], f"allow_once||{allowed_shell}")?
+  xsh_test.same("the allowed git decision", decisions[1], f"allow_once||{allowed_git}")?
+  xsh_test.same("the denied shell decision", decisions[2], f"reject_once|fixture rule|{denied_shell}")?
+  xsh_test.same("the denied git decision", decisions[3], f"reject_once|Git hook bypass (--no-verify) is not allowed; fix the hook failure instead.|{denied_git}")?
+  xsh_test.same("the guarded tool calls", tool_statuses(output)?.join(" "), "t0=completed t1=completed t2=failed t3=failed")?
+  xsh_test.same("the allowed shell file", (lab.work / "src/allowed.txt").read_text() ?? "", "allowed\n")?
+  xsh_test.expect(!(lab.work / "src/rule-denied").exists()?, "a shell rule denied command ran")?
+  xsh_test.same("the lane commit count", bridge_checkout.git(lab.work, ["rev-list", "--count", "HEAD"])?, "2")?
+  xsh_test.same("the lane commit subject", bridge_checkout.git(lab.work, ["log", "-1", "--format=%s"])?, "feat: allowed")?
+  let job_record = json.read(fp"{output}.job.json")?
+  let home = at(job_record, ["fxHome"])
+  xsh_test.same("the guarded writer approval", at(job_record, ["approve_shell"]), "true")?
+  let hooks = json.read(fp"{home}/hooks.json")?
+  xsh_test.has("the shellrule hook", at(json.get(hooks, ["hooks", "PreToolUse", 0, "hooks", 0], {}), ["command"]), "exec \"$h\" shellrule")?
+  let settings = json.read(fp"{home}/settings.json")?
+  xsh_test.same("the guarded writer shell permission", at(settings, ["permission", "shell"]), "ask")?
+  Ok()
+}
+
+proc permission_scout() -> Result[Unit, Error] {
+  let found = new_bridge_lab("permissions-scout")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  root_mode(lab.root, "permissions")?
+  (lab.root / "xfx-commands.json").write(json.encode(["touch made"])?)?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: "scout", scope: {attempt_limit: 1}, changes: changes)?
+  let ended = waited(lab, id, changes: changes)?
+  xsh_test.same("the scout permission state", at(ended, ["state"]), "failed")?
+  xsh_test.has("the scout permission refusal", at(ended, ["error"]), "XFX requested interactive permission; the request was denied and the run stopped as blocked")?
+  let record = json.read(lab.state / f"{id}.json")?
+  let output = at(record, ["execution", "run", "output"])
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the scout permission reason", at(receipt, ["reason"]), "permission")?
+  xsh_test.same("the scout permission termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.same_int("the scout permission requests", json.get(receipt, ["permission_requests"], 0).require(Int)?, 1)?
+  var denied = 0
+  for update in updates_of(output)? {
+    if at(update, ["sessionUpdate"]) == "permission_request_denied" { denied += 1 }
+  }
+  xsh_test.same_int("the denied permission update", denied, 1)?
+  let job_record = json.read(fp"{output}.job.json")?
+  let home = at(job_record, ["fxHome"])
+  let settings = json.read(fp"{home}/settings.json")?
+  xsh_test.same("the scout shell permission", at(settings, ["permission", "shell"]), "deny")?
+  xsh_test.same("the scout edit permission", at(settings, ["permission", "edit"]), "deny")?
+  let tools = [value.require(Str)? for value in json.get(settings, ["tools"], []).require(List[Any])?]
+  xsh_test.same("the scout tools", tools.join(" "), "read_file")?
+  xsh_test.same("the scout shell approval", at(job_record, ["approve_shell"]), "false")?
+  xsh_test.expect(!(lab.work / "made").exists()?, "a scout permission command ran")?
+  Ok()
+}
+
+proc xfx_handoff() -> Result[Unit, Error] {
+  let found = new_bridge_lab("xfx-handoff")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", USR_BRIDGE_OWNER_ID: OWNER, USR_BRIDGE_OWNER_GENERATION: "1"}
+  let id = bridge_lab.start(lab, scope: {attempt_limit: 2}, changes: changes)?
+  let first = json.read(lab.state / f"{id}.json")?
+  let output = at(first, ["execution", "run", "output"])
+  let errors = at(first, ["execution", "run", "errors"])
+  let ended = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the first XFX worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx", last_assistant_text: TEXT})?
+  let record = json.read(lab.state / f"{id}.json")?
+  for location in [fp"{output}", fp"{output}.job.json", fp"{output}.native.json", fp"{output}.events.ndjson", fp"{errors}"] {
+    xsh_test.expect(location.exists()?, f"the XFX record {location} is missing")?
+  }
+  let receipt = json.read(fp"{output}")?
+  let job = json.read(fp"{output}.job.json")?
+  let native = json.read(fp"{output}.native.json")?
+  let session_id = at(native, ["session_id"])
+  xsh_test.expect(session_id.count_chars() == 32, f"the native session is {session_id}")?
+  xsh_test.same("the receipt schema", at(receipt, ["schema"]), "2")?
+  xsh_test.same("the receipt transport", at(receipt, ["transport"]), "acp")?
+  xsh_test.same("the receipt reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("the receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.same("the receipt final text", at(receipt, ["final_text"]), TEXT)?
+  xsh_test.same("the receipt nonce", at(receipt, ["nonce"]), at(job, ["nonce"]))?
+  xsh_test.same("the receipt supervisor", at(receipt, ["supervisor_pid"]), at(native, ["supervisor_pid"]))?
+  xsh_test.same("the receipt session", at(receipt, ["session_id"]), session_id)?
+  xsh_test.same("the job executor", at(job, ["executor"]), "xfx")?
+  xsh_test.same("the job transport", at(job, ["transport"]), "acp")?
+  xsh_test.same("the job provider", at(job, ["selection", "provider"]), PROVIDER)?
+  xsh_test.same("the job model", at(job, ["selection", "model"]), MODEL)?
+  xsh_test.same("the job effort", at(job, ["selection", "effort"]), "high")?
+  xsh_test.same("the job runtime", at(job, ["selection", "runtimeVersion"]), RUNTIME)?
+  xsh_test.same("the job cwd", at(job, ["cwd"]), lab.work.display())?
+  let home = at(job, ["fxHome"])
+  xsh_test.expect(home.starts_with(f"{lab.state}/"), f"the job home is {home}")?
+  let session_log = fp"{home}/sessions/v2/{session_id}/log.jsonl"
+  xsh_test.expect(session_log.exists()?, "the XFX session log is missing")?
+  let created = json.decode(session_log.read_text()?.split("\n")[0])?
+  xsh_test.same("the XFX native session record", at(created, ["kind"]), "session_created")?
+  xsh_test.same("the XFX native session id", at(created, ["id"]), session_id)?
+  xsh_test.same("the XFX native workspace", at(created, ["workspace"]), lab.work.display())?
+  xsh_test.same("the XFX native role", at(created, ["role"]), "root")?
+  var saw_tool = false
+  var saw_text = false
+  for update in updates_of(output)? {
+    let kind = at(update, ["sessionUpdate"])
+    if kind == "tool_call" { saw_tool = true }
+    if kind == "agent_message_chunk" { saw_text = true }
+  }
+  xsh_test.expect(saw_tool and saw_text, "the XFX event record is incomplete")?
+  let status = bridge_lab.status(lab, id, changes: changes)?
+  bridge_lab.shows("the status after a client restart", status, {state: "succeeded", backend: "xfx", tier: "worker", model: MODEL, effort: "high", acceptance_claim: "met", last_assistant_text: TEXT})?
+  xsh_test.same("the recorded owner", at(status, ["owner_id"]), OWNER)?
+  xsh_test.same("the recorded owner generation", at(status, ["owner_generation"]), "1")?
+  xsh_test.same("the owner is gone", at(status, ["owner_active"]), "false")?
+  let asked = bridge_lab.about(lab, "handoff", id)?
+  bridge_lab.refuses(lab, "no owner", asked, "No current owner identity is available")?
+  bridge_lab.shows("the same owner", bridge_lab.ask(lab, asked, changes: changes)?, {changed: "false"})?
+  let live = lab.state / "owner"
+  live.mkdir(parents: true)?
+  (live / f"{OWNER}.json").write(json.encode({owner_id: OWNER, owner_generation: 1, pid: process.current_pid()?, proc_start: null})?)?
+  let next: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", USR_BRIDGE_OWNER_ID: NEXT_OWNER, USR_BRIDGE_OWNER_GENERATION: "3"}
+  bridge_lab.refuses(lab, "a live owner", asked, "The recorded owner process is still running", changes: next)?
+  (live / f"{OWNER}.json").remove()?
+  let moved = bridge_lab.ask(lab, asked, changes: next)?
+  bridge_lab.shows("the handoff", moved, {changed: "true", verification: "recorded owner process is gone"})?
+  let after_handoff = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the plan after handoff", json.encode(json.get(after_handoff, ["plan"], null))?, json.encode(json.get(record, ["plan"], null))?)?
+  xsh_test.same("the execution after handoff", json.encode(json.get(after_handoff, ["execution"], null))?, json.encode(json.get(record, ["execution"], null))?)?
+  xsh_test.same("the attempts after handoff", at(after_handoff, ["attempts"]), "1")?
+  bridge_lab.shows("the handed-off status", bridge_lab.status(lab, id, changes: next)?, {owner_id: NEXT_OWNER, owner_generation: "3", state: "succeeded"})?
+  let resumed = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes: next)?
+  bridge_lab.shows("the resumed XFX session", resumed, {status: "admitted", backend: "xfx"})?
+  let after_resume = waited(lab, id, changes: next)?
+  bridge_lab.shows("the continued XFX worker", after_resume, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let record2 = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the continued attempts", at(record2, ["attempts"]), "2")?
+  xsh_test.same("the owner after continue", at(record2, ["owner", "owner_id"]), NEXT_OWNER)?
+  let output2 = at(record2, ["execution", "run", "output"])
+  xsh_test.expect(output2 != output and output2.ends_with(".xfx.json"), f"the continued output is {output2}")?
+  let job2 = json.read(fp"{output2}.job.json")?
+  xsh_test.same("the continued native session", at(job2, ["resume"]), session_id)?
+  xsh_test.same("the continued home", at(job2, ["fxHome"]), home)?
+  let receipt2 = json.read(fp"{output2}")?
+  xsh_test.same("the continued receipt session", at(receipt2, ["session_id"]), session_id)?
+  xsh_test.same("the continued receipt termination", at(receipt2, ["termination"]), "verified")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the handoff or continuation kept the lease")?
+  Ok()
+}
+
+proc xfx_steer() -> Result[Unit, Error] {
+  let found = new_bridge_lab("xfx-steer")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass"])?
+  xsh_test.write_exec(lab.root / ".local/bin/opencode", "#!/bin/sh\nexit 1\n")?
+  root_mode(lab.root, "steer")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY}
+  let id = bridge_lab.start(lab, scope: {attempt_limit: 2}, changes: changes)?
+  let first = json.read(lab.state / f"{id}.json")?
+  let output = at(first, ["execution", "run", "output"])
+  let _ = eventually(fp"{output}.native.json")?
+  let job = json.read(fp"{output}.job.json")?
+  let home = at(job, ["fxHome"])
+  let _ = eventually(fp"{home}/xfx-turns")?
+  for _ in range(500) {
+    if requests_of(found.upstream)?.len() >= 1 { break }
+    time.sleep(20ms)?
+  }
+  xsh_test.same_int("the held upstream request", requests_of(found.upstream)?.len(), 1)?
+  var live: Any = null
+  for _ in range(60) {
+    live = bridge_lab.status(lab, id, changes: changes)?
+    if at(live, ["tool", "command"]) != "" { break }
+    time.sleep(50ms)?
+  }
+  bridge_lab.shows("the live XFX worker", live, {state: "running", backend: "xfx", model: CHECKPOINT, effort: "max", attention: "active"})?
+  xsh_test.expect(at(live, ["pid"]) != "" and bridge_lab.alive(at(live, ["pid"]))?, "the live worker has no running pid")?
+  xsh_test.expect(at(live, ["last_activity"]) != "", "the live worker has no last activity")?
+  xsh_test.has("the live tool activity", at(live, ["tool", "command"]), "sleep 300")?
+  xsh_test.same("the live pending questions", at(live, ["pending_questions"]), "[]")?
+  xsh_test.same("the steered lane provider", at(job, ["selection", "provider"]), GATEWAY_PROVIDER)?
+  xsh_test.same("the steered lane model", at(job, ["selection", "model"]), CHECKPOINT)?
+  xsh_test.same("the steered lane effort", at(job, ["selection", "effort"]), "max")?
+  let reply_file = lab.root / "reply.txt"
+  reply_file.write("answer\n")?
+  let reply_words = ["reply", lab.repository.display(), id, "q-1", reply_file.display()]
+  bridge_lab.refuses(lab, "a reply to a process lane", reply_words, "Pending questions apply only to Pi execution", changes: changes)?
+  let steered = bridge_lab.ask(lab, bridge_lab.about(lab, "steer", id, text: "look at src/b")?, changes: changes)?
+  bridge_lab.shows("the XFX steer", steered, {status: "steered", interrupted: "true", backend: "xfx", steers: "1"})?
+  let ended = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the steered XFX worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx", steers: "1"})?
+  let after = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the steer attempts", at(after, ["attempts"]), "1")?
+  xsh_test.same("the steer count", at(after, ["steers"]), "1")?
+  xsh_test.same("the last steer outcome", at(after, ["last_steer", "outcome"]), "completed")?
+  xsh_test.same("the last steer note", at(after, ["last_steer", "note"]), "look at src/b")?
+  xsh_test.same("the cleared pending steer", json.encode(json.get(after, ["pending_steer"], null))?, "null")?
+  let output2 = at(after, ["execution", "run", "output"])
+  xsh_test.expect(output2 != output and output2.ends_with(".xfx.json"), f"the steered output is {output2}")?
+  let job2 = json.read(fp"{output2}.job.json")?
+  xsh_test.same("the steered native session", at(job2, ["resume"]), at(json.read(fp"{output}.native.json")?, ["session_id"]))?
+  xsh_test.same("the steered home", at(job2, ["fxHome"]), home)?
+  let prompts = (fp"{home}/xfx-prompts").read_text()?.lines()
+  xsh_test.same_int("the XFX prompts", prompts.len(), 2)?
+  xsh_test.lacks("the first prompt steer", prompts[0], "PARENT STEERING")?
+  xsh_test.has("the steered prompt", prompts[1], "PARENT STEERING (same scope and write boundaries): look at src/b")?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the steer cancellation reason", at(receipt, ["reason"]), "cancelled")?
+  xsh_test.same("the steer cancellation termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.expect(!(fp"{output}.key").exists()?, "the steered run kept its key file")?
+  let receipt2 = json.read(fp"{output2}")?
+  xsh_test.same("the steered receipt reason", at(receipt2, ["reason"]), "end_turn")?
+  xsh_test.same("the steered receipt termination", at(receipt2, ["termination"]), "verified")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the steer kept the lease")?
+  Ok()
+}
+
+proc xfx_cancel() -> Result[Unit, Error] {
+  let found = new_bridge_lab("xfx-cancel")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  root_mode(lab.root, "hold")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, scope: {attempt_limit: 2}, changes: changes)?
+  let first = json.read(lab.state / f"{id}.json")?
+  let output = at(first, ["execution", "run", "output"])
+  let _ = eventually(fp"{output}.native.json")?
+  let job = json.read(fp"{output}.job.json")?
+  let home = at(job, ["fxHome"])
+  for _ in range(500) {
+    if requests_of(found.upstream)?.len() >= 1 { break }
+    time.sleep(20ms)?
+  }
+  xsh_test.same_int("the held request", requests_of(found.upstream)?.len(), 1)?
+  let live = bridge_lab.status(lab, id, changes: changes)?
+  bridge_lab.shows("the held XFX worker", live, {state: "running", backend: "xfx"})?
+  xsh_test.same("the held pending questions", at(live, ["pending_questions"]), "[]")?
+  xsh_test.expect(bridge_lab.leased(lab)?, "the held worker has no lease")?
+  let answer = bridge_lab.ask(lab, bridge_lab.about(lab, "cancel", id)?, changes: changes)?
+  bridge_lab.shows("the cancellation", answer, {interrupted: "true"})?
+  let cancelled = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the cancelled XFX worker", cancelled, {state: "cancelled", backend: "xfx"})?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the cancelled receipt reason", at(receipt, ["reason"]), "cancelled")?
+  xsh_test.same("the cancelled receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the cancelled worker kept the lease")?
+  root_mode(lab.root, "end-turn")?
+  let resumed = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes: changes)?
+  bridge_lab.shows("the resumed cancelled XFX session", resumed, {status: "admitted", backend: "xfx"})?
+  let done = waited(lab, id, changes: changes)?
+  bridge_lab.shows("the resumed XFX worker", done, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let record2 = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the resumed attempts", at(record2, ["attempts"]), "2")?
+  let output2 = at(record2, ["execution", "run", "output"])
+  let job2 = json.read(fp"{output2}.job.json")?
+  xsh_test.same("the resumed native session", at(job2, ["resume"]), at(json.read(fp"{output}.native.json")?, ["session_id"]))?
+  xsh_test.same("the resumed home", at(job2, ["fxHome"]), home)?
+  Ok()
+}
+
+proc xfx_usage() -> Result[Unit, Error] {
+  let lab = new_lab("usage-primary", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  mode(lab, "usage")?
+  let ran = succeeded(lab)?
+  let output = at(json.decode(ran)?, ["output"])
+  let record = json.read(fp"{output}")?
+  xsh_test.same("the usage source", at(record, ["usage_source"]), "receipt")?
+  xsh_test.same("the inclusive usage", json.encode(json.get(record, ["inclusive_usage"], null))?, "null")?
+  xsh_test.same("the receipt usage input", at(record, ["usage", "inputTokens"]), "30")?
+  xsh_test.same("the receipt usage output", at(record, ["usage", "outputTokens"]), "7")?
+  xsh_test.same("the receipt usage total", at(record, ["usage", "totalTokens"]), "37")?
+  let home = at(job(ran)?, ["fxHome"])
+  let session_id = at(json.read(fp"{output}.native.json")?, ["session_id"])
+  let log_text = fp"{home}/sessions/v2/{session_id}/log.jsonl".read_text()?
+  var prompt_sum = 0
+  var output_sum = 0
+  var purposes: List[Str] = []
+  var model_calls = 0
+  for line in log_text.split("\n") {
+    if line.trim() == "" { continue }
+    let entry = json.decode(line)?
+    if at(entry, ["type"]) == "model_call" { model_calls += 1 }
+    for row in json.get(entry, ["usage"], []).require(List[Any])? {
+      prompt_sum += (json.get(row, ["prompt_tokens"], 0).require(Int)?)
+      output_sum += (json.get(row, ["output_tokens"], 0).require(Int)?)
+      purposes += [at(row, ["purpose"])]
+    }
+  }
+  xsh_test.same("the XFX usage purposes", purposes.join(" "), "primary primary")?
+  xsh_test.same_int("the FX model_call rows", model_calls, 0)?
+  xsh_test.same_int("the usage rows prompt sum", prompt_sum, 30)?
+  xsh_test.same_int("the usage rows output sum", output_sum, 7)?
+  xsh_test.same_int("the usage rows match the receipt", prompt_sum + output_sum, at(record, ["usage", "totalTokens"]).parse_int() ?? 0)?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
@@ -2235,6 +2768,16 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-quota-stop-falls-back-to-the-next-route" => quota_fallback()
     "xfx-fallback-exhaustion" => fallback_exhaustion()
     "an-admitted-plan-survives-switch-changes" => immutable_plan()
+    "expert-admits-xfx-routes-in-order" => expert_order()
+    "an-expert-completes-on-xfx" => expert_bridge()
+    "an-expert-falls-back-from-xfx-to-pi" => expert_fallback()
+    "an-expert-stays-pi-only-with-xfx-switches-off" => expert_pi_only()
+    "an-xfx-writer-runs-allowed-and-rejected-guards" => permission_writer()
+    "an-xfx-scout-permission-request-is-denied" => permission_scout()
+    "an-xfx-session-hands-off-across-client-restarts" => xfx_handoff()
+    "an-xfx-worker-reports-live-state-and-steers" => xfx_steer()
+    "an-xfx-cancelled-worker-releases-and-resumes" => xfx_cancel()
+    "xfx-usage-receipt-equals-primary-rows" => xfx_usage()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     "a-real-xfx-session-rolls-back-to-fx" => real_bridge_rollback()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))

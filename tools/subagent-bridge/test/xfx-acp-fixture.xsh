@@ -76,6 +76,33 @@ proc append_model_call(args: Args, cause: Str) -> Result[Unit, Error] {
 }
 
 var held_child: ProcessHandle? = null
+var activity_child: ProcessHandle? = null
+var activity_pid = 0
+
+proc args_fx_home() -> Str {
+  env.get_or("FX_HOME", "") ?? ""
+}
+
+proc hold_activity() -> Result[Unit, Error] {
+  let spawned = match spawn process.command_argv("/bin/sleep", ["/bin/sleep", "300"], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null") {
+    Ok(found) => found
+    Err(failure) => {
+      let _ = fp"{args_fx_home()}/xfx-activity-error".write(failure.message)
+      return Ok(())
+    }
+  }
+  activity_child = spawned
+  activity_pid = spawned.pid
+  Ok(())
+}
+
+proc stop_activity() {
+  if activity_pid > 0 {
+    let _ = process.kill(activity_pid, "KILL")
+    activity_pid = 0
+  }
+  activity_child = null
+}
 
 proc parent_of(pid: Int) -> Int {
   match process.capture(process.command_argv("ps", ["ps", "-o", "ppid=", "-p", f"{pid}"])) {
@@ -289,6 +316,86 @@ proc reply(id_value: Any, result: Any) {
   send({jsonrpc: "2.0", id: id_value, result: result})
 }
 
+proc update(value: Map[Any]) {
+  send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: value}})
+}
+
+proc load_commands(args: Args) -> Result[List[Str], Error] {
+  let home_env = env.get_or("HOME", "") ?? ""
+  let base = if home_env != "" { home_env } else { args.home }
+  let location = fp"{base}/xfx-commands.json"
+  let text = match location.read_text() {
+    Ok(found) => found
+    Err(_) => { return Ok([]) }
+  }
+  let decoded = match json.decode(text) {
+    Ok(value) => value
+    Err(_) => { return Ok([]) }
+  }
+  guard let items = decoded.require(List[Any]) else { return Ok([]) }
+  var commands: List[Str] = []
+  for item in items {
+    let command = text_of(item)
+    if command != "" { commands += [command] }
+  }
+  Ok(commands)
+}
+
+proc prompt_of(params: Map[Any]) -> Str {
+  let raw = get_or_null(params, "prompt")
+  if !(raw is List[Any]) { return "" }
+  let blocks = raw.require(List[Any]) ?? []
+  var texts: List[Str] = []
+  for item in blocks {
+    let block = as_object(item)
+    if text_of(get_or_null(block, "type")) == "text" { texts += [text_of(get_or_null(block, "text"))] }
+  }
+  texts.join("\n")
+}
+
+proc record_prompt(args: Args, params: Map[Any]) {
+  let location = fp"{args.home}/xfx-prompts"
+  let existing = location.read_text() ?? ""
+  let encoded = json.encode(prompt_of(params)) ?? "\"\""
+  let _ = location.write(existing + encoded + "\n", mode: 0o600)
+}
+
+proc ask_permission(index: Int, command: Str) -> Result[Str, Error] {
+  let id = f"perm-{index + 1}"
+  let raw_input: Map[Any] = {action: "run", command: command}
+  let tool_call: Map[Any] = {toolCallId: f"t{index}", name: "shell", kind: "execute", status: "pending", rawInput: raw_input}
+  let options: List[Any] = [
+    {optionId: "allow_once", name: "Allow once", kind: "allow_once"},
+    {optionId: "reject_once", name: "Reject once", kind: "reject_once"},
+  ]
+  send({jsonrpc: "2.0", id: id, method: "session/request_permission", params: {sessionId: SESSION_ID, toolCall: tool_call, options: options}})
+  Ok(id)
+}
+
+proc run_command(command: Str) -> Bool {
+  let ran = match process.capture(process.command_argv("/bin/sh", ["/bin/sh", "-c", command], stdin: b"", timeout: 30s)) {
+    Ok(found) => found
+    Err(_) => { return false }
+  }
+  ran.status.ok
+}
+
+proc append_usage(args: Args) -> Result[Unit, Error] {
+  let location = fp"{args.home}/sessions/v2/{SESSION_ID}/log.jsonl"
+  let digest = "0000000000000000000000000000000000000000000000000000000000000000"
+  let rows: List[Any] = [
+    {request_id: "req-1", model: args.model, model_observed: args.model, effort: args.effort, effort_observed: args.effort, purpose: "primary", turn_id: 1,
+     timestamp: 1798200000000, input_tokens: 6, prompt_tokens: 10, output_tokens: 3, reasoning_tokens: 0, cache_read_tokens: 4, cache_write_tokens: 0,
+     cache_epoch: "e1-000000000000", prefix_hash: digest, status: "completed", unknown: []},
+    {request_id: "req-2", model: args.model, model_observed: args.model, effort: args.effort, effort_observed: args.effort, purpose: "primary", turn_id: 1,
+     timestamp: 1798200001000, input_tokens: 10, prompt_tokens: 20, output_tokens: 4, reasoning_tokens: 1, cache_read_tokens: 10, cache_write_tokens: 0,
+     cache_epoch: "e1-000000000000", prefix_hash: digest, status: "completed", unknown: []},
+  ]
+  let row = json.encode({v: 1, seq: 2, ts: 1798200000000, kind: "turn_committed", turn: 1, messages: [], usage: rows})?
+  location.write((location.read_text() ?? "") + row + "\n", mode: 0o600)?
+  Ok(())
+}
+
 proc effective_mode(args: Args) -> Str {
   let home_env = env.get_or("HOME", "") ?? ""
   if home_env != "" {
@@ -301,6 +408,10 @@ proc effective_mode(args: Args) -> Str {
 proc main_loop(args: Args) -> Result[Unit, Error] {
   let mode = effective_mode(args)
   var pending_prompt: Any = null
+  var pending_permission = ""
+  var permission_commands: List[Str] = []
+  var permission_index = 0
+  var permission_prompt: Any = null
   loop {
     let line = io.stdin_line()?
     if line == "" { break }
@@ -324,6 +435,40 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       Ok(value) => if value is Map[Any] { value.require(Map[Any]) ?? {} } else { {} }
       Err(_) => {}
     }
+    if method == "" {
+      if pending_permission != "" and text_of(id_value) == pending_permission {
+        let response_result = as_object(get_or_null(message, "result"))
+        let outcome = as_object(get_or_null(response_result, "outcome"))
+        let kind = text_of(get_or_null(outcome, "outcome"))
+        let option = text_of(get_or_null(outcome, "optionId"))
+        let allowed = kind == "selected" and option == "allow_once"
+        let cancelled = kind == "cancelled"
+        let tool_id = f"t{permission_index}"
+        update({sessionUpdate: "tool_call", toolCallId: tool_id, name: "shell", status: "pending"})
+        var status = "failed"
+        if allowed and permission_index < permission_commands.len() and run_command(permission_commands[permission_index]) {
+          status = "completed"
+        }
+        update({sessionUpdate: "tool_call_update", toolCallId: tool_id, status: status})
+        pending_permission = ""
+        permission_index += 1
+        if cancelled {
+          let answered = permission_prompt
+          permission_prompt = null
+          pending_prompt = null
+          reply(answered, {stopReason: "cancelled"})
+        } else if permission_index < permission_commands.len() {
+          pending_permission = ask_permission(permission_index, permission_commands[permission_index])?
+        } else {
+          let answered = permission_prompt
+          permission_prompt = null
+          pending_prompt = null
+          update({sessionUpdate: "agent_message_chunk", content: {type: "text", text: "PROOF fixture\nACCEPTANCE: met"}})
+          reply(answered, {stopReason: "end_turn", usage: {totalTokens: 2, inputTokens: 1, outputTokens: 1}})
+        }
+      }
+      continue
+    }
     if method == "initialize" {
       let agent_version = if mode == "wrong-agent" { "0.0.20" } else { "0.0.21" }
       reply(id_value, {protocolVersion: 1, agentCapabilities: {loadSession: true, sessionCapabilities: {resume: {}}},
@@ -346,6 +491,7 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       continue
     }
     if method == "session/prompt" {
+      record_prompt(args, params)
       if mode == "crash" { exit 0 }
       if mode == "deadline" { pending_prompt = id_value; continue }
       if mode == "quota" { append_model_call(args, "quota_exhausted")?; pending_prompt = id_value; continue }
@@ -362,23 +508,44 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
         reply(id_value, {stopReason: "refusal", errorCode: body.refusal})
         continue
       }
+      if mode == "usage" { append_usage(args)? }
+      if mode == "permissions" {
+        permission_commands = load_commands(args)?
+        permission_index = 0
+        permission_prompt = id_value
+        if permission_commands.len() > 0 {
+          pending_prompt = id_value
+          pending_permission = ask_permission(0, permission_commands[0])?
+          continue
+        }
+      }
+      if mode == "steer" {
+        let counter = fp"{args.home}/xfx-turns"
+        let count = (counter.read_text() ?? "0").trim().parse_int() ?? 0
+        let _ = counter.write(f"{count + 1}\n", mode: 0o600)
+        if count == 0 { hold_activity()?; pending_prompt = id_value; continue }
+      }
       if mode == "hold" { pending_prompt = id_value; continue }
       if mode == "detached" { let _ = detach(args)? }
       if mode == "escaped" { let _ = escape(args)? }
-      send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "tool_call", toolCallId: "t0", name: "read_file", status: "pending"}}})
+      update({sessionUpdate: "tool_call", toolCallId: "t0", name: "read_file", status: "pending"})
       let final_text = if body.text != "" { body.text } else { "PROOF fixture\nACCEPTANCE: met" }
-      send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "agent_message_chunk",
-                                                                                           content: {type: "text", text: final_text}}}})
+      update({sessionUpdate: "agent_message_chunk", content: {type: "text", text: final_text}})
       if args.log != "" {
         let _ = fp"{args.log}.fixture".write(f"ok {body.byte_len}\n")
       }
-      reply(id_value, {stopReason: "end_turn", usage: {totalTokens: 2, inputTokens: 1, outputTokens: 1}})
+      let reply_usage: Any = if mode == "usage" { {totalTokens: 37, inputTokens: 30, outputTokens: 7} } else { {totalTokens: 2, inputTokens: 1, outputTokens: 1} }
+      reply(id_value, {stopReason: "end_turn", usage: reply_usage})
       continue
     }
     if method == "session/cancel" {
+      stop_activity()
       if pending_prompt != null {
-        reply(pending_prompt, {stopReason: "cancelled"})
+        let target = pending_prompt
         pending_prompt = null
+        pending_permission = ""
+        permission_prompt = null
+        reply(target, {stopReason: "cancelled"})
       }
       continue
     }

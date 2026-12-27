@@ -1100,7 +1100,7 @@ proc apply_prompt_response() -> Result[Unit, Error] {
 }
 
 proc wait_prompt_until(until_ns: Int) -> Result[Bool, Error] {
-  while !have_response and (time.monotonic() ?? until_ns) < until_ns {
+  while !have_response and !child_closed and (time.monotonic() ?? until_ns) < until_ns {
     service(POLL_MS)?
   }
   Ok(have_response)

@@ -405,11 +405,12 @@ proc settings(request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[M
   let provider = request.target.provider ?? PROVIDER
   if provider == SUBSCRIPTION { return subscription_settings(request, cwd, max_steps, port) }
   if provider == GATEWAY or provider == OPENROUTER { return file_settings(request, cwd, max_steps, provider) }
-  let tier = if request.read_only { "scout" } else { "worker" }
+  let tier = if request.read_only { "scout" } else { request.tier }
   var found = generated_profile(tier)?
   if (records.text(found, "provider") ?? "") != provider { return Err(refused(f"Generated XFX profile provider mismatch: {provider}")) }
   guard let models = records.object(records.field(found, "models")) else { return Err(refused("Generated XFX profile has no models")) }
   if (records.text(models, provider) ?? "") != request.target.model { return Err(refused("Generated XFX profile model mismatch")) }
+  if !request.read_only and (records.text(found, "effort") ?? "") != request.target.effort { return Err(refused("Generated XFX profile effort mismatch")) }
   guard let providers = records.object(records.field(found, "providers")) else { return Err(refused("Generated XFX profile has no providers")) }
   guard let connection = records.object(records.field(providers, provider)) else { return Err(refused(f"Generated XFX profile has no connection for {provider}")) }
   var updated = connection
@@ -417,6 +418,7 @@ proc settings(request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[M
   var updated_providers = providers
   updated_providers[provider] = updated
   found["providers"] = updated_providers
+  if !request.read_only { found["effort"] = request.target.effort }
   found["auto_upgrade"] = false
   found["max_agent_steps"] = max_steps
   found["workspaces"] = {[cwd]: {enableAllProjectMcpServers: false}}
@@ -562,11 +564,12 @@ proc saved(request: Request, token: Str, port: Int) -> Result[Saved, Error] {
   if (request.target.provider ?? "") == SUBSCRIPTION and max_steps != step_limit(request.target) {
     return Err(refused("XFX saved configuration changed; refusing to resume"))
   }
-  let grant = admitted(request, max_steps, port)?
   let id = records.text(found, "id") ?? ""
-  if records.field(found, "cwd") != grant.cwd or !NATIVE_ID.matches(id) or session_record.xfx_target(records.field(found, "selection")) != Ok(request.target) {
+  let cwd = request.directory.resolve()?.display()
+  if records.field(found, "cwd") != cwd or !NATIVE_ID.matches(id) or session_record.xfx_target(records.field(found, "selection")) != Ok(request.target) {
     return Err(mismatch)
   }
+  let grant = admitted(request, max_steps, port)?
   if (request.target.provider ?? "") == SUBSCRIPTION {
     guard let pinned = records.object(records.field(found, "subscription")) else { return Err(mismatch) }
     guard let current = grant.subscription else { return Err(mismatch) }
