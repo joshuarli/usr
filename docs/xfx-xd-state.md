@@ -266,7 +266,7 @@ and outcome are recorded in the session record and receipt; `status`/`inspect`
 observe it (`succeeded`, `failed`, `cancelled`, `waiting`, `interrupted`,
 `unknown_or_interrupted`, `running`), the lease releases for settled states,
 and `xd-drive` reconciles a crashed or idle task under a new owner
-generation. Outside observation stays `xd.xsh observe STORE --jsonl` with no
+generation (a concurrent `xd-drive` of a session whose recorded owner is still alive is refused, and `cancel`/`interrupt` refuse an XD lane because the XD store owns cancellation: cancel with `xd.xsh cancel STORE ...` and reconcile with `xd-drive`). Outside observation stays `xd.xsh observe STORE --jsonl` with no
 ownership. The fixture `tools/xfx-adoption-xd/` (`check:xfx-adoption-xd`)
 proves default-off refusal, the admitted drive, lease release, concurrent
 claim refusal, `xd-drive`, outside observation and isolation offline with a

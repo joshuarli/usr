@@ -279,11 +279,17 @@ proc start_proxy(target: session_record.Target, worktree: Str, directory: Path, 
   let leaf = admission.leaf_of("xd-proxy", fp"{prefix}.proxy.out")
   let worker = match admission.worker(argv, leaf, environment) {
     Ok(found) => found
-    Err(failure) => { return Err(XdError.Unstarted(failure.message)) }
+    Err(failure) => {
+      let _ = admission.release_leaf(leaf)
+      return Err(XdError.Unstarted(failure.message), cause: failure)
+    }
   }
   let pid = match admission.start(worker, fp"{worktree}", directory, fp"{prefix}.proxy.out", fp"{prefix}.proxy.err") {
     Ok(found) => found
-    Err(failure) => { return Err(XdError.Unstarted(failure.message)) }
+    Err(failure) => {
+      let _ = admission.release_leaf(leaf)
+      return Err(XdError.Unstarted(failure.message), cause: failure)
+    }
   }
   let proc_start = process_table.start_time(pid)
   let deadline = time.now() + PORT_WAIT_MS
@@ -527,6 +533,7 @@ export proc drive(request: Drive) -> Result[Map[Any], Error] {
   let job = held.job
   let session = job.session
   let turn = turn_of(session)?
+  return Err(refused("A durable XD drive is already running for this session; wait for it to finish or cancel it through the XD store")) when turn.status == "running" and snapshots.xd_owner_alive(turn)
   let target = session.target
   if target.executor != session_record.Xfx or target.provider != PROVIDER {
     return Err(refused("The durable XD lane requires the opencode-go XFX route"))

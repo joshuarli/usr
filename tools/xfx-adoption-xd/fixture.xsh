@@ -436,6 +436,24 @@ proc main() -> Result[Unit, Error] {
   if taken.code != 1 { return Err(failed(f"a concurrent xd-run on a leased worktree must exit 1, got {taken.code}: {taken.out}{taken.err}")) }
   expect("Worktree already has active worker" in taken.err, f"the concurrent refusal must name the lease: {taken.err}")?
   same_int("sessions after refused duplicate", sessions_in(state)?.len() ?? -1, 2)?
+  let held_names = [name for name in sessions_in(state) ?? [] if name != f"{id}.json"]
+  if held_names.len() != 1 {
+    let _ = child.cancel(signal: "KILL", kill_after: 2s)
+    return Err(failed(f"expected one held session record, found {held_names.join(", ")}"))
+  }
+  let held_during = held_names[0].replace(".json", with: "")
+  let second_drive = bridge(checkout, repository, ["xd-drive", repository.display(), held_during, "--xfx-src", xfx_src.display(), "--xd-src", xd_src.display()], overlay, drop)?
+  if second_drive.code != 1 {
+    let _ = child.cancel(signal: "KILL", kill_after: 2s)
+    return Err(failed(f"a concurrent xd-drive on a live owner must exit 1, got {second_drive.code}: {second_drive.out}{second_drive.err}"))
+  }
+  expect("A durable XD drive is already running" in second_drive.err, f"the concurrent xd-drive refusal: {second_drive.err}")?
+  let refused_cancel = bridge(checkout, repository, ["cancel", repository.display(), held_during], overlay, drop)?
+  if refused_cancel.code != 1 {
+    let _ = child.cancel(signal: "KILL", kill_after: 2s)
+    return Err(failed(f"cancel on an XD lane must refuse, got {refused_cancel.code}: {refused_cancel.out}{refused_cancel.err}"))
+  }
+  expect("durable XD task is driven by xd-drive" in refused_cancel.err, f"the XD cancel refusal: {refused_cancel.err}")?
   let release = ns / "hold"
   release.remove()?
   let waited = process.wait_timeout([child], time.millis(180000))?

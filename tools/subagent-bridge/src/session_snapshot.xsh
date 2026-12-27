@@ -182,7 +182,8 @@ pure xd_verdict_state(verdict: Str?) -> Str {
   }
 }
 
-proc xd_owner_alive(turn: session_record.XdTurn) -> Bool {
+## Whether the recorded XD owner process is still the same live process.
+export proc xd_owner_alive(turn: session_record.XdTurn) -> Bool {
   guard let pid = turn.owner_pid else { return false }
   return false when pid <= 0 or !process_table.exists(pid)
   return true when turn.owner_start == null

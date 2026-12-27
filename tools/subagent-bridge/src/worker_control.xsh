@@ -298,6 +298,7 @@ proc settle_unclear(job: worker_record.Job) -> Result[Map[Any], Error] {
 
 proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[Any], Error] {
   let session = job.session
+  return Err(worker_session.Refusal.Invalid("A durable XD task is driven by xd-drive; cancel it in the XD store (xd.xsh cancel STORE ...) and reconcile it with xd-drive")) when session.execution is session_record.Xd(_)
   worker_session.announce(effect)?
   let interrupted = match session.execution {
     session_record.PiSession(pi_id) => pi_worker.cancel(session.cwd, pi_id, session.target)?
@@ -307,10 +308,7 @@ proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[
       if !asked { let _ = worker_record.save(job)? }
       asked
     }
-    session_record.Xd(_) => {
-      let _ = worker_record.save(worker_record.changed(job, {cancel_requested: true})?)?
-      false
-    }
+    session_record.Xd(_) => false
     session_record.Transition(_) => false
   }
   Ok({session_id: session.id, interrupted, note: "A run is signaled only while its recorded PID identity still matches; an unverified or reused PID is never signaled."})

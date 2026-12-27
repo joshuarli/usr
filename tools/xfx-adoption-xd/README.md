@@ -27,7 +27,9 @@ bridge's `xfx_provider_proxy.xsh` and a fake `opencode` auth command. It proves:
   store (`$XDG_STATE_HOME/xd/fleet.sqlite`), records `done`/`completed` with
   the generation, and releases the lease;
 - a second `xd-run` while the held drive call owns the lease is refused
-  `Worktree already has active worker` without a new session record;
+  `Worktree already has active worker` without a new session record, and
+  `xd-drive` on that session while its owner is live is refused;
+- `cancel` refuses an XD lane (the XD store owns cancellation);
 - `xd-drive` reopens the store for a new owner generation without submitting
   the turn again, and refuses a different store;
 - `xd.xsh observe STORE --jsonl` reports the durable task read-only with no
