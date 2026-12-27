@@ -25,7 +25,7 @@ const CASES = [
   "expert-admits-xfx-routes-in-order", "an-expert-completes-on-xfx", "an-expert-falls-back-from-xfx-to-pi", "an-expert-stays-pi-only-with-xfx-switches-off",
   "an-xfx-writer-runs-allowed-and-rejected-guards", "an-xfx-scout-permission-request-is-denied",
   "an-xfx-session-hands-off-across-client-restarts", "an-xfx-worker-reports-live-state-and-steers",
-  "an-xfx-cancelled-worker-releases-and-resumes", "xfx-usage-receipt-equals-primary-rows",
+  "an-xfx-cancelled-worker-releases-and-resumes", "xfx-usage-receipt-equals-primary-rows", "a-rebooted-host-reclaims-the-dead-worker-without-losing-a-commit", "an-owner-wakeup-reattaches-to-the-running-claim-and-lease",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const REAL_ROLLBACK_CASE = "a-real-xfx-session-rolls-back-to-fx"
@@ -2778,6 +2778,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "an-xfx-worker-reports-live-state-and-steers" => xfx_steer()
     "an-xfx-cancelled-worker-releases-and-resumes" => xfx_cancel()
     "xfx-usage-receipt-equals-primary-rows" => xfx_usage()
+    "a-rebooted-host-reclaims-the-dead-worker-without-losing-a-commit" => xfx_reboot()
+    "an-owner-wakeup-reattaches-to-the-running-claim-and-lease" => xfx_wakeup()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     "a-real-xfx-session-rolls-back-to-fx" => real_bridge_rollback()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
@@ -2793,3 +2795,170 @@ for name in cases {
 }
 exit 1 when failures > 0
 print f"{cases.len()} cases passed"
+
+proc lease_holder(lab: bridge_lab.Lab) -> Result[Str, Error] {
+  for name in bridge_lab.records(lab)? {
+    if name.starts_with(".active-worktree-") {
+      let owner = json.read(lab.state / name / "owner.json")?
+      return Ok(at(owner, ["session_id"]))
+    }
+  }
+  Ok("")
+}
+
+proc xfx_reboot() -> Result[Unit, Error] {
+  let found = new_bridge_lab("xfx-reboot")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  let _ = bridge_checkout.git(lab.repository, ["config", "user.name", "t"])?
+  let _ = bridge_checkout.git(lab.repository, ["config", "user.email", "t@example.invalid"])?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  root_mode(lab.root, "permissions")?
+  let write_command = r"""mkdir -p src && printf 'allowed\n' > src/allowed.txt"""
+  let commit_command = "git add src/allowed.txt && git commit -qm 'feat: allowed'"
+  (lab.root / "xfx-commands.json").write(json.encode([write_command, commit_command])?)?
+  let id = bridge_lab.start(lab, scope: {attempt_limit: 2}, changes: changes)?
+  bridge_lab.shows("the acknowledged commit", waited(lab, id, changes: changes)?,
+                   {state: "succeeded", acceptance_claim: "met", backend: "xfx", commits_since_base: "1", changed_paths: "[\"src/allowed.txt\"]"})?
+  let committed = bridge_checkout.git(lab.work, ["rev-parse", "HEAD"])?
+  xsh_test.same("the lane subject", bridge_checkout.git(lab.work, ["log", "-1", "--format=%s"])?, "feat: allowed")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the committed turn kept the lease")?
+
+  root_mode(lab.root, "hold")?
+  let resumed = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes: changes)?
+  bridge_lab.shows("the resumed worker", resumed, {status: "admitted", backend: "xfx"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  let output = at(record, ["execution", "run", "output"])
+  let native = json.decode(eventually(fp"{output}.native.json")?)?
+  let supervisor_pid = at(native, ["supervisor_pid"]).parse_int() ?? 0
+  let child_pid = at(native, ["child_pid"]).parse_int() ?? 0
+  let job = json.read(fp"{output}.job.json")?
+  let proxy_pid = at(job, ["proxy", "pid"]).parse_int() ?? 0
+  for _ in range(500) {
+    if requests_of(found.upstream)?.len() >= 2 { break }
+    time.sleep(20ms)?
+  }
+  xsh_test.same_int("the resumed upstream request", requests_of(found.upstream)?.len(), 2)?
+  xsh_test.expect(supervisor_pid > 0 and child_pid > 0 and proxy_pid > 0, "the held run recorded no processes")?
+  xsh_test.same("the active lease holder", lease_holder(lab)?, id)?
+  bridge_lab.shows("the held run", bridge_lab.status(lab, id, changes: changes)?, {state: "running", backend: "xfx"})?
+
+  for pid in [supervisor_pid, child_pid, proxy_pid] {
+    let _ = process.kill_group(pid, signal: "KILL")
+    let _ = process.kill(pid, signal: "KILL")
+    for _ in range(200) {
+      if !bridge_lab.alive(f"{pid}")? { break }
+      time.sleep(20ms)?
+    }
+    xsh_test.expect(!bridge_lab.alive(f"{pid}")?, f"the rebooted process {pid} still runs")?
+  }
+  xsh_test.expect(bridge_lab.leased(lab)?, "the lease did not survive the reboot")?
+  let lock = lab.state / f"{id}.json.lock"
+  lock.write(json.encode({pid: 2147480000, proc_start: null, token: "reboot"})?)?
+  let dead = bridge_lab.status(lab, id, changes: changes)?
+  bridge_lab.shows("the dead run after the reboot", dead, {state: "unknown_or_interrupted", attention: "gone", backend: "xfx"})?
+  xsh_test.expect(!lock.exists()?, "the dead holder kept the session lock")?
+  xsh_test.expect(bridge_lab.leased(lab)?, "a dead run released the lease before its work was judged")?
+  lock.write(json.encode({pid: process.current_pid()?, proc_start: "an earlier boot", token: "reused"})?)?
+  bridge_lab.shows("the reused session lock", bridge_lab.status(lab, id, changes: changes)?, {state: "unknown_or_interrupted"})?
+  xsh_test.expect(!lock.exists()?, "a reused PID kept the session lock")?
+  bridge_lab.refuses(lab, "a duplicate worker", bridge_lab.start_words(lab, lab.work)?, f"Worktree already has active worker {id}", changes: changes)?
+  xsh_test.same_int("the leases after a refused start", [name for name in bridge_lab.records(lab)? if name.starts_with(".active-worktree-")].len(), 1)?
+  xsh_test.same_int("the sessions after a refused start", [name for name in bridge_lab.records(lab)? if name.ends_with(".json")].len(), 1)?
+  (lab.work / "src/wip").write("half\n")?
+  let kept = bridge_lab.ask(lab, bridge_lab.about(lab, "cancel", id)?, changes: changes)?
+  bridge_lab.shows("the uncommitted work", kept, {released: "false"})?
+  xsh_test.has("the kept note", at(kept, ["note"]), "uncommitted changes")?
+  xsh_test.expect(bridge_lab.leased(lab)?, "uncommitted work lost its lease")?
+  bridge_lab.refuses(lab, "a duplicate worker on uncommitted work", bridge_lab.start_words(lab, lab.work)?, "Worker worktree must start clean", changes: changes)?
+  (lab.work / "src/wip").remove()?
+  let released = bridge_lab.ask(lab, bridge_lab.about(lab, "cancel", id)?, changes: changes)?
+  bridge_lab.shows("the clean worktree", released, {released: "true"})?
+  xsh_test.has("the release note", at(released, ["note"]), "worktree is clean and holds no lease")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the clean worktree kept the lease")?
+
+  root_mode(lab.root, "end-turn")?
+  let next = bridge_lab.start(lab, scope: {attempt_limit: 1}, changes: changes)?
+  xsh_test.expect(next != id, "the recovered worker reused the dead session")?
+  bridge_lab.shows("the recovered worker", waited(lab, next, changes: changes)?,
+                   {state: "succeeded", acceptance_claim: "met", backend: "xfx", head_unchanged: "true"})?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the recovered worker kept the lease")?
+  xsh_test.same("the lane head", bridge_checkout.git(lab.work, ["rev-parse", "HEAD"])?, committed)?
+  xsh_test.same("the lane branch", bridge_checkout.git(lab.work, ["symbolic-ref", "--quiet", "--short", "HEAD"])?, "lane-a")?
+  xsh_test.same("the committed file", (lab.work / "src/allowed.txt").read_text()?, "allowed\n")?
+  let _ = bridge_checkout.git(lab.work, ["merge-base", "--is-ancestor", committed, "HEAD"])?
+  xsh_test.same("the recorded commit", bridge_checkout.git(lab.work, ["rev-parse", committed])?, committed)?
+  xsh_test.expect((lab.state / f"{id}.json").exists()?, "the rebooted session record was removed")?
+  Ok()
+}
+
+proc xfx_wakeup() -> Result[Unit, Error] {
+  let found = new_bridge_lab("xfx-wakeup")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass"])?
+  xsh_test.write_exec(lab.root / ".local/bin/opencode", "#!/bin/sh\nexit 1\n")?
+  root_mode(lab.root, "steer")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", USR_BRIDGE_OWNER_ID: OWNER, USR_BRIDGE_OWNER_GENERATION: "1",
+                           VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY}
+  let next: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", USR_BRIDGE_OWNER_ID: NEXT_OWNER, USR_BRIDGE_OWNER_GENERATION: "3",
+                        VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY}
+  let id = bridge_lab.start(lab, scope: {attempt_limit: 2}, changes: changes)?
+  let record = json.read(lab.state / f"{id}.json")?
+  let output = at(record, ["execution", "run", "output"])
+  let _ = eventually(fp"{output}.native.json")?
+  let job = json.read(fp"{output}.job.json")?
+  let home = at(job, ["fxHome"])
+  let session_id = at(json.read(fp"{output}.native.json")?, ["session_id"])
+  let _ = eventually(fp"{home}/xfx-turns")?
+  for _ in range(500) {
+    if requests_of(found.upstream)?.len() >= 1 { break }
+    time.sleep(20ms)?
+  }
+  xsh_test.same_int("the held upstream request", requests_of(found.upstream)?.len(), 1)?
+  xsh_test.same("the active lease holder", lease_holder(lab)?, id)?
+  let owners = lab.state / "owner"
+  owners.mkdir(parents: true)?
+  (owners / f"{OWNER}.json").write(json.encode({owner_id: OWNER, owner_generation: 1, pid: process.current_pid()?, proc_start: null})?)?
+  let asked = bridge_lab.about(lab, "handoff", id)?
+  bridge_lab.refuses(lab, "a live owner", asked, "The recorded owner process is still running", changes: next)?
+  bridge_lab.shows("the owner before its death", bridge_lab.status(lab, id, changes: changes)?,
+                   {state: "running", backend: "xfx", owner_id: OWNER, owner_generation: "1", owner_active: "true"})?
+  (owners / f"{OWNER}.json").write(json.encode({owner_id: OWNER, owner_generation: 1, pid: process.current_pid()?, proc_start: "an earlier boot"})?)?
+  let lock = lab.state / f"{id}.json.lock"
+  lock.write(json.encode({pid: 2147480000, proc_start: null, token: "owner-death"})?)?
+  let moved = bridge_lab.ask(lab, asked, changes: next)?
+  bridge_lab.shows("the handoff after owner death", moved, {changed: "true", verification: "recorded owner process is gone"})?
+  xsh_test.same("the handed-off owner", at(moved, ["owner", "owner_id"]), NEXT_OWNER)?
+  xsh_test.same("the handed-off generation", at(moved, ["owner", "owner_generation"]), "3")?
+  xsh_test.same("the previous owner", at(moved, ["previous_owner", "owner_id"]), OWNER)?
+  xsh_test.expect(!lock.exists()?, "the dead owner's session lock stayed")?
+  let woke = bridge_lab.status(lab, id, changes: next)?
+  bridge_lab.shows("the woken owner", woke,
+                   {state: "running", backend: "xfx", model: CHECKPOINT, effort: "max", owner_id: NEXT_OWNER, owner_generation: "3", owner_active: "false"})?
+  xsh_test.same("the woken run", bridge_lab.at(woke, ["pid"]), at(record, ["execution", "run", "pid"]))?
+  xsh_test.same("the lease after wakeup", lease_holder(lab)?, id)?
+  xsh_test.same_int("the leases after wakeup", [name for name in bridge_lab.records(lab)? if name.starts_with(".active-worktree-")].len(), 1)?
+  xsh_test.same_int("the sessions after wakeup", [name for name in bridge_lab.records(lab)? if name.ends_with(".json")].len(), 1)?
+  bridge_lab.refuses(lab, "a duplicate worker on the active lease", bridge_lab.start_words(lab, lab.work)?, f"Worktree already has active worker {id}", changes: next)?
+  let steered = bridge_lab.ask(lab, bridge_lab.about(lab, "steer", id, text: "look at src/b")?, changes: next)?
+  bridge_lab.shows("the steer on the existing claim", steered, {status: "steered", interrupted: "true", backend: "xfx", steers: "1"})?
+  bridge_lab.shows("the steered worker", waited(lab, id, changes: next)?,
+                   {state: "succeeded", acceptance_claim: "met", backend: "xfx", owner_id: NEXT_OWNER, owner_generation: "3"})?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the steer kept the lease")?
+  let resumed = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes: next)?
+  bridge_lab.shows("the resumed session", resumed, {status: "admitted", backend: "xfx"})?
+  bridge_lab.shows("the continued session", waited(lab, id, changes: next)?,
+                   {state: "succeeded", acceptance_claim: "met", backend: "xfx", owner_id: NEXT_OWNER, owner_generation: "3"})?
+  let record2 = json.read(lab.state / f"{id}.json")?
+  let output2 = at(record2, ["execution", "run", "output"])
+  let job2 = json.read(fp"{output2}.job.json")?
+  xsh_test.same("the continued attempts", at(record2, ["attempts"]), "2")?
+  xsh_test.same("the continued session id", at(record2, ["id"]), id)?
+  xsh_test.same("the continued native session", at(job2, ["resume"]), session_id)?
+  xsh_test.same("the continued home", at(job2, ["fxHome"]), home)?
+  xsh_test.same("the continued owner", at(record2, ["owner", "owner_id"]), NEXT_OWNER)?
+  xsh_test.same("the continued owner generation", at(record2, ["owner", "owner_generation"]), "3")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the resumed session kept the lease")?
+  Ok()
+}

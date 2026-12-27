@@ -231,10 +231,12 @@ xd_driver.VERSION, input)` with `xdrt.submit(owner.db, root, time.now())`,
 `cd workspace { xd_driver.drive(owner, "turn", xd_driver.options()) }`,
 `xdrt.close(owner)`, then print the Report as one JSON line. `stop_on_idle:
 true` drives until idle/Done and `store_path: store` lets Idle park on the gate
-socket. Runtime pins: shared XSH `52c07fac`; `XSH_MODULE_PATH` is xfx `src`,
-xfx `integrations/xd/src` and the xd checkout root; xd `main` `22c99917` is
-current (the D4 fixture docs pinned xd `eafe3ac`/`d09b4f97`; runtime and API
-unchanged through `22c99917`).
+socket. Runtime pins: XFX `main` `39e4096` and usr's `bootstrap/xsh-*.lock`
+pin shared XSH `release-7ba9a9736234a99d5fa9aa6fc1cff44a65c119bd`; xd `main`
+still pins `52c07fac`; `XSH_MODULE_PATH` is xfx `src`, xfx
+`integrations/xd/src` and the xd checkout root; xd `main` `c64e88e` is current
+(the D4 fixture docs pinned xd `eafe3ac`/`d09b4f97`; the runtime and API are
+unchanged through `c64e88e`).
 
 The usr bridge stays opt-in behind `xfx-worker`; usr keeps claims, leases and
 sandboxing with no second coordinator or daemon. usr's bridge does not yet
