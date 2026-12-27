@@ -23,7 +23,7 @@ The layout, the commands, and where each piece of agent configuration lives are 
 
 ## Home link reconciliation
 
-The Python link manager in `tools/sync/` owns `.sym-dir` discovery, preflight, ownership, and recovery. Follow the repository `AGENTS.md`, [sync reference](../../../docs/sync.md), and [development checks](../../../docs/development.md). The standalone `sym` command is retired.
+The XSH link manager in `tools/sync/sync_links.xsh` owns `.sym-dir` discovery, preflight, ownership, and recovery. Follow the repository `AGENTS.md`, [sync reference](../../../docs/sync.md), and [development checks](../../../docs/development.md). The standalone `sym` command is retired.
 
 ## After a substantive change
 

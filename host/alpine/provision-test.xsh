@@ -393,7 +393,7 @@ proc tool_launchers(rig: Rig) -> Result[Unit, Error] {
   let silent = fp"{box.dir}/silent-sh"
   silent.mkdir()?
   fp"{silent}/sh".write("#!/bin/sh\nexit 0\n", 0o755)?
-  let base = {HOME: home.display(), XDG_STATE_HOME: fp"{box.dir}/state".display(), SYNC_XSH_CACHE: cache_dir()?, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"}
+  let base = {HOME: home.display(), XDG_DATA_HOME: fp"{home}/.local/share".display(), XDG_CONFIG_HOME: fp"{home}/.config".display(), XDG_STATE_HOME: fp"{box.dir}/state".display(), SYNC_XSH_CACHE: cache_dir()?, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"}
   env (base) {
     let tools = prov_sys.as_user(ctx, prov_tasks.sync_cmd(ctx, "list", true))?.stdout.fields()
     expect(!tools.is_empty(), "sync list printed no tools")?
