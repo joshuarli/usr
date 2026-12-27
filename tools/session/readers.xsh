@@ -5,7 +5,8 @@ use observe
 use transcript
 use view
 
-const FIRST_LINE_LIMIT = 65536
+# Most records fit the first limit; a long paste or tool result needs the second.
+const READ_LIMITS = [65536, 16777216]
 
 type Jsonl = {records: List[Map[Any]], extent: List[transcript.Member]}
 type Part = {kind: Str, data: Any}
@@ -88,16 +89,18 @@ proc read_jsonl(entry: Path) -> Result[Jsonl, Error] {
   Ok(Jsonl(records: records, extent: extent))
 }
 
-proc first_record(entry: Path) -> Map[Any]? {
+proc head_lines(entry: Path, limit: Int) -> List[Bytes] {
   let size = match fs.stat(entry, true) {
     Ok(found) => found.size
-    Err(_) => { return null }
+    Err(_) => { return [] }
   }
-  let head = match bytes.read_at(entry, 0, if size < FIRST_LINE_LIMIT { size } else { FIRST_LINE_LIMIT }) {
-    Ok(data) => data
-    Err(_) => { return null }
+  match bytes.read_at(entry, 0, if size < limit { size } else { limit }) {
+    Ok(data) => data.lines()
+    Err(_) => []
   }
-  let line = if head.lines().is_empty() { head } else { head.lines()[0] }
+}
+
+proc record_of(line: Bytes) -> Map[Any]? {
   match line.utf8() {
     Ok(text) => match json.decode(text) {
       Ok(value) => view.fields(value)
@@ -105,6 +108,28 @@ proc first_record(entry: Path) -> Map[Any]? {
     }
     Err(_) => null
   }
+}
+
+proc first_record(entry: Path) -> Map[Any]? {
+  for limit in READ_LIMITS {
+    let lines = head_lines(entry, limit)
+    if !lines.is_empty() {
+      if let found = record_of(lines[0]) { return found }
+    }
+  }
+  null
+}
+
+# Claude writes records without a directory, such as summaries and file snapshots, before the first message.
+proc first_directory(entry: Path) -> Str? {
+  for limit in READ_LIMITS {
+    for line in head_lines(entry, limit) {
+      if let record = record_of(line) {
+        if let found = nonempty(view.text_member(record, "cwd")) { return found }
+      }
+    }
+  }
+  null
 }
 
 proc read_json(entry: Path) -> Result[Any, Error] {
@@ -151,9 +176,18 @@ proc claude_events(records: List[Map[Any]]) -> Result[List[transcript.Event], Er
     if message == null { continue }
     let role = view.text_member(message, "role") ?? kind ?? ""
     let script = view.is_true(record.get("isVirtual") ?? null)
+    # Claude records text of its own as a user message: hook output, skill bodies, and the summary after a compaction.
+    let kind_of_text: transcript.Kind = if view.is_true(record.get("isCompactSummary") ?? null) {
+      .Summary
+    } else if view.is_true(record.get("isMeta") ?? null) {
+      .System
+    } else {
+      .Message
+    }
+    let speaker = if kind_of_text == transcript.Message { role } else { "system" }
     let content = view.member(message, "content")
     if let text = view.string(content) {
-      events = events + [transcript.event(role, .Message, text, timestamp: timestamp)]
+      events = events + [transcript.event(speaker, kind_of_text, text, timestamp: timestamp)]
       continue
     }
     if !(content is List[Any]) { continue }
@@ -161,7 +195,7 @@ proc claude_events(records: List[Map[Any]]) -> Result[List[transcript.Event], Er
       if view.fields(block) == null { continue }
       let block_type = view.text_member(block, "type") ?? ""
       if block_type in ["text", "input_text", "output_text"] {
-        events = events + [transcript.event(role, .Message, view.text_of(block), timestamp: timestamp)]
+        events = events + [transcript.event(speaker, kind_of_text, view.text_of(block), timestamp: timestamp)]
       } else if block_type == "tool_use" {
         let name = view.text_member(block, "name") ?? "unknown"
         events = events + [transcript.event(role, .ToolCall, transcript.tool_value(view.member(block, "input"))?,
@@ -841,8 +875,6 @@ export proc fx(root: Path, identifier: Str) -> Result[transcript.Transcript, Err
 type Latest = {id: Str, workspace: Str?, relation: transcript.Relation, stamp: Int?, mtime_ns: Int}
 type Ranked = {item: Latest, key: Int}
 
-const TAIL_LIMIT = 65536
-
 proc resolved_workspace(value: Str?) -> Str? {
   if let text = value {
     if text == "" { return null }
@@ -888,12 +920,9 @@ proc tail_lines(entry: Path, limit: Int) -> List[Str] {
     Ok(found) => found
     Err(_) => { return [] }
   }
-  let text = match data.utf8() {
-    Ok(found) => found
-    Err(_) => { return [] }
-  }
-  let lines = text.split("\n")
-  if start > 0 and lines.len() > 0 { lines[1..lines.len()] } else { lines }
+  # The cut can fall inside a character, so drop the partial line before decoding.
+  let lines = data.lines()
+  [line.utf8() ?? "" for line in if start > 0 and lines.len() > 0 { lines[1..lines.len()] } else { lines }]
 }
 
 proc record_stamp(harness: transcript.Harness, record: Map[Any]) -> Str? {
@@ -910,18 +939,20 @@ proc record_stamp(harness: transcript.Harness, record: Map[Any]) -> Str? {
 }
 
 proc last_stamp(entry: Path, harness: transcript.Harness) -> Result[Int?, Error] {
-  let lines = tail_lines(entry, TAIL_LIMIT)
-  var index = lines.len()
-  while index > 0 {
-    index -= 1
-    let text = lines[index].trim()
-    if text == "" { continue }
-    let decoded = match json.decode(text) {
-      Ok(value) => value
-      Err(_) => { continue }
-    }
-    if let record = view.fields(decoded) {
-      if let stamp = record_stamp(harness, record) { return Ok(instant.parse_timestamp(stamp)?) }
+  for limit in READ_LIMITS {
+    let lines = tail_lines(entry, limit)
+    var index = lines.len()
+    while index > 0 {
+      index -= 1
+      let text = lines[index].trim()
+      if text == "" { continue }
+      let decoded = match json.decode(text) {
+        Ok(value) => value
+        Err(_) => { continue }
+      }
+      if let record = view.fields(decoded) {
+        if let stamp = record_stamp(harness, record) { return Ok(instant.parse_timestamp(stamp)?) }
+      }
     }
   }
   Ok(null)
@@ -932,11 +963,11 @@ proc claude_latest(root: Path) -> Result[List[Latest], Error] {
   var rows: List[Latest] = []
   for entry in matches(project, "*/*.jsonl")? + matches(project, "*/*/subagents/*.jsonl")? {
     if !is_file(entry) { continue }
-    if let first = first_record(entry) {
+    if let workspace = first_directory(entry) {
       let session = stem(entry)
       let relation: transcript.Relation = if entry.dirname().basename() == "subagents" { .Subagent } else { .Root }
       let stamp = last_stamp(entry, .Claude)?
-      rows = rows + [Latest(id: session, workspace: view.text_member(first, "cwd"), relation: relation,
+      rows = rows + [Latest(id: session, workspace: workspace, relation: relation,
                             stamp: stamp, mtime_ns: file_mtime(entry))]
     }
   }
@@ -1081,18 +1112,20 @@ proc devin_latest(root: Path) -> Result[List[Latest], Error] {
 }
 
 proc fx_last_stamp(entry: Path) -> Result[Int?, Error] {
-  let lines = tail_lines(entry, TAIL_LIMIT)
-  var index = lines.len()
-  while index > 0 {
-    index -= 1
-    let text = lines[index].trim()
-    if text == "" { continue }
-    let decoded = match json.decode(text) {
-      Ok(value) => value
-      Err(_) => { continue }
-    }
-    if let record = view.fields(decoded) {
-      if let tick = view.integer(record.get("ts") ?? null) { return Ok(instant.millis_to_micros(tick)) }
+  for limit in READ_LIMITS {
+    let lines = tail_lines(entry, limit)
+    var index = lines.len()
+    while index > 0 {
+      index -= 1
+      let text = lines[index].trim()
+      if text == "" { continue }
+      let decoded = match json.decode(text) {
+        Ok(value) => value
+        Err(_) => { continue }
+      }
+      if let record = view.fields(decoded) {
+        if let tick = view.integer(record.get("ts") ?? null) { return Ok(instant.millis_to_micros(tick)) }
+      }
     }
   }
   Ok(null)

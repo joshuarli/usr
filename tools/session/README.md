@@ -114,7 +114,9 @@ not paste it into a shared channel; use `handoff` for the redacted draft.
 overwrite an existing path, or prints the draft to stdout. It redacts common
 credential shapes, but it is still a local session export: review it before
 sharing. The draft follows the `session-handoff` sections; source claims are
-labeled as claims, and no workspace check is implied.
+labeled as claims, and no workspace check is implied. Text that Claude Code
+records as a user message but writes itself, such as hook output, skill bodies
+and compaction summaries, is a system event and never the user's goal.
 
 ## Normalized record
 
