@@ -195,8 +195,8 @@ route, proxy isolation, refusals, cancellation, crash resume, full bridge
 admission/resume and the subscription broker fixtures (keyless transport, key
 file lifecycle, admission refusals, typed provider stops, ignored legacy Codex
 login, receipts and resume pins, bridge route and scout permissions). With the pinned `xfx-darwin-arm64.tar.xz` artifact
-(`release-d88a92e…`, sha256
-`61e2aa9e5d1eb5ee91668ad73fcd60cecdbe0c393d473229b9869f0f1bca9dfd`),
+(`release-39e4096…`, sha256
+`54bdf63a2e513c2f847726f8ce155c79c464d55f7fdcde8b09b462907a5cdce2`),
 `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
 a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
 end to end: real `xfx acp` outcome succeeded with receipt `termination:
