@@ -162,15 +162,12 @@ proc muse(home: Path) -> Answer {
   answer(false, "not signed in — muse login")
 }
 
-proc opencode(home: Path, portable: Bool) -> Answer {
-  let flags = if portable { ["auth", "list", "--standalone"] } else { ["auth", "list"] }
-  let result = if let found = launch(home, fp"{home}/.local/bin/opencode", flags, if portable { 30s } else { 6s }) { found } else {
+proc opencode(home: Path) -> Answer {
+  let result = if let found = launch(home, fp"{home}/.local/bin/opencode", ["auth", "list"], 6s) { found } else {
     return answer(false, "could not check — opencode auth list")
   }
   let out = lowered(result)
-  if "no authenticated integrations" in out {
-    return answer(false, if portable { "no credentials — free models need no login" } else { "no credentials — opencode auth login" })
-  }
+  return answer(false, "no credentials — opencode auth login") when "no authenticated integrations" in out
   return answer(true, "signed in") when "stored" in out
   answer(false, "could not check — opencode auth list")
 }
@@ -241,6 +238,10 @@ proc xfx(home: Path) -> Answer {
 type Request = {name: Str, home: Path, portable: Bool}
 
 proc probe(request: Request) -> sync_report.TaskLine {
+  # Even standalone auth list in OpenCode 2.6.7 starts a server and writes its database.
+  if request.portable and request.name == "opencode" {
+    return sync_report.TaskLine(name: "auth:opencode", state: "skipped", detail: "optional login — check with opencode auth list --standalone")
+  }
   let home = request.home
   let found = match request.name {
     "agy" => agy(home)
@@ -249,7 +250,7 @@ proc probe(request: Request) -> sync_report.TaskLine {
     "devin" => devin(home)
     "fx" => fx(home)
     "muse" => muse(home)
-    "opencode" => opencode(home, request.portable)
+    "opencode" => opencode(home)
     "xfx" => xfx(home)
     else => pi(home)
   }

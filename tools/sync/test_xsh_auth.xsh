@@ -125,12 +125,14 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
 proc portable_probes(c: xp.Case) -> Result[Unit, Error] {
   let home = home_of(c)?
   for name in ["pi", "fx", "xfx"] { fake(c, name, "exit 1\n")? }
-  fake(c, "opencode", "test \"\x24*\" = 'auth list --standalone' && echo 'No authenticated integrations'\n")?
+  fake(c, "opencode", "touch \"\x24HOME/opencode.db\"\n")?
   let found = xp.environment(c.root, {SYNC_CPU: "portable"}, home: home)?
   let switches = everything_on()?
   let lines = env (found) { sync_auth.login_lines(home, switches)? }?
   xp.same_json("portable", [line.name for line in lines], ["auth:opencode"])?
-  xp.has("optional login", lines[0].detail, "no credentials")?
+  xp.expect(!fp"{home}/opencode.db".exists()?, "auth probe started OpenCode and wrote its database")?
+  xp.expect(lines[0].state == "skipped", "portable auth status was guessed")?
+  xp.has("optional login", lines[0].detail, "opencode auth list --standalone")?
   let off = env (found) { sync_auth.login_lines(home, switches.set("opencode", false))? }?
   xp.expect(off.len() == 0, "disabled OpenCode was probed")
 }

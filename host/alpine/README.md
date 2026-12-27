@@ -670,8 +670,9 @@ opencode run --standalone --model opencode/big-pickle --title 'Read fixture' \
 ```
 
 Stop if the free offer is unavailable. Avoid paid agents and private files.
-Free providers may retain prompts and tool results for training. Sync checks
-login status separately, so a signed-out report does not rule out free access.
+Free providers may retain prompts and tool results for training. To check logins,
+run `opencode auth list --standalone`. Portable sync skips this command because
+it writes to the OpenCode database.
 
 ### An emulated ThinkPad X200
 
