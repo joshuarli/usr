@@ -675,7 +675,12 @@ sync there. An instruction that
 the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
 
 `--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
-of the graphical session, and starts the installed `codex`. The screen is a virtio one without 3D, where wlroots draws in software.
+of the graphical session, and starts the installed Codex and OpenCode. The screen is a virtio one without 3D, where wlroots draws in software.
+The test replaces an old OpenCode installation record through sync. After the home
+snapshot checks it stages a digest-checked fixture from opencode-build and installs
+OpenSSL in the guest if needed. On the offline boot, OpenCode's embedded runtime
+runs the fixture against a loopback HTTPS provider. It checks model discovery,
+shell output, reads, edits, session resume and keyboard input in tmux.
 
 By default everything comes from what is published. `--revision HEAD` tests the committed
 checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and
