@@ -1,6 +1,7 @@
 const INTERFACE = "en0"
 const SERVICE = "Wi-Fi"
 const LABEL = "com.josh.wifi-profile"
+const REFUSED_WAIT_MS = 600000
 const SUMMARY_FIELDS = [
   ["META_DATE", "date"], ["WIFI_SSID", "ssid"], ["LINK_PHY", "link"],
   ["LINK_CHANNEL", "channel"], ["LINK_WIDTH", "width"], ["LINK_SIGNAL_DBM", "signal"],
@@ -20,7 +21,7 @@ const SUMMARY_FIELDS = [
 enum Subcommand: Str { Bench = "bench", Summary = "summary", Compare = "compare", Profile = "profile" }
 enum Action: Str { Detect = "detect", ListProfiles = "list", Scaffold = "scaffold", Apply = "apply", Install = "install", Uninstall = "uninstall" }
 enum Band: Str { Two = "2GHz", Five = "5GHz", Six = "6GHz" }
-error WifiError = UserMessage
+error WifiError = UserMessage | AlreadyReported
 type Detection = {ssid: Str?, source: Str}
 type ProfileOptions = {ssid: Str = "", dry_run: Bool = false, force: Bool = false, quiet: Bool = false, interval: Int = 15}
 type ProfileCommand = {action: Action, options: ProfileOptions}
@@ -28,15 +29,21 @@ type Proxy = {host: Str = "", port: Int = 0}
 type ProfileConfig = {ssid: Str = "", dns: List[Str] = [], web_proxy: Proxy?, secure_web_proxy: Proxy?, notes: Str = ""}
 type Metric = {key: Str, value: Str}
 type PingStats = {avg: Str, max: Str, stddev: Str, loss: Str}
+type Refusal = {at: Int, ssid: Str, profile: Str}
+type Attempt = {ok: Bool, text: Str}
 type Scan = {channels: Map[Int, Int], total: Int, cleanest: Str}
 
-proc command(argv: List[Str]) -> Result[Str, Error] {
+proc attempt(argv: List[Str]) -> Result[Attempt, Error] {
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let output = fp"{scratch.host_path()?}/output"
   output.write("")?
-  let _ = process.run(process.command_argv(argv[0], argv, stdout: output, stderr: output, stdout_append: true, stderr_append: true))?
-  output.read_text()
+  let status = process.run(process.command_argv(argv[0], argv, stdout: output, stderr: output, stdout_append: true, stderr_append: true))?
+  Ok(Attempt(ok: (status.exit_code() ?? 1) == 0, text: output.read_text()?))
+}
+
+proc command(argv: List[Str]) -> Result[Str, Error] {
+  Ok(attempt(argv)?.text)
 }
 
 pure first(pattern: Regex, text: Str, bucket: Int = 1) -> Str {
@@ -60,7 +67,8 @@ proc detect_ssid() -> Result[Detection, Error] {
 
 pure slug(value: Str) -> Str {
   let replaced = rx"[^a-z0-9]+".replace(value.lower(), with: "-")
-  rx"^-|-$".replace(replaced, with: "")
+  let words = rx"^-|-$".replace(replaced, with: "")
+  if words == "" { f"ssid-{bytes.from_text(value).hex()}" } else { words }
 }
 
 pure profile_file(root: Path, ssid: Str) -> Path {
@@ -401,8 +409,52 @@ proc scaffold(root: Path, options: ProfileOptions) -> Result[Unit, Error] {
   Ok()
 }
 
+proc reported_before(state: Path, message: Str) -> Result[Bool, Error] {
+  let last = fp"{state}/problem"
+  Ok(last.exists()? and last.read_text()? == message)
+}
+
+# The LaunchAgent runs this every few seconds, so a problem that lasts is logged once.
+proc apply_quietly(root: Path, state: Path, options: ProfileOptions) -> Result[Unit, Error] {
+  match apply_profile(root, state, options) {
+    Ok(_) => Ok()
+    Err(WifiError.AlreadyReported) => Err(WifiError.AlreadyReported())
+    Err(failure) => {
+      if reported_before(state, failure.message)? { return Err(WifiError.AlreadyReported()) }
+      state.mkdir(parents: true)?
+      fp"{state}/problem".write(failure.message)?
+      Err(failure)
+    }
+  }
+}
+
+proc forget(file: Path) -> Result[Unit, Error] {
+  if file.exists()? { file.unlink()? }
+  Ok()
+}
+
+proc last_refusal(state: Path) -> Result[Refusal?, Error] {
+  let file = fp"{state}/refused"
+  if !file.exists()? { return Ok(null) }
+  guard let value = json.decode(file.read_text()?) else { return Ok(null) }
+  match value.require(Refusal) {
+    Ok(refusal) => Ok(refusal)
+    Err(_) => Ok(null)
+  }
+}
+
+# Asking again every few seconds would flush the DNS cache each time, so the agent leaves a refused profile alone for a while.
+proc refused_lately(state: Path, ssid: Str, profile: Str) -> Result[Bool, Error] {
+  guard let refusal = last_refusal(state)? else { return Ok(false) }
+  let age = time.now() - refusal.at
+  Ok(refusal.ssid == ssid and refusal.profile == profile and age >= 0 and age < REFUSED_WAIT_MS)
+}
+
 proc apply_profile(root: Path, state: Path, options: ProfileOptions) -> Result[Unit, Error] {
   let ssid = requested_ssid(options)?
+  if let refusal = last_refusal(state)? {
+    if refusal.ssid != ssid and !options.dry_run { forget(fp"{state}/refused")? }
+  }
   if ssid == "" {
     return Err(WifiError.UserMessage("No SSID detected; refusing to change settings. Set WIFI_SSID or use --ssid."))
   }
@@ -410,13 +462,19 @@ proc apply_profile(root: Path, state: Path, options: ProfileOptions) -> Result[U
   if !file.exists()? {
     return Err(WifiError.UserMessage(f"No profile for {ssid} ({file}). Run: wifi profile scaffold --ssid {shlex.quote(ssid)}"))
   }
-  let config = json.decode(file.read_text()?)?.require(ProfileConfig)?
+  let text = file.read_text()?
+  let config = json.decode(text)?.require(ProfileConfig)?
+  if config.ssid != "" and config.ssid != ssid {
+    return Err(WifiError.UserMessage(f"{file} is for {config.ssid}, not {ssid}; no settings changed"))
+  }
   let name = slug(ssid)
   let applied = fp"{state}/current"
   if !options.force and applied.exists()? and applied.read_text()?.trim() == name {
+    if !options.dry_run { forget(fp"{state}/problem")? }
     if !options.quiet { print f"Already applied: {name}" }
     return Ok()
   }
+  if options.quiet and !options.force and refused_lately(state, ssid, text)? { return Err(WifiError.AlreadyReported()) }
   let servers = if config.dns.len() == 0 { ["empty"] } else { config.dns }
   var commands = [["networksetup", "-setdnsservers", SERVICE].extend(servers)]
   for proxy in [
@@ -431,16 +489,34 @@ proc apply_profile(root: Path, state: Path, options: ProfileOptions) -> Result[U
     commands = commands.push(argv)
   }
   commands = commands.push(["dscacheutil", "-flushcache"])
+  # Until every setting is in, no network counts as applied, not even the one before this.
+  if !options.dry_run and applied.exists()? { applied.write("")? }
+  var refused: List[Str] = []
+  var output: List[Str] = []
   for argv in commands {
-    print (argv.join(" "))
+    let shown = argv.join(" ")
+    output += [shown]
     if !options.dry_run {
-      let result = command(argv)?.trim()
-      if result != "" { print $result }
+      let result = attempt(argv)?
+      let answer = result.text.trim()
+      if answer != "" { output += [answer] }
+      if argv[0] == "networksetup" and (!result.ok or "** Error" in answer) {
+        refused += [if answer == "" { shown } else { f"{shown}: {answer.split("\n").join(" ")}" }]
+      }
     }
+  }
+  let failure = if refused.len() > 0 { f"Profile {name} was not fully applied: {refused.join("; ")}" } else { "" }
+  if failure == "" or !options.quiet or !reported_before(state, failure)? { print (output.join("\n")) }
+  if failure != "" {
+    state.mkdir(parents: true)?
+    fp"{state}/refused".write(json.encode(Refusal(at: time.now(), ssid: ssid, profile: text))?)?
+    return Err(WifiError.UserMessage(failure))
   }
   if !options.dry_run {
     state.mkdir(parents: true)?
     applied.write(name + "\n")?
+    forget(fp"{state}/problem")?
+    forget(fp"{state}/refused")?
     if !options.quiet { print f"Applied profile {name}" }
   }
   print "Note: Tailscale MagicDNS (order 100000) still outranks Wi-Fi DNS (200000) while connected."
@@ -484,9 +560,11 @@ proc launch_agent(root: Path, state: Path, agent: Path, install: Bool, interval:
       <key>StandardErrorPath</key><string>{err}</string>
     </dict></plist>
     """
+  agent.parent().mkdir(parents: true)?
   agent.write(plist + "\n")?
   let _ = command(["launchctl", "bootout", domain, file])?
-  let _ = command(["launchctl", "bootstrap", domain, file])?
+  let loaded = attempt(["launchctl", "bootstrap", domain, file])?
+  if !loaded.ok { return Err(WifiError.UserMessage(f"Wrote {agent}, but launchctl did not load it: {loaded.text.trim()}")) }
   let ssid = detected.ssid ?? ""
   let selected = if ssid == "" { "unknown" } else { slug(ssid) }
   print f"Installed {agent} (every {interval}s)"
@@ -502,7 +580,7 @@ proc profile(root: Path, action: Action, options: ProfileOptions) -> Result[Unit
     Detect => profile_detect(root)
     ListProfiles => profile_list(root)
     Scaffold => scaffold(root, options)
-    Apply => apply_profile(root, state, options)
+    Apply => if options.quiet { apply_quietly(root, state, options) } else { apply_profile(root, state, options) }
     Install => launch_agent(root, state, agent, true, options.interval)
     Uninstall => launch_agent(root, state, agent, false, options.interval)
   }
@@ -531,7 +609,9 @@ pure parse_profile(argv: List[Str]) -> Result[ProfileCommand, Error] {
         if parts[0] == "--ssid" {
           options = {...options, ssid: value}
         } else {
-          options = {...options, interval: value.parse_int()?}
+          let seconds = value.parse_int() ?? 0
+          if seconds < 1 { return Err(WifiError.UserMessage(f"--interval: expected a whole number of seconds, not {value}")) }
+          options = {...options, interval: seconds}
         }
       }
       else => {
@@ -566,6 +646,7 @@ proc execute(root: Path, cmd: Subcommand, argv: List[Str]) -> Result[Unit, Error
 proc report(result: Result[Unit, Error]) -> Int {
   match result {
     Ok(_) => 0
+    Err(WifiError.AlreadyReported) => 1
     Err(failure) => {
       eprint (failure.message)
       1

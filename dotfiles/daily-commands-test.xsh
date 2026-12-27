@@ -1,4 +1,4 @@
-##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl, safari-cloud-tabs, optimize-epub, git-bench, git-tune, git push and the tmux keys, with the input they meet in everyday use.
+##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl, safari-cloud-tabs, optimize-epub, git-bench, git-tune, git push, the tmux keys and the Tailscale policy, with the input they meet in everyday use.
 
 use xsh_test
 
@@ -247,6 +247,43 @@ exec {process.which("git")?} "$@" """)?
   Ok()
 }
 
+# Applying the policy must not undo an edit made in the admin console since the last look at it.
+proc tailscale_apply_refuses_a_changed_policy(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "vault", "echo key")?
+  stub(f, "jaq", "exit 0")?
+  stub(f, "iac", "echo '{}'")?
+  stub(f, "rg", "exec grep \"$@\"")?
+  stub(f, "curl", r"""printf '%s\n' "$@" >> calls
+case "$*" in
+*'-D -'*) [ ! -e offline ] || exit 7; printf 'HTTP/2 200\r\netag: "abc123"\r\n\r\n' ;;
+*application/json*) [ ! -e unreachable ] || { echo 'could not connect' >&2; exit 7; }
+    echo '{"message":"API token invalid"}'; exit 22 ;;
+esac""")?
+  fp"{f.root}/policy.json".write("{}\n")?
+  let make = ["make", "-f", f"{source}/tailscale/Makefile"]
+  let applied = xsh_test.exec(make + ["apply"], f.root, overlay: environment(f))?
+  xsh_test.same_int(f"apply: {applied.err}", applied.code, 0)?
+  let calls = fp"{f.root}/calls".read_text()?
+  xsh_test.has("the header", calls, "-H\nIf-Match: \"abc123\"\n--data-binary\n@policy.json\n")?
+  fp"{f.root}/calls".write("")?
+  fp"{f.root}/offline".write("")?
+  let refused = xsh_test.exec(make + ["apply"], f.root, overlay: environment(f))?
+  xsh_test.expect(refused.code != 0, "an unread live policy was replaced")?
+  xsh_test.lacks("offline calls", fp"{f.root}/calls".read_text()?, "--data-binary")?
+  let fetched = xsh_test.exec(make + ["fetch"], f.root, overlay: environment(f))?
+  xsh_test.expect(fetched.code != 0, "a refused fetch passed")?
+  xsh_test.has("fetch", fetched.err, "API token invalid")?
+  # A policy from an earlier fetch is not Tailscale's answer to this one.
+  let kept = fp"{f.root}/.work/tmp/policy.remote.json"
+  kept.write("earlier policy\n")?
+  fp"{f.root}/unreachable".write("")?
+  let cut_off = xsh_test.exec(make + ["fetch"], f.root, overlay: environment(f))?
+  xsh_test.expect(cut_off.code != 0, "a fetch without an answer passed")?
+  xsh_test.has("unreachable", cut_off.err, "could not connect")?
+  xsh_test.lacks("unreachable", cut_off.out + cut_off.err, "earlier policy")?
+  xsh_test.same("the earlier policy", kept.read_text()?, "earlier policy\n")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -264,6 +301,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "optimize-epub-reads-the-named-book" => optimize_epub_reads_the_named_book(f)
     "git-bench-measures-the-file-it-names" => git_bench_measures_the_file_it_names(f)
     "git-tune-takes-yes" => git_tune_takes_yes(f)
+    "tailscale-apply-refuses-a-changed-policy" => tailscale_apply_refuses_a_changed_policy(f)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -273,6 +311,7 @@ let cases = if args.len() > 0 { args } else {[
   "freeport-leaves-clients-alone", "vdl-asks-for-the-original-subtitles", "tmux-takes-any-window-name",
   "safari-cloud-tabs-quotes-text-as-text", "tmux-moves-a-pane-to-the-window", "a-new-branch-is-pushed-to-origin",
   "optimize-epub-reads-the-named-book", "git-bench-measures-the-file-it-names", "git-tune-takes-yes",
+  "tailscale-apply-refuses-a-changed-policy",
 ]}
 var failures = 0
 for name in cases {
