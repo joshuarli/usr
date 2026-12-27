@@ -73,8 +73,10 @@ pure workflow_file(location: Path) -> Bool {
     (name.ends_with(".yml") or name.ends_with(".yaml"))
 }
 
+# Search the whole repository also from a subdirectory; the paths found are relative to the current directory.
 proc discover() -> Result[List[Path], Error] {
-  let listing = run.capture --bytes git ls-files -z --cached --others --exclude-standard
+  let up = run.capture --text git rev-parse --show-cdup
+  let listing = run.capture --bytes git ls-files -z --cached --others --exclude-standard --full-name ":/"
   if !listing.status.ok {
     return Err(LintError.DiscoveryFailed())
   }
@@ -82,8 +84,9 @@ proc discover() -> Result[List[Path], Error] {
   let names = listing.stdout.split(b"\0") |> unique-by .
   for name in names {
     if name.is_empty() { continue }
-    let location = Path.parse_bytes(name)?
-    if !(workflow_file(location) or model.action_path(location)) { continue }
+    let tracked = Path.parse_bytes(name)?
+    if !(workflow_file(tracked) or model.action_path(tracked)) { continue }
+    let location = if up.stdout.trim() == "" { tracked } else { Path(up.stdout.trim()).normalize() / tracked }
     if let Ok(info) = fs.stat(location, follow_symlinks: false) {
       if info.kind in ["file", "symlink"] { found = found.push(location) }
     }
@@ -119,10 +122,11 @@ proc lint(location: Path, root: Str, cwd: Path, chosen: Options, lock: List[acti
   let info = fs.stat(location, follow_symlinks: false) ?? { return Err(LintError.ReadSource(location, cause: .)) }
   if info.kind == "symlink" { return Err(LintError.Symlink(location)) }
   if info.kind != "file" { return Err(LintError.NotRegularFile(location)) }
-  let source = with directory = fs.open_root(location.parent())? {
+  let content = with directory = fs.open_root(location.parent())? {
     let leaf = Path(location.basename()).require(RelPath)?
-    directory.read_regular(leaf, max_bytes: 16 * 1024 * 1024)?.data.utf8()?
+    directory.read_regular(leaf, max_bytes: 16 * 1024 * 1024)
   } ?? { return Err(LintError.ReadSource(location, cause: .)) }
+  let source = content.data.utf8() ?? { return Err(LintError.ReadSource(location, cause: .)) }
   let absolute = if location.display().starts_with("/") { location } else { fp"{cwd}/{location}" }
   let relative = Path(display(absolute, if root == "" { cwd.display() } else { root }))
   let locked = if workflow_file(relative) {
