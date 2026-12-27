@@ -65,6 +65,21 @@ Four Terra 6.1 high campaign lanes the same day stopped early with work remainin
 
 For a controlled Astra refresh, compare fresh sessions with identical repository revision, task, harness build, tool surface and effort before varying the instruction contract. Include a cohesive code fix, a cross-component implementation with disjoint work, a difficult investigation, a recoverable verification failure, and a binding stop with independently finishable work. Judge the final diff and executable acceptance independently. Reuse session inspection, usage and model attestation; record accepted results, scope/stop violations, unverified or incomplete work, parent review time, quota deltas where observable, cached/uncached tokens, tool calls, retries, compactions and wall time. Unknown quota is not zero. Compare direct vs delegated separately from prompt changes, and low vs medium vs high separately from both. Do not change default effort, permissions, model bans, service tier or context settings on the strength of a static prompt edit. Persistent mode is a separate bounded experiment: verify installed client support, specify the objective, acceptance oracle, time/quota budget and stops, and reuse XD for lifecycle ownership if applicable. API support is not proof of CLI support or subscription entitlement.
 
+### Astra 6.3 qualification on 2026-12-27
+
+In a six-session ChatGPT pilot on Codex 0.180.0, all four direct runs and
+one parent with a fresh expert child returned the same three tested repairs
+and deferred real provisioning. The shorter project instructions coincided
+with 1,582 fewer first-input tokens at Medium. One MCP server missed the
+first run, and the subscription meter lacked enough resolution to compare
+cost. Keep the existing pins. For this small investigation, direct Medium
+took 29 seconds and delegation took 44 seconds including parent review.
+
+A fresh child still loaded 19,199 first-input tokens. Keep the shared contract
+until the native hook can distinguish a leaf from a coordinator reliably.
+Keep persistent execution opt-in under the existing
+[XD adoption campaign](roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement).
+
 ## Loading
 
 [Claude's `CLAUDE.md`](../dotfiles/base/.claude/CLAUDE.md) and [Codex's `AGENTS.override.md`](../dotfiles/base/.codex/AGENTS.override.md) are relative symlinks to the same short [bootstrap](../dotfiles/base/.agents/instructions/bootstrap.md). Codex reads only the override; `~/.codex/` holds no normal contract.
