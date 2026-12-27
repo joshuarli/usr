@@ -60,12 +60,13 @@ $hot_counts
 EOF
 )
   hot_count=$(printf '%s\n' "$hot_all" | awk 'NR==1 {print $1}')
-  hot_path=$(printf '%s\n' "$hot_all" | awk 'NR==1 {print $2}')
+  hot_path=$(printf '%s\n' "$hot_all" | sed -n '1s/^ *[0-9]* //p')
   [ -n "$hot_path" ] || die "could not find a frequently modified file"
 
   # Shell-escape the path for safe embedding in hyperfine command strings
   # Single-quote it, closing and reopening around embedded single quotes.
-  hot_path_q="'$(printf '%s\n' "$hot_path" | sed "s/'/'\\\\''/g")'"
+  # The log names files from the top of the repository, wherever this runs.
+  hot_path_q="':(top,literal)$(printf '%s\n' "$hot_path" | sed "s/'/'\\\\''/g")'"
 
   # Depth for graph tests
   depth=1000

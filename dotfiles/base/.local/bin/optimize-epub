@@ -7,6 +7,11 @@ if [ "$#" -ne 1 ]; then
   exit 2
 fi
 
+[ -f "$1" ] || {
+  printf 'optimize-epub: no such file: %s\n' "$1" >&2
+  exit 1
+}
+
 out=${1%.*}-optimized.epub
 case "$out" in
   */*) ;;
@@ -64,7 +69,12 @@ case "$STAGE_DIR" in
 esac
 STAGE_ZIP="${STAGE_DIR}/out.zip"
 
-unzip -q "$1" -d "${DIR}/extracted"
+# unzip takes a name with [, ? or * for a pattern, which can match another book beside this one.
+case "$1" in
+  /*) ln -s "$1" "${DIR}/book.epub" ;;
+  *) ln -s "${START}/$1" "${DIR}/book.epub" ;;
+esac
+unzip -q "${DIR}/book.epub" -d "${DIR}/extracted"
 cd "${DIR}/extracted"
 if [ ! -f mimetype ]; then
   mimetypes=$(find . -type f -name mimetype -print) || exit $?
