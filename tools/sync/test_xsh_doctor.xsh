@@ -765,6 +765,8 @@ proc alpine_dns_reads_the_host_root_not_the_real_etc(c: xp.Case) -> Result[Unit,
   healthy(c)?
   xp.lacks("alpine", compare(c, true)?.out, "Alpine DNS:")?
   let _ = put(c, "host-root/etc/os-release", "ID=alpine\n")?
+  xp.lacks("optional DNS", compare(c, true)?.out, "Alpine DNS:")?
+  fp"{c.root}/host-root/etc/unbound".mkdir()?
   says("missing", compare(c, true)?, "problem: Unbound configuration or validator is missing")?
   let config = put(c, "host-root/etc/unbound/unbound.conf", "server:\n")?
   let validator = put(c, "host-root/usr/sbin/unbound-checkconf", VALIDATOR.replace("@CONFIG@", with: config.display()))?

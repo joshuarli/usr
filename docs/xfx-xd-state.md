@@ -165,7 +165,7 @@ non-stream requests and other models, rejects upstream responses that are not
 event streams, and relays a non-200 upstream status so the worker fails.
 Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
 prompts answered by the supervisor; scouts get `read_file` only and deny shell
-and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files. XFX interactive context composition (`composition.context.compose`) is called only by the TUI anchored at the OS `$HOME`, never by `xfx ask` or `xfx acp`, so this scoped instructions copy is not read by `xfx acp` today. XFX emits primary-only usage rows (unsettled rows become `aborted` or `interrupted`; it emits no `auxiliary` or `compaction` rows), so the sum of `xfx observe --json` usage rows is complete for an XFX session; the bridge receipt's usage for XFX comes from the ACP prompt response, and the FX-only `model_call` auxiliary accounting in `fx_acp_supervisor.xsh` finds no `model_call` rows in an XFX log and stays inert until it retires at G7.
+and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files. XFX main `912f626` (`702f780`) composes profile-home instructions and skills (`composition.context.compose`) in `xfx acp` as well as the TUI anchored at the OS `$HOME`; usr evidence that this scoped instructions copy is read by ACP turns is pending. XFX emits primary-only usage rows (unsettled rows become `aborted` or `interrupted`; it emits no `auxiliary` or `compaction` rows), so the sum of `xfx observe --json` usage rows is complete for an XFX session; the bridge receipt's usage for XFX comes from the ACP prompt response, and the FX-only `model_call` auxiliary accounting in `fx_acp_supervisor.xsh` finds no `model_call` rows in an XFX log and stays inert until it retires at G7.
 
 Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
 session, provider/model/effort, pin and saved settings; resume normalizes the
@@ -195,8 +195,8 @@ route, proxy isolation, refusals, cancellation, crash resume, full bridge
 admission/resume and the subscription broker fixtures (keyless transport, key
 file lifecycle, admission refusals, typed provider stops, ignored legacy Codex
 login, receipts and resume pins, bridge route and scout permissions). With the pinned `xfx-darwin-arm64.tar.xz` artifact
-(`release-39e4096…`, sha256
-`54bdf63a2e513c2f847726f8ce155c79c464d55f7fdcde8b09b462907a5cdce2`),
+(`release-912f626…`, sha256
+`53ac0854bb974760fba9e972de06261fbe64e9d1189221379da52c23bf832b68`),
 `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
 a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
 end to end: real `xfx acp` outcome succeeded with receipt `termination:
@@ -213,7 +213,7 @@ paired pilot) is in
 XD is inspect/steer only (`xd.xsh` list, show, unresolved, submit, signal,
 cancel, resolve, prune, check, backup, observe, path and adopt); it has no
 daemon, server or `run`. The durable driver is the XFX library module
-`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3; xfx `main` `287e93e`,
+`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3; xfx `main` `912f626`,
 checked 2026-12-27; contract at xfx `docs/d4-xd-driver.md`). It exports
 `KIND = "xfx.turn"`, `VERSION = 1`, `kinds()`,
 `turn_input(session, prompt, home, config)` returning `{v, session, home}`
@@ -236,8 +236,8 @@ xd_driver.drive(owner, <task>, options) }`, `xdrt.close(owner)`, then print
 the Report as one JSON line. `stop_on_idle: true` drives until idle/Done and
 `store_path: store` points the gate at the store's sidecars. Runtime pins:
 usr's `bootstrap/xsh-*.lock` pins shared XSH
-`release-7ba9a9736234a99d5fa9aa6fc1cff44a65c119bd` (xfx `main` `39e4096`/`287e93e`
-pins the same release; xd `main` `5a118420` still pins `52c07fac`);
+`release-12ec751eb459b63b7dc98f3336f4f07507a530ba` (XD dense all-null fix; xfx
+main `912f626` and its `c165696` archive source pin the same release; xd `main` `5a118420` still pins `52c07fac`);
 `XSH_MODULE_PATH` is the XMCP module tree (`XFX_MODULES`, the
 checkout's `modules`, the installed pinned XFX payload or the xfx dev cache),
 the XFX checkout's `src` and `integrations/xd/src`, and the XD checkout. The
@@ -271,15 +271,15 @@ ownership. The fixture `tools/xfx-adoption-xd/` (`check:xfx-adoption-xd`)
 proves default-off refusal, the admitted drive, lease release, concurrent
 claim refusal, `xd-drive`, outside observation and isolation offline with a
 scripted loopback upstream. The XFX D4 fixture
-`integrations/xd/tests/driver.xsh` prints 28 `D4 ... ok` lines at xfx
-`871e348` under the shared XSH release `7ba9a973` and under `52c07fac`; xfx
-`main` `287e93e` gives `step.config_of` five arguments without updating that
-fixture's four-argument call sites, so it does not type-check at `main` (the
-driver module is unchanged since `871e348`).
+`integrations/xd/tests/driver.xsh` prints 28 `D4 ... ok` lines at xfx main
+`912f626` (archives from `c165696`, built on XSH `12ec751eb`) under the shared
+XSH release `12ec751eb` (observed 2026-12-27 under the extracted
+release-912f626 archive; also 28/28 under `52c07fac` at `871e348`); the
+`step.config_of` arity drift at `287e93e` was fixed at `73ff183`.
 
 ## Copy-on-first-use migration boundary
 
-XFX's roadmap at `39e4096` listed the canonical XDG state layout with
+XFX's roadmap at `912f626` listed the canonical XDG state layout with
 copy-on-first-use migration as remaining usr adoption work, and xfx
 `docs/session-observation.md` states the copy-on-first-use rule. usr implements
 it as the explicit, opt-in utility `xfx-adopt` (`tools/xfx-adopt/adopt.xsh`,

@@ -1,13 +1,12 @@
-##! Declare sync's home graph and select its goals exactly as Python sync's `graph`, `default_goals`, `bridge_goals` and `tools_goals` do.
+##! Declare the home tasks and their prerequisites.
 
-use sync_host
 use sync_inventory
 
 ## The declared home graph: task names in declaration order with their prerequisites, exclusive resources and reconcile flags.
 export type Home = {declared: List[Str], needs: Map[List[Str]], resources: Map[List[Str]], reconcile: Set[Str]}
 
-## What selects the graph: the platform, whether this host runs Alpine or Laputa, and the harness switchboard.
-export type Shape = {platform: Str, alpine: Bool, laputa: Bool, switches: Map[Bool]}
+## What selects the graph: the platform, whether this host runs Laputa, and the harness switchboard.
+export type Shape = {platform: Str, laputa: Bool, switches: Map[Bool]}
 
 const BRIDGE = "subagent-bridge"
 const FIXED_TOOLS = ["uv", "nodejs", "claude", "opencode", "pi"]
@@ -19,20 +18,18 @@ proc add(home: Home, name: Str, needs: List[Str], resources: List[Str], reconcil
 
 ## The shape of this host's graph.
 export proc shape(platform: Str, switches: Map[Bool]) -> Result[Shape, Error] {
-  Ok(Shape(platform: platform, alpine: platform == "linux" and sync_host.is_alpine()?,
+  Ok(Shape(platform: platform,
            laputa: platform == "linux" and sync_inventory.os_id()? == "laputa", switches: switches))
 }
 
-## Declare every task for `names` as Python's `graph` does; `setup` orders tools after links and host provisioning.
+## In a full sync the tools depend on links.
 export proc declare(shape: Shape, names: List[Str], setup: Bool, tools_only: Bool) -> Result[Home, Error] {
   var home = Home(declared: [], needs: {}, resources: {}, reconcile: set.empty())
   home = add(home, "links", [], ["home-links"], false)
-  if shape.alpine { home = add(home, "host:alpine", [], ["host:packages"], true) }
   if shape.laputa { home = add(home, "host:laputa", [], [], false) }
   if shape.platform == "darwin" { home = add(home, "host:mac-packages", [], ["host:packages"], false) }
   for tool in sync_inventory.declared(names + FIXED_TOOLS) {
     var needs: List[Str] = if setup { ["links"] } else { [] }
-    if shape.alpine and setup { needs = needs.push("host:alpine") }
     needs = needs + [f"tool:{need}" for need in sync_inventory.prerequisites(tool)]
     home = add(home, f"tool:{tool}", needs, [f"tool:{tool}"], true)
   }
@@ -81,11 +78,6 @@ export proc default_goals(shape: Shape, profile: Str, tools: List[Str], rustup: 
   if profile == "laputa" { goals = goals + mail_goals(shape.switches)? }
   if shape.platform == "darwin" or rustup { goals = goals.push("kache") }
   Ok(goals)
-}
-
-## The goals of `apply`, `plan` and `doctor` on a CPU older than x86-64-v3, which runs only the portable `tools` and no bridge or kache.
-export pure portable_goals(shape: Shape, tools: List[Str]) -> List[Str] {
-  ["links"] + (if shape.alpine { ["host:alpine"] } else { [] }) + [f"tool:{name}" for name in tools]
 }
 
 ## The goals of `tools`: the chosen tools, plus pi-auth when Pi uses the default agent directory with opencode-go.

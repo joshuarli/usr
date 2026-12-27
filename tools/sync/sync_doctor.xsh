@@ -543,10 +543,11 @@ proc unbound_validator(search: Str) -> Path? {
 
 proc alpine_section(log: Log, scratch: Path, quiet: Bool) -> Result[Log, Error] {
   return Ok(log) when !sync_host.is_alpine()?
+  let configuration = sync_inventory.host_path("/etc/unbound/unbound.conf")?
+  return Ok(log) when !sync_locked.lexists(configuration.parent())
   let next = show(say(log, "Alpine DNS:"), quiet)
   let directories = [sync_inventory.host_path(directory)?.display() for directory in UNBOUND_DIRECTORIES]
   let search = [@directories, env.get_or("PATH", "")?].join(":")
-  let configuration = sync_inventory.host_path("/etc/unbound/unbound.conf")?
   let validator = unbound_validator(search)
   if validator == null or !is_file(configuration) { return Ok(problem(next, "Unbound configuration or validator is missing")) }
   let ran = launch((validator ?? p"").display(), ["unbound-checkconf", configuration.display()], {PATH: search}, scratch, "unbound", true)?

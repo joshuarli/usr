@@ -335,14 +335,12 @@ proc check_tools(home: Path) -> Result[Unit, Error] {
 
 proc plan_wanted(f: Fixture) -> Result[Map[List[Str]], Error] {
   let switches = read_switches(f)?
-  let release = fp"/etc/os-release"
-  let alpine = oracle.regular(release) and "ID=alpine" in [line.trim() for line in release.read_text()?.lines()]
   let declared = fp"{f.root}/host/alpine/tools-server.txt".read_text()?.words()
   var disabled: List[Str] = []
   for tool in declared {
     if !sync_inventory.install_enabled(tool, switches)? { disabled = disabled.push(tool) }
   }
-  Ok(oracle.plan_expectation(declared, f.platform, alpine, switches.get("subagent-bridge")?, disabled))
+  Ok(oracle.plan_expectation(declared, f.platform, switches.get("subagent-bridge")?, disabled))
 }
 
 proc server_tools(f: Fixture) -> Result[List[Str], Error] {
