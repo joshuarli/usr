@@ -290,6 +290,9 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       if args.mode == "rate-limit" { append_model_call(args, "rate_limited")?; pending_prompt = id_value; continue }
       if args.mode == "gate" {
         let home_env = env.get_or("HOME", "") ?? ""
+        # The test opens the gate only after it has seen the key.
+        let key = env.get_or("XFX_BROKER_KEY", "") ?? ""
+        if home_env != "" and key != "" { let _ = fp"{home_env}/xfx-acp-saw-key".write(key + "\n", mode: 0o600) }
         for _ in range(1500) {
           if home_env == "" or ((fp"{home_env}/xfx-release").exists() ?? false) { break }
           time.sleep(10ms)?
