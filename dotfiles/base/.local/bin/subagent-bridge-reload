@@ -65,9 +65,17 @@ processes=$(ps -axo pid=,ppid=,command=) || {
   printf '%s: cannot inspect running servers (ps exit %s)\n' "$prog" "$status" >&2
   exit "$status"
 }
+# A server is a runtime whose script is the server. An editor, or a shell whose command line names the
+# file, is not one. The XSH runtime that runs it is named by its SHA-256.
 servers=$(printf '%s\n' "$processes" | awk '
-  /subagent-bridge\/src\/mcp\.xsh/ || /subagent-bridge\/src\/server\.ts/ || /subagent-bridge\/src\/cli\.ts mcp/ {
-    if ($0 !~ /awk/) print $1, $2
+  {
+    program = $3
+    sub(/^.*\//, "", program)
+    if (program !~ /^(xsh|node|bun|deno)/ && !(length(program) == 64 && program ~ /^[0-9a-f]+$/)) next
+    at = 4
+    while (at <= NF && ($at ~ /^-/ || $at == "run")) at++
+    if ($at ~ /subagent-bridge\/src\/(mcp\.xsh|server\.ts)$/ ||
+        ($at ~ /subagent-bridge\/src\/cli\.ts$/ && $(at + 1) == "mcp")) print $1, $2
   }') || {
   status=$?
   printf '%s: cannot parse running servers (awk exit %s)\n' "$prog" "$status" >&2

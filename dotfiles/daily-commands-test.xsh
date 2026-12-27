@@ -284,6 +284,24 @@ esac""")?
   xsh_test.same("the earlier policy", kept.read_text()?, "earlier policy\n")
 }
 
+proc bridge_reload_stops_only_servers(f: Fixture) -> Result[Unit, Error] {
+  let runtime = "0123456789abcdef".repeat(4)?
+  let mcp = "/opt/subagent-bridge/src/mcp.xsh"
+  let table = [
+    f"999901 1 /home/hawke/.cache/usr-xsh/{runtime} /home/hawke/subagent-bridge/src/mcp.xsh --",
+    "999902 1 bun run /opt/subagent-bridge/src/cli.ts mcp",
+    f"999903 1 vim {mcp}",
+    f"999904 1 /bin/zsh -c git diff {mcp} && subagent-bridge-reload --all",
+    f"999905 1 node /opt/lint.js {mcp}",
+    "999906 1 bun run /opt/subagent-bridge/src/cli.ts inspect",
+  ]
+  fp"{f.root}/table".write(table.join("\n") + "\n")?
+  stub(f, "ps", f"case \"$*\" in *-p*) echo client;; *) cat '{f.root}/table';; esac")?
+  let result = invoke(f, fp"{tools}/subagent-bridge-reload", ["--all", "--dry-run"])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("servers", result.out, "would stop server 999901 (client 1: client)\nwould stop server 999902 (client 1: client)\n")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -302,6 +320,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "git-bench-measures-the-file-it-names" => git_bench_measures_the_file_it_names(f)
     "git-tune-takes-yes" => git_tune_takes_yes(f)
     "tailscale-apply-refuses-a-changed-policy" => tailscale_apply_refuses_a_changed_policy(f)
+    "bridge-reload-stops-only-servers" => bridge_reload_stops_only_servers(f)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -311,7 +330,7 @@ let cases = if args.len() > 0 { args } else {[
   "freeport-leaves-clients-alone", "vdl-asks-for-the-original-subtitles", "tmux-takes-any-window-name",
   "safari-cloud-tabs-quotes-text-as-text", "tmux-moves-a-pane-to-the-window", "a-new-branch-is-pushed-to-origin",
   "optimize-epub-reads-the-named-book", "git-bench-measures-the-file-it-names", "git-tune-takes-yes",
-  "tailscale-apply-refuses-a-changed-policy",
+  "tailscale-apply-refuses-a-changed-policy", "bridge-reload-stops-only-servers",
 ]}
 var failures = 0
 for name in cases {
