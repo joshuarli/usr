@@ -24,7 +24,7 @@ proc write_fake_gh() -> Result[Path, Error] {
   bin.mkdir(parents: true)?
   let script = r"""#!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
-case "$1 $2" in
+case "$1 ${2%%\?*}" in
   "api graphql") printf '{"data":{}}\n'; exit 0 ;;
   "api -X") printf '{}\n'; exit 0 ;;
   "api repos/owner/repo/pulls/7/reviews") printf '[{"id":1,"user":{"login":"bot"},"state":"COMMENTED","submitted_at":"2026-01-01T00:00:00Z","html_url":"https://example.test/r1"},{"id":2,"user":{"login":"bot"},"state":"COMMENTED","submitted_at":"2026-06-01T00:00:00Z","html_url":"https://example.test/r2"}]\n'; exit 0 ;;
@@ -56,6 +56,9 @@ proc gh_thread_case() -> Result[Unit, Error] {
   xsh_test.has("log", calls, "pulls/comments/42/reactions")?
   let bad = run_tool("gh-thread", ["react", "42", "--content", "bogus"], dir, overlay)?
   xsh_test.expect(bad.code == 2, f"bad reaction exit {bad.code}")?
+  let unquoted = run_tool("gh-thread", ["reply", "PRRT_1", "--body", "Fixed", "in", "abc."], dir, overlay)?
+  xsh_test.same_int("unquoted body exit", unquoted.code, 2)?
+  xsh_test.lacks("log", log.read_text()?, "body=Fixed\n")?
   let unknown = run_tool("gh-thread", ["frobnicate"], dir, overlay)?
   xsh_test.expect(unknown.code == 2, f"unknown command exit {unknown.code}")?
   Ok()
@@ -88,6 +91,45 @@ proc pr_watch_case() -> Result[Unit, Error] {
   xsh_test.has("pending check kept by --since", since.out, "\"pending\"")?
   let bad = run_tool("pr-watch", ["bogus"], dir, overlay)?
   xsh_test.expect(bad.code == 2, f"bad spec exit {bad.code}")?
+  Ok()
+}
+
+# A long discussion on a pull request that has no checks yet: the newest comment is on the third page.
+proc pr_watch_reads_everything() -> Result[Unit, Error] {
+  let bin = fp"{scratch.host_path()?}/busy-bin"
+  bin.mkdir()?
+  xsh_test.write_exec(fp"{bin}/gh", r"""#!/bin/sh
+case "$1 $2" in
+  "pr checks") printf "no checks reported on the 'topic' branch\n" >&2; exit 1 ;;
+  "api repos/owner/repo/issues/7/comments"*) total=205 ;;
+  *) total=0 ;;
+esac
+per_page=30 page=1
+case "$2" in *per_page=100*) per_page=100 ;; esac
+case "$2" in *[?\&]page=*) page=${2##*page=} ;; esac
+first=$(((page - 1) * per_page + 1)) last=$((page * per_page))
+[ "$last" -le "$total" ] || last=$total
+printf '['
+while [ "$first" -le "$last" ]; do
+  printf '{"id":%s,"user":{"login":"bot"},"created_at":"2026-06-01T00:%02d:%02dZ","html_url":"https://example.test/i%s"}' "$first" "$((first / 60))" "$((first % 60))" "$first"
+  [ "$first" -eq "$last" ] || printf ','
+  first=$((first + 1))
+done
+printf ']\n'
+""")?
+  let dir = scratch.host_path()?
+  let overlay = xsh_test.single("PATH", f"{bin}:{base_path}")
+  let all = run_tool("pr-watch", ["owner/repo#7"], dir, overlay)?
+  xsh_test.same_int(f"exit: {all.err}", all.code, 0)?
+  let report = json.decode(all.out)?.require(Map[Any])?
+  xsh_test.same_int("comments", report.get("issue_comments")?.require(List[Any])?.len(), 205)?
+  xsh_test.same_int("checks", report.get("checks")?.require(List[Any])?.len(), 0)?
+  let newest = run_tool("pr-watch", ["owner/repo#7", "--since", "2026-06-01T00:03:25Z"], dir, overlay)?
+  xsh_test.has("newest comment", newest.out, "https://example.test/i205")?
+  xsh_test.lacks("older comment", newest.out, "https://example.test/i204\"")?
+  for since in ["yesterday", "2026-06-01T00:03:25+02:00"] {
+    xsh_test.same_int(f"--since {since}", run_tool("pr-watch", ["owner/repo#7", "--since", since], dir, overlay)?.code, 2)?
+  }
   Ok()
 }
 
@@ -133,6 +175,29 @@ proc repo_status_case() -> Result[Unit, Error] {
   let worktrees = report.get("worktrees")?.require(List[Any])?
   xsh_test.expect(worktrees.len() == 1, f"worktrees: {json.encode(worktrees)?}")?
   Ok()
+}
+
+# On a lane branch in a worktree, without origin/HEAD, the base is the main branch and every path keeps its own state.
+proc repo_status_on_a_lane() -> Result[Unit, Error] {
+  let repo = scratch_repo("lane")?
+  let lane = fp"{repo}/.work/lane"
+  let _ = git_ok(repo, ["worktree", "add", "-q", "-b", "lane", lane.display()])?
+  fp"{lane}/tracked.txt".write("two\n")?
+  let _ = git_ok(lane, ["commit", "-q", "-a", "-m", "lane"])?
+  fp"{lane}/tracked.txt".write("three\n")?
+  fp"{lane}/café.txt".write("new\n")?
+  let ran = run_tool("repo-status", [], lane, {})?
+  xsh_test.same_int(f"exit: {ran.err}", ran.code, 0)?
+  let report = json.decode(ran.out)?.require(Map[Any])?
+  xsh_test.same("base", report.get("base")?.require(Str)?, "main")?
+  xsh_test.same("dirty", json.encode(report.get("dirty")?)?, "[\" M tracked.txt\",\"?? café.txt\"]")?
+  xsh_test.same("unmerged", json.encode(report.get("unmerged_branches")?)?, "[\"lane\"]")?
+  let from_main = json.decode(run_tool("repo-status", [], repo, {})?.out)?.require(Map[Any])?
+  xsh_test.same("unmerged from main", json.encode(from_main.get("unmerged_branches")?)?, "[\"lane\"]")?
+  fp"{repo}/.git/index".write("damaged\n")?
+  let damaged = run_tool("repo-status", [], repo, {})?
+  xsh_test.same_int("damaged index exit", damaged.code, 1)?
+  xsh_test.has("damaged index", damaged.err, "git status failed")
 }
 
 proc archive_branch_case() -> Result[Unit, Error] {
@@ -226,7 +291,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "gh-thread-reply-resolve-react" => gh_thread_case()
     "pr-watch-filters-since" => pr_watch_case()
+    "pr-watch-reads-everything" => pr_watch_reads_everything()
     "repo-status-evidence" => repo_status_case()
+    "repo-status-on-a-lane" => repo_status_on_a_lane()
     "archive-branch-roundtrip-and-secret-refusal" => archive_branch_case()
     "archive-branch-keeps-existing-branches" => archive_branch_keeps_existing_branches()
     "archive-branch-stores-the-named-file" => archive_branch_stores_the_named_file()
@@ -236,7 +303,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else { [
-  "gh-thread-reply-resolve-react", "pr-watch-filters-since", "repo-status-evidence", "archive-branch-roundtrip-and-secret-refusal",
+  "gh-thread-reply-resolve-react", "pr-watch-filters-since", "pr-watch-reads-everything", "repo-status-evidence",
+  "repo-status-on-a-lane", "archive-branch-roundtrip-and-secret-refusal",
   "archive-branch-keeps-existing-branches", "archive-branch-stores-the-named-file", "help-ends-with-the-maintainer-footer",
 ] }
 var failures = 0

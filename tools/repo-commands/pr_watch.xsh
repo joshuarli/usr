@@ -6,6 +6,10 @@ error WatchError = Usage | Command
 
 type Ran = {code: Int, out: Str, err: Str}
 
+const PAGE_SIZE = 100
+# Timestamps are compared as text, so an offset such as +02:00 would give a wrong answer.
+const UTC_TIME = rx"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$"
+
 const USAGE = """
 usage: pr-watch OWNER/REPO#N [--since YYYY-MM-DDTHH:MM:SSZ]
        pr-watch -h | --version
@@ -33,6 +37,18 @@ proc gh_json(argv: List[Str]) -> Result[Any, Error] {
     return Err(WatchError.Command(f"gh {argv.join(separator: " ")} failed ({ran.code}): {ran.err.trim()}"))
   }
   json.decode(ran.out)
+}
+
+## Read every page of a list; without this, comments after the thirtieth are never seen.
+proc gh_list(endpoint: Str) -> Result[List[Map[Any]], Error] {
+  var items: List[Map[Any]] = []
+  var page = 1
+  loop {
+    let found = table(gh_json(["api", f"{endpoint}?per_page={PAGE_SIZE}&page={page}"])?)
+    items += found
+    return Ok(items) when found.len() < PAGE_SIZE
+    page += 1
+  }
 }
 
 proc table(value: Any) -> List[Map[Any]] {
@@ -86,9 +102,11 @@ proc comment_rows(items: List[Map[Any]], since: Str) -> List[Any] {
 }
 
 ## gh pr checks exits 8 while any check is pending, but still prints the JSON
-## rollup on stdout; only other exit codes are failures.
+## rollup on stdout; only other exit codes are failures. A pull request without
+## checks, such as one opened a moment ago, is an empty list rather than an error.
 proc gh_checks(pr: Str, repo: Str) -> Result[Any, Error] {
   let ran = run_capture(["gh", "pr", "checks", pr, "--repo", repo, "--json", "name,state,bucket,startedAt,completedAt,link"])?
+  return Ok([]) when ran.code == 1 and "no checks reported" in ran.err
   if ran.code != 0 and ran.code != 8 {
     return Err(WatchError.Command(f"gh pr checks {pr} failed ({ran.code}): {ran.err.trim()}"))
   }
@@ -127,6 +145,7 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
     if argv[index] == "--since" {
       if index + 1 >= argv.len() { return Err(usage("--since requires a timestamp")) }
       since = argv[index + 1]
+      if !UTC_TIME.matches(since) { return Err(usage(f"invalid --since {since}: expected YYYY-MM-DDTHH:MM:SSZ")) }
       index += 1
     } else {
       return Err(usage(f"unknown argument {argv[index]}"))
@@ -136,9 +155,9 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   let repo = parts[0]
   let number = parts[1]
   let base = f"repos/{repo}/pulls/{number}"
-  let reviews = review_rows(table(gh_json(["api", base + "/reviews"])?), since)
-  let review_comments = comment_rows(table(gh_json(["api", base + "/comments"])?), since)
-  let issue_comments = comment_rows(table(gh_json(["api", f"repos/{repo}/issues/{number}/comments"])?), since)
+  let reviews = review_rows(gh_list(base + "/reviews")?, since)
+  let review_comments = comment_rows(gh_list(base + "/comments")?, since)
+  let issue_comments = comment_rows(gh_list(f"repos/{repo}/issues/{number}/comments")?, since)
   let checks = check_rows(number, repo, since)?
   print json.encode({pr: spec, reviews: reviews, review_comments: review_comments, issue_comments: issue_comments, checks: checks})?
   Ok(0)
