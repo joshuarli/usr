@@ -13,6 +13,17 @@ its fixtures/tests. It edits no policy, route, generated configuration, sync
 installer, session, usage or audit tool, and it makes no live sign-in, account
 access or inference request.
 
+**Status update (wave 3, 2026-12-26).** usr policy now carries the
+off-by-default `xfx-subscription` switch, typed `gateway`/`openrouter`/
+`subscription` XFX providers and routes, one pinned subscription model and
+effort with `XfxSubscriptionBudgets`, and the generated
+`dotfiles/base/.fx/profiles/subscription/settings.json` (broker auth, loopback
+placeholder, `max_agent_steps`). Policy, generation and fixture evidence live
+in [tools/policy/README.md](../../tools/policy/README.md) and the policy tests;
+the pinned subscription model id is provisional pending the parked G2
+entitlement discovery, and the gates, negative controls and live checks below
+are unchanged.
+
 **Authority.** The campaign section of [the roadmap](../roadmap.md) (A3), the
 [frozen corpus](../xfx-xd-retirement-corpus.json) items CG-01..CG-13, PI-25,
 CX-05 and OB-04, the [XFX X6 owner
@@ -366,20 +377,20 @@ aggregates when approved; this contract records the method and no measurement.
 
 | Item | Where usr satisfies or will satisfy it |
 | --- | --- |
-| CG-01 | Section 2 fixes opt-in route, pins, budgets, generated configuration, receipts and unchanged defaults. Policy entries, generated projection and fixture land as follow-ups (Section 10); not implemented in this pass. |
+| CG-01 | Section 2 fixes opt-in route, pins, budgets, generated configuration, receipts and unchanged defaults. Landed in wave 3: the off-by-default `xfx-subscription` switch, typed subscription pin/budgets, generated profile and policy tests. |
 | CG-02 | Section 7 is the G2 live-check plan: consent, entitlement discovery, bounded checks, stop on limit; parked pending owner credentials/budget and XFX X6. |
-| CG-03 | Section 3 documents the trusted credential lifecycle and keyless worker transport boundary; fixtures and review land with XFX X6 and the coordinated broker boundary. |
+| CG-03 | Section 3 documents the trusted credential lifecycle and keyless worker transport boundary; the usr broker-launch, key-unlink and keyless-transport fixtures landed in wave 3 (producer XFX owns credential storage and refresh). |
 | CG-04 | `tools/xfx-telemetry` consumes per-request rows, separates all five purposes, deduplicates by `request_id`, keeps unknowns explicit and never reads prompts/credentials; tests cover the mixed and golden fixtures. Producer per-request emission landed at XFX `8639817` (the X6 route itself is not implemented yet); folding the report into usage/stats/audit-jstack follows Section 10. |
 | CG-05 | `tools/xfx-telemetry` computes token-weighted cache reuse and eligible unchanged-prefix reuse per session with epoch boundaries, warm/cold counts and unknown exclusions; fixtures cover warm append-only, compaction epoch change and unknown cache usage. Restart/XD-resume fixtures and cross-session audit come with CG-11 and the usage/session integration. |
 | CG-06 | Section 8 defines the matched incumbent comparison, isolation, alternating order, scenarios, metrics and gate. No live run; parked after full correctness. |
 | CG-07 | X6 provider parity for interactive and bridge workflows is XFX-owned and verified through usr admission/worker receipts; policy/worker follow-ups are in Section 10. Not satisfied in this pass. |
 | CG-08 | Section 5 fixes subscription limits/quota as distinct from API billing and credit, with unknown limits never zero and no prompt. `tools/usage` provider read is a follow-up once X6 exposes trusted-side limits. |
-| CG-09 | Sections 2 and 3 pin model/effort/account identity, entitlement recheck, revocation/expiry stops and no blind retry. Admission/resume receipt fields and fixtures are follow-ups. |
+| CG-09 | Sections 2 and 3 pin model/effort/account identity, entitlement recheck, revocation/expiry stops and no blind retry. Admission/resume `subscription` receipt fields and fixtures landed in wave 3. |
 | CG-10 | Section 6 lists the negative controls; `tools/xfx-telemetry` tests assert no entry, tool-call or marker text leaks. XFX/usr negative fixtures and independent review land with X6. |
 | CG-11 | Section 5 keys aggregation by stable `(session.id, request_id)` and keeps lineage, epochs and unknown handling for XD recovery. `tools/xfx-telemetry` reads lineage and epochs; deterministic prefix/XD resume evidence is owned by XFX/XD and adds fixtures when implemented. |
 | CG-12 | `tools/xfx-telemetry --json` is the ingestible per-session report with known/unknown sums, dedupe and refusals; stats/audit-jstack reference and ingestion remain follow-ups. |
 | CG-13 | No Claude Code reader, launcher, hook, MCP or native coordination changes in this pass; Claude Code stays native and unaffected. Re-run its fixtures at each X6 landing. |
-| PI-25 | Sections 5 and 6 keep subscription plan limits/quota events separate from API-key routes and never treat unknown as zero; `tools/xfx-telemetry` tests the unknown/known distinction. `tools/usage` separation is a follow-up. |
+| PI-25 | Sections 5 and 6 keep subscription plan limits/quota events separate from API-key routes and never treat unknown as zero; `tools/xfx-telemetry` tests the unknown/known distinction, `tools/usage` reports `xfx-subscription` limits separately (wave 2) and the policy route projection landed in wave 3. |
 | CX-05 | Out of scope of the subscription pass and unchanged: the direct API-credit `codex-api` capability is not replaced by X6 (X6 forbids API-key fallback). It remains until XFX provides an equivalent launcher under the same contract or the principal approves retiring it. |
 | OB-04 | `tools/xfx-telemetry` produces per-request rows and session totals separating primary, auxiliary, compaction, aborted and interrupted requests with input, output, reasoning, cache read/write and observed model/effort, keeping missing fields unknown. Producer per-request usage landed at XFX `8639817`; the X6 route itself is not implemented yet. |
 

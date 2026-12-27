@@ -6,7 +6,7 @@ export enum Switch: Str {
   Antigravity = "antigravity", Copilot = "copilot", Fx = "fx", Grok = "grok", Muse = "muse", DeepSeek = "deepseek", OpenRouter = "openrouter",
   Xfx = "xfx",
   SubagentBridge = "subagent-bridge", DevinFree = "devin-free", FxWorker = "fx-worker", XfxWorker = "xfx-worker",
-  CodexBridgeWorker = "codex-bridge-worker", VercelTokenPass = "vercel-token-pass"
+  CodexBridgeWorker = "codex-bridge-worker", VercelTokenPass = "vercel-token-pass", XfxSubscription = "xfx-subscription"
 }
 
 ## A reasoning effort any harness may be pinned to.
@@ -18,8 +18,10 @@ export enum PiProvider: Str { GoProvider = "opencode-go", OpenRouterProvider = "
 ## A provider that FX reaches: the OpenCode Go connection, or its built-in Vercel AI Gateway provider.
 export enum FxProvider: Str { FxGo = "opencode-go", FxGateway = "gateway" }
 
-## The provider an XFX worker reaches: the OpenCode Go connection.
-export enum XfxProvider: Str { XfxGo = "opencode-go" }
+## The provider an XFX worker reaches: OpenCode Go, the dedicated-key gateway and OpenRouter routes, or the opt-in subscription broker.
+export enum XfxProvider: Str { XfxGo = "opencode-go", XfxGateway = "gateway", XfxOpenRouter = "openrouter", XfxSubscriptionProvider = "subscription" }
+## A wire protocol an XFX connection speaks.
+export enum XfxProtocol: Str { XfxGatewayProtocol = "vercel-ai-gateway", XfxChatProtocol = "openai-chat-completions", XfxResponsesProtocol = "openai-responses" }
 
 ## The model class an Antigravity custom agent may select.
 export enum Selector: Str { Flash = "flash", Pro = "pro" }
@@ -45,12 +47,27 @@ export type PiPin = {providerID: PiProvider, id: Str, variant: Effort}
 export type FxPin = {provider: FxProvider, model: Str, effort: Effort, runtimeVersion: Str}
 ## An opt-in XFX worker pin and the only XFX release that may run it.
 export type XfxPin = {provider: XfxProvider, model: Str, effort: Effort, runtimeVersion: Str}
+## The local bounds usr policy puts on one opt-in subscription route because there is no API spend cap.
+export type XfxSubscriptionBudgets = {
+  maxAgentSteps: Int, wallMs: Int, maxToolCalls: Int, maxOutputTokens: Int, maxAttempts: Int, maxContinuations: Int,
+}
+## The opt-in subscription pin: one exact model, one exact effort, its runtime and local budgets.
+export type XfxSubscriptionPin = {provider: XfxProvider, model: Str, effort: Effort, runtimeVersion: Str, budgets: XfxSubscriptionBudgets}
+## One dedicated-key XFX provider connection: its profile, protocol, pinned endpoint and key-file path.
+export type XfxFileConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str, keyPath: Str}
+## The opt-in subscription broker connection: its profile, protocol and loopback placeholder endpoint.
+export type XfxBrokerConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str}
+## The XFX provider connections for the dedicated-key gateway, OpenRouter ZDR and subscription broker routes.
+export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, subscription: XfxBrokerConnection}
 
 ## One admitted route for bridge work.
 export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin), XfxRoute(XfxPin) }
 
-## The ordered admission plan of a tier that may use every executor. The FX gateway route follows the FX OpenCode Go route, and the opt-in XFX route comes first.
-export type LadderPlan = {pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin, terminal: PiPin}
+## The ordered admission plan of a tier that may use every executor. Enabled XFX routes come first, then the FX routes, Codex and the Pi fallbacks; the terminal route is paid.
+export type LadderPlan = {
+  pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin,
+  xfxGateway: XfxPin, xfxOpenRouter: XfxPin, xfxSubscription: XfxPin, terminal: PiPin,
+}
 ## The ordered admission plan of a tier that only Pi runs.
 export type PiOnlyPlan = {pi: List[PiPin], terminal: PiPin}
 ## The admission plan of one bridge tier. Its terminal route is paid and comes after every included route.
@@ -90,12 +107,14 @@ export type FxPins = {
 export type FxTarget = {binarySha256: Str, shell: Str}
 ## The FX worker runtime. Gateway pins spend the Vercel Token Pass subscription, never metered Gateway credits.
 export type FxWorkerPins = {runtimeVersion: Str, targets: Map[FxTarget], tiers: Map[FxPin], gatewayTiers: Map[FxPin]}
-## The opt-in XFX worker runtime and its tier pins.
-export type XfxWorkerPins = {runtimeVersion: Str, tiers: Map[XfxPin]}
-## One XFX native profile: its tool scope and whether it is the interactive profile.
-export type XfxProfile = {tools: List[Str], interactive: Bool}
-## The XFX loopback route, native profiles and omitted OpenRouter profiles.
-export type XfxPins = {endpoint: Str, profiles: Map[XfxProfile], openRouter: FxOpenRouter}
+## The opt-in XFX worker runtime, its tier pins for each provider and its opt-in subscription pin.
+export type XfxWorkerPins = {
+  runtimeVersion: Str, tiers: Map[XfxPin], gatewayTiers: Map[XfxPin], openRouterTiers: Map[XfxPin], subscription: XfxSubscriptionPin,
+}
+## One XFX native profile: its provider connection, tool scope and whether it is the interactive profile.
+export type XfxProfile = {tools: List[Str], interactive: Bool, provider: XfxProvider}
+## The XFX loopback route, profile directory, native profiles, OpenRouter metadata and provider connections.
+export type XfxPins = {endpoint: Str, profileDir: Str, profiles: Map[XfxProfile], openRouter: FxOpenRouter, connections: XfxConnections}
 ## The lower tiers' native fallback models.
 export type NativeFallback = {tiers: List[Str], claudeModels: Map[Str], codexModels: Map[Str], codexEfforts: Map[Effort]}
 ## One Antigravity native agent.
@@ -121,7 +140,7 @@ export error SwitchError = Invalid
 ## The switches that are harnesses, in display order.
 export const HARNESSES: List[Switch] = [Claude, Codex, Pi, OpenCode, OpenCodeGo, Devin, Antigravity, Copilot, Fx, Grok, Muse, DeepSeek, OpenRouter, Xfx]
 ## Every switch.
-export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, XfxWorker, CodexBridgeWorker, VercelTokenPass]
+export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, XfxWorker, CodexBridgeWorker, VercelTokenPass, XfxSubscription]
 
 ## The bridge tiers, weakest first.
 export const TIERS = ["scout", "mechanic", "worker", "expert"]
@@ -210,6 +229,54 @@ const CODEX_NATIVE: Map[ModelPin] = {
 export const FX_WORKER_RUNTIME_VERSION = "0.0.21"
 ## The XFX release that may start bridge work on the opt-in XFX route.
 export const XFX_WORKER_RUNTIME_VERSION = "0.0.21"
+## The generated XFX profile directory below the checkout root.
+export const XFX_PROFILE_DIR = "dotfiles/base/.fx/profiles"
+## The XFX gateway (Vercel Token Pass) profile name.
+export const XFX_GATEWAY_PROFILE = "gateway"
+## The XFX gateway protocol; XFX admits its pinned endpoint only.
+export const XFX_GATEWAY_PROTOCOL = XfxGatewayProtocol
+## The XFX gateway's pinned upstream endpoint.
+export const XFX_GATEWAY_URL = "https://ai-gateway.vercel.sh/v1"
+## The XFX OpenRouter ZDR profile name.
+export const XFX_OPENROUTER_PROFILE = "openrouter"
+## The XFX OpenRouter protocol; XFX admits its pinned endpoint only.
+export const XFX_OPENROUTER_PROTOCOL = XfxChatProtocol
+## The XFX OpenRouter's pinned upstream endpoint, where strict ZDR and spend gates apply.
+export const XFX_OPENROUTER_URL = "https://openrouter.ai/api/v1"
+## The opt-in subscription worker profile name.
+export const XFX_SUBSCRIPTION_PROFILE = "subscription"
+## The subscription protocol; XFX speaks Responses through the loopback broker.
+export const XFX_SUBSCRIPTION_PROTOCOL = XfxResponsesProtocol
+## The loopback broker placeholder the worker launcher substitutes with its ephemeral port.
+export const XFX_SUBSCRIPTION_URL = "http://127.0.0.1:0/v1"
+## The dedicated Token Pass key file name the worker launcher writes with mode 0600.
+export const XFX_TOKEN_PASS_KEY_FILE = ".token-pass-key"
+## The dedicated OpenRouter key file name the worker launcher writes with mode 0600.
+export const XFX_OPENROUTER_KEY_FILE = ".openrouter-key"
+## The absolute placeholder key path in generated gateway profiles; the launcher substitutes its private file.
+export const XFX_TOKEN_PASS_KEY_PATH = "/xfx/trusted/.token-pass-key"
+## The absolute placeholder key path in generated OpenRouter profiles; the launcher substitutes its private file.
+export const XFX_OPENROUTER_KEY_PATH = "/xfx/trusted/.openrouter-key"
+## The single pinned subscription model id; pinned pending the parked G2 entitlement discovery.
+export const XFX_SUBSCRIPTION_MODEL = "gpt-5"
+## The single pinned subscription effort; XFX refuses max on the Responses route.
+export const XFX_SUBSCRIPTION_EFFORT = High
+## The policy-owned local budgets of the opt-in subscription route.
+export const XFX_SUBSCRIPTION_BUDGETS = XfxSubscriptionBudgets(
+  maxAgentSteps: 1000, wallMs: 14400000, maxToolCalls: 256, maxOutputTokens: 128000, maxAttempts: 2, maxContinuations: 2,
+)
+## The XFX gateway (Token Pass) pin of each XFX tier. XFX admits low, high or max only.
+export const XFX_GATEWAY_TIER_MODELS: Map[XfxPin] = {
+  scout: XfxPin(provider: XfxGateway, model: CHECKPOINT, effort: Low, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  mechanic: XfxPin(provider: XfxGateway, model: CHECKPOINT, effort: High, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  worker: XfxPin(provider: XfxGateway, model: CHECKPOINT, effort: Max, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+}
+## The XFX OpenRouter ZDR pin of each XFX tier, with the same single approved checkpoint and tier efforts as gateway.
+export const XFX_OPENROUTER_TIER_MODELS: Map[XfxPin] = {
+  scout: XfxPin(provider: XfxOpenRouter, model: CHECKPOINT, effort: Low, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  mechanic: XfxPin(provider: XfxOpenRouter, model: CHECKPOINT, effort: High, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  worker: XfxPin(provider: XfxOpenRouter, model: CHECKPOINT, effort: Max, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+}
 const FX_TARGETS: Map[FxTarget] = {
   "darwin-arm64": FxTarget(binarySha256: "dd461d7fc59a1bb9c5ce2be2c2da88ded36b106a4bdcb491d6a39305dfb67597", shell: "/bin/sh"),
   "linux-arm64": FxTarget(binarySha256: "b4498250ac69aca70e6cecc450cb261e789aaaaf7903def1add8c3458dd2706e", shell: "/bin/bash"),
@@ -347,12 +414,21 @@ export pure xfx_worker_enabled(switches: List[SwitchState]) -> Bool {
   on(switches, Xfx) and on(switches, OpenCodeGo) and on(switches, XfxWorker)
 }
 
+pure xfx_provider_enabled(provider: XfxProvider, switches: List[SwitchState]) -> Bool {
+  match provider {
+    XfxGo => true
+    XfxGateway => on(switches, VercelTokenPass)
+    XfxOpenRouter => on(switches, OpenRouter)
+    XfxSubscriptionProvider => on(switches, XfxSubscription)
+  }
+}
+
 pure route_enabled(route: Route, switches: List[SwitchState]) -> Bool {
   match route {
     CodexRoute(_) => on(switches, Codex) and on(switches, CodexBridgeWorker)
     PiRoute(pin) => pi_provider_enabled(pin.providerID, switches)
     FxRoute(pin) => fx_worker_enabled(switches) and (pin.provider != .FxGateway or on(switches, VercelTokenPass))
-    XfxRoute(_) => xfx_worker_enabled(switches)
+    XfxRoute(pin) => xfx_worker_enabled(switches) and xfx_provider_enabled(pin.provider, switches)
   }
 }
 
@@ -361,7 +437,10 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
   let pi = [GO_TIER_MODELS[tier], TOKEN_PASS_TIER_MODELS[tier]]
   let terminal = OPENROUTER_TIER_MODELS[tier]
   if tier in CODEX_TIER_MODELS {
-    CodexLast(LadderPlan(pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), xfx: xfx_pin(tier), terminal:))
+    CodexLast(LadderPlan(
+      pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), xfx: xfx_pin(tier),
+      xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], xfxSubscription: xfx_subscription_pin(), terminal:,
+    ))
   } else {
     PiOnly(PiOnlyPlan(pi:, terminal:))
   }
@@ -373,7 +452,8 @@ export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState]) -> List[
   let ordered = match plan {
     PiOnly(only) => [PiRoute(pin) for pin in [@only.pi, only.terminal]]
     CodexLast(ladder) => if xfx_worker_enabled(switches) {
-      [XfxRoute(ladder.xfx), FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
+      [XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
+       FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
     } else if fx_worker_enabled(switches) {
       [FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
     } else {
@@ -395,6 +475,10 @@ pure fx_gateway_pin(tier: Str) -> FxPin {
 pure xfx_pin(tier: Str) -> XfxPin {
   let pin = GO_TIER_MODELS[tier]
   XfxPin(provider: XfxGo, model: pin.id, effort: pin.variant, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
+}
+
+pure xfx_subscription_pin() -> XfxPin {
+  XfxPin(provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
 }
 
 pure fx_tools(tier: Str) -> List[Str] {
@@ -446,16 +530,33 @@ export pure pins() -> Pins {
       openRouter: FxOpenRouter(false, "FX profiles cannot select a provider connection: their model and effort use the session provider, so OpenRouter profiles cannot coexist with the OpenCode Go main provider. All five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) are expressible in a custom connection's request fragment, but that fragment applies only to the configured connection and does not bind a profile to OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight."),
     ),
     fxWorker: FxWorkerPins(runtimeVersion: FX_WORKER_RUNTIME_VERSION, targets: FX_TARGETS, tiers: {tier: fx_pin(tier) for tier in ladder}, gatewayTiers: {tier: fx_gateway_pin(tier) for tier in ladder}),
-    xfxWorker: XfxWorkerPins(runtimeVersion: XFX_WORKER_RUNTIME_VERSION, tiers: {tier: xfx_pin(tier) for tier in ladder}),
+    xfxWorker: XfxWorkerPins(
+      runtimeVersion: XFX_WORKER_RUNTIME_VERSION, tiers: {tier: xfx_pin(tier) for tier in ladder},
+      gatewayTiers: {tier: XFX_GATEWAY_TIER_MODELS[tier] for tier in ladder},
+      openRouterTiers: {tier: XFX_OPENROUTER_TIER_MODELS[tier] for tier in ladder},
+      subscription: XfxSubscriptionPin(
+        provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT,
+        runtimeVersion: XFX_WORKER_RUNTIME_VERSION, budgets: XFX_SUBSCRIPTION_BUDGETS,
+      ),
+    ),
     xfx: XfxPins(
       endpoint: "http://127.0.0.1:4100/v1",
+      profileDir: XFX_PROFILE_DIR,
       profiles: {
-        scout: XfxProfile(tools: XFX_SCOUT_TOOLS, interactive: false),
-        mechanic: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false),
-        worker: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false),
-        interactive: XfxProfile(tools: XFX_INTERACTIVE_TOOLS, interactive: true),
+        scout: XfxProfile(tools: XFX_SCOUT_TOOLS, interactive: false, provider: XfxGo),
+        mechanic: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        worker: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        interactive: XfxProfile(tools: XFX_INTERACTIVE_TOOLS, interactive: true, provider: XfxGo),
+        gateway: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGateway),
+        openrouter: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxOpenRouter),
+        subscription: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxSubscriptionProvider),
       },
-      openRouter: FxOpenRouter(false, "XFX profiles pin the generated loopback OpenCode Go connection only, so OpenRouter ZDR profiles stay omitted: XFX settings select one provider route, and the five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) cannot bind a profile to OpenRouter. There is no fail-closed ZDR endpoint or key-budget preflight."),
+      openRouter: FxOpenRouter(true, "XFX projects a dedicated OpenRouter ZDR route with the single approved checkpoint deepseek/deepseek-v4.1-flash-1214 at low, high or max effort behind a dedicated key file; the producer enforces zdr, data_collection deny, require_parameters, no allow_fallbacks and max_price spend caps. The generated OpenCode Go profiles stay separate."),
+      connections: XfxConnections(
+        gateway: XfxFileConnection(profileName: XFX_GATEWAY_PROFILE, protocol: XFX_GATEWAY_PROTOCOL, baseUrl: XFX_GATEWAY_URL, keyPath: XFX_TOKEN_PASS_KEY_PATH),
+        openRouter: XfxFileConnection(profileName: XFX_OPENROUTER_PROFILE, protocol: XFX_OPENROUTER_PROTOCOL, baseUrl: XFX_OPENROUTER_URL, keyPath: XFX_OPENROUTER_KEY_PATH),
+        subscription: XfxBrokerConnection(profileName: XFX_SUBSCRIPTION_PROFILE, protocol: XFX_SUBSCRIPTION_PROTOCOL, baseUrl: XFX_SUBSCRIPTION_URL),
+      ),
     ),
     devinNative: DEVIN_NATIVE, copilotNative: COPILOT_NATIVE, codexNative: CODEX_NATIVE,
     nativeFallback: NativeFallback(

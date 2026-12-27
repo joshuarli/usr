@@ -18,6 +18,8 @@ const CASES = [
   "a-quota-stop-stops-the-turn", "a-descendant-is-confirmed-and-ended", "unverified-and-unknown-receipts-are-unknown",
   "rollback-keeps-admitted-sessions-continuable", "a-settled-xfx-session-rolls-back-to-fx",
   "rollback-is-refused-without-an-incumbent-or-attempt",
+  "subscription-keyless-broker-and-receipts", "subscription-admission-refusals", "subscription-typed-provider-stops",
+  "subscription-cancellation", "subscription-bridge-route-and-resume",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const REAL_ROLLBACK_CASE = "a-real-xfx-session-rolls-back-to-fx"
@@ -27,6 +29,12 @@ const PROVIDER = "opencode-go"
 const RUNTIME = "0.0.21"
 const TEXT = "PROOF fixture\nACCEPTANCE: met"
 const BASE_URL = "baseUrl: \"https://opencode.ai/inference/go/openai/v1\""
+const SUB_PROVIDER = "subscription"
+const SUB_MODEL = "gpt-5"
+const SUB_EFFORT = "high"
+const SUB_EMAIL = "private-email@example.invalid"
+const SUB_LEGACY = "codex-legacy-token-canary-91c2"
+const SUB_BROKER_MODES = ["plan-limit", "not-entitled", "unauthorized"]
 const PROBE = r"""use fx_run
 use host_admission as admission
 use process_table
@@ -170,7 +178,8 @@ case "$*" in
   *) exit 1 ;;
 esac
 """
-const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY", "FX_OPENCODE_SESSION"]
+const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY", "FX_OPENCODE_SESSION",
+  "XFX_BROKER_KEY", "XFX_STATE_HOME"]
 
 let source = p".".resolve()?
 let scratch = fs.tempdir()?
@@ -189,7 +198,11 @@ proc at(value: Any, place: List[Any]) -> Str {
 proc payload_text() -> Str {
   let runtime = applet.current_exe()?.display()
   f"""#!/bin/sh
-case "$1" in --version) printf '0.0.21\\n'; exit 0 ;; esac
+printf '%s\\n' "$*" >> "$HOME/xfx-calls"
+case "$1" in
+  --version) printf '0.0.21\\n'; exit 0 ;;
+  subscription) shift; exec '{runtime}' '{source}/tools/subagent-bridge/test/xfx-subscription-fixture.xsh' "$@" ;;
+esac
 mode=$(cat "$HOME/mode" 2>/dev/null || printf 'end-turn')
 exec '{runtime}' '{source}/tools/subagent-bridge/test/xfx-acp-fixture.xsh' "$mode" "$FX_HOME" -- "$@"
 """
@@ -396,6 +409,71 @@ proc secrets_in(directory: Path) -> Result[List[Str], Error] {
   Ok(hits)
 }
 
+proc files_with(directory: Path, needle: Str) -> Result[List[Str], Error] {
+  var hits: List[Str] = []
+  if !(directory.exists() ?? false) { return Ok(hits) }
+  for entry in fs.children(directory)? {
+    if entry.kind == "dir" {
+      hits += files_with(entry.path, needle)?
+    } else if entry.kind == "file" {
+      let text = entry.path.read_text() ?? ""
+      if needle in text { hits += [entry.path.display()] }
+    }
+  }
+  Ok(hits)
+}
+
+proc sub_given(extra: Map[Any] = {}) -> Map[Any] {
+  var given: Map[Any] = {provider: SUB_PROVIDER, model: SUB_MODEL, effort: SUB_EFFORT}
+  for {key, value} in extra { given[key] = value }
+  given
+}
+
+proc sub_status(account: Str = "acct-fixture", host_id: Str = "host-fixture", configured: Bool = true, cached: Bool = true, expired: Bool = false,
+                plan_usage: Bool = true, models: Int = 1) -> Map[Any] {
+  var fetched: Any = null
+  var expires_at: Any = null
+  var model_count: Any = null
+  if cached { fetched = 1; expires_at = 9999999999999; model_count = models }
+  let entitlement: Map[Any] = {cached: cached, fetched_at: fetched, expires_at: expires_at, expired: expired, model_count: model_count}
+  var host: Any = null
+  var account_map: Any = null
+  if configured {
+    host = host_id
+    account_map = {subject: account, email: SUB_EMAIL}
+  }
+  {configured: configured, plan_usage: plan_usage, host_id: host, account: account_map, scopes: ["chatgpt.tokens.use.direct"],
+   expires_at: 9999999999999, expired: false, entitlement: entitlement, limits: {known: false, last_event: null}}
+}
+
+proc write_status(lab: Lab, value: Any) -> Result[Unit, Error] {
+  (lab.root / "xfx-subscription-status.json").write(json.encode(value)? + "\n")?
+  Ok()
+}
+
+proc raw_status(lab: Lab, text: Str) -> Result[Unit, Error] {
+  (lab.root / "xfx-subscription-status.json").write(text)?
+  Ok()
+}
+
+proc broker_mode(lab: Lab, name: Str) -> Result[Unit, Error] {
+  (lab.root / "xfx-subscription-broker-mode").write(name)?
+  Ok()
+}
+
+proc broker_requests(lab: Lab) -> Result[List[Any], Error] {
+  let text = (lab.root / "xfx-broker-requests.jsonl").read_text() ?? ""
+  if text.trim() == "" { return Ok([]) }
+  Ok([json.decode(line)? for line in text.split("\n") if line.trim() != ""])
+}
+
+proc subscription_lab(name: Str) -> Result[Lab, Error] {
+  let lab = new_lab(name, "sse")?
+  switched(lab, "xfx-subscription", true)?
+  (lab.root / "mode").write("end-turn")?
+  Ok(lab)
+}
+
 proc scoped_profile() -> Result[Unit, Error] {
   let lab = new_lab("scoped-profile", "sse")?
   defer { stop_upstream(lab.upstream) }
@@ -420,15 +498,34 @@ proc scoped_profile() -> Result[Unit, Error] {
     xsh_test.same_int(f"{name} mode", fs.stat(home / name, follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
   }
   let hooks = json.read(home / "hooks.json")?
-  let groups = json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])?
-  xsh_test.same_int("hook groups", groups.len(), 1)?
-  let group = groups[0]
-  xsh_test.same("hook matcher", at(group, ["matcher"]), "shell")?
-  let handlers = json.get(group, ["hooks"], []).require(List[Any])?
-  xsh_test.same_int("hook handlers", handlers.len(), 1)?
-  xsh_test.same("handler type", json.get(handlers[0], ["type"], "").require(Str)?, "command")
-  let command = json.get(handlers[0], ["command"], "").require(Str)?
-  xsh_test.expect("exec \"$h\" shellrule" in command and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in command, f"hook command: {command}")?
+  let hook_events = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
+  let hook_counts: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 1}
+  let hook_matchers: Map[List[Str]] = {
+    PreToolUse: ["shell"], PostToolUse: ["shell|edit_file|write_file", "edit_file|write_file", ""],
+    UserPromptSubmit: [""], SessionStart: [""], Stop: [""],
+  }
+  let hook_args: Map[List[Str]] = {
+    PreToolUse: ["shellrule"], PostToolUse: ["disk", "standards", "mail PostToolUse"],
+    UserPromptSubmit: ["mail UserPromptSubmit"], SessionStart: ["disk"], Stop: ["mail Stop"],
+  }
+  let hook_timeouts: Map[List[Int]] = {
+    PreToolUse: [5], PostToolUse: [5, 5, 10], UserPromptSubmit: [10], SessionStart: [5], Stop: [10],
+  }
+  for event in hook_events {
+    let groups = json.get(hooks, ["hooks", event], []).require(List[Any])?
+    xsh_test.same_int(f"{event} hook groups", groups.len(), hook_counts.get(event) ?? 0)?
+    let matchers = hook_matchers[event]
+    let arguments = hook_args[event]
+    for index in range(groups.len()) {
+      xsh_test.same(f"{event} hook matcher", at(groups[index], ["matcher"]), matchers[index])?
+      let handlers = json.get(groups[index], ["hooks"], []).require(List[Any])?
+      xsh_test.same_int(f"{event} hook handlers", handlers.len(), 1)?
+      xsh_test.same("handler type", json.get(handlers[0], ["type"], "").require(Str)?, "command")
+      xsh_test.same_int(f"{event} hook timeout", json.get(handlers[0], ["timeout"], 0).require(Int)?, hook_timeouts[event][index])?
+      let command = json.get(handlers[0], ["command"], "").require(Str)?
+      xsh_test.expect(f"exec \"$h\" {arguments[index]}" in command and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in command, f"hook command: {command}")?
+    }
+  }
   let trust = json.read(home / "hooks-trust.json")?
   xsh_test.same("trust version", at(trust, ["version"]), "1")?
   let approved = json.get(trust, ["approved"], []).require(List[Any])?
@@ -1348,6 +1445,336 @@ proc real_bridge_rollback() -> Result[Unit, Error] {
   Ok()
 }
 
+proc wait_saw_key(lab: Lab) -> Result[Str, Error] {
+  let location = fp"{lab.root}/xfx-acp-saw-key"
+  for _ in range(900) {
+    let text = location.read_text() ?? ""
+    return Ok(text) when text != ""
+    time.sleep(100ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"{location} did not appear"))
+}
+
+proc subscription_transport() -> Result[Unit, Error] {
+  let lab = subscription_lab("subscription-transport")?
+  defer { stop_upstream(lab.upstream) }
+  let profile = json.read(lab.checkout / "dotfiles/base/.fx/profiles/subscription/settings.json")?
+  xsh_test.same("profile provider", at(profile, ["provider"]), SUB_PROVIDER)?
+  xsh_test.same("profile protocol", at(profile, ["providers", SUB_PROVIDER, "protocol"]), "openai-responses")?
+  xsh_test.same("profile auth", at(profile, ["providers", SUB_PROVIDER, "auth", "type"]), "broker")?
+  xsh_test.same("profile base url", at(profile, ["providers", SUB_PROVIDER, "base_url"]), "http://127.0.0.1:0/v1")?
+  let profile_text = json.encode(profile)?
+  for banned in ["api_key", "apiKey", "\"token\"", "chatgpt.com/backend-api", "auth.openai.com"] {
+    xsh_test.expect(banned not in profile_text, f"the subscription profile contains {banned}")?
+  }
+  let codex_dir = lab.root / ".codex"
+  codex_dir.mkdir(parents: true)?
+  let legacy_file = codex_dir / "auth.json"
+  legacy_file.write(json.encode({tokens: {access_token: SUB_LEGACY, refresh_token: SUB_LEGACY}})? + "\n")?
+  let legacy_before = legacy_file.read_text()?
+  mode(lab, "gate")?
+  let ran = probe(lab, "start", given: sub_given())?
+  xsh_test.expect("refused" not in ran, ran)?
+  let output = at(json.decode(ran)?, ["output"])
+  let job_record = json.read(fp"{output}.job.json")?
+  let home = at(job_record, ["fxHome"])
+  xsh_test.same("job provider", at(job_record, ["selection", "provider"]), SUB_PROVIDER)?
+  xsh_test.same("job model", at(job_record, ["selection", "model"]), SUB_MODEL)?
+  xsh_test.same("job effort", at(job_record, ["selection", "effort"]), SUB_EFFORT)?
+  xsh_test.same("job runtime", at(job_record, ["selection", "runtimeVersion"]), RUNTIME)?
+  xsh_test.same("job account", at(job_record, ["subscription", "account"]), "acct-fixture")?
+  xsh_test.same("job host id", at(job_record, ["subscription", "host_id"]), "host-fixture")?
+  xsh_test.same("job entitlement", at(job_record, ["subscription", "entitlement"]), "cached")?
+  xsh_test.same("job budgets steps", at(job_record, ["budgets", "maxAgentSteps"]), "1000")?
+  xsh_test.same("job budgets wall", at(job_record, ["budgets", "wallMs"]), "14400000")?
+  xsh_test.same("job budgets tools", at(job_record, ["budgets", "maxToolCalls"]), "256")?
+  xsh_test.same("job budgets output", at(job_record, ["budgets", "maxOutputTokens"]), "128000")?
+  xsh_test.same("job budgets attempts", at(job_record, ["budgets", "maxAttempts"]), "2")?
+  xsh_test.same("job budgets continuations", at(job_record, ["budgets", "maxContinuations"]), "2")?
+  xsh_test.same("job wall", at(job_record, ["wallMs"]), "14400000")?
+  xsh_test.same("job steps", at(job_record, ["maxSteps"]), "1000")?
+  let env_text = json.encode(json.get(job_record, ["env"], null))?
+  for banned in ["XFX_BROKER_KEY", "OPENAI_API_KEY", "OPENCODE_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", SUB_LEGACY, TOKEN] {
+    xsh_test.expect(banned not in env_text, f"the worker env record holds {banned}")?
+  }
+  let key_file = at(job_record, ["env_files", "XFX_BROKER_KEY"])
+  xsh_test.expect(key_file.starts_with("/"), f"the key file path is not absolute: {key_file}")?
+  xsh_test.expect(!key_file.starts_with(home + "/"), "the key file is inside the worker FX_HOME")?
+  let key_dir = fp"{key_file}".parent()
+  let key = wait_saw_key(lab)?.trim()
+  xsh_test.same_int("key length", key.count_chars(), 64)?
+  xsh_test.expect(key != SUB_LEGACY and key != TOKEN, "the broker key reused a legacy token")?
+  xsh_test.expect(!(fp"{key_file}".exists() ?? true), f"the broker key file {key_file} existed while the worker ran")?
+  xsh_test.expect(!(key_dir.exists() ?? true), f"the broker key directory {key_dir.display()} existed while the worker ran")?
+  xsh_test.expect(!key_file.starts_with(f"{home}/"), "the key file is inside the worker FX_HOME")?
+  let settings = json.read(fp"{home}/settings.json")?
+  let port = at(json.get(job_record, ["proxy"], {}).require(Map[Any])?, ["port"])
+  xsh_test.same("settings provider", at(settings, ["provider"]), SUB_PROVIDER)?
+  xsh_test.same("settings protocol", at(settings, ["providers", SUB_PROVIDER, "protocol"]), "openai-responses")?
+  xsh_test.same("settings auth", at(settings, ["providers", SUB_PROVIDER, "auth", "type"]), "broker")?
+  xsh_test.same("settings base url", at(settings, ["providers", SUB_PROVIDER, "base_url"]), f"http://127.0.0.1:{port}/v1")?
+  xsh_test.same("settings model", at(settings, ["models", SUB_PROVIDER]), SUB_MODEL)?
+  xsh_test.same("settings effort", at(settings, ["effort"]), SUB_EFFORT)?
+  xsh_test.same("settings steps", at(settings, ["max_agent_steps"]), "1000")?
+  let tools = [value.require(Str)? for value in json.get(settings, ["tools"], []).require(List[Any])?]
+  xsh_test.same("settings tools", tools.join(" "), "read_file write_file edit_file shell")?
+  let settings_text = json.encode(settings)?
+  for banned in ["api_key", "apiKey", "\"key\"", "\"token\"", "chatgpt.com/backend-api", SUB_EMAIL, SUB_LEGACY, key] {
+    xsh_test.expect(banned not in settings_text, f"the worker settings contain {banned}")?
+  }
+  let broker_out = fp"{output}.broker.out".read_text() ?? ""
+  xsh_test.has("broker banner", broker_out, f"xfx subscription broker listening on 127.0.0.1:{port}")?
+  xsh_test.expect(key not in broker_out, "the broker printed its key")?
+  let base = f"http://127.0.0.1:{port}/v1"
+  let post_body = bytes.from_text(json.encode({model: SUB_MODEL, input: [{role: "user", content: "hi"}], store: false, stream: true})?)
+  let json_head = [{name: "Content-Type", value: "application/json"}]
+  let missing = net.request({method: "POST", url: f"{base}/responses", headers: json_head, body: post_body, timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker missing key", missing.status, 401)?
+  let wrong = net.request({method: "POST", url: f"{base}/responses",
+                           headers: [{name: "Content-Type", value: "application/json"}, {name: "Authorization", value: "Bearer wrong-key"}],
+                           body: post_body, timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker wrong key", wrong.status, 401)?
+  let unlisted_body = bytes.from_text(json.encode({model: "other-model", input: [], store: false, stream: true})?)
+  let unlisted = net.request({method: "POST", url: f"{base}/responses",
+                              headers: [{name: "Content-Type", value: "application/json"}, {name: "Authorization", value: f"Bearer {key}"}],
+                              body: unlisted_body, timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker unlisted model", unlisted.status, 403)?
+  xsh_test.has("broker model_not_entitled", unlisted.body.utf8() ?? "", "model_not_entitled")?
+  let models = net.request({method: "GET", url: f"{base}/models", headers: [{name: "Authorization", value: f"Bearer {key}"}], timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker models", models.status, 200)?
+  (lab.root / "xfx-release").write("go\n")?
+  let outcome = ended(lab, ran, given: sub_given())?
+  xsh_test.expect(at(outcome, ["state"]) == "succeeded" and at(outcome, ["text"]) == TEXT, json.encode(outcome)?)?
+  xsh_test.same("the ACP worker received the broker key", (fp"{lab.root}/xfx-acp-saw-key".read_text() ?? "").trim(), key)?
+  xsh_test.expect(!(fp"{key_file}".exists() ?? true), f"the broker key file {key_file} survived teardown")?
+  let proxy = json.get(job_record, ["proxy"], {}).require(Map[Any])?
+  let broker_pid = json.get(proxy, ["pid"], 0).require(Int)?
+  xsh_test.expect(!(bridge_lab.alive(f"{broker_pid}")?), "the broker process survived teardown")?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("receipt reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.same("receipt provider", at(receipt, ["subscription", "provider"]), SUB_PROVIDER)?
+  xsh_test.same("receipt model", at(receipt, ["subscription", "model"]), SUB_MODEL)?
+  xsh_test.same("receipt effort", at(receipt, ["subscription", "effort"]), SUB_EFFORT)?
+  xsh_test.same("receipt account", at(receipt, ["subscription", "account"]), "acct-fixture")?
+  xsh_test.same("receipt host id", at(receipt, ["subscription", "host_id"]), "host-fixture")?
+  xsh_test.same("receipt entitlement", at(receipt, ["subscription", "entitlement"]), "cached")?
+  xsh_test.same("receipt budgets", at(receipt, ["budgets", "maxToolCalls"]), "256")?
+  let requests = broker_requests(lab)?
+  let responses = [row for row in requests if at(row, ["path"]) == "/v1/responses" and at(row, ["authorized"]) == "true" and at(row, ["model"]) == SUB_MODEL]
+  xsh_test.same_int("broker worker responses", responses.len(), 1)?
+  xsh_test.same("broker request model", at(responses[0], ["model"]), SUB_MODEL)?
+  xsh_test.same("broker request store", at(responses[0], ["store_false"]), "true")?
+  xsh_test.same("broker request stream", at(responses[0], ["stream_true"]), "true")?
+  let request_log = (lab.root / "xfx-broker-requests.jsonl").read_text() ?? ""
+  xsh_test.expect(key not in request_log and SUB_LEGACY not in request_log, "the broker request log holds a secret")?
+  for needle in [key, TOKEN, SUB_LEGACY, SUB_EMAIL] {
+    let hits = files_with(lab.logs, needle)? + files_with(fp"{home}", needle)? + files_with(lab.root / ".local/share", needle)?
+    xsh_test.same(f"files holding secret {needle[..8]}", hits.join(" "), "")?
+  }
+  xsh_test.same("legacy codex login untouched", legacy_file.read_text()?, legacy_before)?
+  xsh_test.expect(!((fp"{home}/.codex").exists() ?? false), "the worker FX_HOME holds a copied codex login")?
+  let calls = (fp"{lab.root}/xfx-calls".read_text() ?? "").split("\n") |> sort
+  let call_text = calls.join("\n")
+  xsh_test.expect("login" not in call_text, f"usr launched a login command: {call_text}")?
+  xsh_test.expect(key not in call_text and SUB_LEGACY not in call_text, "the launcher arguments hold a secret")?
+  mode(lab, "end-turn")?
+  let scout = succeeded(lab, given: sub_given({read_only: true}))?
+  let scout_job = job(scout)?
+  let scout_home = fp"{at(scout_job, ["fxHome"])}"
+  let scout_settings = json.read(scout_home / "settings.json")?
+  let scout_tools = [value.require(Str)? for value in json.get(scout_settings, ["tools"], []).require(List[Any])?]
+  xsh_test.same("scout subscription tools", scout_tools.join(" "), "read_file")?
+  xsh_test.same("scout subscription shell", at(scout_settings, ["permission", "shell"]), "deny")?
+  xsh_test.same("scout subscription edit", at(scout_settings, ["permission", "edit"]), "deny")?
+  xsh_test.same("scout subscription read", at(scout_settings, ["permission", "read"]), "allow")?
+  xsh_test.same("scout subscription approval", at(scout_job, ["approve_shell"]), "false")?
+  Ok()
+}
+
+proc subscription_refusals() -> Result[Unit, Error] {
+  let lab = subscription_lab("subscription-refusals")?
+  defer { stop_upstream(lab.upstream) }
+  let before = files(lab.logs)?
+  raw_status(lab, json.encode(sub_status(configured: false))?)?
+  xsh_test.same("not configured", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription is not configured")?
+  xsh_test.same("not configured leaves files", files(lab.logs)?, before)?
+  raw_status(lab, json.encode(sub_status(expired: true))?)?
+  xsh_test.same("entitlement expired", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription entitlement is expired")?
+  xsh_test.same("expired leaves files", files(lab.logs)?, before)?
+  raw_status(lab, "{}")?
+  xsh_test.same("invalid shape", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription status has an invalid shape")?
+  raw_status(lab, json.encode(sub_status(models: 0))?)?
+  xsh_test.same("empty cached catalog", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription entitlement lists no models")?
+  raw_status(lab, json.encode(sub_status(plan_usage: false))?)?
+  xsh_test.same("plan usage", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription plan usage is not granted")?
+  raw_status(lab, json.encode(sub_status(account: ""))?)?
+  xsh_test.same("unknown account", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription account is unknown")?
+  write_status(lab, sub_status())?
+  xsh_test.same("model mismatch", at(json.decode(probe(lab, "start", given: sub_given({model: "other-model"}))?)?, ["refused"]),
+                "Unsupported XFX subscription model or effort")?
+  xsh_test.same("effort mismatch", at(json.decode(probe(lab, "start", given: sub_given({effort: "low"}))?)?, ["refused"]),
+                "Unsupported XFX subscription model or effort")?
+  xsh_test.same("unknown provider", at(json.decode(probe(lab, "start", given: sub_given({provider: "mystery"}))?)?, ["refused"]),
+                "Pinned XFX runtime/provider unavailable")?
+  xsh_test.same("model mismatch leaves files", files(lab.logs)?, before)?
+  switched(lab, "xfx-subscription", false)?
+  xsh_test.same("switch off available", probe(lab, "available", given: sub_given())?, "false")?
+  xsh_test.same("switch off", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription route is disabled in harnesses.json")?
+  switched(lab, "xfx-subscription", true)?
+  write_status(lab, sub_status(cached: false))?
+  let ran = succeeded(lab, given: sub_given())?
+  let ran_job = job(ran)?
+  xsh_test.same("uncached entitlement pin", at(ran_job, ["subscription", "entitlement"]), "unknown")?
+  let ran_receipt = json.read(fp"{at(json.decode(ran)?, ["output"])}")?
+  xsh_test.same("uncached entitlement receipt", at(ran_receipt, ["subscription", "entitlement"]), "unknown")?
+  let token = probe(lab, "token", given: sub_given(), ran: ran)?
+  xsh_test.expect(token.starts_with(f"xfx:{RUNTIME}:"), f"the token is {token}")?
+  write_status(lab, sub_status(account: "acct-other"))?
+  xsh_test.same("changed account preflight", probe(lab, "preflight", given: sub_given({resume: token}))?, "XFX subscription account changed; refusing to resume")?
+  let before_resume = files(lab.logs)?
+  xsh_test.same("changed account start", at(json.decode(probe(lab, "start", given: sub_given({resume: token}))?)?, ["refused"]),
+                "XFX subscription account changed; refusing to resume")?
+  xsh_test.same("changed account leaves files", files(lab.logs)?, before_resume)?
+  write_status(lab, sub_status(expired: true))?
+  xsh_test.same("expired resume", probe(lab, "preflight", given: sub_given({resume: token}))?, "XFX subscription entitlement is expired")?
+  write_status(lab, sub_status())?
+  xsh_test.same("restored preflight", probe(lab, "preflight", given: sub_given({resume: token}))?, "ok")?
+  Ok()
+}
+
+proc subscription_stops() -> Result[Unit, Error] {
+  let cases = [["plan-limit", "subscription route rejected (429): subscription_sharing_usage_limit_exceeded", "plan_limit"],
+               ["not-entitled", "subscription route rejected (403): model_not_entitled", "model_not_entitled"],
+               ["unauthorized", "subscription route rejected (401): subscription_sharing_invalid_user", "invalid_credential"]]
+  for entry in cases {
+    let name = entry[0]
+    let lab = subscription_lab(f"subscription-stop-{name}")?
+    defer { stop_upstream(lab.upstream) }
+    broker_mode(lab, name)?
+    let ran = probe(lab, "start", given: sub_given())?
+    xsh_test.expect("refused" not in ran, ran)?
+    let outcome = ended(lab, ran, given: sub_given())?
+    xsh_test.same(f"{name}: state", at(outcome, ["state"]), "failed")?
+    xsh_test.has(f"{name}: error", at(outcome, ["error"]), f"XFX {entry[1]}")?
+    let output = at(json.decode(ran)?, ["output"])
+    let receipt = json.read(fp"{output}")?
+    xsh_test.same(f"{name}: reason", at(receipt, ["reason"]), "provider_stop")?
+    xsh_test.same(f"{name}: typed stop", at(receipt, ["provider_stop"]), entry[1])?
+    xsh_test.same(f"{name}: stop kind", at(receipt, ["provider_stop_kind"]), entry[2])?
+    xsh_test.same(f"{name}: termination", at(receipt, ["termination"]), "verified")?
+    xsh_test.same_int(f"{name}: broker requests", broker_requests(lab)?.len(), 1)?
+    let job_record = job(ran)?
+    xsh_test.expect("OPENAI_API_KEY" not in json.encode(json.get(job_record, ["env"], null))?, f"{name}: OPENAI_API_KEY in worker env")?
+    let key_file = at(job_record, ["env_files", "XFX_BROKER_KEY"])
+    xsh_test.expect(!(fp"{key_file}".exists() ?? true), f"{name}: the broker key file survived")?
+  }
+  let lab = subscription_lab("subscription-stop-stream")?
+  defer { stop_upstream(lab.upstream) }
+  broker_mode(lab, "stream-failed")?
+  let ran = probe(lab, "start", given: sub_given())?
+  xsh_test.expect("refused" not in ran, ran)?
+  let outcome = ended(lab, ran, given: sub_given())?
+  xsh_test.same("stream-failed: state", at(outcome, ["state"]), "failed")?
+  xsh_test.has("stream-failed: error", at(outcome, ["error"]), "XFX provider response failed: subscription_sharing_usage_unavailable")?
+  let receipt = json.read(fp"{at(json.decode(ran)?, ["output"])}")?
+  xsh_test.same("stream-failed: reason", at(receipt, ["reason"]), "provider_stop")?
+  xsh_test.same("stream-failed: typed", at(receipt, ["provider_stop"]), "provider response failed: subscription_sharing_usage_unavailable")?
+  xsh_test.same("stream-failed: kind", at(receipt, ["provider_stop_kind"]), "usage_unavailable")?
+  xsh_test.same_int("stream-failed: broker requests", broker_requests(lab)?.len(), 1)?
+  let failed = subscription_lab("subscription-broker-fail")?
+  defer { stop_upstream(failed.upstream) }
+  broker_mode(failed, "fail")?
+  xsh_test.same("broker failure", at(json.decode(probe(failed, "start", given: sub_given())?)?, ["refused"]), "XFX subscription broker did not start")?
+  xsh_test.same("broker failure leaves files", files(failed.logs)?, "")?
+  Ok()
+}
+
+proc subscription_cancellation() -> Result[Unit, Error] {
+  let lab = subscription_lab("subscription-cancellation")?
+  defer { stop_upstream(lab.upstream) }
+  mode(lab, "hold")?
+  let ran = probe(lab, "start", given: sub_given())?
+  xsh_test.expect("refused" not in ran, ran)?
+  let output = at(json.decode(ran)?, ["output"])
+  let _ = eventually(fp"{output}.native.json")?
+  let _ = eventually(lab.root / "xfx-broker-requests.jsonl")?
+  xsh_test.same("the cancellation", probe(lab, "cancel", given: sub_given(), ran: ran)?, "true")?
+  let outcome = ended(lab, ran, given: sub_given())?
+  xsh_test.same("the cancelled outcome", at(outcome, ["state"]), "cancelled")?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the cancelled reason", at(receipt, ["reason"]), "cancelled")?
+  xsh_test.same("the cancelled termination", at(receipt, ["termination"]), "verified")?
+  let job_record = job(ran)?
+  let key_file = at(job_record, ["env_files", "XFX_BROKER_KEY"])
+  xsh_test.expect(key_file != "" and !(fp"{key_file}".exists() ?? true), "the cancelled run kept its key file")?
+  let broker_pid = at(json.get(job_record, ["proxy"], {}).require(Map[Any])?, ["pid"])
+  xsh_test.expect(!(bridge_lab.alive(broker_pid)?), "the cancelled run kept its broker")?
+  Ok()
+}
+
+proc subscription_bridge() -> Result[Unit, Error] {
+  let found = new_bridge_lab("bridge-subscription")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  xsh_test.write_exec(lab.root / ".local/bin/opencode", "#!/bin/sh\nexit 1\n")?
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "xfx-subscription"])?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes)?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("plan kind", bridge_lab.at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same("plan subscription provider", at(record, ["plan", "subscription", "provider"]), SUB_PROVIDER)?
+  xsh_test.same("plan subscription model", at(record, ["plan", "subscription", "model"]), SUB_MODEL)?
+  xsh_test.same("plan subscription effort", at(record, ["plan", "subscription", "effort"]), SUB_EFFORT)?
+  xsh_test.same("plan subscription runtime", at(record, ["plan", "subscription", "runtimeVersion"]), RUNTIME)?
+  xsh_test.same("target provider", at(record, ["execution", "selection", "provider"]), SUB_PROVIDER)?
+  xsh_test.same("target model", at(record, ["execution", "selection", "model"]), SUB_MODEL)?
+  xsh_test.same("target effort", at(record, ["execution", "selection", "effort"]), SUB_EFFORT)?
+  xsh_test.same("session account", at(record, ["subscription", "account"]), "acct-fixture")?
+  xsh_test.same("session host id", at(record, ["subscription", "host_id"]), "host-fixture")?
+  xsh_test.same("session model", at(record, ["subscription", "model"]), SUB_MODEL)?
+  xsh_test.same("session effort", at(record, ["subscription", "effort"]), SUB_EFFORT)?
+  xsh_test.same("session entitlement", at(record, ["subscription", "entitlement"]), "cached")?
+  let raw_record = (lab.state / f"{id}.json").read_text()?
+  xsh_test.expect("XFX_BROKER_KEY" not in raw_record and SUB_EMAIL not in raw_record, "the session record holds broker key material or the account email")?
+  let ended = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows("the subscription worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  xsh_test.expect("XFX_BROKER_KEY" not in json.encode(ended)? and SUB_EMAIL not in json.encode(ended)?, "CLI output leaked broker key material or the account email")?
+  let first_output = bridge_lab.at(record, ["execution", "run", "output"])
+  let first_job = json.read(fp"{first_output}.job.json")?
+  let first_job_text = fp"{first_output}.job.json".read_text()?
+  xsh_test.expect(SUB_EMAIL not in first_job_text and "private-email" not in first_job_text, "the job record holds the account email")?
+  let first_receipt_text = fp"{first_output}".read_text()?
+  xsh_test.expect("XFX_BROKER_KEY" not in first_receipt_text and SUB_EMAIL not in first_receipt_text, "the receipt holds broker key material or the account email")?
+  let key_file = at(first_job, ["env_files", "XFX_BROKER_KEY"])
+  xsh_test.expect(key_file != "" and !(fp"{key_file}".exists() ?? true), "the first key file survived")?
+  (lab.root / "xfx-subscription-status.json").write(json.encode(sub_status(account: "acct-other"))? + "\n")?
+  bridge_lab.refuses(lab, "account change", bridge_lab.about(lab, "resume", id, text: "go on")?, "XFX subscription account changed; refusing to resume", changes)?
+  let after = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("refused resume keeps account pin", at(after, ["subscription", "account"]), "acct-fixture")?
+  xsh_test.same("refused resume keeps attempts", bridge_lab.at(after, ["attempts"]), "1")?
+  (lab.root / "xfx-subscription-status.json").write(json.encode(sub_status())? + "\n")?
+  let answer = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "go on")?, changes:)?
+  bridge_lab.shows("the subscription resume", answer, {status: "admitted", backend: "xfx"})?
+  let again = bridge_lab.ended(lab, id, changes:)?
+  bridge_lab.shows("the resumed subscription worker", again, {state: "succeeded", backend: "xfx"})?
+  let record2 = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the second attempt", bridge_lab.at(record2, ["attempts"]), "2")?
+  xsh_test.same("resumed account pin", at(record2, ["subscription", "account"]), "acct-fixture")?
+  xsh_test.same("resumed host pin", at(record2, ["subscription", "host_id"]), "host-fixture")?
+  xsh_test.same("resumed model pin", at(record2, ["subscription", "model"]), SUB_MODEL)?
+  xsh_test.same("resumed effort pin", at(record2, ["subscription", "effort"]), SUB_EFFORT)?
+  let second_output = bridge_lab.at(record2, ["execution", "run", "output"])
+  xsh_test.expect(second_output != first_output, "the resumed turn reused the first output")?
+  let second_job = json.read(fp"{second_output}.job.json")?
+  let second_key = at(second_job, ["env_files", "XFX_BROKER_KEY"])
+  xsh_test.expect(second_key != "" and second_key != key_file and !(fp"{second_key}".exists() ?? true), "the resumed key file is wrong")?
+  xsh_test.same("resumed job account", at(second_job, ["subscription", "account"]), "acct-fixture")?
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go"])?
+  bridge_lab.refuses(lab, "switch off", bridge_lab.about(lab, "resume", id, text: "again")?, "is disabled in harnesses.json", changes)?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
@@ -1371,6 +1798,11 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "rollback-keeps-admitted-sessions-continuable" => rollback_continuation()
     "a-settled-xfx-session-rolls-back-to-fx" => bridge_rollback()
     "rollback-is-refused-without-an-incumbent-or-attempt" => rollback_refusals()
+    "subscription-keyless-broker-and-receipts" => subscription_transport()
+    "subscription-admission-refusals" => subscription_refusals()
+    "subscription-typed-provider-stops" => subscription_stops()
+    "subscription-cancellation" => subscription_cancellation()
+    "subscription-bridge-route-and-resume" => subscription_bridge()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     "a-real-xfx-session-rolls-back-to-fx" => real_bridge_rollback()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))

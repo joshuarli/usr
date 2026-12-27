@@ -106,6 +106,47 @@ emitter wrote the session directory mtime in seconds; the same applies to
 `mechanic` and `worker`; `expert` stays Pi-only. With the switches off, the
 incumbent FX/Pi ladder is unchanged.
 
+The opt-in subscription route adds the XFX `subscription` provider behind the
+`xfx-subscription` switch, which `harnesses.json` also keeps `false`; direct
+admission requires `xfx`, `opencode-go`, `xfx-worker` and `xfx-subscription`.
+The generated `dotfiles/base/.fx/profiles/subscription/settings.json` names
+only the loopback `openai-responses` connection with `auth: {type: "broker"}`
+and a `http://127.0.0.1:0/v1` placeholder. XFX owns the trusted-side credential
+store and its serialized refresh, rotation, revocation and expiry; usr never
+reads it and never runs `xfx subscription login`. Legacy Codex login state
+(`~/.codex/auth.json`) is ignored and never copied. Before every launch and
+resume, usr runs the bounded read-only `xfx subscription status --json` probe
+and refuses with a typed message when the sign-in is not configured, plan usage
+is not granted, the account or host identity is unknown, the cached
+entitlement is expired or has no models, or the status shape is invalid. The
+trusted-side broker (`xfx subscription broker --key-file ABS --port N`) runs as
+a child of the launch in a mode-0700 directory beside the job record, outside
+the worker `FX_HOME`; the broker writes its fresh per-launch key there with
+mode 0600, usr passes the absolute key-file path and a free loopback port, the
+supervisor unlinks the key file as soon as it has read it into the child
+environment (before the worker starts), and the broker is stopped at turn
+teardown and on launch failure. The key reaches the `xfx acp` child only as `XFX_BROKER_KEY` through
+the supervisor's `env_files` secret mapping, so it is absent from settings, the
+job record, session record, supervisor receipt, logs, events, FX_HOME and
+transcripts; XFX scrubs `XFX_BROKER_KEY` from shell, MCP and editor tool
+children (`src/composition/environment.xsh` `scrubbed_env`). Workers keep the
+same permission profile as OpenCode Go: scouts get `read_file` only and deny
+shell and edit; writers get `read_file`, `write_file`, `edit_file` and `shell`.
+Admission and resume pin provider, model (`XFX_SUBSCRIPTION_MODEL`), effort
+(`XFX_SUBSCRIPTION_EFFORT`), account subject and host id in the job record, the
+supervisor receipt and the session record under `subscription` (`account`,
+`host_id`, `entitlement` outcome `cached` or explicit `unknown`); the runtime
+stays in the job `selection` and the resume token, with the
+declared budgets recorded (`maxAgentSteps` enforced as `max_agent_steps` and
+`wallMs` as the run deadline, the remaining tool-call, output-token, attempt
+and continuation bounds kept as policy data). A resume with a changed account
+or bad entitlement is refused instead of switching. XFX typed provider stops
+(`subscription route rejected (<status>): <code>`, `provider response failed:
+<code>`) end the turn as receipt reason `provider_stop` with
+`provider_stop_kind` (`plan_limit`, `model_not_entitled`, `invalid_credential`,
+`usage_unavailable`, `ineligible`, `scope_denied`, ...), never retried blindly
+and never falling back to an API key.
+
 A worker is `xfx acp` over stdio, launched by `fx_acp_supervisor.xsh` from the
 sync-managed `~/.local/bin/xfx` launcher selecting the pinned payload under
 `~/.local/share/buildlib/cache/xfx/<sha256>`. The trusted-side loopback
@@ -121,7 +162,7 @@ non-stream requests and other models, rejects upstream responses that are not
 event streams, and relays a non-200 upstream status so the worker fails.
 Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
 prompts answered by the supervisor; scouts get `read_file` only and deny shell
-and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files.
+and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files.
 
 Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
 session, provider/model/effort, pin and saved settings; resume normalizes the
@@ -147,10 +188,12 @@ same worktree, lease and session record. Its gate is the incumbent FX route
 with `xfx-worker: false` or `xfx: false`; disabling `fx` refuses it.
 
 Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
-route, proxy isolation, refusals, cancellation, crash resume and full bridge
-admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact
-(`release-22e8b12…`, sha256
-`9a5881a1784818099d966222890b8f1bb211fa65ea1a5db084546a9bcf9459f5`),
+route, proxy isolation, refusals, cancellation, crash resume, full bridge
+admission/resume and the subscription broker fixtures (keyless transport, key
+file lifecycle, admission refusals, typed provider stops, ignored legacy Codex
+login, receipts and resume pins, bridge route and scout permissions). With the pinned `xfx-darwin-arm64.tar.xz` artifact
+(`release-d88a92e…`, sha256
+`61e2aa9e5d1eb5ee91668ad73fcd60cecdbe0c393d473229b9869f0f1bca9dfd`),
 `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
 a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
 end to end: real `xfx acp` outcome succeeded with receipt `termination:
@@ -161,6 +204,39 @@ successful resume; the rollback case runs the pilot on the `Xfx` target and
 The D7 opt-in pilot evidence (bounded live-provider turn and the threadripper
 paired pilot) is in
 [`docs/verification/xfx-xd-d7-pilot-2026-12-26.md`](verification/xfx-xd-d7-pilot-2026-12-26.md).
+
+## Durable driver contract (XD-01/XD-02)
+
+XD is inspect/steer only (`xd.xsh` list, show, unresolved, submit, signal,
+cancel, resolve, prune, check, backup, observe, path and adopt); it has no
+daemon, server or `run`. The durable driver is the XFX library module
+`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3, xfx `main` `32f1a9b`;
+contract at xfx `docs/d4-xd-driver.md`). It exports `KIND = "xfx.turn"`,
+`VERSION = 1`, `kinds()`, `turn_input(session, prompt, home, config)` returning
+`{v, session, home}` (prompt, text and tool output stay in XFX's compact store;
+xd values are compact receipts), `options()` returning `{crash_at,
+crash_operation, stop_on_idle, store_path, permission_timeout_ms}`,
+`permission_key(session, request_id)` returning `permit-<sha48>`, and
+`drive(owner, "turn", options)` returning `Report {status, verdict, outcome,
+due, generation}` with status `done`, `crashed` or `idle`.
+
+The recommended usr bridge shape shells out (never links) to a short XSH owner
+program, one process per drive call holding the store's single-owner lock, as
+`OWNER_SCRIPT` in xd `dev/pilot.xsh`: `xdrt.open(store, xd_driver.kinds())`,
+submit root `model.Child(name: "turn", kind: xd_driver.KIND, version:
+xd_driver.VERSION, input)` with `xdrt.submit(owner.db, root, time.now())`,
+`cd workspace { xd_driver.drive(owner, "turn", xd_driver.options()) }`,
+`xdrt.close(owner)`, then print the Report as one JSON line. `stop_on_idle:
+true` drives until idle/Done and `store_path: store` lets Idle park on the gate
+socket. Runtime pins: shared XSH `52c07fac`; `XSH_MODULE_PATH` is xfx `src`,
+xfx `integrations/xd/src` and the xd checkout root; xd `main` `22c99917` is
+current (the D4 fixture docs pinned xd `eafe3ac`/`d09b4f97`; runtime and API
+unchanged through `22c99917`).
+
+The usr bridge stays opt-in behind `xfx-worker`; usr keeps claims, leases and
+sandboxing with no second coordinator or daemon. usr's bridge does not yet
+select the xd driver end to end: that selection and a usr CLI/ACP fixture
+under the shared pin remain.
 
 ## Copy-on-first-use migration boundary
 

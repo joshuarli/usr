@@ -1,0 +1,37 @@
+{
+  "effort": "max",
+  "interactive": false,
+  "models": {
+    "gateway": "deepseek/deepseek-v4.1-flash-1214"
+  },
+  "permission": {
+    "*": "deny",
+    "bash": "ask",
+    "edit": "allow",
+    "read": "allow",
+    "shell": "ask",
+    "subagent": "deny",
+    "terminal": "ask",
+    "toolbox": "deny",
+    "web_fetch": "deny",
+    "web_search": "deny"
+  },
+  "provider": "gateway",
+  "providers": {
+    "gateway": {
+      "auth": {
+        "path": "/xfx/trusted/.token-pass-key",
+        "type": "file"
+      },
+      "base_url": "https://ai-gateway.vercel.sh/v1",
+      "protocol": "vercel-ai-gateway"
+    }
+  },
+  "schema": "xfx.settings.generate/v1",
+  "tools": [
+    "read_file",
+    "write_file",
+    "edit_file",
+    "shell"
+  ]
+}

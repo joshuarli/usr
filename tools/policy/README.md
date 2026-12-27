@@ -18,12 +18,12 @@ terminal OpenRouter route. It is on by
 default; with `fx-worker: false` (and `xfx-worker` off), generated routes match the Codex/Pi ladder.
 `xfx-worker` is an independent, off-by-default feature switch for the opt-in XFX worker runtime:
 with `xfx`, `opencode-go` and `xfx-worker` enabled, admission puts an XFX route first on
-`scout`, `mechanic` and `worker`, ahead of the existing ladder, and the FX-first description above then applies only to the routes after it; `expert` has no XFX route. The XFX worker path itself is carried by the xfx-worker bridge PR, which
+`scout`, `mechanic` and `worker`, ahead of the existing ladder, and the FX-first description above then applies only to the routes after it; `expert` has no XFX route. The XFX routes are ordered OpenCode Go, then the dedicated-key `gateway` (while `vercel-token-pass` is on), then the dedicated-key `openrouter` ZDR route (while `openrouter` is on), then the opt-in `subscription` broker route (while the off-by-default `xfx-subscription` is on). The XFX worker path itself is carried by the xfx-worker bridge PR, which
 consumes these pins and switches.
 `expert` is always Pi-only: it admits OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
-The [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) adds independent `xfx` and `xfx-worker` switches, both off by default; the `xfx` capability row and resume command are generated now, and the opt-in XFX worker route is projected from the same typed policy when `xfx`, `opencode-go` and `xfx-worker` are enabled. It also plans the opt-in Sign in with ChatGPT subscription provider route (XFX X6), keeping usr policy as the authority over provider, model, effort and budgets. Until the principal approves a production default change, `fx`, `fx-worker`, `pi`, `codex` and `codex-bridge-worker` keep their current defaults and enabling `xfx`, `xfx-worker` or the subscription route is opt-in only.
+The [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) adds independent `xfx`, `xfx-worker` and `xfx-subscription` switches, all off by default; the `xfx` capability row and resume command are generated now, and the opt-in XFX worker routes are projected from the same typed policy when `xfx`, `opencode-go` and `xfx-worker` are enabled. `xfx-subscription` gates the Sign in with ChatGPT subscription provider route (XFX X6), keeping usr policy as the authority over the single pinned model, single effort and local `XfxSubscriptionBudgets`; the generated subscription profile uses broker auth and a loopback placeholder, so trusted credentials never appear in config. Until the principal approves a production default change, `fx`, `fx-worker`, `pi`, `codex` and `codex-bridge-worker` keep their current defaults and enabling `xfx`, `xfx-worker` or the subscription route is opt-in only.
 
 `subagent-bridge` is an independent feature switch. When false, it
 removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove
@@ -69,7 +69,7 @@ use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
 [`policy_data.xsh`](policy_data.xsh): `plan_of` gives one typed
-`AdmissionPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` routes and opt-in `xfx-worker` route, and the terminal OpenRouter route), and `routes_of` derives the ordered route
+`AdmissionPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` routes and the opt-in `xfx-worker` routes for OpenCode Go, the dedicated-key `gateway` and `openrouter` connections and the opt-in `subscription` broker, and the terminal OpenRouter route), and `routes_of` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
 the harness switches. `expert` has three exact SDK Max routes (OpenCode Go, Token Pass, then the terminal OpenRouter route) and admission-only provider fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
 descendant ceilings are authored in the same module, and `policy_for` composes
@@ -105,11 +105,24 @@ the `fx.openRouter` field of the export records the reason. XFX profiles are gen
 policy at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,interactive}/settings.json` using
 `xfxWorker.tiers` and the typed `xfx` profiles and loopback endpoint: scout is read-only at low effort,
 mechanic and worker are writers at high, and interactive adds `toolbox` with ask/allow permissions.
-The worker bridge substitutes its per-run proxy on `providers.opencode-go.base_url`. OpenRouter ZDR
-profiles stay omitted with the reason in `xfx.openRouter`. The `xfx-settings-and-profiles-match-the-typed-policy`
-fixture compares every schema field with the recorded `xfx settings generate` output from
-`tools/policy/tests/fixtures/xfx-settings-generate.json`, and runs a real pinned `xfx` artifact when
-`XFX_ARTIFACT` names an archive or directory.
+The worker bridge substitutes its per-run proxy on `providers.opencode-go.base_url`. The typed routes
+also generate `gateway` and `openrouter` writer profiles from `xfxWorker.gatewayTiers`,
+`xfxWorker.openRouterTiers` and `xfx.connections`: both pin the single approved
+`deepseek/deepseek-v4.1-flash-1214` checkpoint and authenticate with `auth: {type: file}` at the
+absolute placeholder key paths `XFX_TOKEN_PASS_KEY_PATH` and `XFX_OPENROUTER_KEY_PATH` (the launcher must
+substitute a private mode-0600 file; generated config never carries key material; the bridge does
+not yet admit these two routes or write their key files). The
+`subscription` profile pins `XFX_SUBSCRIPTION_MODEL` at `XFX_SUBSCRIPTION_EFFORT`, uses broker auth
+with the `http://127.0.0.1:0/v1` loopback placeholder and emits `max_agent_steps` from
+`XfxSubscriptionBudgets`; the bridge enforces the step limit and wall deadline and records the
+remaining typed bounds (tool calls, output tokens, attempts, continuations) as policy data only. `xfx.openRouter` records that the dedicated route is projected with
+producer-side ZDR and spend gates. The `xfx-settings-and-profiles-match-the-typed-policy` fixture
+compares every schema field with the recorded `xfx settings generate` output for OpenCode Go and the
+typed route goldens in `tools/policy/tests/fixtures/xfx-settings-generate.json`, and runs a real
+pinned `xfx` artifact when `XFX_ARTIFACT` names an archive or directory, checking `xfx status --json`
+and `xfx doctor --json` accept the generated gateway/openrouter profiles with a mode-0600 key file
+and fail closed without it or with a shared one, that other models and efforts are refused, and that
+the subscription profile is a valid loopback broker route.
 `policy.generated.json` is the same deterministic export for Python consumers and the `usage routing` status view.
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.

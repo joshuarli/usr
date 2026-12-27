@@ -7,11 +7,20 @@ export const SCHEMA = "xfx.settings.generate/v1"
 ## A profile that cannot be rendered from the typed policy.
 export error XfxProfileError = Invalid
 
-type HookEntry = {matcher: Str, command: Str, timeout: Int}
+## Hook events XFX reads from hooks.json, in parse order.
+export const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
 
-# XFX parses only the PreToolUse event; shellrule is the one usr-hook component that acts on that event.
+type HookEntry = {event: Str, matcher: Str, command: Str, timeout: Int}
+
+# Retained by principal decision (docs/verification/xfx-xd-retirement-2026-12-26.md:144): disk-pressure, mail, shellrule and standards.
 const HOOKS: List[HookEntry] = [
-  HookEntry(matcher: "shell", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true", timeout: 5),
+  HookEntry(event: "PreToolUse", matcher: "shell", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true", timeout: 5),
+  HookEntry(event: "PostToolUse", matcher: "shell|edit_file|write_file", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook", timeout: 5),
+  HookEntry(event: "PostToolUse", matcher: "edit_file|write_file", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" standards; exec \"$HOME/.local/bin/standards\" hook", timeout: 5),
+  HookEntry(event: "PostToolUse", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail PostToolUse; exec agent-mail hook PostToolUse", timeout: 10),
+  HookEntry(event: "UserPromptSubmit", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit", timeout: 10),
+  HookEntry(event: "SessionStart", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook", timeout: 5),
+  HookEntry(event: "Stop", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail Stop; exec agent-mail hook Stop", timeout: 10),
 ]
 
 proc invalid(message: Str) -> Error {
@@ -37,31 +46,71 @@ pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
   }
 }
 
-proc tier_of(name: Str) -> Str {
-  if name == "interactive" { "worker" } else { name }
+proc tier_of(pins: data.Pins, name: Str) -> Str {
+  if name in pins.xfxWorker.tiers { name } else { "worker" }
+}
+
+proc encoded(profile: data.XfxProfile, provider: Str, model: Str, effort: data.Effort, connection: Map[Any], tier: Str, max_steps: Int?) -> Result[Str, Error] {
+  var document: Map[Any] = {
+    schema: SCHEMA, provider: provider, models: {[provider]: model}, providers: {[provider]: connection},
+    effort: f"{effort}", tools: profile.tools, permission: permissions(profile, tier), interactive: profile.interactive,
+  }
+  if let steps = max_steps { document["max_agent_steps"] = steps }
+  Ok(json.encode(document, pretty: true)? + "\n")
+}
+
+proc go_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
+  let tier = tier_of(pins, name)
+  guard let pin = pins.xfxWorker.tiers.get(tier) else { return Err(invalid(f"Missing XFX pin: {tier}")) }
+  return Err(invalid(f"Unsupported XFX provider: {pin.provider}")) when pin.provider != .XfxGo
+  let provider = f"{pin.provider}"
+  let connection: Map[Any] = {protocol: "openai-chat-completions", base_url: pins.xfx.endpoint, auth: {type: "none"}}
+  encoded(profile, provider, pin.model, pin.effort, connection, tier, null)
+}
+
+proc file_settings(pins: data.Pins, profile: data.XfxProfile, name: Str, connection: data.XfxFileConnection, tiers: Map[data.XfxPin], expected: data.XfxProvider, label: Str) -> Result[Str, Error] {
+  return Err(invalid(f"XFX {label} profile disagrees with its provider: {name}")) when profile.provider != expected
+  return Err(invalid(f"XFX {label} profile disagrees with its connection: {name}")) when connection.profileName != name
+  let tier = tier_of(pins, name)
+  guard let pin = tiers.get(tier) else { return Err(invalid(f"Missing XFX pin: {tier}")) }
+  let provider = f"{profile.provider}"
+  let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "file", path: connection.keyPath}}
+  encoded(profile, provider, pin.model, pin.effort, wire, tier, null)
+}
+
+proc subscription_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
+  let connection = pins.xfx.connections.subscription
+  return Err(invalid(f"XFX subscription profile disagrees with its provider: {name}")) when profile.provider != .XfxSubscriptionProvider
+  return Err(invalid(f"XFX subscription profile disagrees with its connection: {name}")) when connection.profileName != name
+  let sub = pins.xfxWorker.subscription
+  return Err(invalid(f"Unsupported XFX provider: {sub.provider}")) when sub.provider != .XfxSubscriptionProvider
+  let provider = f"{sub.provider}"
+  let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "broker"}}
+  encoded(profile, provider, sub.model, sub.effort, wire, "worker", sub.budgets.maxAgentSteps)
 }
 
 ## Renders one XFX profile settings.json document from the typed policy.
 export proc settings(pins: data.Pins, name: Str) -> Result[Str, Error] {
   guard let profile = pins.xfx.profiles.get(name) else { return Err(invalid(f"Missing XFX profile: {name}")) }
-  let tier = tier_of(name)
-  guard let pin = pins.xfxWorker.tiers.get(tier) else { return Err(invalid(f"Missing XFX pin: {tier}")) }
-  let provider = f"{pin.provider}"
-  let protocol = if provider == "opencode-go" { "openai-chat-completions" } else { return Err(invalid(f"Unsupported XFX provider: {provider}")) }
-  let connection: Map[Any] = {protocol: protocol, base_url: pins.xfx.endpoint, auth: {type: "none"}}
-  let document: Map[Any] = {
-    schema: SCHEMA, provider: provider, models: {[provider]: pin.model}, providers: {[provider]: connection},
-    effort: f"{pin.effort}", tools: profile.tools, permission: permissions(profile, tier), interactive: profile.interactive,
+  match profile.provider {
+    data.XfxGo => go_settings(pins, profile, name)
+    data.XfxGateway => file_settings(pins, profile, name, pins.xfx.connections.gateway, pins.xfxWorker.gatewayTiers, .XfxGateway, "gateway")
+    data.XfxOpenRouter => file_settings(pins, profile, name, pins.xfx.connections.openRouter, pins.xfxWorker.openRouterTiers, .XfxOpenRouter, "openrouter")
+    data.XfxSubscriptionProvider => subscription_settings(pins, profile, name)
   }
-  Ok(json.encode(document, pretty: true)? + "\n")
 }
 
-## Renders the FX-compatible PreToolUse hook file for the scoped XFX profile.
-export proc hooks_json() -> Result[Str, Error] {
-  let groups = [{
+pure groups_for(event: Str) -> List[Any] {
+  [{
     matcher: entry.matcher, hooks: [{type: "command", command: entry.command, timeout: entry.timeout}],
-  } for entry in HOOKS]
-  Ok(json.encode({hooks: {PreToolUse: groups}}, pretty: true)? + "\n")
+  } for entry in HOOKS if entry.event == event]
+}
+
+## Renders the FX-compatible hook file for the scoped XFX profile, grouped per event in parse order.
+export proc hooks_json() -> Result[Str, Error] {
+  var hooks: Map[Any] = {}
+  for event in HOOK_EVENTS { hooks[event] = groups_for(event) }
+  Ok(json.encode({hooks: hooks}, pretty: true)? + "\n")
 }
 
 pure u64le(value: Int) -> Result[Bytes, Error] {
@@ -75,20 +124,24 @@ pure u64le(value: Int) -> Result[Bytes, Error] {
 }
 
 pure hook_digest(entry: HookEntry) -> Result[Str, Error] {
-  let payload = f"PreToolUse\u{0}{entry.matcher}\u{0}shell\u{0}{entry.command}\u{0}{entry.timeout * 1000}\u{0}proceed"
+  let payload = f"{entry.event}\u{0}{entry.matcher}\u{0}shell\u{0}{entry.command}\u{0}{entry.timeout * 1000}\u{0}proceed"
   Ok(hash.sha256(bytes.from_text(payload)).hex())
 }
 
 ## Renders hooks-trust.json approving the profile hooks.json at HOME.
 export proc hooks_trust(home: Path) -> Result[Str, Error] {
   var parts: List[Bytes] = []
-  for entry in HOOKS {
-    let digest = hook_digest(entry)?
-    let id = digest[0..12]
-    let id_bytes = bytes.from_text(id)
-    parts = parts.push(u64le(id_bytes.len())?)
-    parts = parts.push(id_bytes)
-    parts = parts.push(bytes.from_text(digest))
+  for event in HOOK_EVENTS {
+    for entry in HOOKS {
+      if entry.event == event {
+        let digest = hook_digest(entry)?
+        let id = digest[0..12]
+        let id_bytes = bytes.from_text(id)
+        parts = parts.push(u64le(id_bytes.len())?)
+        parts = parts.push(id_bytes)
+        parts = parts.push(bytes.from_text(digest))
+      }
+    }
   }
   let document: Map[Any] = {
     version: 1, folders: [], approved: [{path: f"{home}/hooks.json", hooks_sha256: bytes.concat(parts).hex()}],

@@ -36,10 +36,14 @@ Pins used by this evidence:
   sha256 `96d5cc12…` on macOS arm64 and `405b53f1…` on Linux x86_64, the
   same release the threadripper evidence records).
 - After the pilot, usr bumped its XFX pin through `cca82b1`, `bee4eb1`,
-  `da66e46` and `22e8b12` (`release-22e8b12…`: darwin-arm64 `9a5881a1…`,
-  linux-arm64 `0ab23af4…`, linux-x64 `174adb4c…`; adds status/doctor, settings
-  generate, prefix_hash, hooks/MCP/trust, toolbox, subscription status, qwen4);
-  c56bf12 stays the pilot record; both real-artifact cases pass on the pinned archive.
+  `da66e46`, `22e8b12` and then `d88a92e` (`release-22e8b12…`: darwin-arm64
+  `9a5881a1…`, linux-arm64 `0ab23af4…`, linux-x64 `174adb4c…`; adds
+  status/doctor, settings generate, prefix_hash, hooks/MCP/trust, toolbox,
+  subscription status, qwen4; `release-d88a92e…`: darwin-arm64 `61e2aa9e…`,
+  linux-arm64 `3bcce052…`, linux-x64 `ae1055e9…`; adds PostToolUse,
+  UserPromptSubmit, SessionStart and Stop hooks, hookSpecificOutput context
+  and the `xfx mcp call` large/slow bridge reply fix); c56bf12 stays the pilot
+  record; both real-artifact cases pass on the pinned archive.
 
 ## What landed in usr
 
@@ -268,7 +272,7 @@ Remaining open items (not deferred by that decision):
   live scenario stays offline (`--live-selftest`).
 - Bounded live turn (re-authorization only; skipped by principal decision
   2026-12-26 14:05Z): run the steps above against the current pin's
-  `xfx-darwin-arm64.tar.xz` (at `22e8b12`, sha256 `9a5881a1…`), substituting
+  `xfx-darwin-arm64.tar.xz` (at `d88a92e`, sha256 `61e2aa9e…`), substituting
   it for step 2's pilot-time `c56bf12`/`498fd566…` asset; steps 4–5 already
   cover `xfx observe --json` with the job record's `fxHome` and the token
   canary scan. The scratch runner used for the 2026-12-26 attempt lives at

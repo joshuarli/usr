@@ -72,6 +72,10 @@ pure through_xfx(route: data.Route) -> Bool {
   }
 }
 
+pure through_xfx_provider(route: data.Route, provider: data.XfxProvider) -> Bool {
+  if let .XfxRoute(pin) = route { pin.provider == provider } else { false }
+}
+
 ## How a River Pilot thread delegates, makes worktrees and reads code.
 export pure river_guidance(policy: data.Policy) -> Str {
   [
@@ -136,6 +140,9 @@ export pure summary(policy: data.Policy) -> Str {
   }
   if [route for route in scouts if through_xfx(route)] != [] {
     text += "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker, ahead of the existing ladder; expert has no XFX route. "
+    if [route for route in scouts if through_xfx_provider(route, .XfxGateway)] != [] {
+      text += "The XFX gateway and OpenRouter ZDR routes use dedicated key files and require the vercel-token-pass and openrouter switches; the opt-in xfx-subscription route uses the loopback broker and requires the xfx-subscription switch with its single pinned model, effort and local budgets. "
+    }
   } else if [route for route in scouts if through_fx(route)] != [] {
     text += "The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. "
   }
