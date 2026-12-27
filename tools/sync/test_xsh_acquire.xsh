@@ -1106,7 +1106,8 @@ proc old_cpu_sync(c: xp.Case) -> Result[Unit, Error] {
     let report = json.decode(sync_at(c, layout, arguments, 0)?.out)?.require(Map[Any])?
     let tasks = report.get("tasks")?.require(List[Map[Str]])?
     let states = [f"{task.get("name")?} {task.get("state")?}" for task in tasks]
-    xp.same_json(arguments[0], states, (if arguments[0] == "plan" { ["links current"] } else { [] }) + ["tools:alpine skipped", "tools:v3 skipped"])?
+    let planned = if arguments[0] == "plan" { ["links current", "tool:codex apply", "tool:zzz apply"] } else { [] }
+    xp.same_json(arguments[0], states, planned + ["tools:alpine skipped", "tools:v3 skipped"])?
     xp.has("Alpine's part", tasks[tasks.len() - 2].get("detail")?, "fd (fd), rg (ripgrep), git (git), python3 (python3), uv (uv), gh (github-cli)")?
     xp.has("the rest", tasks[tasks.len() - 1].get("detail")?, "claude")?
   }

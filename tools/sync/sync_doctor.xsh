@@ -447,7 +447,7 @@ proc capability_section(ctx: Context, log: Log) -> Result[Log, Error] {
 
 proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
   var next = say(log, "agent configuration:")
-  if sync_net.portable()? { return instructions_section(ctx, codex_section(ctx, next)?) }
+  if sync_net.portable()? { return instructions_section(ctx, next) }
   if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "claude") {
     next = worker_section(ctx, next, "Claude", true)?
   }
