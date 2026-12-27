@@ -309,7 +309,6 @@ proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
   return observe_links() when name == "links"
   return observe_tool(name) when name.starts_with("tool:") or name == "pi-auth"
   match name {
-    "host:alpine" => sync_host.alpine_status(host_context()?)
     "host:laputa" => sync_host.laputa_status(host_context()?)
     "host:mac-packages" => sync_host.mac_packages_status(host_context()?)
     "pi-extensions" => sync_pi_tasks.extensions_status(root)
@@ -326,7 +325,6 @@ proc apply_home(name: Str) -> Result[Unit, Error] {
   return with_claims(name) when name == "links" or name == "kache"
   return install_tool(name) when name.starts_with("tool:") or name == "pi-auth"
   match name {
-    "host:alpine" => sync_host.alpine_apply(host_context()?)
     "host:laputa" => sync_host.laputa_apply()
     "host:mac-packages" => sync_host.mac_packages_apply(host_context()?)
     "pi-extensions" => sync_pi_tasks.extensions_apply(root)
@@ -394,7 +392,7 @@ proc home_command() -> Result[Int, Error] {
   let shape = sync_home.shape(platform, switches)?
   let full = sync_home.declare(shape, chosen, setup, false)?
   var goals = if sync_net.portable()? {
-    sync_home.portable_goals(shape)
+    ["links"]
   } else if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
   if inspect_zig { goals = goals.push("tool:zig") }
   if inspect_xfx { goals = goals.push("tool:xfx") }

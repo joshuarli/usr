@@ -68,10 +68,6 @@ echo "$0 $*"
 exit "${FAKE_STATUS:-0}"
 """
 const SHELL_HEAD = "#!/bin/sh\n"
-const UNBOUND_CHECK = r"""#!/bin/sh
-[ "$1" = "$SYNC_HOST_ROOT/etc/unbound/unbound.conf" ] || exit 9
-exit "${FAKE_STATUS:-0}"
-"""
 const BREW_BODY = r"""echo TAG "$1 $2" >> "$HOME/brew-calls"
 exit "${FAKE_STATUS:-0}"
 """
@@ -346,21 +342,9 @@ proc kache_paths_and_overrides(c: xp.Case) -> Result[Unit, Error] {
 
 proc host_setup_scripts(c: xp.Case) -> Result[Unit, Error] {
   var extra = prepare(c)?
-  xp.same("alpine", step(c, extra, "alpine", "apply")?, "ok")?
   xp.same("mac", step(c, extra, "mac", "apply", "darwin")?, "ok")?
   extra = extra.set("FAKE_STATUS", "4")
-  xp.same("alpine fails", step(c, extra, "alpine", "apply")?, "error: RuntimeError: Alpine host setup failed with status 4")?
-  xp.same("mac fails", step(c, extra, "mac", "apply", "darwin")?, "error: RuntimeError: Homebrew setup failed with status 4")?
-  xp.same("unconfigured", step(c, extra, "alpine", "status")?, "false Alpine Unbound not configured")?
-  let config = fp"{c.root}/host/etc/unbound/unbound.conf"
-  config.parent().mkdir(parents: true)?
-  config.write("server:\n")?
-  let validator = fp"{c.root}/host/usr/sbin/unbound-checkconf"
-  validator.parent().mkdir(parents: true)?
-  validator.write(UNBOUND_CHECK, 0o755)?
-  xp.same("invalid", step(c, extra, "alpine", "status")?, "false Unbound config invalid")?
-  extra = extra.remove("FAKE_STATUS")
-  xp.same("valid", step(c, extra, "alpine", "status")?, "true Unbound config valid")
+  xp.same("mac fails", step(c, extra, "mac", "apply", "darwin")?, "error: RuntimeError: Homebrew setup failed with status 4")
 }
 
 proc fake_brew(c: xp.Case, location: Str, tag: Str) -> Result[Unit, Error] {
@@ -396,7 +380,7 @@ proc homebrew_is_looked_up_beneath_the_host_root_then_on_path(c: xp.Case) -> Res
 
 proc relative_host_root_is_refused_without_the_launcher(c: xp.Case) -> Result[Unit, Error] {
   let extra = prepare(c)?.set("SYNC_HOST_ROOT", "host")
-  let seen = run_task(c, extra, "alpine", "status", unchecked: ["SYNC_HOST_ROOT"])?
+  let seen = run_task(c, extra, "mac", "status", "darwin", unchecked: ["SYNC_HOST_ROOT"])?
   let failure = last_line(seen[0]).replace("error: ValueError: ", with: "error: ")
   xp.check(c.fixture, failure)?
   xp.same("refused", failure, "error: SYNC_HOST_ROOT must be an absolute path")
@@ -441,13 +425,13 @@ const DAEMON_CASE = "HostTaskTests.test_kache_is_behind_while_an_earlier_daemon_
 const TMPDIR_CASE = "HostTaskTests.test_step_tmpdir_creates_the_default_scratch_directory"
 proc step_tmpdir_creates_the_default_scratch_directory(c: xp.Case) -> Result[Unit, Error] {
   let extra = prepare(c)?
-  install_script(c, "host/setup-linux", "#!/bin/sh\nset -eu\nscratch=$(mktemp -d)\nrmdir \"$scratch\"\n")?
+  install_script(c, "host/macos/setup-macos", "#!/bin/sh\nset -eu\nscratch=$(mktemp -d)\nrmdir \"$scratch\"\n")?
   let work = fp"{c.root}/usr/.work"
   xp.expect(!sync_locked.lexists(work), "the test checkout already has .work")?
-  let with_caller = run_task(c, extra, "alpine", "apply")?
+  let with_caller = run_task(c, extra, "mac", "apply")?
   xp.same("caller TMPDIR", last_line(with_caller[0]), "ok")?
   xp.expect(!sync_locked.lexists(work), "a caller TMPDIR must not create .work")?
-  let without_caller = run_task(c, extra, "alpine", "apply", unchecked: ["TMPDIR"], drop: ["TMPDIR"])?
+  let without_caller = run_task(c, extra, "mac", "apply", unchecked: ["TMPDIR"], drop: ["TMPDIR"])?
   xp.same("default scratch", last_line(without_caller[0]), "ok")?
   let scratch = fp"{work}/tmp"
   xp.expect(sync_locked.followed_dir(scratch), "step_tmpdir did not create the checkout scratch directory")
@@ -471,10 +455,10 @@ chmod 644 "$8"
 printf '%s\n' "$code" > "$9"
 """
   let ran = xp.exec(["/bin/sh", "-c", shell, "sh", xp.runtime()?.exe, fp"{xp.source()?}/test_host_driver.xsh".display(), f"{c.root}/usr", ownership,
-                     "linux", "alpine", "apply", progress.display(), codefile.display()], found, c.root, limit: 60s)?
+                     "darwin", "mac", "apply", progress.display(), codefile.display()], found, c.root, limit: 60s)?
   xp.same("driver output", ran.out, "ok\n")?
   xp.same("driver status", codefile.read_text()?, "0\n")?
-  xp.has("progress on stderr", progress.read_text()?, "/usr/host/setup-linux ")
+  xp.has("progress on stderr", progress.read_text()?, "/usr/host/macos/setup-macos brew packages")
 }
 
 const CASES = [INSTALLS, NEWER_CASE, BEHIND_BUT_COMPLETE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, TMPDIR_CASE, PROGRESS, DAEMON_CASE,

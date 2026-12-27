@@ -480,9 +480,8 @@ export proc link_texts(specs: Map[LinkDecl], home: Path) -> Result[Map[Str], Err
 }
 
 ## The states each task of the server profile's plan may report on a host.
-export pure plan_expectation(declared: List[Str], platform: Str, alpine: Bool, bridge: Bool, disabled: List[Str]) -> Map[List[Str]] {
+export pure plan_expectation(declared: List[Str], platform: Str, bridge: Bool, disabled: List[Str]) -> Map[List[Str]] {
   var wanted: Map[List[Str]] = {links: ["current"]}
-  if platform == "linux" and alpine { wanted = wanted.set("host:alpine", ["apply", "check"]) }
   if platform == "darwin" {
     wanted = wanted.set("host:mac-packages", ["apply", "check"])
     wanted = wanted.set("kache", ["apply", "check", "current"])
