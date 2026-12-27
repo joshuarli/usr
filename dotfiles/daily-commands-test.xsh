@@ -1,0 +1,131 @@
+##! Commands that a person runs at the terminal: git-review, ecount, stream and freeport, with the input they meet in everyday use.
+
+use xsh_test
+
+type Fixture = {root: Path, bin: Path}
+
+let source = p".".resolve()?
+let tools = fp"{source}/dotfiles/base/.local/bin"
+let system_path = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+proc fixture(root: Path) -> Result[Fixture, Error] {
+  let bin = fp"{root}/bin"
+  bin.mkdir()?
+  fp"{root}/tmp".mkdir()?
+  Ok(Fixture(root: root, bin: bin))
+}
+
+pure environment(f: Fixture) -> Map[Str] {
+  {PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f"{f.root}/tmp", MPV: "", PAGER: "", GIT_PAGER: "head -n 1",
+   GIT_CONFIG_NOSYSTEM: "1", TERM: "xterm"}
+}
+
+proc stub(f: Fixture, name: Str, body: Str) -> Result[Unit, Error] {
+  xsh_test.write_exec(fp"{f.bin}/{name}", "#!/bin/sh\n" + body + "\n")
+}
+
+proc invoke(f: Fixture, script: Path, argv: List[Str] = [], stdin: Str = "") -> Result[xsh_test.Run, Error] {
+  xsh_test.exec(["/bin/sh", script.display()] + argv, f.root, overlay: environment(f), input: stdin)
+}
+
+proc git(f: Fixture, args: List[Str]) -> Result[Unit, Error] {
+  let done = xsh_test.exec(["git", "-c", "user.name=T", "-c", "user.email=t@example.test"] + args, f.root, overlay: environment(f))?
+  xsh_test.same_int(f"git {args[0]}: {done.err}", done.code, 0)
+}
+
+proc commit(f: Fixture, name: Str, text: Str) -> Result[Unit, Error] {
+  fp"{f.root}/{name}".write(text)?
+  git(f, ["add", name])?
+  git(f, ["commit", "-q", "-m", name])
+}
+
+# Leaving the pager inside a long commit ends git with SIGPIPE; the review goes on to its prompt and the next commit.
+proc review_goes_on_after_the_pager_is_left(f: Fixture) -> Result[Unit, Error] {
+  git(f, ["init", "-q", "-b", "main", "."])?
+  commit(f, "base", "base\n")?
+  git(f, ["checkout", "-q", "-b", "topic"])?
+  commit(f, "long", [f"line {n}\n" for n in range(100000)].join(""))?
+  commit(f, "last", "last\n")?
+  let pty = unix.open_pty()?
+  defer { unix.close_fd(pty.master)? }
+  let review = process.command_argv("/bin/sh", ["/bin/sh", fp"{tools}/git-review".display()], cwd: f.root,
+                                    env: {key: bytes.from_text(value) for {key, value} in environment(f)})
+  let _ = unix.spawn_with_tty(review, pty.name)?
+  unix.close_fd(pty.replica)?
+  let first = xsh_test.pty_read(pty.master, "quit: ", 200)?
+  xsh_test.has("first commit", first.text, "[j/Enter/→] next  [k/←] prev")?
+  let _ = unix.write_fd(pty.master, b"j")?
+  let second = xsh_test.pty_read(pty.master, "quit: ", 200)?
+  xsh_test.has("second commit", second.text, "--- commit 2/2 ---")?
+  let _ = unix.write_fd(pty.master, b"q")?
+  xsh_test.expect(xsh_test.pty_read(pty.master, "", 200)?.closed, "git-review did not end")
+}
+
+proc ecount_reads_only_file_names(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "rg", r"printf 'my.app/README\nmy.app/v1.2/main.RS\nsrc/lib.rs\nMakefile\n'")?
+  let result = invoke(f, fp"{tools}/ecount")?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("counts", result.out.trim(), "2 rs")
+}
+
+proc stream_shows_names_and_cleans_up(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "curl", r"""cat <<'HTML'
+<pre>
+<a href="Am%C3%A9lie%20%282001%29.mkv">x</a>
+<a href="It%27s%20100%25%20Fine%5C1%0A.mp4">x</a>
+</pre>
+HTML""")?
+  stub(f, "mpv", "echo \"play $1\"")?
+  let menu = invoke(f, fp"{tools}/stream", stdin: "1\n")?
+  xsh_test.same_int(menu.err, menu.code, 0)?
+  xsh_test.same("menu", menu.out, "1) Amélie (2001).mkv\n2) It's 100% Fine\\1%0a.mp4\nplay http://box:8080/Am%C3%A9lie%20%282001%29.mkv\n")?
+  stub(f, "fz", "tail -n 1")?
+  let picked = invoke(f, fp"{tools}/stream")?
+  xsh_test.same("picked", picked.out, "play http://box:8080/It%27s%20100%25%20Fine%5C1%0A.mp4\n")?
+  xsh_test.same_int("files left behind", fp"{f.root}/tmp".glob("*")?.len(), 0)
+}
+
+# Process 101 is a client of a server on port 8080, as a browser is; it never holds the port here.
+proc freeport_leaves_clients_alone(f: Fixture) -> Result[Unit, Error] {
+  let freeport = fp"{source}/dotfiles/darwin/.local/bin/freeport"
+  stub(f, "ps", "echo \"$2 command\"")?
+  stub(f, "lsof", r"""case "$*" in
+*LISTEN*) [ ! -e server ] || cat server ;;
+*-Fpn*) printf 'p101\nf5\nn127.0.0.1:50123->127.0.0.1:8080\n'; [ ! -e udp ] || printf 'p102\nf3\nn*:8080\n' ;;
+*) echo 101 ;;
+esac""")?
+  let unused = invoke(f, freeport, argv: ["8080"], stdin: "n\n")?
+  xsh_test.same("only a client", unused.out, "Nothing listening on port 8080.\n")?
+  fp"{f.root}/udp".write("")?
+  xsh_test.has("a UDP socket", invoke(f, freeport, argv: ["08080"], stdin: "n\n")?.out, "Kill 102 on port 08080?")?
+  fp"{f.root}/udp".remove()?
+  let server = xsh_test.hold("60")?
+  fp"{f.root}/server".write(f"{server.pid}\n")?
+  let freed = invoke(f, freeport, argv: ["8080"], stdin: "y\n")?
+  xsh_test.same_int(f"exit: {freed.err}", freed.code, 0)?
+  xsh_test.has("the port", freed.out, "Port 8080 is free.")
+}
+
+proc run_case(name: Str) -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let f = fixture(scratch.host_path()?)?
+  match name {
+    "review-goes-on-after-the-pager-is-left" => review_goes_on_after_the_pager_is_left(f)
+    "ecount-reads-only-file-names" => ecount_reads_only_file_names(f)
+    "stream-shows-names-and-cleans-up" => stream_shows_names_and_cleans_up(f)
+    "freeport-leaves-clients-alone" => freeport_leaves_clients_alone(f)
+    else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
+  }
+}
+
+let cases = if args.len() > 0 { args } else {[
+  "review-goes-on-after-the-pager-is-left", "ecount-reads-only-file-names", "stream-shows-names-and-cleans-up",
+  "freeport-leaves-clients-alone",
+]}
+var failures = 0
+for name in cases {
+  if !xsh_test.report(name, run_case(name)) { failures += 1 }
+}
+exit 1 when failures > 0
+print f"{cases.len()} cases passed"

@@ -78,7 +78,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Claude gateway launcher (`claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh codex-api` |
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive` |
-| CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` |
+| CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh daily-commands` |
 | Lean harness launchers and shell PATH | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh harness-lean` and `shellcheck -s sh FILE` for each changed match |
 | Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
