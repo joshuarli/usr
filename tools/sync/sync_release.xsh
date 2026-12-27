@@ -66,7 +66,12 @@ export proc check_release_manifest(site: sync_locked.Site, tool: Str, base: Str,
   let expected = sums_for(sums, manifest_name)
   let body = match sync_fetch.get(f"{base}/{manifest_name}", MAX_TEXT_BYTES) {
     Ok(response) => response.body
-    Err(_) => bytes.from_text("")
+    Err(failure) => {
+      if !sync_fetch.absent(failure) {
+        return Err(sync_locked.skip(site, tool, f"{tag} {manifest_name} download failed: {failure.message}"))
+      }
+      bytes.from_text("")
+    }
   }
   let missing = f"{tag} {manifest_name} is missing or does not match SHA256SUMS"
   let decoded = match json.decode(body.utf8() ?? "") {
@@ -88,9 +93,84 @@ export proc check_release_manifest(site: sync_locked.Site, tool: Str, base: Str,
   Ok()
 }
 
+## How many of the newest releases an automatic choice examines.
+export const RELEASE_CANDIDATES = 10
+
+## An automatic release choice: the newest examined release that publishes the asset ("" when none does), and every tag examined, newest first.
+export type Choice = {tag: Str, examined: List[Str]}
+
+## Report on one line that the newest release lacks this host's asset and `tag` is used instead.
+export proc report_fallback(site: sync_locked.Site, tool: Str, asset: Str, newest: Str, tag: Str, how: Str) {
+  sync_locked.warn(site, f"{tool}: newest release {newest} has no {asset} for {site.platform}/{site.triple.split("-")[0]} ({how}); using {tag}")
+}
+
+# The asset names a SHA256SUMS text lists.
+pure listed_names(sums: Str) -> List[Str] {
+  var listed: List[Str] = []
+  for line in sums.lines() {
+    let fields = line.words()
+    if fields.len() == 2 { listed = listed.push(fields[1]) }
+  }
+  listed
+}
+
+# Whether a release publishes one of `names`: its SHA256SUMS decides when it lists any asset, otherwise each name is probed.
+proc publishes(base: Str, listed: List[Str], names: List[Str]) -> Bool {
+  if listed.len() > 0 { return [name for name in names if name in listed].len() > 0 }
+  for name in names {
+    if sync_fetch.asset_id(f"{base}/{name}") != "" { return true }
+  }
+  false
+}
+
+## Choose the newest of the latest ten `prefix` releases of `repository` that publishes this host's archive, one of `names`. A producer may publish Linux first and add macOS in a later job that never finishes, so the newest tag is not always complete; skipping it is reported on one line. `tag` is empty when none qualifies and `examined` is empty when the feed lists no release.
+export proc newest_complete(site: sync_locked.Site, tool: Str, repository: Str, prefix: Str, names: List[Str]) -> Result[Choice, Error] {
+  let tags = release_tags(f"https://github.com/{repository}/releases.atom", prefix, "")?
+  var examined: List[Str] = []
+  var newest_lists: List[Str] = []
+  for tag in tags {
+    if examined.len() >= RELEASE_CANDIDATES { break }
+    examined = examined.push(tag)
+    let base = f"https://github.com/{repository}/releases/download/{tag}"
+    let listed = listed_names(fetch_text(f"{base}/SHA256SUMS"))
+    if examined.len() == 1 { newest_lists = listed }
+    if publishes(base, listed, names) {
+      if examined.len() > 1 { report_fallback(site, tool, names[0], examined[0], tag, if newest_lists.len() > 0 { "not in its SHA256SUMS" } else { "not published" }) }
+      return Ok(Choice(tag: tag, examined: examined))
+    }
+  }
+  Ok(Choice(tag: "", examined: examined))
+}
+
+## Why no examined release publishes `asset` for this host, naming the platform and the releases.
+export pure unavailable(site: sync_locked.Site, asset: Str, choice: Choice) -> Str {
+  f"{asset} is not available for {site.platform}/{site.triple.split("-")[0]} in the newest {choice.examined.len()} release(s): {choice.examined.join(separator: ", ")}"
+}
+
+## What a pinned release does publish, for the message that refuses it when its asset is missing.
+export proc holds(base: Str) -> Str {
+  let listed = listed_names(fetch_text(f"{base}/SHA256SUMS"))
+  if listed.len() == 0 { return "it publishes no SHA256SUMS" }
+  f"its SHA256SUMS lists {listed.join(separator: ", ")}"
+}
+
 ## Release tags from a GitHub Atom feed, newest update first, filtered by prefix.
+## A forge that refuses the feed's request is an error; a failure to reach GitHub reads as an empty feed.
 export proc release_tags(feed_url: Str, prefix: Str, exclude_prefix: Str) -> Result[List[Str], Error] {
-  let text = fetch_text(feed_url)
+  feed_tags(feed_text(feed_url)?, prefix, exclude_prefix)
+}
+
+proc feed_text(feed_url: Str) -> Result[Str, Error] {
+  let got = sync_fetch.get(feed_url, MAX_TEXT_BYTES)
+  if let Ok(response) = got { return Ok(response.body.utf8() ?? "") }
+  if let Err(failure) = got {
+    if sync_fetch.forge_refusal(failure) { return Err(failure) }
+  }
+  Ok("")
+}
+
+# The release tags in the text of an Atom feed.
+proc feed_tags(text: Str, prefix: Str, exclude_prefix: Str) -> Result[List[Str], Error] {
   let entry = regex.compile("(?s)<entry>.*?</entry>")?
   let updated = regex.compile("<updated>([^<]+)</updated>")?
   let link = regex.compile("releases/tag/([^\"']+)\"")?
@@ -115,6 +195,34 @@ export proc release_tags(feed_url: Str, prefix: Str, exclude_prefix: Str) -> Res
   while position > 0 {
     position -= 1
     newest = newest.push(tags.get(ordered[position])?)
+  }
+  Ok(newest)
+}
+
+pure int_parts(value: Str) -> List[Int] {
+  [if part != "" and part.delete("0123456789") == "" { part.parse_int() ?? 0 } else { 0 } for part in value.split(".")]
+}
+
+## Whether one dotted version is at least another; a part that is not a number counts as 0.
+export pure version_at_least(have: Str, need: Str) -> Bool {
+  var left = int_parts(have)
+  var right = int_parts(need)
+  while left.len() < right.len() { left = left.push(0) }
+  while right.len() < left.len() { right = right.push(0) }
+  var index = 0
+  while index < left.len() {
+    if left[index] != right[index] { return left[index] > right[index] }
+    index += 1
+  }
+  true
+}
+
+## The highest `vX.Y.Z` tag in the text of an Atom feed, or empty when it lists none. A feed orders releases by date, so its first entry can be a prerelease or a backport to an older line.
+export proc newest_stable(feed: Str) -> Result[Str, Error] {
+  let stable = regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?
+  var newest = ""
+  for tag in feed_tags(feed, "v", "")? {
+    if stable.matches(tag) and (newest == "" or !version_at_least(newest[1..], tag[1..])) { newest = tag }
   }
   Ok(newest)
 }

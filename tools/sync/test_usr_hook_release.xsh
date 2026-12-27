@@ -1,4 +1,4 @@
-##! The usr-hook release pin, its drift check against the release commit, and the release workflow.
+##! The usr-hook release pin, its drift check against the release commit, HEAD's release decision, and the release workflow.
 
 use sync_usr_hook
 use usr_hook_release
@@ -265,6 +265,26 @@ proc a_commit_outside_local_history_is_unknown() -> Result[Unit, Error] {
   }
 }
 
+proc head_tag(repo: Repo) -> Result[Str, Error] {
+  Ok("usr-hook-release-" + git(repo.root, ["rev-parse", "HEAD"])?.trim())
+}
+
+proc head_needs_a_release_only_when_its_hook_sources_drifted() -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let repo = setup(scratch.host_path()?)?
+  let matching = usr_hook_release.head_release(repo.root, repo.tag, repo.inputs)?
+  expect(matching == null, "a head whose hook sources match the pin asked for a release")?
+  same("no pin", usr_hook_release.head_release(repo.root, null, repo.inputs)? ?? "", head_tag(repo)?)?
+  same("unknown pin", usr_hook_release.head_release(repo.root, "usr-hook-release-cccccccccccccccccccccccccccccccccccccccc", repo.inputs)? ?? "", head_tag(repo)?)?
+  fp"{repo.root}/README".write("changed\n")?
+  let _ = git(repo.root, ["commit", "-qam", "docs"])?
+  expect(usr_hook_release.head_release(repo.root, repo.tag, repo.inputs)? == null, "an unrelated commit asked for a release")?
+  fp"{repo.root}/tools/usr-hook/src/main.rs".write("edited\n")?
+  let _ = git(repo.root, ["commit", "-qam", "hook"])?
+  same("drifted", usr_hook_release.head_release(repo.root, repo.tag, repo.inputs)? ?? "", head_tag(repo)?)
+}
+
 proc the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree() -> Result[Unit, Error] {
   let root = Path(args[0])
   let read = sync_usr_hook.read_pin(fp"{root}/tools/sync/usr-hook.pin.json")?
@@ -289,14 +309,66 @@ proc release_inputs_exist() -> Result[Unit, Error] {
   Ok()
 }
 
+proc release_lookup_uses_the_configured_forge() -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let root = scratch.host_path()?
+  let asset = usr_hook_release.asset_name("aarch64-apple-darwin")
+  let release_json = fp"{root}/release.json"
+  release_json.write(f"{{\"assets\":[{{\"name\":\"{asset}\",\"size\":10}}]}}")?
+  let sums_file = fp"{root}/SHA256SUMS"
+  sums_file.write(sums_for(names()))?
+  let github_api = f"https://api.github.com/repos/joshuarli/usr/releases/tags/{TAG}"
+  let github_sums = usr_hook_release.release_url(TAG, "SHA256SUMS")
+  let forge_api = f"https://forge.example/api/v3/repos/joshuarli/usr/releases/tags/{TAG}"
+  let forge_sums = f"https://forge.example/joshuarli/usr/releases/download/{TAG}/SHA256SUMS"
+  let forge_map = fp"{root}/forge-urls.json"
+  forge_map.write(json.encode({
+    [forge_api]: {path: release_json.display(), authorization: "Bearer forge-tok"},
+    [forge_sums]: {path: sums_file.display(), authorization: "Bearer forge-tok"},
+  })?)?
+  let github_map = fp"{root}/github-urls.json"
+  github_map.write(json.encode({
+    [github_api]: {path: release_json.display(), authorization: ""},
+    [github_sums]: {path: sums_file.display(), authorization: ""},
+  })?)?
+  let forge_env: Map[Str] = {GH_HOST: "forge.example", GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok", GH_TOKEN: "gh-tok", SYNC_XSH_OFFLINE_URLS: forge_map.display()}
+  let sizes = env (forge_env) { usr_hook_release.release_sizes(TAG)? }?
+  same("forge asset size", f"{sizes.get(asset)?}", "10")?
+  let sums = env (forge_env) { usr_hook_release.release_sums(TAG)? }?
+  same("forge sums", sums, sums_for(names()))?
+  let awaited = env (forge_env) { usr_hook_release.await_sums(TAG)? }?
+  same("forge awaited sums", awaited, sums_for(names()))?
+  let fallback_env = forge_env.set("GH_ENTERPRISE_TOKEN", "").set("GITHUB_ENTERPRISE_TOKEN", "forge-tok")
+  same("forge fallback token", env (fallback_env) { usr_hook_release.release_sums(TAG)? }?, sums_for(names()))?
+  let bare: Map[Str] = {GH_HOST: "forge.example", SYNC_XSH_OFFLINE_URLS: forge_map.display()}
+  match env (bare) { usr_hook_release.release_sums(TAG) }? {
+    Ok(_) => Err(TestError.Failed("a missing forge token was accepted"))?
+    Err(failure) => has("missing forge token", failure.message, "https://forge.example answered HTTP status 401 and no forge credential is set; set GH_ENTERPRISE_TOKEN")
+  }
+  # With no forge configured, GitHub URLs stay put and this module still sends no GitHub token.
+  let plain: Map[Str] = {GITHUB_TOKEN: "gh-tok", GH_TOKEN: "gh-tok", GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_ENTERPRISE_TOKEN: "forge-tok", SYNC_XSH_OFFLINE_URLS: github_map.display()}
+  for variables in [plain, plain.set("GH_HOST", "github.com")] {
+    let github_sizes = env (variables) { usr_hook_release.release_sizes(TAG)? }?
+    same("github asset size", f"{github_sizes.get(asset)?}", "10")?
+    same("github sums", env (variables) { usr_hook_release.release_sums(TAG)? }?, sums_for(names()))?
+  }
+  Ok()
+}
+
 proc the_workflow_builds_and_publishes_every_pinned_target() -> Result[Unit, Error] {
   let workflow = fp"{args[0]}/.github/workflows/usr-hook-release.yml".read_text()?
   for triple in TRIPLES {
     has("target", workflow, triple)?
   }
-  for needle in ["workflow_dispatch", r"usr-hook-release-${{ github.sha }}", "SHA256SUMS", "--prerelease",
+  for needle in ["workflow_dispatch", "pull_request:", r"SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+                 "sh tools/sync/usr-hook-release.sh drift", r"if: needs.preflight.outputs.release == 'true'", "sh tools/sync/github-release.sh publish",
                  r"usr-hook-${{ matrix.target }}", "--bin usr-hook", "--locked"] {
     has("workflow", workflow, needle)?
+  }
+  let publisher = fp"{args[0]}/tools/sync/github_release.xsh".read_text()?
+  for needle in ["SHA256SUMS", ".tar.xz", "prerelease: true", "usr-hook-release-"] {
+    has("publisher", publisher, needle)?
   }
   Ok()
 }
@@ -313,9 +385,11 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "each-release-input-drifts-when-it-changes" => each_release_input_drifts_when_it_changes()
     "uncommitted-and-new-files-drift" => uncommitted_and_new_files_drift()
     "a-commit-outside-local-history-is-unknown" => a_commit_outside_local_history_is_unknown()
+    "head-needs-a-release-only-when-its-hook-sources-drifted" => head_needs_a_release_only_when_its_hook_sources_drifted()
     "the-pinned-release-commit-has-the-same-hook-sources-as-the-working-tree" => the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree()
     "release-inputs-exist" => release_inputs_exist()
     "the-workflow-builds-and-publishes-every-pinned-target" => the_workflow_builds_and_publishes_every_pinned_target()
+    "release-lookup-uses-the-configured-forge" => release_lookup_uses_the_configured_forge()
     else => Err(TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -337,9 +411,9 @@ let cases = if args.len() > 1 { args[1..] } else { [
   "well-formed-pin-has-no-problem", "each-malformed-pin-is-named", "read-pin-distinguishes-absent-from-unreadable",
   "build-pin-pins-every-target-from-the-release-sums", "build-pin-rejects-incomplete-or-malformed-releases",
   "an-unchanged-tree-has-no-drift", "unrelated-changes-do-not-drift", "each-release-input-drifts-when-it-changes",
-  "uncommitted-and-new-files-drift", "a-commit-outside-local-history-is-unknown",
+  "uncommitted-and-new-files-drift", "a-commit-outside-local-history-is-unknown", "head-needs-a-release-only-when-its-hook-sources-drifted",
   "the-pinned-release-commit-has-the-same-hook-sources-as-the-working-tree", "release-inputs-exist",
-  "the-workflow-builds-and-publishes-every-pinned-target",
+  "the-workflow-builds-and-publishes-every-pinned-target", "release-lookup-uses-the-configured-forge",
 ] }
 var failures = 0
 for name in cases {

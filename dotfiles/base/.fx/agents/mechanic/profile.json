@@ -1,0 +1,16 @@
+{
+  "description": "Mechanical implementation with specified acceptance.",
+  "model": "deepseek-v4.1-flash",
+  "effort": "high",
+  "tools": [
+    "toolbox",
+    "read_file",
+    "shell",
+    "edit_file",
+    "write_file",
+    "grep_files",
+    "glob_files",
+    "subagent"
+  ],
+  "mcp_servers": []
+}

@@ -286,6 +286,9 @@ trust_level = "trusted"
 [projects."/Users/josh/repos/iac"]
 trust_level = "trusted"
 
+[projects."/Users/josh/repos/niceforge"]
+trust_level = "trusted"
+
 [[hooks.SessionStart]]
 
 [[hooks.SessionStart.hooks]]
@@ -298,7 +301,7 @@ additionalContextLimit = 0
 
 [[hooks.SessionStart.hooks]]
 type = "command"
-command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec "$HOME/.local/bin/agent-disk-pressure" hook'
 timeout = 5
 
 [[hooks.SubagentStart]]
@@ -316,12 +319,6 @@ type = "command"
 command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit'
 timeout = 10
 
-[[hooks.UserPromptSubmit.hooks]]
-type = "command"
-command = '"$HOME/.local/bin/agent-instructions" codex'
-timeout = 5
-additionalContextLimit = 0
-
 [[hooks.PreToolUse]]
 matcher = "Bash"
 
@@ -335,7 +332,7 @@ matcher = "Bash|Edit|Write|apply_patch"
 
 [[hooks.PostToolUse.hooks]]
 type = "command"
-command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec "$HOME/.local/bin/agent-disk-pressure" hook'
 timeout = 5
 
 [[hooks.PostToolUse]]
@@ -383,10 +380,10 @@ trusted_hash = "sha256:6a05d9adc533c68e269031f057cbe62ab3bac2a3ad62cd6b5c895dec7
 trusted_hash = "sha256:490bb9d9a1e5f88a6ed445398995e9b698c0a04559e3fdbecee7cd4bf96d4368"
 
 [hooks.state."/Users/josh/.codex/config.toml:post_tool_use:0:0"]
-trusted_hash = "sha256:e13431ec5620453e249bcf29e1026309402021a340655e7faac51367244c4158"
+trusted_hash = "sha256:02c83bda6f3af9eca2216246f465d0f4d2e289216b51e840517969688b990b4f"
 
 [hooks.state."/Users/josh/.codex/config.toml:session_start:1:0"]
-trusted_hash = "sha256:dfbf6ca696f412402ee1feba7135806b8f341cacc6eb3760e6a19172c6495ed1"
+trusted_hash = "sha256:970bb12d7a7db6a329b47d9f54c132ff24ba609fe0fd8bf366c4da104c2fbe4c"
 
 [hooks.state."/Users/josh/.codex/config.toml:pre_tool_use:0:0"]
 trusted_hash = "sha256:6963ed3ea7541138387933242d8a8f4eaf528607adddc205d5651226b505acaa"
@@ -398,7 +395,7 @@ trusted_hash = "sha256:6963ed3ea7541138387933242d8a8f4eaf528607adddc205d5651226b
 trusted_hash = "sha256:9518ae85f0f7e844abcedd53ae0aa95e1f0641b7badba9a8a05298cdba8540a5"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:0:0"]
-trusted_hash = "sha256:e13431ec5620453e249bcf29e1026309402021a340655e7faac51367244c4158"
+trusted_hash = "sha256:02c83bda6f3af9eca2216246f465d0f4d2e289216b51e840517969688b990b4f"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:1:0"]
 trusted_hash = "sha256:9518ae85f0f7e844abcedd53ae0aa95e1f0641b7badba9a8a05298cdba8540a5"
@@ -407,16 +404,13 @@ trusted_hash = "sha256:9518ae85f0f7e844abcedd53ae0aa95e1f0641b7badba9a8a05298cdb
 trusted_hash = "sha256:6a05d9adc533c68e269031f057cbe62ab3bac2a3ad62cd6b5c895dec73d5d88a"
 
 [hooks.state."/home/josh/.codex/config.toml:session_start:1:0"]
-trusted_hash = "sha256:dfbf6ca696f412402ee1feba7135806b8f341cacc6eb3760e6a19172c6495ed1"
+trusted_hash = "sha256:970bb12d7a7db6a329b47d9f54c132ff24ba609fe0fd8bf366c4da104c2fbe4c"
 
 [hooks.state."/home/josh/.codex/config.toml:subagent_start:0:0"]
 trusted_hash = "sha256:490bb9d9a1e5f88a6ed445398995e9b698c0a04559e3fdbecee7cd4bf96d4368"
 
 [hooks.state."/Users/josh/.codex/config.toml:user_prompt_submit:0:0"]
 trusted_hash = "sha256:a817326a67aabea519f02032e65cf335cd467c02c283ace27c1a699e26962e5c"
-
-[hooks.state."/Users/josh/.codex/config.toml:user_prompt_submit:0:1"]
-trusted_hash = "sha256:6b59f23216cd12bab1cb4f97252792bb4ca15e35dbc5c61e28739ec9c8bfca31"
 
 [hooks.state."/Users/josh/.codex/config.toml:post_tool_use:2:0"]
 trusted_hash = "sha256:1c6bdf464f627963d7d74f5c4d28a1ba584b999b06ce00067b61bb4a6127f588"
@@ -426,9 +420,6 @@ trusted_hash = "sha256:1dcf1d7690f918bde0bee543042ec1c796c53ed126265723902d8900b
 
 [hooks.state."/home/josh/.codex/config.toml:user_prompt_submit:0:0"]
 trusted_hash = "sha256:a817326a67aabea519f02032e65cf335cd467c02c283ace27c1a699e26962e5c"
-
-[hooks.state."/home/josh/.codex/config.toml:user_prompt_submit:0:1"]
-trusted_hash = "sha256:6b59f23216cd12bab1cb4f97252792bb4ca15e35dbc5c61e28739ec9c8bfca31"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:2:0"]
 trusted_hash = "sha256:1c6bdf464f627963d7d74f5c4d28a1ba584b999b06ce00067b61bb4a6127f588"
@@ -487,39 +478,32 @@ enabled = false
 [mcp_servers.notion]
 url = "https://mcp.notion.com/mcp"
 
-[mcp_servers.node_repl]
-args = []
-command = "/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl"
-env_vars = ["BROWSER_USE_ACCESS_EXECUTOR_ID", "BROWSER_USE_ACCESS_PIPE_PATH", "BROWSER_USE_ACCESS_VERIFYING_IDENTITY", "CODEX_APP_RUNTIME_CLI_PATH"]
-startup_timeout_sec = 120
-
-[mcp_servers.node_repl.env]
-NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS = "1000"
-NODE_REPL_NODE_MODULE_DIRS = "/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules"
-NODE_REPL_NODE_PATH = "/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node"
-NODE_REPL_TRUSTED_CODE_PATHS = "/Users/josh/.codex:/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules"
-CODEX_HOME = "/Users/josh/.codex"
-BROWSER_USE_AVAILABLE_BACKENDS = "chrome,iab,mcpapps"
-BROWSER_USE_TINYSKY_ENABLED = "1"
-NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = "Control the in-app browser in conjunction with the Browser Plugin."
-NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = "Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative."
-BROWSER_USE_CODEX_APP_BUILD_FLAVOR = "prod"
-BROWSER_USE_CODEX_APP_VERSION = "26.1209.32027"
-NODE_REPL_TRUSTED_SERVICES = '{"browser":"/Users/josh/.codex/plugins/cache/openai-bundled/browser/26.1209.32027/scripts/browser-service.mjs"}'
-CODEX_CLI_PATH = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
-NODE_REPL_LAZY_TRUSTED_WORKER = "0"
-
 [mcp_servers.cua_repl]
 command = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"
 enabled = false
 
 # policy:begin bridge-mcp
-# Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
-[mcp_servers.pi-subagent-bridge]
-command = "pi-subagent-bridge"
+# Generated from tools/policy/policy_data.xsh; run make generate.
+[mcp_servers.subagent-bridge]
+command = "subagent-bridge"
 args = ["mcp"]
 # policy:end bridge-mcp
 
 [mcp_servers.agent-mail]
 command = "agent-mail"
 args = ["mcp"]
+
+[mcp_servers.devinfra-mcp]
+url = "https://devinfra-mcp.getsentry.net/mcp"
+
+[mcp_servers.gocd]
+url = "https://gocd-mcp.getsentry.net/mcp"
+
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp/readonly"
+
+[mcp_servers.slack]
+url = "https://mcp.slack.com/mcp"
+
+[mcp_servers.slack.oauth]
+client_id = "11843774967.11905492103734"

@@ -3,9 +3,14 @@
 `ci-campaign` collects GitHub Actions receipts and compares CI experiments.
 It is XSH on the pinned runtime in `bootstrap/xsh-runtime.lock`; the
 launcher `dotfiles/base/.local/bin/ci-campaign` acquires the runtime through
-`bootstrap/xsh-run` and needs no Python. `fetch` uses `gh` when available.
-The built-in HTTP transport uses `GH_TOKEN` or `GITHUB_TOKEN` when set and
-sends them only over https or to a loopback `GITHUB_API_URL`.
+`bootstrap/xsh-run` and needs no Python.
+
+`fetch` reads github.com unless `GITHUB_API_URL` or `GH_HOST` names another host.
+It refuses to run when the two disagree. It uses `gh` when available, or built-in HTTP
+when `gh` is missing or cannot address the URL, such as a plain-HTTP loopback
+server. HTTP follows `gh`'s token rule: `GH_TOKEN` or `GITHUB_TOKEN` for github.com,
+and `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` for any other host. Tokens go
+only over https or to loopback. An `/api/v3` base sends GraphQL to `/api/graphql`.
 
 Run `ci-campaign --help` after syncing the launcher into your home. From
 this checkout, run `dotfiles/base/.local/bin/ci-campaign --help`.
@@ -14,7 +19,48 @@ The command reference includes an example for each subcommand.
 - [Collect and compare evidence](../../dotfiles/base/.agents/skills/optimize-ci/references/evidence.md).
 - [Register, screen, confirm, and resume experiments](../../dotfiles/base/.agents/skills/optimize-ci/references/campaign.md).
 
-The campaign coordinator is the sole writer of each record. Files are
+For a quick run diagnosis, fetch a receipt and inspect it without a campaign or gate policy:
+
+```sh
+ci-campaign fetch --repo OWNER/REPO --run-id 123 --out receipts.json
+ci-campaign inspect --receipts receipts.json --limit 10
+```
+
+Use `--attempt N` for an earlier attempt present in that receipt. The JSON
+keeps abnormal and untimed jobs, lists selected jobs' steps, and counts
+omitted timed successes. Job creation-to-start time can include dependency
+waiting. A queued job has no completed creation-to-start interval, even if the
+provider supplies a placeholder start timestamp. Its `waiting_as_of_receipt_s`
+is observed from job creation to the saved receipt time; `running_as_of_receipt_s`
+is the elapsed observed time for an in-progress job. Missing or inconsistent
+timestamps leave these fields null. These are provider job observations, not a
+required-gate or critical-path verdict.
+
+For cache transfer diagnostics, save raw job logs separately and supply their
+job IDs (the IDs must belong to the selected receipt attempt):
+
+```sh
+gh api repos/OWNER/REPO/actions/jobs/456/logs > producer.log
+ci-campaign inspect --receipts receipts.json --job-log 456=producer.log --handoff 456:789
+```
+
+Both flags are repeatable, independent of the displayed-job limit. The compact
+`cache_logs` field reports the hit kind, observed key, exact archive bytes,
+hit-to-complete-download (`download_s`), complete-download-to-restore-success
+(`extract_s`, not isolated decompressor CPU time), and hit-to-success
+(`restore_s`). These timings exclude work before the hit and after success.
+Incomplete or contradictory sequences have null metrics; no observed hits is
+not proof of a cache miss. Only the matching log events and receipt metadata
+are reported, never the raw log. The caller is responsible for supplying the
+right saved log for each job ID.
+
+`handoffs` reports an explicitly chosen producer's completion to a consumer's
+observed start (`end_to_start_s`), null for missing, skipped, queued, or
+overlapping observations. It does not infer a dependency or distinguish
+scheduler waiting from other dependencies.
+
+The campaign coordinator is the sole writer of each record. Its commands
+may run at the same time: each waits for the one before it. Files are
 replaced atomically. Use `status` for JSON and `context` for the resume
 brief. An exit status of 0 means the command completed. Read the verdict
 before advancing a campaign. Exit status 1 reports a negative verdict
@@ -32,8 +78,8 @@ interrupt ends the process by the signal after printing a notice.
   keeps existing records readable. Record schema 2, evidence schema 3 and
   receipts schema 1 are unchanged.
 - `tests/test.sh` runs the groups `tests/*.xsh` in parallel on the pinned
-  runtime. `tests/fake_gh.sh` and `tests/fake_github_server.sh` are the
-  offline GitHub fakes; the server needs `nc`.
+  runtime. `tests/fake_gh.sh` and `tests/fake_github_server.xsh` are the
+  offline GitHub fakes.
 
 ## Source
 

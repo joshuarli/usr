@@ -113,6 +113,12 @@ export proc mode_at(location: Path) -> Result[Int, Error] {
   Ok(fs.stat(location)?.mode.bit_and(4095))
 }
 
+## The read, write and execute bits of location. A directory also takes a set-group-ID bit from its
+## parent, so what `mode_at` returns depends on where the test root is.
+export proc access_at(location: Path) -> Result[Int, Error] {
+  Ok(mode_at(location)?.bit_and(0o777))
+}
+
 ## Prints the outcome of one named case and says whether it passed.
 export proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   match outcome {
@@ -167,7 +173,7 @@ export proc module_path() -> Result[Str, Error] {
   Ok(f"{runtime()?.library}:{source()?}")
 }
 
-## This process's XSH prepared-program cache, shared by its children: `run()` removes it when the cases are done.
+## This process's XSH prepared-program cache, shared by its children: `suite()` removes it after each case, because a case runs its own copy of a program and no other case can reuse what that stored.
 export proc prepared_cache() -> Result[Str, Error] {
   let base = env.get("TMPDIR") ?? "/tmp"
   let found = fp"{Path(base).resolve()?}/xsh-prepared-{process.current_pid()?}"
@@ -455,9 +461,9 @@ export proc suite(owner: Str, recorded: List[Str], replay_only: List[Str], dispa
     continue when selected.len() > 0 and name not in selected
     ran += 1
     if !report(name, run_case(owner, name, dispatch)) { failures += 1 }
+    let cache = prepared_cache() ?? ""
+    if cache != "" { let _ = run.capture --text rm -rf $cache }
   }
-  let cache = prepared_cache() ?? ""
-  if cache != "" { let _ = run.capture --text rm -rf $cache }
   return 1 when failures > 0
   print f"{ran} cases passed"
   0

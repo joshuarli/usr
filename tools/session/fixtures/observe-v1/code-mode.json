@@ -1,0 +1,186 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "f60718293a4b5c6d7e8f90a1b2c3d4e5",
+    "store_root": "/home/me/.local/state/xfx",
+    "provenance": "xfx",
+    "workspace": {
+      "cwd": "/repo",
+      "worktree": null
+    },
+    "lineage": {
+      "parent_id": null,
+      "relation": null,
+      "resumed_from": null
+    },
+    "producer": {
+      "harness": "xfx",
+      "version": "0.0.21"
+    },
+    "created_at": 1798293600000,
+    "updated_at": 1798293660000
+  },
+  "entries": [
+    {
+      "turn_id": 1,
+      "status": null,
+      "role": "user",
+      "kind": "message",
+      "text": "List files",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798293601000,
+      "committed": true,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"code\":\"await tools.shell('ls')\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798293602000,
+      "committed": true,
+      "origin": "model",
+      "tool": "REPL",
+      "call_id": "outer-repl"
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"command\":\"ls\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798293603000,
+      "committed": true,
+      "origin": "script",
+      "tool": "shell",
+      "call_id": "inner-shell"
+    },
+    {
+      "turn_id": 1,
+      "status": "success",
+      "role": "tool",
+      "kind": "tool_result",
+      "text": "README.md",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798293604000,
+      "committed": true,
+      "origin": "script",
+      "tool": "shell",
+      "call_id": "inner-shell"
+    },
+    {
+      "turn_id": 1,
+      "status": "success",
+      "role": "tool",
+      "kind": "tool_result",
+      "text": "listed",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798293605000,
+      "committed": true,
+      "origin": "model",
+      "tool": "REPL",
+      "call_id": "outer-repl"
+    }
+  ],
+  "usage": [
+    {
+      "request_id": "req-repl",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": 1798293602000,
+      "input_tokens": 110,
+      "output_tokens": 25,
+      "reasoning_tokens": 5,
+      "cache_read_tokens": 400,
+      "cache_write_tokens": 80,
+      "cache_epoch": "epoch-cm",
+      "status": "completed",
+      "unknown": []
+    }
+  ],
+  "tool_calls": [
+    {
+      "call_id": "outer-repl",
+      "tool": "REPL",
+      "turn_id": 1,
+      "arguments_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "arguments_text": "{\"code\":\"await tools.shell('ls')\"}",
+      "result_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "result_text": "listed",
+      "result_status": "success",
+      "duration_ms": 30,
+      "permission": {
+        "decision": "allow",
+        "resolution": null,
+        "outcome": "allowed",
+        "guard": null,
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    },
+    {
+      "call_id": "inner-shell",
+      "tool": "shell",
+      "turn_id": 1,
+      "arguments_digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "arguments_text": "{\"command\":\"ls\"}",
+      "result_digest": "4444444444444444444444444444444444444444444444444444444444444444",
+      "result_text": "README.md",
+      "result_status": "success",
+      "duration_ms": 10,
+      "permission": {
+        "decision": "ask",
+        "resolution": "allow",
+        "outcome": "allowed",
+        "guard": "shell",
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    }
+  ],
+  "skills": [
+    {
+      "kind": "skill",
+      "skill_id": "manual",
+      "action": "load",
+      "digest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "turn_id": 1,
+      "timestamp": 1798293601000
+    },
+    {
+      "kind": "skill",
+      "skill_id": "resume-session",
+      "action": "invoke",
+      "digest": "6666666666666666666666666666666666666666666666666666666666666666",
+      "turn_id": 1,
+      "timestamp": 1798293601000
+    },
+    {
+      "kind": "code_mode",
+      "cell_id": "cell-1",
+      "origin": "script",
+      "status": "completed",
+      "waits": 2,
+      "turn_id": 1,
+      "timestamp": 1798293605000
+    }
+  ],
+  "lifecycle": [],
+  "xd": [],
+  "xd_error": null
+}

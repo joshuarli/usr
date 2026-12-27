@@ -40,7 +40,7 @@ impl Sample {
 }
 
 /// Why the hook stops without output; every variant is the reference's silent exit 0
-/// except `Reference`, which hands the event to the Python hook.
+/// except `Reference`, which hands the event to the reference hook.
 enum Stop {
     Silent,
     Reference,

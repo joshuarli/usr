@@ -3,13 +3,16 @@
 		"sentry":       "100.122.76.14",
 		"lisa":         "100.68.104.43",
 		"threadripper": "100.98.145.91",
-		"m1-max":       "100.67.125.73"
+		"m1-max":       "100.67.125.73",
+		"boxes":        "100.109.32.84"
 	},
 	"tagOwners": {
-		"tag:tim": ["autogroup:admin"]
+		"tag:tim": ["autogroup:admin"],
+		"tag:cloud-worker": ["autogroup:admin"]
 	},
 	"acls": [
-		{"action": "accept", "src": ["*"], "dst": ["*:*"]}
+		{"action": "accept", "src": ["*"], "dst": ["autogroup:member:*", "autogroup:tagged:*"]},
+		{"action": "accept", "src": ["boxes", "tag:cloud-worker"], "dst": ["autogroup:internet:*"]}
 	],
 	"ssh": [
 		{

@@ -214,7 +214,7 @@ proc ticket_record(raw: Any, project: Project) -> Result[Ticket, Error] {
   if ticket.ref.repo != project.repo or ! is_ticket(ticket.ref.id) or ! is_name(ticket.campaign ?? "") or ! is_text(
     ticket.title,
   )
-    or (ticket.priority ?? "") not in ["P1", "P2", "P3", "P4"] or ! safe_scope(ticket.scope) or ! names(ticket.gate_ids)
+    or (ticket.priority ?? "") not in ["P0", "P1", "P2", "P3", "P4"] or ! safe_scope(ticket.scope) or ! names(ticket.gate_ids)
     or ! names(ticket.capabilities) or ! valid_refs(ticket.depends_on) {
     return Err(WorkError.Invalid("invalid ticket identity, priority, scope, requirements or references"))
   }
@@ -644,7 +644,7 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
   }
 
   if let priority = ticket.priority {
-    return Err(WorkError.Invalid("invalid compact priority")) when priority not in ["P1", "P2", "P3", "P4"]
+    return Err(WorkError.Invalid("invalid compact priority")) when priority not in ["P0", "P1", "P2", "P3", "P4"]
   }
 
   if let scope = ticket.scope {

@@ -1,5 +1,6 @@
 ##! sync_host host and kache tasks on disposable homes, replayed against fixtures recorded from Python sync.
 
+use sync_locked
 use xsh_prepared as xp
 
 const MODULE = "test_xsh_host"
@@ -14,6 +15,7 @@ const VOUCH = "HostTaskTests.test_kache_release_record_must_vouch_for_both_binar
 const FOREIGN = "HostTaskTests.test_kache_refuses_a_foreign_or_modified_binary"
 const PROOF = "HostTaskTests.test_kache_ownership_proof_needs_record_and_kind"
 const EXECUTABLE = "HostTaskTests.test_kache_unmanaged_binary_must_be_executable"
+const BEHIND_BUT_COMPLETE = "HostTaskTests.test_kache_stays_current_when_the_newest_release_cannot_install"
 const FAILURES = "HostTaskTests.test_kache_setup_failures"
 const OVERRIDES = "HostTaskTests.test_kache_paths_and_overrides"
 const SCRIPTS = "HostTaskTests.test_host_setup_scripts"
@@ -24,9 +26,22 @@ const CORRUPTED = "HostTaskTests.test_a_corrupted_fixture_fails_the_replay"
 const SETUP_KACHE = r"""#!/bin/sh
 set -eu
 bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+if [ "${1:-}" = --print-release ]; then
+  [ "${FAKE_RESOLVED:-}" != fail ] || { echo "setup-kache: no release" >&2; exit 1; }
+  echo "${FAKE_RESOLVED:-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb}"
+  exit 0
+fi
 echo "setup-kache $FAKE_KACHE"
 case "$FAKE_KACHE" in
-  fail) exit 3 ;;
+  fail)
+    echo "earlier progress line" >&2
+    echo "setup-kache: kache-aarch64-apple-darwin is not available in release-a35e8c63" >&2
+    exit 3 ;;
+  noisy)
+    line=
+    for _ in 1 2 3 4 5 6 7 8 9 10; do line="$line-0123456789abcdefghijklmnopqrstuvwxyz"; done
+    echo "$line" >&2
+    exit 3 ;;
   noop) exit 0 ;;
 esac
 mkdir -p "$bin"
@@ -53,10 +68,6 @@ echo "$0 $*"
 exit "${FAKE_STATUS:-0}"
 """
 const SHELL_HEAD = "#!/bin/sh\n"
-const UNBOUND_CHECK = r"""#!/bin/sh
-[ "$1" = "$SYNC_HOST_ROOT/etc/unbound/unbound.conf" ] || exit 9
-exit "${FAKE_STATUS:-0}"
-"""
 const BREW_BODY = r"""echo TAG "$1 $2" >> "$HOME/brew-calls"
 exit "${FAKE_STATUS:-0}"
 """
@@ -86,12 +97,12 @@ proc last_line(text: Str) -> Str {
   kept[kept.len() - 1]
 }
 
-proc run_task(c: xp.Case, extra: Map[Str], task: Str, action: Str, platform: Str = "linux", unchecked: List[Str] = []) -> Result[List[Str], Error] {
+proc run_task(c: xp.Case, extra: Map[Str], task: Str, action: Str, platform: Str = "linux", unchecked: List[Str] = [], drop: List[Str] = []) -> Result[List[Str], Error] {
   var variables: Map[Str] = {SYNC_HOST_ROOT: f"{c.root}/host"}
   for pair in extra {
     variables = variables.set(pair.key, pair.value.replace("<HOME>", with: f"{c.root}/home").replace("<LANE>", with: c.root.display()))
   }
-  let found = xp.environment(c.root, variables, search: [fp"{c.root}/bin"], unchecked: unchecked)?
+  let found = xp.environment(c.root, variables, drop: drop, search: [fp"{c.root}/bin"], unchecked: unchecked)?
   let ownership = f"{c.root}/home/.local/state/sync/dl-owned"
   let ran = xp.run_script(fp"{xp.source()?}/test_host_driver.xsh", [f"{c.root}/usr", ownership, platform, task, action], found, c.root, limit: 60s)?
   xp.same_int(f"driver status: {ran.err}", ran.code, 0)?
@@ -135,6 +146,10 @@ proc kache_installs_records_and_reports_current(c: xp.Case) -> Result[Unit, Erro
   xp.same("installed", step(c, extra, "kache", "status")?, "true kache installed")?
   let manifest = json.read(fp"{c.root}/home/.local/state/sync/dl-owned.verified.json")?.require(Map[Any])?
   xp.same_json("proofs", manifest.get("entries")?.require(Map[Any])?.keys(), [f"{c.root}/home/.cargo/bin/kache"])?
+  let record = fp"{c.root}/home/.local/state/sync/dl-owned".read_text()?
+  for dir in [fp"{c.root}/home/.local/lib", fp"{c.root}/home/.local/lib/kache"] {
+    xp.expect(f"E\t{dir}" in record, f"the kache setup does not own {dir}")?
+  }
   xp.same("applied again", step(c, extra, "kache", "apply")?, "ok")?
   xp.same("darwin", step(c, extra, "kache", "status", "darwin")?, "true kache installed")
 }
@@ -166,6 +181,23 @@ proc kache_moves_to_a_newer_release(c: xp.Case) -> Result[Unit, Error] {
   xp.same("moved", step(c, extra, "kache", "apply")?, "ok")?
   xp.same("record", fp"{c.root}/home/.cargo/bin/.kache-release".read_text()?.split("\n")[0], NEWER)?
   xp.same("current", step(c, extra, "kache", "status")?, "true kache installed")
+}
+
+proc kache_is_behind_while_an_earlier_daemon_runs(c: xp.Case) -> Result[Unit, Error] {
+  let extra = prepare(c)?
+  rustup(c)?
+  let answering = SETUP_KACHE.replace("#!/bin/sh\\necho kache\\n", with: "#!/bin/sh\\n[ \"$*\" = \"daemon status --json\" ] || exit 1\\n/bin/cat \"$HOME/daemon.json\"\\n")?
+  install_script(c, "dotfiles/base/.local/bin/setup-kache", answering)?
+  publish(c, [TAG])?
+  xp.same("applied", last_line(run_task(c, extra, "kache", "apply")?[0]), "ok")?
+  for pair in [["{\"epoch\": 7, \"daemon_epoch\": 7}", "true kache installed"], ["{\"epoch\": 7, \"daemon_epoch\": null}", "true kache installed"],
+               ["{\"epoch\": 7, \"daemon_epoch\": 0}", "true kache installed"], ["no daemon", "true kache installed"], ["{\"epoch\": 7}", "true kache installed"],
+               ["{\"epoch\": 7, \"daemon_epoch\": 6}", "false kache still runs the daemon of an earlier install"]] {
+    fp"{c.root}/home/daemon.json".write(pair[0])?
+    xp.same(pair[0], last_line(run_task(c, extra, "kache", "status")?[0]), pair[1])?
+  }
+  fp"{c.root}/home/daemon.json".remove()?
+  xp.same("a kache that cannot say", last_line(run_task(c, extra, "kache", "status")?[0]), "true kache installed")
 }
 
 proc kache_stays_current_unless_the_release_feed_names_another_release(c: xp.Case) -> Result[Unit, Error] {
@@ -254,6 +286,7 @@ proc kache_unmanaged_binary_must_be_executable(c: xp.Case) -> Result[Unit, Error
 }
 
 const NO_RUSTUP = "error: RuntimeError: rustup is required for kache, and ~/.cargo/config.toml runs cargo through kache; install rustup, then rerun sync"
+const FAILED_WITH_STDERR = "error: RuntimeError: kache setup failed with status 3: earlier progress line; setup-kache: kache-aarch64-apple-darwin is not available in release-a35e8c63"
 const NOT_REGULAR = "error: RuntimeError: kache setup did not install a regular executable: <LANE>/home/.cargo/bin/kache"
 
 proc kache_setup_failures(c: xp.Case) -> Result[Unit, Error] {
@@ -264,14 +297,32 @@ proc kache_setup_failures(c: xp.Case) -> Result[Unit, Error] {
   fp"{c.root}/home/.local/state/sync/dl-owned.verified.json".unlink()?
   xp.same("no rustup", step(c, extra, "kache", "apply")?, NO_RUSTUP)?
   rustup(c)?
-  let rows: List[List[Str]] = [["fail", "error: RuntimeError: kache setup failed with status 3"], ["noop", NOT_REGULAR], ["symlink", NOT_REGULAR]]
+  let rows: List[List[Str]] = [["fail", FAILED_WITH_STDERR], ["noop", NOT_REGULAR], ["symlink", NOT_REGULAR]]
   for row in rows {
     extra = extra.set("FAKE_KACHE", row[0])
     xp.same(row[0], step(c, extra, "kache", "apply")?, row[1])?
     clear_bin(c, keep: "rustup")?
   }
+  extra = extra.set("FAKE_KACHE", "noisy")
+  let noisy = step(c, extra, "kache", "apply")?
+  xp.has("noisy keeps the end", noisy, "xyz")?
+  xp.expect(noisy.count_chars() < 500, f"a long stderr line was not bounded: {noisy.count_chars()} characters")?
+  clear_bin(c, keep: "rustup")?
   extra = extra.set("FAKE_KACHE", "ok")
   xp.same("recovered", step(c, extra, "kache", "apply", "darwin")?, "ok")
+}
+
+proc kache_stays_current_when_the_newest_release_cannot_install(c: xp.Case) -> Result[Unit, Error] {
+  var extra = prepare(c)?
+  rustup(c)?
+  xp.same("applied", step(c, extra, "kache", "apply")?, "ok")?
+  publish(c, [TAG, NEWER])?
+  extra = extra.set("FAKE_RESOLVED", TAG)
+  xp.same("newest lacks this platform", step(c, extra, "kache", "status")?, "true kache installed")?
+  extra = extra.set("FAKE_RESOLVED", NEWER)
+  xp.same("newest installable", step(c, extra, "kache", "status")?, f"false kache {TAG} is behind {NEWER}")?
+  extra = extra.set("FAKE_RESOLVED", "fail")
+  xp.same("resolution fails", step(c, extra, "kache", "status")?, f"false kache {TAG} is behind {NEWER}")
 }
 
 proc kache_paths_and_overrides(c: xp.Case) -> Result[Unit, Error] {
@@ -291,21 +342,9 @@ proc kache_paths_and_overrides(c: xp.Case) -> Result[Unit, Error] {
 
 proc host_setup_scripts(c: xp.Case) -> Result[Unit, Error] {
   var extra = prepare(c)?
-  xp.same("alpine", step(c, extra, "alpine", "apply")?, "ok")?
   xp.same("mac", step(c, extra, "mac", "apply", "darwin")?, "ok")?
   extra = extra.set("FAKE_STATUS", "4")
-  xp.same("alpine fails", step(c, extra, "alpine", "apply")?, "error: RuntimeError: Alpine host setup failed with status 4")?
-  xp.same("mac fails", step(c, extra, "mac", "apply", "darwin")?, "error: RuntimeError: Homebrew setup failed with status 4")?
-  xp.same("unconfigured", step(c, extra, "alpine", "status")?, "false Alpine Unbound not configured")?
-  let config = fp"{c.root}/host/etc/unbound/unbound.conf"
-  config.parent().mkdir(parents: true)?
-  config.write("server:\n")?
-  let validator = fp"{c.root}/host/usr/sbin/unbound-checkconf"
-  validator.parent().mkdir(parents: true)?
-  validator.write(UNBOUND_CHECK, 0o755)?
-  xp.same("invalid", step(c, extra, "alpine", "status")?, "false Unbound config invalid")?
-  extra = extra.remove("FAKE_STATUS")
-  xp.same("valid", step(c, extra, "alpine", "status")?, "true Unbound config valid")
+  xp.same("mac fails", step(c, extra, "mac", "apply", "darwin")?, "error: RuntimeError: Homebrew setup failed with status 4")
 }
 
 proc fake_brew(c: xp.Case, location: Str, tag: Str) -> Result[Unit, Error] {
@@ -341,7 +380,7 @@ proc homebrew_is_looked_up_beneath_the_host_root_then_on_path(c: xp.Case) -> Res
 
 proc relative_host_root_is_refused_without_the_launcher(c: xp.Case) -> Result[Unit, Error] {
   let extra = prepare(c)?.set("SYNC_HOST_ROOT", "host")
-  let seen = run_task(c, extra, "alpine", "status", unchecked: ["SYNC_HOST_ROOT"])?
+  let seen = run_task(c, extra, "mac", "status", "darwin", unchecked: ["SYNC_HOST_ROOT"])?
   let failure = last_line(seen[0]).replace("error: ValueError: ", with: "error: ")
   xp.check(c.fixture, failure)?
   xp.same("refused", failure, "error: SYNC_HOST_ROOT must be an absolute path")
@@ -382,7 +421,47 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-const CASES = [INSTALLS, NEWER_CASE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE,
+const DAEMON_CASE = "HostTaskTests.test_kache_is_behind_while_an_earlier_daemon_runs"
+const TMPDIR_CASE = "HostTaskTests.test_step_tmpdir_creates_the_default_scratch_directory"
+proc step_tmpdir_creates_the_default_scratch_directory(c: xp.Case) -> Result[Unit, Error] {
+  let extra = prepare(c)?
+  install_script(c, "host/macos/setup-macos", "#!/bin/sh\nset -eu\nscratch=$(mktemp -d)\nrmdir \"$scratch\"\n")?
+  let work = fp"{c.root}/usr/.work"
+  xp.expect(!sync_locked.lexists(work), "the test checkout already has .work")?
+  let with_caller = run_task(c, extra, "mac", "apply")?
+  xp.same("caller TMPDIR", last_line(with_caller[0]), "ok")?
+  xp.expect(!sync_locked.lexists(work), "a caller TMPDIR must not create .work")?
+  let without_caller = run_task(c, extra, "mac", "apply", unchecked: ["TMPDIR"], drop: ["TMPDIR"])?
+  xp.same("default scratch", last_line(without_caller[0]), "ok")?
+  let scratch = fp"{work}/tmp"
+  xp.expect(sync_locked.followed_dir(scratch), "step_tmpdir did not create the checkout scratch directory")
+}
+
+const PROGRESS = "HostTaskTests.test_host_setup_progress_does_not_reopen_stderr"
+
+proc host_setup_progress_does_not_reopen_stderr(c: xp.Case) -> Result[Unit, Error] {
+  let _ = prepare(c)?
+  let variables: Map[Str] = {SYNC_HOST_ROOT: f"{c.root}/host", XSH_MODULE_PATH: xp.module_path()?}
+  let found = xp.environment(c.root, variables, search: [fp"{c.root}/bin"])?
+  let ownership = f"{c.root}/home/.local/state/sync/dl-owned"
+  let codefile = fp"{c.root}/driver-code"
+  let progress = fp"{c.root}/driver-progress"
+  let shell = r""": > "$8"
+exec 4>"$8"
+chmod 000 "$8"
+"$1" "$2" -- "$3" "$4" "$5" "$6" "$7" progress 2>&4
+code=$?
+chmod 644 "$8"
+printf '%s\n' "$code" > "$9"
+"""
+  let ran = xp.exec(["/bin/sh", "-c", shell, "sh", xp.runtime()?.exe, fp"{xp.source()?}/test_host_driver.xsh".display(), f"{c.root}/usr", ownership,
+                     "darwin", "mac", "apply", progress.display(), codefile.display()], found, c.root, limit: 60s)?
+  xp.same("driver output", ran.out, "ok\n")?
+  xp.same("driver status", codefile.read_text()?, "0\n")?
+  xp.has("progress on stderr", progress.read_text()?, "/usr/host/macos/setup-macos brew packages")
+}
+
+const CASES = [INSTALLS, NEWER_CASE, BEHIND_BUT_COMPLETE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, TMPDIR_CASE, PROGRESS, DAEMON_CASE,
   "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory"]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -390,7 +469,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "HostTaskTests.test_kache_installs_records_and_reports_current" => kache_installs_records_and_reports_current(c)
     "HostTaskTests.test_kache_moves_to_a_newer_release" => kache_moves_to_a_newer_release(c)
+    "HostTaskTests.test_kache_is_behind_while_an_earlier_daemon_runs" => kache_is_behind_while_an_earlier_daemon_runs(c)
     "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory" => kache_verifies_under_the_default_nightly_from_any_caller_directory(c)
+    "HostTaskTests.test_kache_stays_current_when_the_newest_release_cannot_install" => kache_stays_current_when_the_newest_release_cannot_install(c)
     "HostTaskTests.test_kache_stays_current_unless_the_release_feed_names_another_release" => kache_stays_current_unless_the_release_feed_names_another_release(c)
     "HostTaskTests.test_kache_release_record_must_vouch_for_both_binaries" => kache_release_record_must_vouch_for_both_binaries(c)
     "HostTaskTests.test_kache_refuses_a_foreign_or_modified_binary" => kache_refuses_a_foreign_or_modified_binary(c)
@@ -401,6 +482,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "HostTaskTests.test_host_setup_scripts" => host_setup_scripts(c)
     "HostTaskTests.test_homebrew_is_looked_up_beneath_the_host_root_then_on_path" => homebrew_is_looked_up_beneath_the_host_root_then_on_path(c)
     "HostTaskTests.test_relative_host_root_is_refused_without_the_launcher" => relative_host_root_is_refused_without_the_launcher(c)
+    "HostTaskTests.test_step_tmpdir_creates_the_default_scratch_directory" => step_tmpdir_creates_the_default_scratch_directory(c)
+    "HostTaskTests.test_host_setup_progress_does_not_reopen_stderr" => host_setup_progress_does_not_reopen_stderr(c)
     "HostTaskTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

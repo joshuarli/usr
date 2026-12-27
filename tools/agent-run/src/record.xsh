@@ -4,7 +4,7 @@ use evidence
 use sync_json_text
 
 ## Record decode and validation errors.
-export error RecordError = Invalid
+export error RecordError = Invalid | Failed
 
 ## Requested model and optional reasoning effort.
 export type Requested = {model: Str, effort: Str?}
@@ -69,6 +69,7 @@ export type RunRecord = {
   turns: Int,
   slot: Slot?,
   turn_guard: TurnGuard?,
+  only_mcp: Str?,
   claim: Claim?,
   accept: AcceptRecord?,
 }
@@ -160,6 +161,7 @@ export proc encode_json(rec: RunRecord) -> Result[Str, Error] {
     ",\"turns\":" + f"{rec.turns}" +
     ",\"slot\":" + slot_json +
     ",\"turn_guard\":" + guard_json +
+    ",\"only_mcp\":" + json_str(rec.only_mcp)? +
     ",\"claim\":" + encode_claim(rec.claim)? +
     ",\"accept\":" + encode_accept(rec.accept)? +
     "}"
@@ -171,7 +173,10 @@ export proc encode_json(rec: RunRecord) -> Result[Str, Error] {
 export proc save(run_dir: Path, rec: RunRecord) -> Result[Unit, Error] {
   let text = encode_json(rec)?
   let root = fs.open_root(run_dir)?
-  root.write_atomic(Path("run.json").require(RelPath)?, text, mode: 420)
+  match root.write_atomic(Path("run.json").require(RelPath)?, text, mode: 420) {
+    Ok(_) => Ok()
+    Err(failure) => Err(RecordError.Failed(f"cannot write {run_dir}/run.json: {failure.message}"))
+  }
 }
 
 proc req_map(table: Map[Any], key: Str) -> Result[Map[Any], Error] {
@@ -377,6 +382,7 @@ export proc load(run_dir: Path) -> Result[RunRecord, Error] {
     turns: req_int(decoded, "turns")?,
     slot: slot,
     turn_guard: turn_guard,
+    only_mcp: opt_str(decoded, "only_mcp")?,
     claim: claim,
     accept: accept_rec,
   ))
@@ -406,6 +412,7 @@ export proc format_human(run_dir: Path, rec: RunRecord) -> Str {
     lines = lines.push(f"slot: {slot_id} (pool: {held.pool}{slot_lock})")
   }
   if let setting = rec.turn_guard { lines = lines.push(f"turn_guard: auto_continue_max={setting.auto_continue_max}, continues={setting.continues}") }
+  if let config = rec.only_mcp { lines = lines.push(f"only_mcp: {config}") }
   let exit_text = if let code = rec.completion.transport.exit_code { f", exit={code}" } else { "" }
   let term_text = if let ev = rec.completion.transport.terminal_event { f", event={ev}" } else { "" }
   lines = lines.push(f"transport: {rec.completion.transport.state}{exit_text}{term_text}")

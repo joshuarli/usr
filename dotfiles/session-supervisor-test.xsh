@@ -557,7 +557,7 @@ proc send_keys_clears_types_and_submits(base: Path) -> Result[Unit, Error] {
 proc help_bare_version_and_usage_error(base: Path) -> Result[Unit, Error] {
   let help = xsh_test.exec([tool.display(), "-h"], source)?
   xsh_test.same_int(help.err, help.code, 0)?
-  for option in ["opencode", "agy", "devin", "--workdir", "--stale", "--yes", "--dry-run", "examples:", "signals:"] {
+  for option in ["opencode", "agy", "devin", "--workdir", "--stale", "--yes", "--dry-run", "examples:", "signals:", "Maintained by Joshua Li: https://github.com/joshuarli/usr\n"] {
     xsh_test.has("help", help.out, option)?
   }
   xsh_test.has("usage", help.out, "usage: session-supervisor [-h] [--workdir WORKDIR] [--stale STALE] [--yes]")?

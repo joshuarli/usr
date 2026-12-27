@@ -385,11 +385,24 @@ export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Err
   Ok(identity != null and proof.kind == kind and proof.fingerprint == identity)
 }
 
+## Whether sync recorded a claim line for `kind` at `location`, regardless of any proof.
+export proc recorded(ownership: Path, kind: Str, location: Path) -> Result[Bool, Error] {
+  for line in recorded_lines(ownership)? {
+    let parts = line.split("\t", maxsplit: 1)
+    if parts.len() == 2 and parts[0] == kind and parts[1] != "" and Path(parts[1]).display() == location.display() { return Ok(true) }
+  }
+  Ok(false)
+}
+
+# Replace an ownership record. Its bytes reach the disk before its name does, so a power cut leaves the old record or the new
+# one, never an empty file; the name does before the install activates what the record claims.
 proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
   let file = fs.temp_sibling(dest)?
   defer { let _ = file.remove() }
   file.write(value, mode: mode)?
-  file.rename(to: dest, overwrite: true)
+  fs.fsync(file, durability: .Barrier)?
+  file.rename(to: dest, overwrite: true)?
+  fs.fsync(dest.parent(), durability: .Barrier)
 }
 
 ## Whether `entry` is a writer's temporary for a sibling named `name`: `.NAME.` and eight `[a-z0-9_]` from Python's mkstemp, six alphanumerics and `.tmp` from temp_sibling, or `tmp.PID.NANOS` from a rooted atomic write.
@@ -398,6 +411,29 @@ export proc is_temporary(name: Str, entry: Str) -> Result[Bool, Error] {
   return Ok(false) when !entry.starts_with(prefix)
   let suffix = regex.compile("^([a-z0-9_]{8}|[A-Za-z0-9]{6}\\.tmp|tmp\\.[0-9]+\\.[0-9]+)$")?
   Ok(suffix.matches(entry.byte_slice(prefix.byte_len())))
+}
+
+## Remove what a killed run staged for `directory/name` through `fs.temp_sibling`: regular files and links named `.NAME.`, six alphanumerics and `.tmp`. The caller holds the writer lease.
+export proc discard_staged(directory: Path, name: Str) -> Result[Unit, Error] {
+  let prefix = f".{name}."
+  let suffix = regex.compile("^[A-Za-z0-9]{6}\\.tmp$")?
+  for entry in entry_names(directory)? {
+    if entry.starts_with(prefix) and suffix.matches(entry.byte_slice(prefix.byte_len())) and entry_kind(fp"{directory}/{entry}")? != "dir" {
+      fp"{directory}/{entry}".remove(missing_ok: true)?
+    }
+  }
+  Ok()
+}
+
+## Replace a settings or credential file in one rename. Its text is staged owner-only beside it, under a name the next call for the same file removes, so a killed run leaves no lasting copy.
+export proc replace_private(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
+  discard_staged(dest.parent(), dest.name())?
+  let staged = fs.temp_sibling(dest)?
+  defer { let _ = staged.remove(missing_ok: true) }
+  staged.write(value, mode: 384)?
+  staged.chmod(mode)?
+  fs.fsync(staged)?
+  staged.rename(to: dest, overwrite: true)
 }
 
 ## Remove temporaries a killed writer left for `directory/name`; the caller holds the writer lease.
@@ -542,6 +578,13 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
   let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
   var manifest = load(ownership)?
   var proved = false
+  var pruned = false
+  for key in manifest.keys() {
+    if key in dropped {
+      manifest = manifest.remove(key)
+      pruned = true
+    }
+  }
   let recorded = [line for line in wanted.to_list() if line not in existing or line.split("\t", maxsplit: 1)[1] not in dropped]
   for line in recorded |> sort {
     let parts = line.split("\t", maxsplit: 1)
@@ -552,7 +595,7 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
       }
     }
   }
-  if proved {
+  if proved or pruned {
     publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
   }
   Ok()

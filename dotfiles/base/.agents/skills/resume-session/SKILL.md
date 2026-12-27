@@ -32,7 +32,7 @@ Both arguments are required. Pass either an exact session ID or the literal `lat
 If the user explicitly wants to reopen the original agent, provide the correct host-shell command (or execute it only when a suitable interactive terminal and explicit authority are available). Native resume uses that agent's own session state; it is **not** what this skill does by default:
 
 <!-- policy:begin resume-commands -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 | Agent | Host-shell command |
 | --- | --- |
 | Codex | `codex resume <ID>` |
@@ -44,6 +44,8 @@ If the user explicitly wants to reopen the original agent, provide the correct h
 | fx | `fx resume <ID>` |
 | Devin | `devin --resume <ID>` |
 <!-- policy:end resume-commands -->
+
+For independently enrolled OMP (`omp`), use `omp --resume <ID>` (or the verified absolute JSONL path) when installed. Prefer the verified absolute path when available. Native prefix and continuation resolution are not the exact-ID handoff contract.
 
 These commands require the relevant CLI, its own surviving session data/service, and often the original workspace. Do not try to run an interactive nested agent through a non-interactive shell tool.
 

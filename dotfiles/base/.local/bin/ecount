@@ -4,7 +4,7 @@ case ${1:-} in
     -h|--help)
         printf '%s\n' 'usage: ecount'
         cat <<'HELP'
-Count files by extension in the current directory using fd.
+Count files by extension in the current directory, skipping hidden and ignored files.
 
   -h, --help  show this help
 
@@ -20,6 +20,10 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 OWNED_HELP
         exit 0 ;;
+    '') ;;
+    *)
+        printf 'ecount: unexpected argument: %s (try ecount -h)\n' "$1" >&2
+        exit 2 ;;
 esac
 set -e
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/ecount.XXXXXX")
@@ -33,8 +37,8 @@ interrupt() {
 trap 'interrupt HUP' HUP
 trap 'interrupt INT' INT
 trap 'interrupt TERM' TERM
-fd --color=never -tf >"$scratch/files"
-awk -F. 'NF > 1 {print tolower($NF)}' "$scratch/files" >"$scratch/extensions"
+rg --files >"$scratch/files" || [ "$?" -eq 1 ]
+awk -F/ '{n = split($NF, part, "."); if (n > 1) print tolower(part[n])}' "$scratch/files" >"$scratch/extensions"
 sort "$scratch/extensions" >"$scratch/sorted"
 uniq -c "$scratch/sorted" >"$scratch/counts"
 sort -n "$scratch/counts"

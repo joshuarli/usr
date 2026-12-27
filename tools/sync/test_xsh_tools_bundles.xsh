@@ -647,6 +647,10 @@ proc listing_case(c: xp.Case, which: Str) -> Result[Unit, Error] {
       let rel = zig(c)?
       refuse(c, f"{rel.base}/{rel.manifest_name}")
     }
+    "manifest_unavailable" => {
+      let rel = zig(c)?
+      refuse(c, f"{rel.base}/{rel.manifest_name}", 503)
+    }
     "bad_manifest_json" => {
       let rel = zig(c)?
       put(c, f"{rel.base}/{rel.manifest_name}", bytes_of("{"))
@@ -711,7 +715,7 @@ proc zig_release_listing_manifest_and_download_refusals(c: xp.Case) -> Result[Un
     ["digest_mismatch", "1", failed], ["short_body", "1", failed], ["long_body", "1", failed], ["missing_archive", "1", failed],
     ["escaping", "1", invalid], ["absolute", "1", invalid], ["outside_top", "1", invalid], ["sibling_prefix", "1", invalid], ["not_an_archive", "1", invalid],
     ["link_escape", "1", extracted], ["hardlink_missing", "1", extracted], ["top_is_file", "1", extracted], ["two_tops", "1", invalid], ["empty_archive", "1", extracted],
-    ["top_with_trailing_directory", "0", ""],
+    ["top_with_trailing_directory", "0", ""], ["manifest_unavailable", "1", "manifest.json download failed: HTTP <status>"],
   ]
   for row in rows {
     clear_urls(c)?

@@ -1,5 +1,5 @@
-//! The hub client of tools/mail/mail.py `Client.call`, for plain-HTTP reads: what
-//! urllib sends, which failures it retries once, and the exact text main() prints.
+//! The hub client's plain-HTTP reads in tools/mail/mail_lib.xsh: what urllib sends,
+//! which failures it retries once, and the exact text main() prints.
 //!
 //! A failure this module models is `Flow::Fatal` with the reference's message.
 //! What it does not model (a response that is not well-formed HTTP or JSON, a

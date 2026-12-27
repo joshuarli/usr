@@ -17,7 +17,7 @@ jsonq() {
 help() {
 	echo "usage: claude-api [--budget usd] [--model name] [--effort level] [--] <prompt...>"
 	echo "       claude-api --help"
-	echo "Defaults: unlimited budget, claude-opus-5-5, medium effort."
+	echo "Defaults: unlimited budget, claude-opus-5-6, medium effort."
 	echo "With no prompt, opens \$EDITOR to compose one."
 	echo "Print mode (claude -p) invokes only the first /skill-name at the start of the prompt."
 	echo "Remaining text, including later /skill-name tokens, is passed as arguments to the first skill, not invoked separately."
@@ -29,7 +29,7 @@ usage() {
 }
 
 budget=
-model=claude-opus-5-5
+model=claude-opus-5-6
 effort=medium
 while [ $# -gt 0 ]; do
 	case $1 in
@@ -109,9 +109,12 @@ echo "raw log: $log" >&2
 # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
 filter='
 def price:
-	if   startswith("claude-opus-5-5")   then {i: 4,  o: 20, r: 0.2}
+	if   . == "claude-opus-5-6"          then {i: 4,  o: 20, r: 0.2}
+	elif startswith("claude-opus-5-5")   then {i: 4,  o: 20, r: 0.2}
 	elif startswith("claude-opus-5")     then {i: 5,  o: 25, r: 0.5}
 	elif startswith("claude-opus-4-")    then {i: 5,  o: 25, r: 0.5}
+	elif . == "claude-sonnet-5-6"        then {i: 2,  o: 10, r: 0.1}
+	elif . == "claude-sonnet-5-5"        then {i: 2,  o: 10, r: 0.1}
 	elif startswith("claude-sonnet-5")   then {i: 2,  o: 10, r: 0.2}
 	elif startswith("claude-sonnet-4-6") then {i: 3,  o: 15, r: 0.3}
 	elif startswith("claude-haiku-5-5")  then {i: 0.1, o: 0.5, r: 0.01}

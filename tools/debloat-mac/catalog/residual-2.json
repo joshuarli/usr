@@ -1,0 +1,2881 @@
+[
+ {
+  "id": "com.apple.coreservices.uiagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/CoreServices/CoreServicesUIAgent.app/Contents/MacOS/CoreServicesUIAgent. MachServices include com.apple.coreservices.code-evaluation, com.apple.coreservices.quarantine-resolver."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Core Services UI agent handling code-evaluation and quarantine-resolver requests."
+ },
+ {
+  "id": "com.apple.coreservices.useractivityd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Continuity (keeping sharingd/rapportd for AirDrop & AirPlay)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Continuity (keeping sharingd/rapportd for AirDrop & AirPlay) for disable; plist runs /System/Library/PrivateFrameworks/UserActivity.framework/Agents/useractivityd."
+  },
+  "capabilities": [
+   "desktop",
+   "telemetry"
+  ],
+  "purpose": "Tracks user activities / shared pasteboard suggestions for proactive UI."
+ },
+ {
+  "id": "com.apple.coreservicesd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/coreservicesd. MachServices include com.apple.CoreServices.coreservicesd."
+  },
+  "capabilities": [
+   "desktop",
+   "filesystem"
+  ],
+  "purpose": "Core Services daemon providing system services to user processes."
+ },
+ {
+  "id": "com.apple.corespeechd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Siri & Assistant for disable; plist runs /System/Library/PrivateFrameworks/CoreSpeech.framework/corespeechd."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Core Speech / Siri speech-recognition daemon (CoreSpeech.framework)."
+ },
+ {
+  "id": "com.apple.corespeechd.system",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs None."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "System-side Core Speech daemon (corespeechd_system, RunAtLoad)."
+ },
+ {
+  "id": "com.apple.corestorage.corestoraged",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/corestoraged."
+  },
+  "capabilities": [
+   "security",
+   "filesystem"
+  ],
+  "purpose": "CoreStorage daemon managing encrypted (FileVault/CoreStorage) volumes."
+ },
+ {
+  "id": "com.apple.corestorage.corestoragehelperd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs corestoragehelperd. MachServices include com.apple.corestorage.corestoragehelperd."
+  },
+  "capabilities": [
+   "security",
+   "filesystem"
+  ],
+  "purpose": "CoreStorage helper daemon (KeepAlive on .forceODFDESynchronize)."
+ },
+ {
+  "id": "com.apple.coresymbolicationd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/CoreSymbolication.framework/coresymbolicationd. MachServices include com.apple.coresymbolicationd."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Symbolicates crash/stack traces via CoreSymbolication.framework."
+ },
+ {
+  "id": "com.apple.countryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/countryd. MachServices include com.apple.countryd.update, com.apple.StatusKit.local.client-com.apple.countryd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Determines and publishes the current country/region."
+ },
+ {
+  "id": "com.apple.csrutil.report",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/bin/csrutil."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Reports System Integrity Protection (SIP) status via csrutil."
+ },
+ {
+  "id": "com.apple.csuseragent",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/CSUserAgent. MachServices include com.apple.csuseragent."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Code Signing user agent for code-signing trust decisions."
+ },
+ {
+  "id": "com.apple.ctkbind",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/Frameworks/CryptoTokenKit.framework/ctkbind.app/Contents/MacOS/ctkbind. MachServices include com.apple.ctkbind-notification."
+  },
+  "capabilities": [
+   "authentication",
+   "security"
+  ],
+  "purpose": "CryptoTokenKit binding agent for smart-card / token devices."
+ },
+ {
+  "id": "com.apple.ctkd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/Frameworks/CryptoTokenKit.framework/ctkd. MachServices include com.apple.ctkd.token-client."
+  },
+  "capabilities": [
+   "authentication",
+   "security"
+  ],
+  "purpose": "CryptoTokenKit daemon serving token-client Mach services."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent3600_arm64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/3600/CVMCompiler. MachServices include com.apple.cvmsCompAgent3600_arm64."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL 3600 shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent3600_arm64_1",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/3600/CVMCompiler. MachServices include com.apple.cvmsCompAgent3600_arm64_1."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL 3600 shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent3600_x86_64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/3600/CVMCompiler. MachServices include com.apple.cvmsCompAgent3600_x86_64."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL 3600 shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent3600_x86_64_1",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/3600/CVMCompiler. MachServices include com.apple.cvmsCompAgent3600_x86_64_1."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL 3600 shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent_arm64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGLES.framework/CVMCompiler. MachServices include com.apple.cvmsCompAgent_arm64."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL/OpenGLES shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent_arm64_1",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGLES.framework/CVMCompiler. MachServices include com.apple.cvmsCompAgent_arm64_1."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL/OpenGLES shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent_x86_64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/CVMCompiler. MachServices include com.apple.cvmsCompAgent_x86_64."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL/OpenGLES shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsCompAgent_x86_64_1",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/CVMCompiler. MachServices include com.apple.cvmsCompAgent_x86_64_1."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "OpenGL/OpenGLES shader (CVM) compiler worker."
+ },
+ {
+  "id": "com.apple.cvmsServ",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/CVMServer. MachServices include com.apple.cvmsServ."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "CVM shader compiler server (CVMServer) for OpenGL."
+ },
+ {
+  "id": "com.apple.dasd-OSX",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs None."
+  },
+  "capabilities": [
+   "telemetry",
+   "diagnostics"
+  ],
+  "purpose": "Distributed Activity Scheduling daemon (dasd) for background maintenance tasks."
+ },
+ {
+  "id": "com.apple.dataaccess.dataaccessd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Focus & Misc for disable; plist runs /System/Library/PrivateFrameworks/DataAccess.framework/Support/dataaccessd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Data Access daemon synchronising mail/calendar/contacts data."
+ },
+ {
+  "id": "com.apple.deleted_helper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/CacheDelete.framework/deleted_helper. MachServices include com.apple.deleted_helper.purge_specific_apps, com.apple.deleted_helper."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "CacheDelete helper purging specific apps / orphan directories."
+ },
+ {
+  "id": "com.apple.devicecheckd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/DeviceCheckInternal.framework/devicecheckd. MachServices include com.apple.devicecheckd."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "purpose": "DeviceCheck daemon providing device-attestation / fraud signals."
+ },
+ {
+  "id": "com.apple.deviceconfigurationd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/DeviceConfiguration.framework/Versions/A/deviceconfigurationd. MachServices include com.apple.deviceconfigurationd.consumer, com.apple.deviceconfigurationd.consumer.async."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Device configuration provider/consumer daemon."
+ },
+ {
+  "id": "com.apple.devicemanagementclient.ManagedAppsAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/managedappsd. MachServices include com.apple.devicemanagementclient.managedappsd.agent."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "User-side managed-apps agent (managedappsd --user)."
+ },
+ {
+  "id": "com.apple.devicemanagementclient.alertagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/DeviceManagementClient/LaunchPolicyAlertAgent.app/Contents/MacOS/LaunchPolicyAlertAgent. MachServices include com.apple.devicemanagementclient.alertagent."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Device-management policy alert UI agent."
+ },
+ {
+  "id": "com.apple.devicemanagementclient.managedappsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/managedappsd. MachServices include com.apple.devicemanagementclient.managedappsd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "System managed-apps daemon (managedappsd --system)."
+ },
+ {
+  "id": "com.apple.devicemanagementclient.managedeventsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/managedeventsd. MachServices include com.apple.devicemanagementclient.managedeventsd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Managed-event daemon gated on ManagedConfigurationFiles alive tokens."
+ },
+ {
+  "id": "com.apple.devicemanagementclient.teslad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/teslad. MachServices include com.apple.aps.managedconfiguration.teslad.deppush-prod, com.apple.managedconfiguration.teslad."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Tesla daemon handling managed-configuration push (APS teslad)."
+ },
+ {
+  "id": "com.apple.devicerecoveryd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/DeviceRecovery.framework/Support/devicerecoveryd. MachServices include com.apple.DeviceRecoveryEnvironmentService, com.apple.DeviceRecoveryOverrideService."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Device recovery environment service (DeviceRecovery framework)."
+ },
+ {
+  "id": "com.apple.dhcp6d",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Unused Services for disable; plist runs /usr/libexec/dhcp6d."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "IPv6 DHCP server daemon (dhcp6d)."
+ },
+ {
+  "id": "com.apple.distnoted.xpc.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/sbin/distnoted. MachServices include com.apple.distributed_notifications@Uv3."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Distributed notifications (distnoted) XPC agent."
+ },
+ {
+  "id": "com.apple.dmd.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:LaunchEvents",
+   "detail": "Plist plist:LaunchEvents runs None."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Device Management Daemon reacting to ManagedSettings/screen-time changes."
+ },
+ {
+  "id": "com.apple.donotdisturbd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Focus & Misc for disable; plist runs /System/Library/PrivateFrameworks/DoNotDisturbServer.framework/Support/donotdisturbd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Do Not Disturb server handling focus/availability state."
+ },
+ {
+  "id": "com.apple.doubleagentd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs None. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.dt.AutomationModeUI",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:KeepAlive",
+   "detail": "Plist plist:KeepAlive runs /System/Library/PrivateFrameworks/AutomationMode.framework/AutomationModeUI.app/Contents/MacOS/AutomationModeUI."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Automation Mode UI, kept alive while automation-enabled flag exists."
+ },
+ {
+  "id": "com.apple.dt.CommandLineTools.installondemand",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/Install Command Line Developer Tools.app/Contents/MacOS/Install Command Line Developer Tools. MachServices include com.apple.dt.CommandLineTools.installondemand."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "Installs Xcode Command Line Tools on demand."
+ },
+ {
+  "id": "com.apple.dt.automationmode-writer",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/AutomationMode.framework/automationmode-writer. MachServices include com.apple.dt.automationmode.writer, com.apple.dt.automationmode.reader."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Automation Mode writer/reader Mach service daemon."
+ },
+ {
+  "id": "com.apple.dt.fetchsymbolsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/dtfetchsymbolsd."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Developer Tools daemon fetching debug symbols (dtfetchsymbolsd)."
+ },
+ {
+  "id": "com.apple.dt.previewsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/PreviewsOSSupport.framework/Support/previewsd. MachServices include com.apple.dt.previewsd.crashlistener, com.apple.dt.previewsd.processexit."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "PreviewsOS developer-preview service (install/preview/agent pipes)."
+ },
+ {
+  "id": "com.apple.dt.previewsviewservice",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/PreviewShellMac.app/Contents/MacOS/PreviewShellMac. MachServices include com.apple.preview-shell-mac.system-services, com.apple.preview-shell-mac.host-agent-pipe-services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "PreviewShellMac view service for developer previews."
+ },
+ {
+  "id": "com.apple.duetexpertd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Siri & Assistant for disable; plist runs /usr/libexec/duetexpertd."
+  },
+  "capabilities": [
+   "intelligence",
+   "telemetry"
+  ],
+  "purpose": "Duet expert daemon for app-prediction / proactive suggestions."
+ },
+ {
+  "id": "com.apple.dvdplayback.setregion",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/bin/setregion. MachServices include com.apple.dvdplayback.setregion_service."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Sets the DVD drive region code via setregion."
+ },
+ {
+  "id": "com.apple.dynamic_pager",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /sbin/dynamic_pager."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": "Dynamic pager managing VM page-out / swap backing."
+ },
+ {
+  "id": "com.apple.ecosystemagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Telemetry & Analytics for disable; plist runs /System/Library/PrivateFrameworks/Ecosystem.framework/Support/ecosystemagent."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Ecosystem agent for notifications / Rosetta preference handling."
+ },
+ {
+  "id": "com.apple.ecosystemanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Analytics for disable; plist runs /System/Library/PrivateFrameworks/EcosystemAnalytics.framework/Support/ecosystemanalyticsd."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Ecosystem analytics daemon reporting Rosetta usage."
+ },
+ {
+  "id": "com.apple.ecosystemd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Analytics for disable; plist runs /System/Library/PrivateFrameworks/Ecosystem.framework/Support/ecosystemd."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Ecosystem daemon tracking Rosetta / supported-app usage."
+ },
+ {
+  "id": "com.apple.eligibilityd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:KeepAlive",
+   "detail": "Plist plist:KeepAlive runs /usr/libexec/eligibilityd. MachServices include com.apple.eligibilityd."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Eligibility daemon gating OS features via eligibility.plist state."
+ },
+ {
+  "id": "com.apple.email.maild",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Mail (not using)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Mail (not using) for disable; plist runs /System/Library/PrivateFrameworks/EmailDaemon.framework/Versions/A/maild."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Mail daemon (EmailDaemon.framework)."
+ },
+ {
+  "id": "com.apple.ensemble",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Continuity (keeping sharingd/rapportd for AirDrop & AirPlay)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Continuity (keeping sharingd/rapportd for AirDrop & AirPlay) for disable; plist runs /System/Library/CoreServices/UniversalControl.app/Contents/MacOS/UniversalControl."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Universal Control / Ensemble cross-device control agent."
+ },
+ {
+  "id": "com.apple.eoshostd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/eoshostd. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.eppc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Sockets",
+   "detail": "Plist plist:Sockets runs None."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "AppleEvents (eppc) Bonjour listener, shipped Disabled."
+ },
+ {
+  "id": "com.apple.erasecontentsettingshelperd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/DeauthorizationKit.framework/Versions/A/Resources/erasecontentsettingshelperd. MachServices include com.apple.erasecontentsettingshelperd."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Erase Contents & Settings helper (DeauthorizationKit)."
+ },
+ {
+  "id": "com.apple.familycircled",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Family & Parental Controls",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Family & Parental Controls for disable; plist runs None."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Family Circle daemon managing family membership and cache refresh."
+ },
+ {
+  "id": "com.apple.filederivatived",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/FileDerivatives.framework/Support/filederivatived. MachServices include com.apple.FileDerivativeService."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "FileDerivatives service generating file derivatives (thumbnails/previews)."
+ },
+ {
+  "id": "com.apple.filevaultd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/filevaultd. MachServices include com.apple.filevault.xpc."
+  },
+  "capabilities": [
+   "security",
+   "filesystem"
+  ],
+  "purpose": "FileVault disk-encryption user agent (filevaultd)."
+ },
+ {
+  "id": "com.apple.financed",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) for disable; plist runs /System/Library/Frameworks/FinanceKit.framework/financed."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "FinanceKit daemon serving Apple Card / Wallet finance data."
+ },
+ {
+  "id": "com.apple.followupd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) for disable; plist runs /System/Library/PrivateFrameworks/CoreFollowUp.framework/Versions/A/Support/followupd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "FollowUp daemon prompting for unfinished setup tasks."
+ },
+ {
+  "id": "com.apple.fontd.useragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs None."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Font daemon (fontd) exposing the com.apple.fonts Mach service."
+ },
+ {
+  "id": "com.apple.fontmover",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/ATS.framework/Versions/A/Support/fontmover. MachServices include com.apple.fontmover."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Moves fonts into the system font store (fontmover -d)."
+ },
+ {
+  "id": "com.apple.fpassetmanagerd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/fpassetmanagerd. MachServices include com.apple.fpassetmanagerd. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.frauddefensed",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/frauddefensed. MachServices include com.apple.frauddefensed."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Fraud-defense daemon (frauddefensed)."
+ },
+ {
+  "id": "com.apple.fskit.fskit_agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/fskit_agent. MachServices include com.apple.fskit.fskit_agent."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "File System Kit user agent."
+ },
+ {
+  "id": "com.apple.fskit.fskit_helper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/fskit_helper. MachServices include com.apple.fskit.fskit_helper."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "File System Kit system helper daemon."
+ },
+ {
+  "id": "com.apple.generativeexperiencesd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Intelligence & ML for disable; plist runs /System/Library/PrivateFrameworks/GenerativeExperiencesRuntime.framework/Versions/A/generativeexperiencesd."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Generative Experiences runtime daemon (Apple Intelligence)."
+ },
+ {
+  "id": "com.apple.geodMachServiceBridge",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Location Tracking & Find My",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Location Tracking & Find My for disable; plist runs /System/Library/PrivateFrameworks/GeoServices.framework/geodMachServiceBridge."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "GeoServices Mach-service bridge (geod cache delete)."
+ },
+ {
+  "id": "com.apple.getty",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/getty."
+  },
+  "capabilities": [
+   "login"
+  ],
+  "purpose": "Console login (getty) on the serial/console device."
+ },
+ {
+  "id": "com.apple.griddatad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/griddatad. MachServices include com.apple.griddatad.registration. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.gssd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/sbin/gssd. MachServices include com.apple.gssd."
+  },
+  "capabilities": [
+   "networking",
+   "security"
+  ],
+  "purpose": "GSS-API daemon (gssd)."
+ },
+ {
+  "id": "com.apple.guidedbrowsingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Cryptexes/App/usr/libexec/guidedbrowsingd. MachServices include com.apple.guidedbrowsingd. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.handwritingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/handwritingd. MachServices include com.apple.handwritingd.pkanalytics, com.apple.handwritingd.pksettings."
+  },
+  "capabilities": [
+   "input"
+  ],
+  "purpose": "Handwriting recognition daemon (remote recognition, PK settings)."
+ },
+ {
+  "id": "com.apple.hdiejectd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/DiskImages.framework/Resources/hdiejectd. MachServices include com.apple.system.hdiejectd, com.apple.system.hdiejectd.xpc."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Disk image eject daemon (hdiejectd)."
+ },
+ {
+  "id": "com.apple.helpd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/HelpData.framework/Versions/A/Resources/helpd. MachServices include com.apple.helpd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Help book / HelpViewer daemon (helpd)."
+ },
+ {
+  "id": "com.apple.hybridsearchd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/hybridsearchd. MachServices include com.apple.generativesearch.server.indexing, com.apple.generativesearch.server.search."
+  },
+  "capabilities": [
+   "intelligence",
+   "spotlight"
+  ],
+  "purpose": "Hybrid (generative) search indexing/search server."
+ },
+ {
+  "id": "com.apple.icdd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Image Capture/Support/icdd. MachServices include com.apple.icdd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Image Capture daemon (icdd), KeepAlive at login."
+ },
+ {
+  "id": "com.apple.iconservices.iconservicesagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/CoreServices/iconservicesagent. MachServices include com.apple.iconservices."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Icon services user agent (iconservices)."
+ },
+ {
+  "id": "com.apple.iconservices.iconservicesd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/iconservicesd. MachServices include com.apple.iconservices.store."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Icon services store daemon, RunAtLoad."
+ },
+ {
+  "id": "com.apple.identityservicesd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/IDS.framework/identityservicesd.app/Contents/MacOS/identityservicesd. MachServices include com.apple.identityservicesd.nsxpc.auth, com.apple.identityservicesd.regionstore."
+  },
+  "capabilities": [
+   "authentication",
+   "cloud"
+  ],
+  "purpose": "Identity Services (IDS) daemon handling auth and push (APS)."
+ },
+ {
+  "id": "com.apple.idsremoteurlconnectionagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs None."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "IDS remote URL-connection agent (IDSRemoteURLConnectionAgent)."
+ },
+ {
+  "id": "com.apple.ifdreader",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:KeepAlive",
+   "detail": "Plist plist:KeepAlive runs /System/Library/CryptoTokenKit/com.apple.ifdreader.slotd/Contents/MacOS/com.apple.ifdreader."
+  },
+  "capabilities": [
+   "authentication",
+   "security"
+  ],
+  "purpose": "Smart-card IFD reader slot daemon (CryptoTokenKit), gated on /etc/reader.conf."
+ },
+ {
+  "id": "com.apple.imautomatichistorydeletionagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone for disable; plist runs /System/Library/PrivateFrameworks/IMDPersistence.framework/IMAutomaticHistoryDeletionAgent.app/Contents/MacOS/IMAutomaticHistoryDeletionAgent."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Automatically deletes iMessage history on schedule."
+ },
+ {
+  "id": "com.apple.imtransferagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone for disable; plist runs None."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "iMessage/IDS transfer agent (IMTransferAgent)."
+ },
+ {
+  "id": "com.apple.installandsetup.migrationhelper.user",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/SystemMigrationNetwork.framework/Resources/migrationhelper. MachServices include com.apple.installandsetup.migrationhelper."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "User-side OS migration helper (SystemMigrationNetwork)."
+ },
+ {
+  "id": "com.apple.installandsetup.systemmigrationd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/SystemMigration.framework/Resources/systemmigrationd. MachServices include com.apple.installandsetup.systemmigrationd.Management, com.apple.installandsetup.systemmigrationd.Pairing."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "System migration daemon for OS installs/upgrades."
+ },
+ {
+  "id": "com.apple.installcoordinationd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:KeepAlive",
+   "detail": "Plist plist:KeepAlive runs /System/Library/PrivateFrameworks/InstallCoordination.framework/Support/installcoordinationd. MachServices include com.apple.installcoordinationd, com.apple.InstallProgress.xpc."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "Install coordination daemon gated on PendingWork.plist."
+ },
+ {
+  "id": "com.apple.installd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/PackageKit.framework/Resources/installd. MachServices include com.apple.installd, com.apple.installd.CacheDelete."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "PackageKit installd for system installs and updates."
+ },
+ {
+  "id": "com.apple.installd.user",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/PackageKit.framework/Resources/installd. MachServices include com.apple.installd.user."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "User-side PackageKit installd."
+ },
+ {
+  "id": "com.apple.intelligentroutingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Intelligence & ML for disable; plist runs /usr/libexec/intelligentroutingd."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Intelligence routing daemon (intelligentroutingd.xpc.media)."
+ },
+ {
+  "id": "com.apple.iomfb_fdr_loader",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/bin/IOMFB_FDR_Loader. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.ionodecache",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/ionodecache."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": "Refreshes /var/db/ionodecache.json at boot (RunAtLoad)."
+ },
+ {
+  "id": "com.apple.ioupsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/ioupsd. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.jetpackassetd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/JetCore.framework/Support/jetpackassetd. MachServices include com.apple.aps.jetpackassetd, com.apple.jetpackassetd.xpc."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "JetCore asset-download daemon (APS jetpackassetd)."
+ },
+ {
+  "id": "com.apple.kcgend",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/kcgend. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.kdumpd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/kdumpd."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Kernel panic dump writer (kdumpd /var/tmp/PanicDumps)."
+ },
+ {
+  "id": "com.apple.keyboardservicesd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/keyboardservicesd. MachServices include com.apple.DataDeliveryServices.AssetService, com.apple.KeyboardServices.TextReplacementService."
+  },
+  "capabilities": [
+   "input"
+  ],
+  "purpose": "Keyboard services daemon (text replacement, asset delivery)."
+ },
+ {
+  "id": "com.apple.knowledge-agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Location Tracking & Find My",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Location Tracking & Find My for disable; plist runs /usr/libexec/knowledge-agent."
+  },
+  "capabilities": [
+   "intelligence",
+   "telemetry"
+  ],
+  "purpose": "Knowledge agent feeding CoreDuet proactive suggestions."
+ },
+ {
+  "id": "com.apple.knowledgeconstructiond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Intelligence & ML for disable; plist runs /System/Library/PrivateFrameworks/IntelligencePlatformCore.framework/Versions/A/knowledgeconstructiond."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Knowledge Construction daemon (IntelligencePlatformCore)."
+ },
+ {
+  "id": "com.apple.kuncd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/kuncd. MachServices include com.apple.system.Kernel[UNC]Notifications."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": "Kernel UNC notification relay (com.apple.system.Kernel[UNC]Notifications)."
+ },
+ {
+  "id": "com.apple.languageassetd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/languageassetd. MachServices include com.apple.languageassetd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Language asset daemon (languageassetd)."
+ },
+ {
+  "id": "com.apple.libsqlite3.dbtelemetryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Analytics for disable; plist runs /usr/libexec/dbtelemetryd."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "SQLite database telemetry daemon (dbtelemetryd)."
+ },
+ {
+  "id": "com.apple.lightsoutmanagementd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/lightsoutmanagementd. MachServices include com.apple.AppleLOM.XPC, com.apple.AppleLOM.Watchdog. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.linkd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/linkd. MachServices include com.apple.linkd.suggestedentities, com.apple.linkd.application-service."
+  },
+  "capabilities": [
+   "intelligence",
+   "desktop"
+  ],
+  "purpose": "Link suggestions / shortcuts daemon (linkd registry)."
+ },
+ {
+  "id": "com.apple.liquiddetectiond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/CoreServices/liquiddetectiond.app/liquiddetectiond. MachServices include com.apple.ldcm.ldcm-server."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Liquid detection daemon (ldcm-server) for water/liquid sensing."
+ },
+ {
+  "id": "com.apple.liveactivitiesd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/SessionCore.framework/Support/liveactivitiesd. MachServices include com.apple.sessionservices, com.apple.aps.sessioncore.PushNotifications."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Live Activities daemon (sessionservices / APS sessioncore)."
+ },
+ {
+  "id": "com.apple.localizationswitcherd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/IntlPreferences.framework/Support/localizationswitcherd. MachServices include com.apple.localizationswitcherd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Localization switcher daemon (IntlPreferences)."
+ },
+ {
+  "id": "com.apple.locate",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:KeepAlive",
+   "detail": "Plist plist:KeepAlive runs /usr/libexec/locate.updatedb."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Rebuilds the locate database (locate.updatedb) when stale."
+ },
+ {
+  "id": "com.apple.lsd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/lsd. MachServices include com.apple.lsd.extensions, com.apple.lsd.advertisingidentifiers."
+  },
+  "capabilities": [
+   "security",
+   "desktop"
+  ],
+  "purpose": "LaunchServices daemon handling open/trust/translocation requests."
+ },
+ {
+  "id": "com.apple.lskdd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/CoreLSKD.framework/Versions/A/lskdd. MachServices include com.apple.lskdd, com.apple.lskdd.xpc. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.macos.studentd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs None."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Student / Classroom (studentd) daemon for managed students."
+ },
+ {
+  "id": "com.apple.managedappdistributionagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/Frameworks/ManagedAppDistribution.framework/Support/managedappdistributionagent. MachServices include com.apple.managedappdistributionagent.xpc, com.apple.managedappdistributionagent.xpc.legacy."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Managed app distribution user agent."
+ },
+ {
+  "id": "com.apple.managedappdistributiond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/Frameworks/ManagedAppDistribution.framework/Support/managedappdistributiond. MachServices include com.apple.managedappdistributiond.xpc, com.apple.managedappdistributiond.xpc.agent."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Managed app distribution system daemon."
+ },
+ {
+  "id": "com.apple.mbbackgrounduseragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/Setup Assistant.app/Contents/Resources/mbbackgrounduseragent. MachServices include com.apple.mbbackgrounduseragent."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Setup Assistant background user agent."
+ },
+ {
+  "id": "com.apple.mbfloagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/Setup Assistant.app/Contents/Resources/mbfloagent. MachServices include com.apple.mbfloagent."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Setup Assistant flow agent."
+ },
+ {
+  "id": "com.apple.mbproximityhelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/Setup Assistant.app/Contents/Resources/mbproximityhelper.app/Contents/MacOS/mbproximityhelper. MachServices include com.apple.usernotifications.delegate.com.apple.mbproximityhelper, com.apple.mbproximityhelper."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Setup Assistant proximity helper (nearby device setup)."
+ },
+ {
+  "id": "com.apple.mbsystemadministration",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/Setup Assistant.app/Contents/Resources/mbsystemadministration. MachServices include com.apple.mbsystemadministration.override, com.apple.mbsystemadministration."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Setup Assistant system administration daemon."
+ },
+ {
+  "id": "com.apple.mbuseragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/CoreServices/Setup Assistant.app/Contents/Resources/mbuseragent. MachServices include com.apple.mbuseragent."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Setup Assistant user agent."
+ },
+ {
+  "id": "com.apple.mdmclient.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/mdmclient. MachServices include com.apple.mdmclient.agent, com.apple.mdmclient.agent.unrestricted."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "MDM client user agent handling APS MDM push."
+ },
+ {
+  "id": "com.apple.mdworker.application",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata worker for applications (mdworker-application)."
+ },
+ {
+  "id": "com.apple.mdworker.mail",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata worker for mail (mdworker-mail)."
+ },
+ {
+  "id": "com.apple.mdworker.shared",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Shared Spotlight metadata worker (mdworker)."
+ },
+ {
+  "id": "com.apple.mdworker.single.arm64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Single Spotlight metadata worker, arm64 build."
+ },
+ {
+  "id": "com.apple.mdworker.single.x86_64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Single Spotlight metadata worker, x86_64 build."
+ },
+ {
+  "id": "com.apple.mdworker.sizing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight sizing worker (MDSSizingWorker)."
+ },
+ {
+  "id": "com.apple.memory-maintenance",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/mmaintenanced. MachServices include com.apple.mmaintenanced, com.apple.mmaintenanced.server."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": "Memory maintenance daemon (mmaintenanced)."
+ },
+ {
+  "id": "com.apple.messagesescrowd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/PrivateFrameworks/MessagesEscrow.framework/Daemon/messagesescrowd.xpc/Contents/MacOS/messagesescrowd. MachServices include com.apple.messagesescrowd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Messages escrow daemon (messagesescrowd)."
+ },
+ {
+  "id": "com.apple.metadata.mdbulkimport",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdbulkimport."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight bulk-import worker (MDSImporterBundleFinder)."
+ },
+ {
+  "id": "com.apple.metadata.mdflagwriter",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdflagwriter."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata flag writer (mdflagwriter)."
+ },
+ {
+  "id": "com.apple.metadata.mds",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds. MachServices include com.apple.metadata.mds, com.apple.metadata.mds.cachedelete."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata server (mds), KeepAlive."
+ },
+ {
+  "id": "com.apple.metadata.mds.index",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight index store (mds_stores) for the index."
+ },
+ {
+  "id": "com.apple.metadata.mds.index.readonly",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores. MachServices include com.apple.metadata.mds.index.readonly, com.apple.metadata.mds.index.readonly.xpc."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Read-only Spotlight index store (mds_stores)."
+ },
+ {
+  "id": "com.apple.metadata.mds.scan",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdsync."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight scan/sync worker (mdsync, MDSSyncScanWorker)."
+ },
+ {
+  "id": "com.apple.metadata.mds.spindump",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight",
+   "diagnostics"
+  ],
+  "purpose": "Spotlight spin-dump worker (MDSSpinDumpWorker)."
+ },
+ {
+  "id": "com.apple.metadata.mdwrite",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdwrite."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata writer (mdwrite)."
+ },
+ {
+  "id": "com.apple.midiserver",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/CoreMIDI.framework/MIDIServer. MachServices include com.apple.midiserver, com.apple.midiserver.io."
+  },
+  "capabilities": [
+   "audio"
+  ],
+  "purpose": "MIDI server (MIDIServer) for CoreMIDI."
+ },
+ {
+  "id": "com.apple.milod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Intelligence & ML for disable; plist runs /usr/libexec/milod."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "MIL (on-device ML) daemon (milod.xpc.service)."
+ },
+ {
+  "id": "com.apple.misagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/misagent. MachServices include com.apple.misagent. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.mlhostd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Intelligence & ML for disable; plist runs /usr/libexec/mlhostd."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "ML host daemon (mlhostd.xpc, APS mlhostd)."
+ },
+ {
+  "id": "com.apple.mlruntimed",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Intelligence & ML for disable; plist runs /usr/libexec/mlruntimed."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "ML runtime daemon (mlruntime.xpc)."
+ },
+ {
+  "id": "com.apple.mobile.keybagd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/keybagd. MachServices include com.apple.mobile.keybagd.mach, com.apple.mobile.keybagd.xpc."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "purpose": "Keybag daemon managing user keys (keybagd, RunAtLoad)."
+ },
+ {
+  "id": "com.apple.mobile.obliteration",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/mobile_obliterator. MachServices include com.apple.mobile.obliteration."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Mobile obliteration daemon erasing device storage."
+ },
+ {
+  "id": "com.apple.mobile.storage_mounter",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/MobileStorageMounter. MachServices include com.apple.mobile.storage_mounter.xpc."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Mobile storage mounter (MobileStorageMounter)."
+ },
+ {
+  "id": "com.apple.mobile.usermanagerd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/usermanagerd. MachServices include com.apple.mobile.usermanagerd.xpc, com.apple.mobile.keybagd.UserManager.xpc."
+  },
+  "capabilities": [
+   "authentication",
+   "security"
+  ],
+  "purpose": "User manager daemon (usermanagerd, RunAtLoad)."
+ },
+ {
+  "id": "com.apple.mobileactivationd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/mobileactivationd. MachServices include com.apple.mobileactivationd."
+  },
+  "capabilities": [
+   "authentication",
+   "security"
+  ],
+  "purpose": "Mobile activation daemon (mobileactivationd)."
+ },
+ {
+  "id": "com.apple.mobileassetd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:KeepAlive",
+   "detail": "Plist plist:KeepAlive runs /usr/libexec/mobileassetd. MachServices include com.apple.mobileassetd.v2, com.apple.mobileassetd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Mobile asset daemon serving preinstalled assets, gated on /System/Library/PreinstalledAssets."
+ },
+ {
+  "id": "com.apple.mobilegestalt.xpc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/MobileGestaltHelper. MachServices include com.apple.mobilegestalt.xpc."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "MobileGestalt helper exposing device identity via XPC."
+ },
+ {
+  "id": "com.apple.mobilerepaird",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/mobilerepaird. MachServices include com.apple.mobilerepaird."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Mobile repair daemon (mobilerepaird), RunAtLoad."
+ },
+ {
+  "id": "com.apple.mobiletimerd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) for disable; plist runs /System/Library/PrivateFrameworks/MobileTimer.framework/Executables/mobiletimerd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "MobileTimer daemon for alarms/timers/stopwatches."
+ },
+ {
+  "id": "com.apple.modelmanagerd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/modelmanagerd. MachServices include com.apple.modelmanager, com.apple.modelmanager.simulator."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Model manager daemon (com.apple.modelmanager) for on-device models."
+ },
+ {
+  "id": "com.apple.msrpc.echosvc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/rpcsvchost."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Microsoft RPC echo service via rpcsvchost (echosvc.bundle)."
+ },
+ {
+  "id": "com.apple.msrpc.lsarpc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/rpcsvchost."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Microsoft RPC LSARPC/LSA service via rpcsvchost."
+ },
+ {
+  "id": "com.apple.msrpc.mdssvc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/rpcsvchost."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Microsoft RPC MSDFS service via rpcsvchost."
+ },
+ {
+  "id": "com.apple.msrpc.srvsvc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/rpcsvchost."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Microsoft RPC server service via rpcsvchost."
+ },
+ {
+  "id": "com.apple.msrpc.wkssvc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/rpcsvchost."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Microsoft RPC workstation service via rpcsvchost."
+ },
+ {
+  "id": "com.apple.multiversed",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/multiversed. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.nand.aspcarry",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/ASPCarryLog. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.nand_task_scheduler",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/NANDTaskScheduler."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "NAND task scheduler (NANDTaskScheduler)."
+ },
+ {
+  "id": "com.apple.naturallanguaged",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/naturallanguaged. MachServices include com.apple.naturallanguaged."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Natural language processing daemon (naturallanguaged), preserved in lean.xsh."
+ },
+ {
+  "id": "com.apple.navd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) for disable; plist runs /System/Library/CoreServices/navd."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Navd daemon caching GeoServices navigation data (working-dir KeepAlive)."
+ },
+ {
+  "id": "com.apple.ndoagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /System/Library/PrivateFrameworks/NewDeviceOutreach.framework/ndoagent. MachServices include com.apple.aps.applecare.push.handler, com.apple.ndoagent."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "New Device Outreach agent (AppleCare push handler)."
+ },
+ {
+  "id": "com.apple.neagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/neagent. MachServices include com.apple.neagent, com.apple.neagent.lsproxy."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network Extension agent (neagent)."
+ },
+ {
+  "id": "com.apple.nearbyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/nearbyd. MachServices include com.apple.nearbyd.xpc.nearbyinteraction, com.apple.nearbyd.xpc.nearbyinteraction.observer."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Nearby interaction daemon (nearbyd.xpc.nearbyinteraction)."
+ },
+ {
+  "id": "com.apple.nehelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/nehelper. MachServices include com.apple.nehelper, com.apple.networkd_privileged."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network Extension helper (nehelper)."
+ },
+ {
+  "id": "com.apple.nesessionmanager",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/nesessionmanager. MachServices include com.apple.nesessionmanager.flow-divert-token, com.apple.nesessionmanager."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network Extension session manager (flow-divert/content-filter)."
+ },
+ {
+  "id": "com.apple.newsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) for disable; plist runs /System/Library/PrivateFrameworks/NewsDaemon.framework/newsd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "News daemon serving News feeds and downloads."
+ },
+ {
+  "id": "com.apple.nexusd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-2 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/nexusd. MachServices include com.apple.nexus. Purpose not established from plist or seed."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": null
+ }
+]

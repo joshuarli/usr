@@ -5,12 +5,14 @@ use sync_auth
 use sync_bridges
 use sync_doctor
 use sync_fleet
+use sync_fleet_repos
 use sync_harness_tools
 use sync_home
 use sync_host
 use sync_inventory
 use sync_links
 use sync_locked
+use sync_net
 use sync_ownership
 use sync_pi_tasks
 use sync_report
@@ -107,8 +109,15 @@ proc observe_links() -> Result[check_graph.Probe, Error] {
 }
 
 proc reconcile_links(progress_to_stderr: Bool) -> Result[Unit, Error] {
+  let first = plan_links()?
+  apply_links(first, progress_to_stderr)?
+  # A plan leaves out the links an interrupted run was changing; once those are recovered, plan them like any other.
+  if first.pending.len() > 0 { apply_links(plan_links()?, progress_to_stderr)? }
+  Ok()
+}
+
+proc apply_links(plan: sync_links.Plan, progress_to_stderr: Bool) -> Result[Unit, Error] {
   let state = link_state()?
-  let plan = plan_links()?
   if plan.conflicts.len() > 0 {
     return Err(sync_links.LinkError.Apply("link conflicts: " + plan.conflicts.join(separator: "; ")))
   }
@@ -179,9 +188,19 @@ proc launchers() -> Result[Int, Error] {
   Ok(0)
 }
 
-proc tool_list() -> Result[List[Str], Error] {
+# The default tools of this host with an x86-64-v3 CPU.
+proc standard_tools() -> Result[List[Str], Error] {
   let host = sync_inventory.host(platform, arch, home()?)?
   sync_inventory.default_tools(host, fp"{root}/host/alpine/tools-server.txt", sync_links.read_switches(root)?)
+}
+
+proc tool_list() -> Result[List[Str], Error] {
+  let tools = standard_tools()?
+  Ok(if sync_net.portable()? { sync_inventory.portable(tools) } else { tools })
+}
+
+proc left_out() -> Result[List[sync_report.TaskLine], Error] {
+  if sync_net.portable()? { Ok(sync_inventory.left_out(standard_tools()?)) } else { Ok([]) }
 }
 
 proc list() -> Result[Int, Error] {
@@ -204,7 +223,7 @@ proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
   let site = tool_site()?
   let tool = name[5..]
   let probe = sync_tools.probe(site, root, tool)?
-  if probe.current and command in ["plan", "doctor"] and tool in ["codex", "opencode"] {
+  if probe.current and command in ["plan", "doctor"] and tool in ["claude", "codex", "opencode"] {
     let query_latest = command == "plan" and env.get_or("SYNC_XSH_DOCTOR_LINK_PLAN", "")? != "1"
     return Ok(check_graph.Probe(current: probe.current, conflict: probe.conflict,
                                 detail: sync_harness_tools.version_detail(site, tool, query_latest)))
@@ -239,14 +258,14 @@ proc opencode_env() -> Result[sync_bridges.OpencodeEnv, Error] {
 proc mail_env() -> Result[sync_bridges.MailEnv, Error] {
   let switches = sync_links.read_switches(root)?
   Ok(sync_bridges.MailEnv(home: home()?.display(), data_home: env.get_or("XDG_DATA_HOME", "")?, config_home: env.get_or("XDG_CONFIG_HOME", "")?,
-                          claude: switches.get("claude")?, pi: switches.get("pi")?))
+                          claude: switches.get("claude")?, pi: switches.get("pi")?, xfx: switches.get("xfx")?))
 }
 
 proc worker_env() -> Result[sync_bridges.WorkerEnv, Error] {
   let switches = sync_links.read_switches(root)?
   Ok(sync_bridges.WorkerEnv(root: root.display(), home: home()?.display(), state_home: env.get_or("XDG_STATE_HOME", "")?,
                             data_home: env.get_or("XDG_DATA_HOME", "")?, path: env.get_or("PATH", "/bin:/usr/bin")?,
-                            enabled: switches.get("pi-subagent-bridge")?))
+                            enabled: switches.get("subagent-bridge")?))
 }
 
 proc claude_core() -> Result[Bool, Error] {
@@ -291,7 +310,7 @@ proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
   return observe_links() when name == "links"
   return observe_tool(name) when name.starts_with("tool:") or name == "pi-auth"
   match name {
-    "host:alpine" => sync_host.alpine_status(host_context()?)
+    "host:laputa" => sync_host.laputa_status(host_context()?)
     "host:mac-packages" => sync_host.mac_packages_status(host_context()?)
     "pi-extensions" => sync_pi_tasks.extensions_status(root)
     "claude-mcp" => Ok(helper_probe(sync_bridges.claude_run(worker_env()?, "check", claude_core()?), bridge_label()?, "bridge configuration stale"))
@@ -307,7 +326,7 @@ proc apply_home(name: Str) -> Result[Unit, Error] {
   return with_claims(name) when name == "links" or name == "kache"
   return install_tool(name) when name.starts_with("tool:") or name == "pi-auth"
   match name {
-    "host:alpine" => sync_host.alpine_apply(host_context()?)
+    "host:laputa" => sync_host.laputa_apply()
     "host:mac-packages" => sync_host.mac_packages_apply(host_context()?)
     "pi-extensions" => sync_pi_tasks.extensions_apply(root)
     "claude-mcp" => helper_apply(sync_bridges.claude_run(worker_env()?, "install", claude_core()?), "Claude MCP registration")
@@ -333,8 +352,20 @@ proc auth_lines() -> List[sync_report.TaskLine] {
   }
 }
 
+proc github_login_lines() -> Result[List[sync_report.TaskLine], Error] {
+  let gh = if sync_net.portable()? { p"/usr/bin/gh" } else { fp"{home()?}/.local/bin/gh" }
+  return Ok([]) when !sync_inventory.runnable(gh)
+  let ran = try run.capture --text --timeout=8s $gh auth status --hostname github.com
+  let detail = if let Ok(found) = ran {
+    if found.status.ok { "" } else { "not signed in — gh auth login" }
+  } else {
+    "could not check — gh auth status"
+  }
+  Ok(if detail == "" { [] } else { [sync_report.TaskLine(name: "auth:github", state: "login", detail:)] })
+}
+
 proc doctor_context() -> Result[sync_doctor.Context, Error] {
-  Ok(sync_doctor.Context(root: root, target: link_target()?, owned: link_state()?, platform: platform, switches: sync_links.read_switches(root)?,
+  Ok(sync_doctor.Context(root: root, target: link_target()?, owned: link_state()?, platform: platform, triple: triple, switches: sync_links.read_switches(root)?,
                          worker: worker_env()?, mail: mail_env()?, opencode: opencode_env()?))
 }
 
@@ -346,17 +377,26 @@ proc home_command() -> Result[Int, Error] {
     return Err(DispatchError.Failed(f"{command} cannot mutate host tools with TARGET different from HOME; use sync links")) when !same_home()?
     settle_state()?
   }
+  let portable = sync_net.portable()?
+  if command == "bridge" and portable { return sync_tools.left_out(command, arguments, left_out()?) }
   let setup = command in ["apply", "plan", "doctor"]
   let switches = sync_links.read_switches(root)?
   let host = sync_inventory.host(platform, arch, home()?)?
   var chosen = if setup { tool_list()? } else { [] }
   let zig_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/zig"
-  let inspect_zig = command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
+  let inspect_zig = !portable and command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
   if inspect_zig { chosen = chosen.push("zig") }
+  let xfx_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/xfx"
+  let xfx_launcher = fp"{home()?}/.local/bin/xfx"
+  let inspect_xfx = !portable and command in ["plan", "doctor"] and (sync_locked.lexists(xfx_state) or sync_locked.lexists(xfx_launcher))
+  if inspect_xfx { chosen = chosen.push("xfx") }
   let shape = sync_home.shape(platform, switches)?
   let full = sync_home.declare(shape, chosen, setup, false)?
-  var goals = if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
+  var goals = if portable {
+    ["links"] + [f"tool:{name}" for name in chosen]
+  } else if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
   if inspect_zig { goals = goals.push("tool:zig") }
+  if inspect_xfx { goals = goals.push("tool:xfx") }
   let graph = check_graph.prepare(full.declared, full.needs, goals)?
   for name in graph.order {
     let ready = command in ["plan", "doctor"] or appliable(name)
@@ -369,8 +409,8 @@ proc home_command() -> Result[Int, Error] {
   }
   let as_json = "--json" in arguments
   if command in ["apply", "bridge"] {
-    let extra = if command == "apply" { auth_lines() } else { [] }
-    return sync_tools.execute(command, arguments, link_state()?, ownership_file()?, graph, tasks, extra)
+    let logins = if command == "apply" { auth_lines() } else { [] }
+    return sync_tools.execute(command, arguments, link_state()?, ownership_file()?, graph, tasks, left_out()? + logins)
   }
   let probes = check_graph.inspect(graph, tasks, cpu.count())?
   var lines: List[sync_report.TaskLine] = []
@@ -387,8 +427,8 @@ proc home_command() -> Result[Int, Error] {
     lines = lines.push(unsettled)
     if command == "doctor" or unsettled.state == "conflict" { failures += 1 }
   }
-  lines = lines + auth_lines()
-  if command == "doctor" { lines = lines + sync_auth.desktop_warnings(home()?, platform) }
+  lines = lines + left_out()? + auth_lines()
+  if command == "doctor" { lines = lines + github_login_lines()? + sync_auth.desktop_warnings(home()?, platform) }
   let reported = sync_report.host()?
   if as_json {
     sync_report.render_json(command, reported, lines)?
@@ -438,12 +478,52 @@ proc uninstall() -> Result[Int, Error] {
   let inventory = sync_uninstall.records(state)?
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
   sync_uninstall.verify(home()?, kache, inventory, manifest)?
+  let unfinished = sync_links.unfinished(state)?
+  if unfinished.len() > 0 {
+    let named = [location.display() for location in unfinished].join(separator: ", ")
+    return Err(DispatchError.Failed(f"an interrupted run left links unfinished: {named}; run `sh sync links` first; preserving all files"))
+  }
   bridge_removal(sync_bridges.claude_run(worker_env()?, "remove", false), "Claude MCP removal")?
   bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
   bridge_removal(sync_bridges.mail_remove(mail_env()?), "agent-mail and Intercom removal")?
   sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, sync_uninstall.releases_cache(home()?)?, remove_kache)?
   Ok(0)
+}
+
+proc repair_cached_tools() -> Result[Unit, Error] {
+  let site = sync_locked.site(home()?, tools_lock, triple, ownership_file()?)?
+  let installed = sync_locked.installed_locked(site)?
+  if installed.len() == 0 { return Ok(()) }
+  var names: List[Str] = []
+  var labels: Map[Str] = {}
+  for entry in installed {
+    names = names.push(entry.lock_tool)
+    labels = labels.set(entry.lock_tool, entry.tool)
+  }
+  let verified = sync_locked.run_tool_check(root, site, "verify", names)?
+  if verified.code != 0 and verified.lines.len() == 0 {
+    let reason = if verified.err != "" { verified.err } else { "verify failed" }
+    return Err(DispatchError.Failed(f"could not verify cached tool payloads: {reason}"))
+  }
+  var failed: List[Str] = []
+  for line in verified.lines {
+    if line.status == .Failed { failed = failed.push(line.tool) }
+  }
+  if failed.len() == 0 { return Ok(()) }
+  let repaired = sync_locked.run_tool_check(root, site, "repair", failed)?
+  if repaired.code != 0 {
+    let shown = [f"{line.tool} {line.detail}" for line in repaired.lines]
+    let reason = if repaired.err != "" { repaired.err } else if shown.len() > 0 { shown.join(separator: "; ") } else { "repair failed" }
+    return Err(DispatchError.Failed(f"repairing cached tools failed: {reason}"))
+  }
+  for line in repaired.lines {
+    let label = labels.get(line.tool) ?? line.tool
+    if line.status == .Repaired or line.status == .Verified {
+      print f"repaired: {label} {line.detail}"
+    }
+  }
+  Ok(())
 }
 
 proc prove() -> Result[Int, Error] {
@@ -462,6 +542,7 @@ proc prove() -> Result[Int, Error] {
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
   sync_ownership.discard_abandoned(state)?
+  repair_cached_tools()?
   let manifest = sync_ownership.load(state)?
   let inventory = sync_uninstall.records(state)?
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
@@ -483,6 +564,9 @@ proc prove() -> Result[Int, Error] {
 }
 
 proc dispatch() -> Result[Int, Error] {
+  if command == "hosts" and arguments.len() > 0 and arguments[0] in sync_fleet_repos.COMMANDS {
+    return sync_fleet_repos.run_command(root, arguments[0], arguments[1..])
+  }
   return sync_fleet.hosts(root, arguments) when command == "hosts"
   return Err(DispatchError.Failed("--all needs a command; use 'sh sync apply --all' to sync every machine")) when command == "--all"
   if let fleet = sync_fleet.all_machines(arguments, command)? {

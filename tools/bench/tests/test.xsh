@@ -396,31 +396,31 @@ proc report_of(wanted: Map[List[Str]], states: Map[Str]) -> Result[Any, Error] {
   json.decode(json.encode({tasks: tasks, counts: tally})?)
 }
 
-proc inventory(alpine: Bool, bridge: Bool, platform: Str) -> Map[List[Str]] {
-  oracle.plan_expectation(SERVER, platform, alpine, bridge, [])
+proc inventory(bridge: Bool, platform: Str) -> Map[List[Str]] {
+  oracle.plan_expectation(SERVER, platform, bridge, [])
 }
 
 proc the_expected_inventory_follows_the_server_profile() -> Result[Unit, Error] {
-  let server = inventory(false, false, "linux")
+  let server = inventory(false, "linux")
   expect((server.keys() |> sort()) == ["claude-mcp", "links", "opencode-mcp", "pi-mcp", "tool:fd", "tool:git", "tool:rg", "tool:zzz"], "linux inventory " + server.keys().join(separator: ","))?
-  expect("tool:zzz" not in inventory(false, false, "darwin"), "zzz is linux only")?
-  expect("host:alpine" in inventory(true, false, "linux"), "alpine host task")?
-  expect("claude-mcp" not in inventory(false, true, "linux"), "bridge cleanup tasks")
+  expect("tool:zzz" not in inventory(false, "darwin"), "zzz is linux only")?
+  expect("host:alpine" not in server, "home plan schedules Alpine setup")?
+  expect("claude-mcp" not in inventory(true, "linux"), "bridge cleanup tasks")
 }
 
 proc the_complete_inventory_is_accepted() -> Result[Unit, Error] {
-  let wanted = inventory(true, false, "linux")
+  let wanted = inventory(false, "linux")
   oracle.check_plan(report_of(wanted, {})?, wanted)
 }
 
 proc a_plan_with_only_the_links_task_is_rejected() -> Result[Unit, Error] {
-  let wanted = inventory(false, false, "linux")
+  let wanted = inventory(false, "linux")
   let only_links = json.decode(r"""{"tasks": [{"name": "links", "state": "current", "detail": "links match"}], "counts": {"conflict": 0, "current": 1}}""")?
   rejects(oracle.check_plan(only_links, wanted), "a plan with only the links task")
 }
 
 proc a_wrong_state_extra_or_duplicate_task_is_rejected() -> Result[Unit, Error] {
-  let wanted = inventory(false, false, "linux")
+  let wanted = inventory(false, "linux")
   var wrong: Map[Str] = {}
   wrong = wrong.set("tool:fd", "current")
   rejects(oracle.check_plan(report_of(wanted, wrong)?, wanted), "a task in the wrong state")?
@@ -469,8 +469,9 @@ proc relative_paths_follow_posixpath() -> Result[Unit, Error] {
 }
 
 proc a_backlog_has_the_requested_tickets_in_priority_order() -> Result[Unit, Error] {
-  let seed = "Prefix: X\nNext: 3\n\n### X-1 · P1 · first title\n\n- **Area:** A\n\n### X-2 · P2 · second title\n\n- **Area:** B\n"
+  let seed = "Prefix: X\nNext: 3\n\n### X-1 · P1 · first title\n\n- **Area:** A\n- **Blocked by:** X-2, other/repo:Y-1\n\n### X-2 · P2 · second title\n\n- **Area:** B\n"
   let made = oracle.backlog(seed, 5, "BEN")?
+  expect("**Blocked by:**" not in made, "source dependency metadata must not follow cloned ticket IDs")?
   let order = [line for line in made.lines() if line.starts_with("### ")]
   expect(order == ["### BEN-4 · P1 · second title", "### BEN-1 · P2 · first title", "### BEN-5 · P2 · first title", "### BEN-2 · P3 · second title", "### BEN-3 · P4 · first title"],
          "ticket order " + order.join(separator: " | "))?

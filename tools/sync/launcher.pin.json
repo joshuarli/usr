@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "repo": "joshuarli/niceforge",
+  "tag": "smolrunners-launcher-14a3d4a0db215e3560abd32a154740f4d6652bdd",
+  "commit": "14a3d4a0db215e3560abd32a154740f4d6652bdd",
+  "target": "x86_64-unknown-linux-musl",
+  "asset": "smolrunners-launcher-x86_64-unknown-linux-musl",
+  "sha256": "417d1b5d7263f8fd0e33a9bb83209afd8393d9fac231b16433eb249d7e2dba41"
+}

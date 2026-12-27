@@ -361,7 +361,7 @@ export proc setup(c: xp.Case) -> Result[Unit, Error] {
   fp"{root}/harnesses.json".write(switches.replace(": false", with: ": true"))?
   fp"{repository}/sync".copy(to: fp"{root}/sync")?
   put(fp"{root}/bootstrap/buildlib-run", "#!/bin/sh\necho python-attempted >&2\nexit 99\n", 0o755)?
-  for name in ["usr-hook.pin.json"] {
+  for name in ["usr-hook.pin.json", "omp.pin.json", "omp-release-key.pem", "omp-config.yml", "omp-launch.sh"] {
     if xp.has_file(fp"{source}/{name}") { fp"{source}/{name}".copy(to: fp"{root}/tools/sync/{name}")? }
   }
   for item in fs.children(source)? {
@@ -416,6 +416,18 @@ export proc urls_of(c: xp.Case) -> Result[Map[Any], Error] {
 ## Serves exactly urls.
 export proc serve(c: xp.Case, urls: Map[Any]) -> Result[Unit, Error] {
   json.write(fp"{c.root}/offline-urls.json", urls)?
+  Ok()
+}
+
+## Serves the Atom feed of a repository's releases; each tag has the updated time next to it.
+export proc feed(c: xp.Case, repository: Str, tags: List[List[Str]]) -> Result[Unit, Error> {
+  var entries = ""
+  for item in tags {
+    entries += "<entry><updated>" + item[1] + "</updated><link rel=\"alternate\" href=\"https://github.com/" + repository + "/releases/tag/" + item[0] + "\"/></entry>"
+  }
+  let location = fp"{c.root}/feed-{repository.replace("/", with: "-")}.xml"
+  location.write("<?xml version=\"1.0\"?><feed>" + entries + "</feed>")?
+  offer(c, one(f"https://github.com/{repository}/releases.atom", {path: location.display()}))?
   Ok()
 }
 
@@ -497,9 +509,9 @@ printf 'node %s | %s\n' "$*" "${PATH%%:*}" >> "$FAKE_LOG"
 case "$1" in -p) echo @VERSION@ ;; *) echo v@VERSION@ ;; esac
 """
 const NODE_DIGESTS: Map[Str] = {
-  "darwin-arm64": "ed2461748e9a1e17ade92ec7b2a55c23ec72f09b6ff7eeb00202bd788484a15c",
-  "linux-arm64-musl": "670be6eca85943fb8960e036126976e0ffff655ccfed705b388ac221710c3d13",
-  "linux-x64-musl": "ef5f1552b595f6d76856934f92512460cfdd62035384e4677c79f7689ae3c141",
+  "darwin-arm64": "f57163975f193461791479aaeae7705a03b2fc151f7993455c7891570ca77094",
+  "linux-arm64-musl": "27cc77bca81e534bc9cf0cfac9bd89b4f116233dec5942e8e78b530f3407b40a",
+  "linux-x64-musl": "5a5f41a473b0bd867b9b746b435be894444c88a2da8b49b7e036b1dbf505852b",
 }
 ## The mirror every Node.js release is served from.
 export const MIRROR = "https://mirror.17166969.xyz/current"

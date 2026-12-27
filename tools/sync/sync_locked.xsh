@@ -28,7 +28,7 @@ export type Observation = {state: Str, detail: Str, record: Str, bindir: Path?}
 ## What one install changed and claimed.
 export type Effect = {claims: List[sync_ownership.Owned], removed: List[Path], changed: Bool}
 
-type Bins = {bindir: Path, record: Str}
+type Bins = {bindir: Path, record: Str, claims: List[sync_ownership.Owned]}
 
 ## The tools this module installs.
 export const TOOLS = ["ast-grep", "bun", "fd", "git", "gluon", "jaq", "mold", "python3", "rg"]
@@ -59,12 +59,49 @@ export pure scrub_argv(argv: List[Str]) -> List[Str] {
   ["-u", "TS_AUTHKEY", "-u", "GH_TOKEN", @argv]
 }
 
+## The `/bin/sh` argv that dups stdout onto stderr and execs the scrubbed `argv`; opening `/dev/stderr` is denied on Linux when `/proc/self/fd/2` cannot be reopened, as with an sshd-owned pipe.
+export pure stderr_redirect_argv(argv: List[Str]) -> List[Str] {
+  ["sh", "-c", "exec 1>&2; exec \"$@\"", "sh", ENV_PROGRAM, ENV_PROGRAM] + scrub_argv(argv)
+}
+
+# The `/bin/sh` program behind `stderr_tee_argv`: stderr is copied to a file as it passes through to the caller's stderr, and the command's exit status goes to a second file because a pipeline reports only its last member's.
+const STDERR_TEE_SCRIPT = r"""err=$1; rc=$2; merge=$3; shift 3
+if [ "$merge" = 1 ]; then exec 1>&2; fi
+exec 3>&1
+( "$@" 2>&1 >&3 3>&-; echo $? > "$rc" ) | tee "$err" >&2
+code=$(cat "$rc" 2>/dev/null) || code=1
+exit "${code:-1}"
+"""
+
+## The `/bin/sh` argv that runs the scrubbed `argv` with stderr still reaching the caller's stderr but also saved to `errors`, and the exit status saved to `status`; `merge_stdout` sends stdout to stderr as `stderr_redirect_argv` does. The status file lets the caller read the tail of what the command said when it fails.
+export pure stderr_tee_argv(argv: List[Str], merge_stdout: Bool, errors: Str, status: Str) -> List[Str] {
+  ["sh", "-c", STDERR_TEE_SCRIPT, "sh", errors, status, if merge_stdout { "1" } else { "0" }, ENV_PROGRAM] + scrub_argv(argv)
+}
+
 proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }
 
+# XSH buffers parallel worker output until the stage finishes, even after flush_stdout. Every line a worker reports goes through here, so the lines keep the order they were reported in.
+proc report(line: Str, to_stderr: Bool) {
+  let script = if to_stderr { "printf '%s\\n' \"\x241\" >&2" } else { "printf '%s\\n' \"\x241\"" }
+  if let Ok(status) = process.run(process.command_argv("/bin/sh", ["sh", "-c", script, "sh", line])) {
+    return when status.exited_with(0)
+  }
+  if to_stderr { eprint $line } else { print $line }
+}
+
 proc progress(site: Site, line: Str) {
-  if site.progress_stderr { eprint $line } else { print $line }
+  report(line, site.progress_stderr)
+}
+
+## Copy a command's saved output to stderr, in order with the lines already reported.
+export proc replay(output: Path) -> Result[Unit, Error] {
+  if let Ok(status) = process.run(process.command_argv("/bin/sh", ["sh", "-c", "cat \"\x241\" >&2", "sh", output.display()])) {
+    return Ok() when status.exited_with(0)
+  }
+  io.write_stderr_bytes(output.read_bytes()?)?
+  Ok()
 }
 
 ## Print a verbose success line.
@@ -94,14 +131,12 @@ export proc fetching(site: Site, message: Str) {
 
 ## Print a warning to stderr.
 export proc warn(site: Site, message: Str) {
-  let line = paint(site, "33", f"! {message}")
-  eprint $line
+  report(paint(site, "33", f"! {message}"), true)
 }
 
 ## Report a refused install and return its error.
 export proc skip(site: Site, tool: Str, reason: Str) -> Error {
-  let line = paint(site, "31", f"✗ Skipping {tool}: {reason}")
-  eprint $line
+  report(paint(site, "31", f"✗ Skipping {tool}: {reason}"), true)
   InstallError.Skip(reason)
 }
 
@@ -206,8 +241,9 @@ proc bins(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Resu
   if record == "" {
     return Err(skip(site, activation.tool, f"tools.lock.json has no {activation.lock_tool} asset for {site.triple}"))
   }
+  let cache_claims = claim_dirs(site, fp"{site.cache}/{activation.lock_tool}")?
   match tool_install.install(site.lock, activation.lock_tool, site.cache, site.triple, fetch) {
-    Ok(bindir) => Ok(Bins(bindir: bindir, record: record))
+    Ok(bindir) => Ok(Bins(bindir: bindir, record: record, claims: cache_claims))
     Err(failure) => {
       if observe(site, activation)?.state != "missing" {
         warn(site, f"Warning: keeping installed {activation.lock_tool} ({failure.message}; will retry next run)")
@@ -216,6 +252,137 @@ proc bins(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Resu
       Err(skip(site, activation.lock_tool, f"buildlib install failed: {failure.message}"))
     }
   }
+}
+
+## Remove launcher staging a killed writer left in `directory` as `.<name>.<random>.tmp`; the caller holds the writer lease.
+export proc discard_stale_stages(directory: Path) -> Result[List[Path], Error] {
+  return Ok([]) when !(directory.is_dir() ?? false) or (directory.is_symlink() ?? false)
+  let shape = regex.compile("^\\.[A-Za-z0-9_.-]+\\.[A-Za-z0-9_]{4,}\\.tmp$")?
+  var removed: List[Path] = []
+  let entries = fs.children(directory)? |> collect()
+  for entry in entries {
+    if !shape.matches(entry.name) { continue }
+    let stat = fs.stat(entry.path, follow_symlinks: false)?
+    if stat.kind == "dir" { continue }
+    entry.path.remove()?
+    removed = removed.push(entry.path)
+  }
+  Ok(removed)
+}
+
+proc stage_owner_gone(name: Str, host: Str) -> Bool {
+  let owner = regex.compile("^\\.buildlib-stage-([0-9a-f]{64})-([1-9][0-9]{0,9})-[0-9a-f]{32}$")?.captures(name) ?? []
+  if owner.len() != 3 or owner[1] != host { return false }
+  let process_id = match owner[2].parse_int() {
+    Ok(value) => value
+    Err(_) => 0
+  }
+  if process_id < 1 or process_id > 2147483647 { return false }
+  match process.kill(process_id, signal: "0") {
+    Err(failure) => failure.errno == 3
+    Ok(_) => false
+  }
+}
+
+## Remove buildlib cache staging left by a killed install for this host with a dead owner pid; the caller holds the writer lease.
+export proc discard_stale_cache_stages(cache: Path) -> Result[List[Path], Error] {
+  return Ok([]) when (cache.is_symlink() ?? false) or !followed_dir(cache)
+  let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
+  let uid = unix.id()?.euid
+  var removed: List[Path] = []
+  let tools = fs.children(cache)? |> collect()
+  for tool_entry in tools {
+    let tool_kind = match fs.stat(tool_entry.path, follow_symlinks: false) {
+      Ok(found) => found.kind
+      Err(_) => ""
+    }
+    if tool_kind != "dir" { continue }
+    let entries = match fs.children(tool_entry.path) {
+      Ok(found) => found |> collect()
+      Err(_) => []
+    }
+    for entry in entries {
+      if !stage_owner_gone(entry.name, host) { continue }
+      let info = fs.stat(entry.path, follow_symlinks: false)
+      let kind = match info { Ok(found) => found.kind, Err(_) => "" }
+      let mode = match info { Ok(found) => found.mode.bit_and(0o777), Err(_) => 0 }
+      let owner = match info { Ok(found) => found.uid, Err(_) => 0 }
+      if kind != "dir" or mode != 0o700 or owner != uid { continue }
+      entry.path.remove()?
+      removed = removed.push(entry.path)
+    }
+  }
+  Ok(removed)
+}
+
+## One cached locked tool sync has selected in its state record.
+export type InstalledTool = {tool: Str, lock_tool: Str}
+
+## What buildlib's manifest checker reported for one cache entry.
+export enum ToolCheckStatus { Verified, Repaired, Unverifiable, Failed }
+
+## One parsed line of buildlib's manifest checker output.
+export type ToolCheckLine = {tool: Str, status: ToolCheckStatus, detail: Str}
+
+## The output of one buildlib manifest check or repair child.
+export type CachedCheck = {code: Int, lines: List[ToolCheckLine], err: Str}
+
+proc tool_check_status(token: Str) -> Result[ToolCheckStatus, Error] {
+  match token {
+    "verified" => Ok(.Verified)
+    "repaired" => Ok(.Repaired)
+    "unverifiable" => Ok(.Unverifiable)
+    "failed" => Ok(.Failed)
+    else => Err(tool_cache.CacheError.Invalid(f"unexpected buildlib check status: {token}"))
+  }
+}
+
+## Convert one line of buildlib's manifest checker output into a typed result, refusing unrecognized text.
+export proc parse_tool_check_line(line: Str) -> Result[ToolCheckLine, Error] {
+  let found = regex.compile("^([A-Za-z0-9][A-Za-z0-9_.-]*) (verified|repaired|unverifiable|failed) (.+)$")?.captures(line) ?? []
+  if found.len() != 4 {
+    return Err(tool_cache.CacheError.Invalid(f"unexpected buildlib check output: {line}"))
+  }
+  Ok(ToolCheckLine(tool: found[1], status: tool_check_status(found[2])?, detail: found[3]))
+}
+
+## The locked tools whose state record names the pinned release, as buildlib cache entries to verify.
+export proc installed_locked(site: Site) -> Result[List[InstalledTool], Error] {
+  var found: List[InstalledTool] = []
+  var seen: Map[Bool] = {}
+  for tool in TOOLS {
+    guard let selected = activation(site, tool)? else { continue }
+    if selected.lock_tool in seen { continue }
+    let record = pinned_digest(site, selected.lock_tool) ?? ""
+    if record == "" { continue }
+    if state_text(site, selected.state) == record {
+      seen = seen.set(selected.lock_tool, true)
+      found = found.push(InstalledTool(tool: tool, lock_tool: selected.lock_tool))
+    }
+  }
+  Ok(found)
+}
+
+## Run buildlib's manifest verify or repair for tools in the sync process runtime.
+export proc run_tool_check(root: Path, site: Site, action: Str, tools: List[Str]) -> Result[CachedCheck, Error] {
+  let script = fp"{root}/tools/sync/sync_tool_check.xsh"
+  if !followed_file(script) {
+    return Err(tool_cache.CacheError.Invalid(f"missing {script}"))
+  }
+  let exe = applet.current_exe()?
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let out = fp"{scratch.host_path()?}/out"
+  let errfile = fp"{scratch.host_path()?}/err"
+  let argv = [exe.display(), script.display(), action, site.lock.display(), site.cache.display(), site.triple] + tools
+  let status = process.run(process.command_argv(exe.display(), argv, stdin: p"/dev/null", stdout: out, stderr: errfile))?
+  let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code() ?? 1 }
+  var lines: List[ToolCheckLine] = []
+  for line in (out.read_text() ?? "").lines() {
+    let trimmed = line.trim()
+    if trimmed != "" { lines = lines.push(parse_tool_check_line(trimmed)?) }
+  }
+  Ok(CachedCheck(code: code, lines: lines, err: (errfile.read_text() ?? "").trim()))
 }
 
 ## Replace a path with a symlink in one rename.
@@ -372,7 +539,7 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
   let state = fp"{site.state}/{activation.state}"
   if observe(site, activation)?.state == "current" and followed_file(target) {
     current(site, f"{command} is current")
-    return Ok(Effect(claims: [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)], removed: [], changed: false))
+    return Ok(Effect(claims: found.claims + [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)], removed: [], changed: false))
   }
   if !followed_file(target) {
     return Err(skip(site, activation.tool, f"the buildlib payload has no {command}"))
@@ -381,25 +548,23 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
   link_claimed(site, launcher, target.display())?
   let recorded = write_state(site, activation.state, found.record)?
   ok(site, f"Installed {launcher}")
-  Ok(Effect(claims: [owned("F", launcher), recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
+  Ok(Effect(claims: found.claims + [owned("F", launcher), recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
 }
 
 proc install_mold(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
-  if site.platform != "linux" {
-    return Err(skip(site, "mold", "only x86_64 and aarch64 Linux are published"))
+  let alias = fp"{site.dest}/{if site.platform == "darwin" { "ld64.mold" } else { "ld.mold" }}"
+  if lexists(alias) and link_text(alias) != "mold" and !sync_ownership.owns(site.ownership, "F", alias)? {
+    return Err(skip(site, "mold", f"existing {alias} is not managed by sync"))
   }
   let effect = install_command(site, activation, fetch)?
   if !(fp"{site.dest}/mold".is_symlink() ?? false) {
     return Ok(effect)
   }
-  let ld_mold = fp"{site.dest}/ld.mold"
-  let claims = effect.claims.push(owned("F", ld_mold))
-  if link_text(ld_mold) == "mold" {
+  let claims = effect.claims.push(owned("F", alias))
+  if link_text(alias) == "mold" {
     return Ok(Effect(claims: claims, removed: effect.removed, changed: effect.changed))
   }
-  intend(site, [owned("F", ld_mold)])?
-  if lexists(ld_mold) { ld_mold.remove()? }
-  ld_mold.symlink(to: p"mold")?
+  link_claimed(site, alias, "mold")?
   Ok(Effect(claims: claims, removed: effect.removed, changed: true))
 }
 
@@ -418,8 +583,8 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
   let launchers = [fp"{site.dest}/python3", fp"{site.dest}/python3.15"]
   if observe(site, activation)?.state == "current" {
     current(site, "python3 is current")
-    return Ok(Effect(claims: [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")],
-                     removed: [], changed: false))
+    return Ok(Effect(claims: found.claims + [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] +
+                     [owned("F", fp"{site.state}/python3")], removed: [], changed: false))
   }
   intend(site, [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")])?
   for item in launchers {
@@ -427,7 +592,8 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
   }
   let recorded = write_state(site, "python3", found.record)?
   ok(site, f"Installed {site.dest}/python3")
-  Ok(Effect(claims: [owned("F", item) for item in launchers] + [recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
+  Ok(Effect(claims: found.claims + [owned("F", item) for item in launchers] + [recorded, owned("D", payload(found.bindir))],
+            removed: [], changed: true))
 }
 
 proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetch, ok_message: Str, install_message: Str) -> Result[Effect, Error] {
@@ -452,13 +618,13 @@ proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetc
   let launchers = [owned("F", fp"{site.dest}/{name}") for name in activation.launchers]
   if observe(site, activation)?.state == "current" {
     current(site, ok_message)
-    return Ok(Effect(claims: [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers,
-                     removed: [], changed: false))
+    return Ok(Effect(claims: found.claims + [owned("D", payload(found.bindir)), owned("F", current_link),
+                     owned("F", fp"{site.state}/{activation.state}")] + launchers, removed: [], changed: false))
   }
   if (home.is_symlink() ?? false) or (lexists(home) and !(home.is_dir() ?? false)) {
     return Err(skip(site, tool, f"{home} is not a directory"))
   }
-  var claims = claim_dirs(site, home)?
+  var claims = found.claims + claim_dirs(site, home)?
   intend(site, [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers)?
   home.mkdir(parents: true)?
   match link_claimed(site, current_link, payload(found.bindir).display()) {

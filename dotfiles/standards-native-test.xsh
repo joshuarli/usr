@@ -2,10 +2,12 @@
 
 use xsh_test
 
-const JOBS = 8
+let parallel = cpu.count()
+let jobs = if parallel < 8 { parallel } else { 8 }
+let xsh = applet.current_exe()?
 const BATCH = 48
 
-type Probe = {root: Path, binary: Path, wrapper: Path, home: Path, shim: Path}
+type Probe = {root: Path, binary: Path, wrapper: Path, tree: Path, home: Path, shim: Path}
 type Observed = {stdout: Str, state: Str, spawns: Int}
 type Compared = {stdout: Str, spawns: Int}
 type Reason = {file: Str}
@@ -19,6 +21,7 @@ let wrapper = fp"{root}/dotfiles/base/.local/bin/standards"
 let standards = fp"{root}/dotfiles/base/.agents/standards"
 let configured_cache = env.get_or("SYNC_XSH_CACHE", "")?
 let sync_cache = if configured_cache == "" { f"{root}/.work/tmp/standards-xsh-cache" } else { configured_cache }
+let prepared_cache = fp"{root}/.work/tmp/standards-xsh-prepared"
 let base_path = env.get_or("PATH", "/usr/bin:/bin")?
 
 pure rep(text: Str, count: Int) -> Str {
@@ -72,11 +75,11 @@ proc make_probe(scratch: Path, binary: Path, link: Path) -> Result[Probe, Error]
   fp"{scratch}/logs".mkdir(parents: true)?
   let real = process.which("uname")?
   fp"{shim}/uname".write(f"#!/bin/sh\nif [ -n \"$SPAWN_LOG\" ]; then echo x >> \"$SPAWN_LOG\"; fi\nexec '{real.display()}' \"$@\"\n", mode: 0o755)?
-  Ok(Probe(root: scratch, binary: binary, wrapper: link, home: home, shim: shim))
+  Ok(Probe(root: scratch, binary: binary, wrapper: link, tree: link.parent().parent().parent().parent().parent(), home: home, shim: shim))
 }
 
 pure hermetic(probe: Probe, cache: Path, log: Path?) -> List[Str] {
-  let base = ["/usr/bin/env", "-i", f"SYNC_XSH_CACHE={sync_cache}", f"HOME={probe.home}", f"XDG_CACHE_HOME={cache}",
+  let base = ["/usr/bin/env", "-i", f"SYNC_XSH_CACHE={sync_cache}", f"HOME={probe.home}", f"XDG_CACHE_HOME={cache}", f"XSH_PREPARED_CACHE={prepared_cache}",
               f"TMPDIR={probe.home}/tmp", "LC_ALL=C", f"PATH={probe.shim}:{base_path}"]
   if log == null { base } else { base + [f"SPAWN_LOG={log ?? p""}"] }
 }
@@ -107,10 +110,19 @@ proc event_text(cwd: Str, file: Str, tool: Bool, session: Str) -> Result[Str, Er
   }
 }
 
-proc compare(probe: Probe, cwd: Str, file: Str, tool: Bool, name: Str) -> Result[Compared, Error] {
+pure launched(probe: Probe) -> List[Str] {
+  [fp"{probe.home}/.local/bin/standards".display(), "hook"]
+}
+
+## The reference hook without its launcher scripts, which cost more than the hook and add nothing to its output.
+proc direct(probe: Probe) -> List[Str] {
+  [f"XSH_MODULE_PATH={probe.tree}/tools/sync", xsh.display(), fp"{probe.tree}/tools/standards/standards.xsh".display(), "hook"]
+}
+
+proc compare(probe: Probe, cwd: Str, file: Str, tool: Bool, name: Str, command: List[Str]) -> Result[Compared, Error] {
   let event = event_text(cwd, file, tool, name)?
   let native = observe(probe, [probe.binary.display(), "standards"], event, f"n-{name}", true)?
-  let reference = observe(probe, [fp"{probe.home}/.local/bin/standards".display(), "hook"], event, f"r-{name}", false)?
+  let reference = observe(probe, command, event, f"r-{name}", false)?
   xsh_test.expect(native.stdout == reference.stdout and native.state == reference.state,
                   f"native and reference differ for {file}:\n native {json.encode(native.stdout)?} {json.encode(native.state)?}\n xsh {json.encode(reference.stdout)?} {json.encode(reference.state)?}")?
   Ok(Compared(stdout: native.stdout, spawns: native.spawns))
@@ -170,10 +182,11 @@ pure jobs_for(label: Str, files: List[Str]) -> List[Job] {
 ## Compares usr-hook with the XSH hook for every file, checks the selection against standards select, and returns how many ran the reference.
 proc check_files(probe: Probe, files: List[Str], cwd: Path, directory: Path, label: Str, tool: Bool, parent_cwd: Bool, must_stay_native: Bool) -> Result[Int, Error] {
   let selections = expected(files, cwd, directory)?
-  let results = jobs_for(label, files) |> par-map(jobs: JOBS) { |job|
+  let command = direct(probe)
+  let results = jobs_for(label, files) |> par-map(jobs: jobs) { |job|
     let file = files[job.index]
     let place = if parent_cwd { fp"{cwd}/{file}".parent().display() } else { cwd.display() }
-    compare(probe, place, fp"{cwd}/{file}".display(), tool, job.name)
+    compare(probe, place, fp"{cwd}/{file}".display(), tool, job.name, command)
   }
   var fallbacks = 0
   for index in range(files.len()) {
@@ -648,7 +661,7 @@ proc relative_paths_and_nested_directories(probe: Probe, repo: Path) -> Result[U
   var index = 0
   for name in ["rel/a/b.py", "./rel/a/../a/b.py", "rel//a/./b.py"] {
     index += 1
-    let found = compare(probe, repo.display(), name, true, f"rel{index}")?
+    let found = compare(probe, repo.display(), name, true, f"rel{index}", launched(probe))?
     xsh_test.same("announced", announced(found.stdout)?.join(separator: ","), "python")?
     same_int("reference starts", found.spawns, 0)?
   }
@@ -657,8 +670,8 @@ proc relative_paths_and_nested_directories(probe: Probe, repo: Path) -> Result[U
 
 proc concurrent_sessions_keep_separate_state(probe: Probe, repo: Path) -> Result[Unit, Error] {
   let _ = write_file(repo, "c.py", "x = 1\n")?
-  let found = [Job(index: index, name: f"c{index}") for index in range(32)] |> par-map(jobs: JOBS) { |job|
-    compare(probe, repo.display(), fp"{repo}/c.py".display(), true, job.name)
+  let found = [Job(index: index, name: f"c{index}") for index in range(32)] |> par-map(jobs: jobs) { |job|
+    compare(probe, repo.display(), fp"{repo}/c.py".display(), true, job.name, launched(probe))
   }
   for result in found {
     let one = result?
@@ -1026,17 +1039,21 @@ let base = scratch.host_path()?
 let probe = prepare(binary, base)?
 let repo = fp"{base}/repo"
 fp"{repo}/.git".mkdir(parents: true)?
-let cases = if args.len() > 0 { args } else { [
+## The cases in two parts of about the same duration, so that two CI shards can run them: `files` and `rules` select one part.
+const FILES = [
   "every-tracked-file-selects-what-xsh-selects", "every-standards-example-selects-what-xsh-selects",
-  "example-text-variants-select-what-xsh-selects", "path-and-text-matrix-selects-what-xsh-selects",
-  "paths-alone-select-what-xsh-selects", "random-texts-select-what-xsh-selects", "relative-paths-and-nested-directories",
+  "example-text-variants-select-what-xsh-selects", "random-texts-select-what-xsh-selects",
+]
+const RULES = [
+  "path-and-text-matrix-selects-what-xsh-selects", "paths-alone-select-what-xsh-selects", "relative-paths-and-nested-directories",
   "concurrent-sessions-keep-separate-state", "same-session-race-leaves-a-whole-state-file",
   "globs-select-what-xsh-selects", "contents-select-what-xsh-selects", "unproven-rules-run-the-reference",
   "unsupported-patterns-fail-before-writing-state-or-manifest", "unavailable-standards-remain-silent-for-hook",
   "manifest-matches-the-standards-directory", "unusable-toolchain-skips-binary-cases", "failing-build-still-fails",
   "shallow-clone-skips-the-reference-corpus", "deletion-review-is-opt-in", "gitlink-pointer-change-gates-offline",
   "codex-apply-patch-live-shape",
-] }
+]
+let cases = if args.len() == 0 { FILES + RULES } else if args == ["files"] { FILES } else if args == ["rules"] { RULES } else { args }
 const NEEDS_BINARY = [
   "every-tracked-file-selects-what-xsh-selects", "every-standards-example-selects-what-xsh-selects",
   "example-text-variants-select-what-xsh-selects", "path-and-text-matrix-selects-what-xsh-selects",

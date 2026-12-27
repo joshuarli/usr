@@ -12,8 +12,8 @@ proc expect(condition: Bool, detail: Str) -> Result[Unit, Error] {
 }
 
 proc refuses(text: Str, label: Str) -> Result[Unit, Error] {
-  let processor = tuning.parse_cpuinfo("x86_64", "flags: fpu constant_tsc nonstop_tsc")
-  match tuning.parse_options(text, GRUB, processor) {
+  let required = tuning.required_options(tuning.parse_cpuinfo("x86_64", "flags: fpu constant_tsc nonstop_tsc"), false)
+  match tuning.parse_options(text, GRUB, required) {
     Err(failure) => expect(label in failure.message, f"expected {label} in: {failure.message}")
     Ok(_) => Err(TestError.Failed(f"accepted unsafe boot options: {text}"))
   }
@@ -24,9 +24,9 @@ pure menu(options: Str, microcode: Str) -> Str {
 }
 
 proc boot_options() -> Result[Unit, Error] {
-  let ryzen = tuning.parse_cpuinfo("x86_64", "flags: fpu constant_tsc nonstop_tsc")
-  let no_invariant = tuning.parse_cpuinfo("x86_64", "flags: fpu constant_tsc")
-  let arm = tuning.parse_cpuinfo("aarch64", "Features: fp asimd")
+  let ryzen = tuning.required_options(tuning.parse_cpuinfo("x86_64", "flags: fpu constant_tsc nonstop_tsc"), false)
+  let no_invariant = tuning.required_options(tuning.parse_cpuinfo("x86_64", "flags: fpu constant_tsc"), false)
+  let arm = tuning.required_options(tuning.parse_cpuinfo("aarch64", "Features: fp asimd"), false)
   let nowatchdog = ["tsc=nowatchdog"]
 
   expect(tuning.missing(tuning.parse_options(LISA, GRUB, ryzen)?, ryzen) == nowatchdog, "GRUB stable TSC needs nowatchdog")?
@@ -63,6 +63,23 @@ proc boot_options() -> Result[Unit, Error] {
   expect(tuning.cmdline_missing("BOOT_IMAGE=/boot/vmlinuz-stable quiet", ryzen) == nowatchdog, "running cmdline lacks nowatchdog")?
   expect(tuning.cmdline_missing("quiet tsc=nowatchdog\n", ryzen) == [], "running cmdline keeps the TSC")?
   print "ok: Alpine generated boot menu and running cmdline freshness"
+
+  let discard = tuning.required_options(tuning.parse_cpuinfo("aarch64", "Features: fp asimd"), true)
+  expect(discard == ["rootflags=ro,discard"], "a disk that takes discards needs the root flag")?
+  expect("rootfstype=ext4 rootflags=ro,discard\"" in tuning.with_required(tuning.parse_options(LISA, GRUB, discard)?, discard), "the root flag is appended")?
+  for words in ["quiet rootflags=discard", "rootflags=ro,discard,logbsize=256k"] {
+    let options = tuning.parse_options(f"{GRUB}=\"{words}\"\n", GRUB, discard)?
+    expect(tuning.missing(options, discard) == [], f"an existing discard flag was ignored: {words}")?
+  }
+  match tuning.parse_options(f"{GRUB}=\"rootflags=ro,logbsize=256k\"\n", GRUB, discard) {
+    Err(failure) => expect("merge discard into it" in failure.message, failure.message)?
+    Ok(_) => return Err(TestError.Failed("accepted root flags without discard"))
+  }
+  expect(tuning.missing(tuning.parse_options(f"{GRUB}=\"rootflags=ro\"\n", GRUB, arm)?, arm) == [], "a disk without discard keeps its root flags")?
+  expect(tuning.cmdline_missing("root=UUID=x rootflags=ro,discard quiet", discard) == [], "the running cmdline has the root flag")?
+  let mounts = "1 1 0:2 / / rw - rootfs rootfs rw\n25 1 259:3 / / rw,relatime - xfs /dev/nvme0n1p3 rw\n30 25 8:1 / /boot rw - vfat /dev/sda1 rw\n"
+  expect(tuning.root_device(mounts) == "259:3" and tuning.root_device("") == "", "the last mount at / names the device")?
+  print "ok: Alpine root discard follows the disk"
   Ok()
 }
 

@@ -35,6 +35,10 @@ Apply this when a change adds or changes a step in `.github/workflows/` or `.git
 - For workflows onboarded to `.github/workflows/actions.lock`, use exact release tags where available and run `gh actions-lock` after editing `uses:`. Review the locked commits and commit the generated lockfile with the workflows.
 - Use full commit SHAs for external reusable workflows and for actions in workflows without lockfile coverage.
 
+### Toolchains
+
+- Install a toolchain with its own manager from a pin committed in the repository, such as `rustup toolchain install` reading `rust-toolchain.toml`, or with the project's own setup action or build image. Do not add a third-party setup action such as `dtolnay/rust-toolchain`.
+
 ### `actions/github-script`
 
 - Keep `script:` to an import and one call. Put the logic in a module next to the other workflow scripts, such as `.github/workflows/scripts/<name>.ts`, and export one function that takes `{github, context, core, ...inputs}`.

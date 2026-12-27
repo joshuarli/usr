@@ -1,0 +1,544 @@
+[
+ {
+  "id": "com.apple.AddressBook.AssistantService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist launches ABAssistantService from AddressBook.framework and exports com.apple.AddressBook.AssistantService."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Address Book assistant service that serves Siri/Assistant requests for contacts."
+ },
+ {
+  "id": "com.apple.BiomeAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:ProgramArguments",
+   "detail": "Plist launches BiomeAgent from BiomeStreams.framework and exports biome public-stream/access Mach services; listed in lean.xsh Telemetry & Analytics."
+  },
+  "capabilities": [
+   "telemetry",
+   "intelligence"
+  ],
+  "purpose": "User-side Biome agent collecting and serving on-device behavioral and event streams."
+ },
+ {
+  "id": "com.apple.Siri.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches Siri.app with 'launchd' and exports com.apple.siri.invoke and com.apple.siri.activation."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Launches the Siri app for Siri invocation and activation."
+ },
+ {
+  "id": "com.apple.SiriTTSTrainingAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches SiriTTSTrainingAgent from SiriTTSTraining.framework and exports its Mach service."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Agent for training Siri text-to-speech voices."
+ },
+ {
+  "id": "com.apple.VoiceOver",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist launches VoiceOver.app with 'launchd -s' (RunAtLoad false, Aqua/LoginWindow only) and exports com.apple.VoiceOver.startup/running."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "VoiceOver screen-reader application, started on demand."
+ },
+ {
+  "id": "com.apple.assistant_cdmd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches assistant_cdmd from ContinuousDialogManagerService.framework and exports com.apple.assistant.cdm (RunAtLoad false)."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Continuous-dialog manager for multi-turn Siri/Assistant conversations."
+ },
+ {
+  "id": "com.apple.assistant_service",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches assistant_service from AssistantServices.framework and exports siri execution/flowtools Mach services."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Siri/Assistant service endpoint handling execution and flow-tool requests."
+ },
+ {
+  "id": "com.apple.assistantd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches assistantd from AssistantServices.framework and exports siri orchestration/device-selection Mach services."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Core Siri assistant daemon for orchestration and device selection."
+ },
+ {
+  "id": "com.apple.biomed",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:ProgramArguments",
+   "detail": "Plist launches biomed from BiomeStreams.framework and exports biome system access/compute Mach services."
+  },
+  "capabilities": [
+   "telemetry",
+   "intelligence"
+  ],
+  "purpose": "System-side Biome daemon for on-device behavioral data stores and compute services."
+ },
+ {
+  "id": "com.apple.biomesyncd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:ProgramArguments",
+   "detail": "Plist launches /usr/libexec/biomesyncd and exports com.apple.aps.biomesyncd and com.apple.biome.ContextSync."
+  },
+  "capabilities": [
+   "telemetry",
+   "networking",
+   "cloud"
+  ],
+  "purpose": "Syncs Biome context and data across devices via Apple Push Service."
+ },
+ {
+  "id": "com.apple.biometrickitd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Touch ID | plist:LaunchEvents",
+   "detail": "Plist launches /usr/libexec/biometrickitd and matches on AppleBiometricServices IOKit events; lean.xsh preserves it as Touch ID (authentication invariant)."
+  },
+  "capabilities": [
+   "authentication",
+   "hardware"
+  ],
+  "purpose": "Touch ID / biometric authentication daemon."
+ },
+ {
+  "id": "com.apple.callintelligenced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone | plist:ProgramArguments",
+   "detail": "Plist launches callintelligenced from CallIntelligence.framework and exports com.apple.callintelligenced.callassistant."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Call intelligence service providing call-assistant features such as transcription and summaries."
+ },
+ {
+  "id": "com.apple.cmio.VDCAssistant",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:LaunchEvents",
+   "detail": "Plist launches VDCAssistant from CoreMediaIO VDC.plugin on USB device-attach events; the plist does not state its specific function."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.cmio.iOSScreenCaptureAssistant",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist launches iOSScreenCaptureAssistant from CoreMediaIO iOSScreenCapture.plugin and exports its Mach service."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Assists iOS screen capture/mirroring through the CoreMediaIO iOSScreenCapture plugin."
+ },
+ {
+  "id": "com.apple.cmio.registerassistantservice",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs the CoreMediaIO registerassistantservice binary and exports cmio system-extension and continuity-capture helper Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Registers CoreMediaIO assistant services and system extensions, including continuity capture helpers."
+ },
+ {
+  "id": "com.apple.cmio.uvcassistantextension",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist launches UVCAssistant.systemextension (UVCAssistant) and exports com.apple.cmio.uvcassistantextension."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Assistant for UVC (USB video class) camera devices."
+ },
+ {
+  "id": "com.apple.intelligencecontextd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:ProgramArguments",
+   "detail": "Plist launches intelligencecontextd from IntelligenceFlowContextRuntime.framework and exports intelligenceflow.context/uiContext services."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Provides context for Apple Intelligence flows, including UI and entity context."
+ },
+ {
+  "id": "com.apple.intelligenceflowd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:ProgramArguments",
+   "detail": "Plist launches intelligenceflowd from IntelligenceFlowRuntime.framework and exports intelligenceflow activation/imageretrieval services."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Apple Intelligence flow runtime handling activation and image retrieval."
+ },
+ {
+  "id": "com.apple.intelligenceplatformd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:ProgramArguments",
+   "detail": "Plist launches intelligenceplatformd from IntelligencePlatformCore.framework and exports AssetRegistry/EntityResolution/EventLog services."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Apple Intelligence platform services for asset registry, entity resolution, and event logging."
+ },
+ {
+  "id": "com.apple.intelligencetasksd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:ProgramArguments",
+   "detail": "Plist launches intelligencetasksd from IntelligenceTasksEngine.framework and exports maintenance task sets."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Apple Intelligence task engine running maintenance task sets."
+ },
+ {
+  "id": "com.apple.siriactionsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches siriactionsd from VoiceShortcuts.framework (RunAtLoad false) and exports the shortcuts system-shortcut runner service."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Runs Siri/Voice Shortcuts actions and shortcuts."
+ },
+ {
+  "id": "com.apple.siriappintentsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches siriappintentsd from SiriAppIntentsRuntime.framework and exports com.apple.private.siriappintentsd.orchestrator."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Routes Siri requests to app intents via the SiriAppIntents runtime."
+ },
+ {
+  "id": "com.apple.siriinferenced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches siriinferenced from SiriInference.framework and exports com.apple.sirisuggestions."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "On-device Siri inference and suggestions service."
+ },
+ {
+  "id": "com.apple.siriknowledged",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches /usr/libexec/siriknowledged and exports siri inference EntityMatcher and knowledge-donation (koa.donate) services."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Siri knowledge service for entity matching, reference resolution, and knowledge donation."
+ },
+ {
+  "id": "com.apple.sirittsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "Plist launches sirittsd from SiriTTSService.framework and exports com.apple.sirittsd."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Siri text-to-speech synthesis daemon."
+ },
+ {
+  "id": "com.apple.uarppersonalizationd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program | plist:LaunchEvents",
+   "detail": "Plist runs /usr/libexec/uarppersonalizationd with LaunchEvents for BTLE/HID personalization-needed notifications; the plist does not state its overall function."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.unmountassistant.sysagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist launches UASysAgent from UnmountAssistantAgent.app; the plist does not state its specific function."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.unmountassistant.useragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist launches UnmountAssistantAgent from UnmountAssistantAgent.app; the plist does not state its specific function."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.visualintelligenced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:ProgramArguments",
+   "detail": "Plist launches visualintelligenced from VisualIntelligenceServices.framework and exports visual-action-prediction services."
+  },
+  "capabilities": [
+   "intelligence",
+   "media"
+  ],
+  "purpose": "Visual Intelligence service analyzing on-screen and camera content for actions."
+ },
+ {
+  "id": "com.apple.voicebankingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:ProgramArguments",
+   "detail": "Plist launches voicebankingd from TextToSpeechVoiceBankingSupport.framework (RunAtLoad false) and exports com.apple.voicebanking.store."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Voice banking/enrollment support for Siri text-to-speech voices."
+ },
+ {
+  "id": "com.apple.voicememod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:intelligence 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:ProgramArguments",
+   "detail": "Plist launches voicememod from VoiceMemos.framework and exports com.apple.voicememod.datastore.Cloud and com.apple.voicememod.xpc."
+  },
+  "capabilities": [
+   "media",
+   "audio"
+  ],
+  "purpose": "Voice Memos daemon managing recordings, its datastore, and cloud sync."
+ }
+]

@@ -99,19 +99,14 @@ export proc runtime(os_name: Str, tag: Str, upstream: Str) -> Runtime {
   Runtime(os: os_name, tag: tag, upstream: upstream, programs: programs)
 }
 
-## Whether the runtime ships as a build-repository release (tag release-COMMIT) rather than a dated one.
-export proc build_tag(spec: Runtime) -> Bool {
-  spec.tag.starts_with("release-")
-}
-
 ## The directory name a runtime archive holds its files in.
 export proc top_of(spec: Runtime) -> Str {
-  if build_tag(spec) { f"ffmpeg-runtime-{spec.upstream}-{triple_of(spec.os)}" } else { f"ffmpeg-{spec.upstream}+{spec.tag}-{triple_of(spec.os)}-runtime" }
+  f"ffmpeg-runtime-{spec.upstream}-{triple_of(spec.os)}"
 }
 
 ## The runtime archive file name.
 export proc asset_of(spec: Runtime) -> Str {
-  if build_tag(spec) { top_of(spec) + ".tar.xz" } else { top_of(spec) + ".tar.gz" }
+  top_of(spec) + ".tar.xz"
 }
 
 ## The release manifest file name of a runtime.
@@ -228,7 +223,7 @@ export proc release_manifest_text(spec: Runtime) -> Result[Str, Error] {
 
 ## The compressed bytes of the runtime archive.
 export proc runtime_archive(c: xp.Case, spec: Runtime) -> Result[Bytes, Error] {
-  rig.packed(c, runtime_members(spec)?, if build_tag(spec) { .Xz } else { .Gzip })
+  rig.packed(c, runtime_members(spec)?, .Xz)
 }
 
 ## The platform last set, as "darwin" or "linux".
@@ -311,22 +306,21 @@ export proc build(c: xp.Case, options: Build = Build()) -> Result[Str, Error] {
 
 ## What a test changes about a served ffmpeg runtime release.
 export type Ffmpeg = {tag: Str = R1, tags: List[List[Str]]? = null, feed: Bool = true, body: Bytes? = null, sums_digest: Str = "", sums: Bool = true, status: Int = 0,
-                      version: Str = "9.0.2", listed: Bool = true, manifest: Str? = null, etag: Str = "\"one\"", extra_sums: Map[Str] = {}}
+                      listed: Bool = true, manifest: Str? = null, etag: Str = "\"one\""}
 
 ## Serves an ffmpeg-build runtime release: feed, archive, SHA256SUMS and release manifest; spec is the archive spec, already changed.
 export proc ffmpeg_with(c: xp.Case, spec: Runtime, options: Ffmpeg = Ffmpeg()) -> Result[Runtime, Error] {
   let base = f"https://github.com/{FFMPEG}/releases/download/{options.tag}"
   if options.feed { rig.feed(c, FFMPEG, options.tags ?? [[options.tag, "2026-01-02T00:00:00Z"]])? }
   let packed = options.body ?? runtime_archive(c, spec)?
-  let location = f"{base}/" + asset_of(spec).replace("+", with: "%2B")
+  let location = f"{base}/{asset_of(spec)}"
   if options.status != 0 { rig.refuse(c, location, options.status)? } else { rig.put(c, location, packed, {etag: options.etag})? }
   let document = bytes_of(options.manifest ?? release_manifest_text(spec)?)
   rig.put(c, f"{base}/{manifest_name(spec)}", document)?
   if options.sums {
     var lines: Map[Str] = {}
-    if build_tag(spec) { lines = lines.set(manifest_name(spec), digest(document)) }
+    lines = lines.set(manifest_name(spec), digest(document))
     if options.listed { lines = lines.set(asset_of(spec), if options.sums_digest != "" { options.sums_digest } else { digest(packed) }) }
-    for pair in options.extra_sums { lines = lines.set(pair.key, pair.value) }
     rig.sums(c, base, lines)?
   }
   Ok(spec)
@@ -334,7 +328,7 @@ export proc ffmpeg_with(c: xp.Case, spec: Runtime, options: Ffmpeg = Ffmpeg()) -
 
 ## Serves a runtime of the default shape for the case's platform.
 export proc ffmpeg_release(c: xp.Case, options: Ffmpeg = Ffmpeg()) -> Result[Runtime, Error] {
-  ffmpeg_with(c, runtime(platform_name(c)?, options.tag, options.version), options)
+  ffmpeg_with(c, runtime(platform_name(c)?, options.tag, "9.0.2"), options)
 }
 
 ## The installed release directory of a runtime tag.

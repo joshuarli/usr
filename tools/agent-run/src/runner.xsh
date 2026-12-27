@@ -63,38 +63,80 @@ export pure sanitize_session(raw: Str) -> Str {
 # across its ssh calls (about 195s worst case), so the wait must exceed the longest hold.
 const LOCK_WAIT_SECONDS = 300
 
-## Take the run directory's lock (a `.lock` directory holding the owner's pid), waiting for another launcher to release it.
-## A lock whose owner is gone is taken over by renaming it aside (only one waiter wins the
-## rename), rechecking the pid inside the renamed directory before deleting it, and putting a
-## live owner's lock back. A pid-less lock is stale only once it is older than the grace a
-## just-started holder needs to write its pid. Lost updates to run.json are prevented only for
-## callers that hold it.
-export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
-  let pid = process.current_pid()?
-  let lock = sh_quote(f"{run_dir.display()}/.lock")
-  let script = f"i=0; while ! mkdir {lock} 2>/dev/null; do " +
-    f"p=$(cat {lock}/pid 2>/dev/null); stale=; " +
-    r"""if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then stale=1; """ +
-    r"""elif [ -z "$p" ]; then m=$(stat -c %Y """ + lock + r""" 2>/dev/null || stat -f %m """ + lock + r""" 2>/dev/null || echo 0); if [ $(( $(date +%s) - m )) -gt 60 ]; then stale=1; fi; fi; """ +
-    r"""if [ -n "$stale" ] && mv """ + lock + r""" """ + lock + r""".stale.$$ 2>/dev/null; then p2=$(cat """ + lock + r""".stale.$$/pid 2>/dev/null); if [ -n "$p2" ] && kill -0 "$p2" 2>/dev/null; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; elif [ -z "$p2" ]; then m2=$(stat -c %Y """ + lock + r""".stale.$$ 2>/dev/null || stat -f %m """ + lock + r""".stale.$$ 2>/dev/null || echo 0); if [ $(( $(date +%s) - m2 )) -le 60 ]; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; else rm -rf """ + lock + r""".stale.$$; fi; else rm -rf """ + lock + r""".stale.$$; fi; continue; fi; """ +
-    f"i=$((i + 1)); if [ \"$i\" -ge {LOCK_WAIT_SECONDS * 5} ]; then echo 'run directory is locked by another agent-run: remove ' {lock} ' if no agent-run is using it' >&2; exit 1; fi; sleep 0.2; done; " +
-    f"printf '%s\\n' {pid} > {lock}/pid"
-  let held = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)?
-  if held.code != 0 {
-    return Err(RunnerError.Failed(held.stderr.trim()))
+## The run directory's lock: a descriptor of this process holding an exclusive flock(2) on
+## `<run-dir>/.run.lock`. The kernel releases it when the descriptor closes, including when the
+## process dies, so a launcher that crashed leaves no stale lock.
+export type RunLock = { fd: Int }
+
+## Take the run directory's lock, waiting for another launcher to release it. Lost updates to
+## run.json are prevented only for callers that hold it.
+export proc lock_run(run_dir: Path) -> Result[RunLock, Error] {
+  # XSH has no lock call, so a child takes the lock on a descriptor it inherits from this
+  # process. Perl ships with macOS, which has no flock(1); flock(1) covers hosts without perl.
+  let inherited = unix.duplicate_fd(0, 10)?
+  if let Err(failure) = unix.redirect_fd(inherited, fp"{run_dir}/.run.lock", true, true) {
+    let _ = unix.close_fd(inherited)
+    return Err(failure)
   }
-  Ok()
+  let script = "if command -v perl >/dev/null 2>&1; then " +
+    r"""exec perl -MFcntl=:flock -e '$SIG{ALRM} = sub { exit 75 }; alarm $ARGV[1]; open(my $f, ">&=", $ARGV[0]) or die "agent-run: lock descriptor: $!\n"; flock($f, LOCK_EX) or die "agent-run: flock: $!\n"' """ +
+    f"{inherited} {LOCK_WAIT_SECONDS}; fi; " +
+    "command -v flock >/dev/null 2>&1 || { echo 'agent-run: neither perl nor flock is installed to lock the run directory' >&2; exit 127; }; " +
+    f"flock -w {LOCK_WAIT_SECONDS} {inherited} || exit 75"
+  let taken = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)
+  # The lock stays on a close-on-exec copy, so later children (a tmux server) cannot inherit it.
+  let held = unix.duplicate_fd(inherited)
+  let _ = unix.close_fd(inherited)
+  let lock = RunLock(fd: held?)
+  let result = match taken {
+    Ok(found) => found
+    Err(failure) => {
+      unlock_run(lock)
+      return Err(failure)
+    }
+  }
+  if result.code == 0 { return Ok(lock) }
+  unlock_run(lock)
+  if result.code == 75 {
+    return Err(RunnerError.Failed(f"run directory {run_dir.display()} is still locked by another agent-run after {LOCK_WAIT_SECONDS}s"))
+  }
+  Err(RunnerError.Failed(result.stderr.trim()))
 }
 
-## Release the run directory's lock. A lock that is already gone is not an error.
-export proc unlock_run(run_dir: Path) {
-  let pid_file = fp"{run_dir}/.lock/pid"
-  let pid = process.current_pid() ?? -1
-  if (pid_file.read_text() ?? "").trim() == f"{pid}" {
-    let _ = pid_file.remove()
-    let lock = fp"{run_dir}/.lock"
-    if lock.exists() ?? false { let _ = lock.remove() }
+## Release the run directory's lock.
+export proc unlock_run(lock: RunLock) {
+  let _ = unix.close_fd(lock.fd)
+}
+
+## Create a new lane's run directory. One that the caller chose with --out may already record a lane, whose
+## record and session a second lane would replace, so it is refused. The lock it then returns keeps another
+## launch out until run.json names the new lane, and the caller releases it.
+export proc claim_run(run_dir: Path, chosen: Bool) -> Result[RunLock?, Error] {
+  mkdir_p(run_dir)?
+  if !chosen { return Ok(null) }
+  let lock = lock_run(run_dir)?
+  if !(fp"{run_dir}/run.json".exists() ?? true) or never_started(run_dir) { return Ok(lock) }
+  unlock_run(lock)
+  Err(RunnerError.Refused(f"{run_dir} already records a lane; choose another --out, or go on with that lane: agent-run resume {sh_quote(run_dir.display())} --brief FILE"))
+}
+
+# Whether the lane that run.json records ended without a session, as when its harness is not installed: nothing of it can be lost.
+proc never_started(run_dir: Path) -> Bool {
+  guard let rec = record.load(run_dir) else { return false }
+  var seen: record.RunRecord = rec
+  if rec.host == null {
+    match refresh_local(run_dir, rec) {
+      Ok(found) => { seen = found }
+      Err(_) => { return false }
+    }
   }
+  if seen.ids.thread_id != null or seen.ids.conversation_id != null or seen.ids.session_id != null { return false }
+  if rec.host != null { seen.completion.execution.status == "failed" } else { seen.completion.transport.state != "running" }
+}
+
+## Release what claim_run returned.
+export proc release_claim(lock: RunLock?) {
+  if let held = lock { unlock_run(held) }
 }
 
 ## Resolve raw against the working directory and normalize it.
@@ -446,6 +488,7 @@ proc launch_remote(
     turns: turn,
     slot: null,
     turn_guard: null,
+    only_mcp: null,
     claim: null,
     accept: null,
   )
@@ -567,6 +610,7 @@ proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRe
     turns: rec.turns,
     slot: rec.slot,
     turn_guard: rec.turn_guard,
+    only_mcp: rec.only_mcp,
     claim: rec.claim,
     accept: rec.accept,
   )
@@ -618,6 +662,7 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     turns: rec.turns,
     slot: rec.slot,
     turn_guard: rec.turn_guard,
+    only_mcp: rec.only_mcp,
     claim: rec.claim,
     accept: rec.accept,
   )
@@ -676,11 +721,30 @@ proc save_running_local(
     turns: turns,
     slot: null,
     turn_guard: null,
+    only_mcp: null,
     claim: null,
     accept: null,
   )
   fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
   record.save(run_dir, rec)
+}
+
+# Record a new lane; a remote one is started too, and its record returned.
+proc start_lane(opts: arguments.RunOptions, resolved: policy.ResolvedTarget, cwd: Str, run_dir: Path, brief_text: Str) -> Result[record.RunRecord?, Error] {
+  let brief_copy = fp"{run_dir}/brief.md"
+  brief_copy.write(brief_text)?
+  if let host = opts.host {
+    let run_name = run_dir.basename()
+    let remote_run_dir = f"{cwd}/.work/tmp/agent-run/{run_name}"
+    return Ok(launch_remote(host, opts.harness, resolved, opts.profile, cwd, run_dir, brief_copy, remote_run_dir, sanitize_session(run_name), 1, null)?)
+  }
+  save_running_local(
+    run_dir, opts.harness, resolved, opts.profile, cwd,
+    record.Ids(thread_id: null, conversation_id: null, session_id: null),
+    record.Artifacts(brief: brief_copy.display(), events: fp"{run_dir}/events.jsonl".display(), stderr: fp"{run_dir}/stderr.log".display(), last_message: fp"{run_dir}/last.md".display()),
+    1,
+  )?
+  Ok(null)
 }
 
 ## Launch a new Codex or agy lane locally or on a remote SSH host.
@@ -704,25 +768,14 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
   } else {
     default_run_dir(cwd_str, opts.harness, opts.host)?
   }
-  mkdir_p(run_dir)?
+  let claim = claim_run(run_dir, opts.out != null)?
+  let started = start_lane(opts, resolved, cwd_str, run_dir, brief_text)
+  release_claim(claim)
+  if let rec = started? { return Ok(LaneResult(run_dir: run_dir, rec: rec)) }
   let brief_copy = fp"{run_dir}/brief.md"
-  brief_copy.write(brief_text)?
-  if let host = opts.host {
-    let run_name = run_dir.basename()
-    let remote_run_dir = f"{cwd_str}/.work/tmp/agent-run/{run_name}"
-    let tmux_session = sanitize_session(run_name)
-    let rec = launch_remote(host, opts.harness, resolved, opts.profile, cwd_str, run_dir, brief_copy, remote_run_dir, tmux_session, 1, null)?
-    return Ok(LaneResult(run_dir: run_dir, rec: rec))
-  }
   let events_path = fp"{run_dir}/events.jsonl"
   let stderr_path = fp"{run_dir}/stderr.log"
   let last_path = fp"{run_dir}/last.md"
-  save_running_local(
-    run_dir, opts.harness, resolved, opts.profile, cwd_str,
-    record.Ids(thread_id: null, conversation_id: null, session_id: null),
-    record.Artifacts(brief: brief_copy.display(), events: events_path.display(), stderr: stderr_path.display(), last_message: last_path.display()),
-    1,
-  )?
   let outcome = if opts.harness == "codex" {
     let bypass = codex_config_needs_bypass()
     let argv = codex_run_argv(resolved.model, resolved.effort, cwd_str, last_path, bypass)
@@ -772,6 +825,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
     turns: 1,
     slot: null,
     turn_guard: null,
+    only_mcp: null,
     claim: null,
     accept: null,
   )
@@ -779,10 +833,15 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
   Ok(LaneResult(run_dir: run_dir, rec: rec))
 }
 
-## Resume an existing lane run with a follow-up brief; refuses non-resumable runs.
-export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[LaneResult, Error] {
-  let run_dir = absolute_path(opts.run_dir)?
+# What a resumed turn on this machine needs once it is recorded; rec is set instead when the turn started on another host.
+type Resumed = {existing: record.RunRecord, resolved: policy.ResolvedTarget, resume_id: Str, brief_text: Str, turn: Int, rec: record.RunRecord?}
+
+# Check that a lane can go on and record its next turn. The caller holds the run directory's lock, so of two resumes one is refused.
+proc start_resume(root: Path, run_dir: Path, opts: arguments.ResumeOptions) -> Result[Resumed, Error] {
   let existing = record.load(run_dir)?
+  if existing.host == null and existing.completion.transport.state == "running" and launcher_alive(run_dir) {
+    return Err(RunnerError.Refused("the lane is still running; wait for it before resuming"))
+  }
   if existing.completion.execution.status == "provider-refused" or !existing.completion.execution.resumable {
     let reason = existing.completion.execution.note ?? "this run cannot be resumed; start a fresh thread"
     return Err(RunnerError.Refused(reason))
@@ -817,16 +876,28 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
       host, existing.harness, resolved, existing.profile, existing.cwd,
       run_dir, brief_copy, remote.run_dir, remote.tmux_session, next_turn, resume_id,
     )?
-    return Ok(LaneResult(run_dir: run_dir, rec: rec))
+    return Ok(Resumed(existing: existing, resolved: resolved, resume_id: resume_id, brief_text: brief_text, turn: next_turn, rec: rec))
   }
+  save_running_local(
+    run_dir, existing.harness, resolved, existing.profile, existing.cwd, existing.ids,
+    record.Artifacts(brief: brief_copy.display(), events: fp"{run_dir}/events-turn-{next_turn}.jsonl".display(), stderr: fp"{run_dir}/stderr.log".display(), last_message: fp"{run_dir}/last.md".display()),
+    next_turn,
+  )?
+  Ok(Resumed(existing: existing, resolved: resolved, resume_id: resume_id, brief_text: brief_text, turn: next_turn, rec: null))
+}
+
+## Resume an existing lane run with a follow-up brief; refuses non-resumable and running ones.
+export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[LaneResult, Error] {
+  let run_dir = absolute_path(opts.run_dir)?
+  let lock = lock_run(run_dir)?
+  let started = start_resume(root, run_dir, opts)
+  unlock_run(lock)
+  let {existing, resolved, resume_id, brief_text, turn: next_turn, rec: remote_rec} = started?
+  if let rec = remote_rec { return Ok(LaneResult(run_dir: run_dir, rec: rec)) }
+  let brief_copy = fp"{run_dir}/brief-turn-{next_turn}.md"
   let turn_events = fp"{run_dir}/events-turn-{next_turn}.jsonl"
   let stderr_path = fp"{run_dir}/stderr.log"
   let last_path = fp"{run_dir}/last.md"
-  save_running_local(
-    run_dir, existing.harness, resolved, existing.profile, existing.cwd, existing.ids,
-    record.Artifacts(brief: brief_copy.display(), events: turn_events.display(), stderr: stderr_path.display(), last_message: last_path.display()),
-    next_turn,
-  )?
   let outcome = if existing.harness == "codex" {
     let bypass = codex_config_needs_bypass()
     let argv = codex_resume_argv(resolved.model, resolved.effort, resume_id, last_path, bypass)
@@ -899,6 +970,7 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
     turns: next_turn,
     slot: existing.slot,
     turn_guard: existing.turn_guard,
+    only_mcp: existing.only_mcp,
     claim: existing.claim,
     accept: existing.accept,
   )

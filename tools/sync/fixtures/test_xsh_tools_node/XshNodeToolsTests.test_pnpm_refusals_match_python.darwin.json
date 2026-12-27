@@ -9,13 +9,13 @@
   ],
   "report": [
    {
-    "detail": "RuntimeError: install pnpm skipped: cannot fetch pnpm release metadata: <urlopen error offline fixture has no https://api.github.com/repos/pnpm/pnpm/releases/latest>",
+    "detail": "RuntimeError: install pnpm skipped: cannot fetch pnpm release metadata: <urlopen error offline fixture has no https://github.com/pnpm/pnpm/releases.atom>",
     "name": "tool:pnpm",
     "state": "failed"
    }
   ],
   "stderr": [
-   "✗ Skipping pnpm: cannot fetch pnpm release metadata: <urlopen error offline fixture has no https://api.github.com/repos/pnpm/pnpm/releases/latest>"
+   "✗ Skipping pnpm: cannot fetch pnpm release metadata: <urlopen error offline fixture has no https://github.com/pnpm/pnpm/releases.atom>"
   ],
   "stdout": [],
   "tree": {

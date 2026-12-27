@@ -14,6 +14,7 @@ enum DivergenceKind: Str {
 }
 enum CliCase: Str {
   Discovery = "tracked and untracked discovery",
+  Subdirectory = "discovery from a subdirectory",
   ProfileSelection = "profile filtering",
   TextOutput = "text output and finding exit status",
   Help = "help and maintainer footer",
@@ -21,6 +22,7 @@ enum CliCase: Str {
   UnknownProfile = "unknown profile exit status",
   UnknownFormat = "unknown format exit status",
   MissingFile = "missing file exit status",
+  NotUtf8 = "a file that is not UTF-8 is named",
   Symlink = "symlink exit status",
   CoveredUse = "lock covers a workflow reference",
   UncoveredUse = "lock coverage is specific to a reference",
@@ -37,6 +39,8 @@ enum InjectionCase: Str {
   GithubScript = "interpolation in github-script script",
   SafeControls = "workflow_run ids and github-script env reads stay clean",
 }
+
+type MatrixFinding = {id: rules.Rule, line: Int}
 
 error CheckError =
   Usage |
@@ -57,7 +61,8 @@ error CheckError =
   DefaultFailed(code: Int, stdout: Str, stderr: Str) |
   NegativeControl(actual: List[rules.Finding]) |
   CliContract(case: CliCase) |
-  Injection(case: InjectionCase, observed: List[Str])
+  Injection(case: InjectionCase, observed: List[Str]) |
+  MatrixContract(observed: List[MatrixFinding])
 
 type Source = {filepath: Str, source: Str}
 type InjectionSample = {case: InjectionCase, name: Str, source: Str, expected: Int}
@@ -192,6 +197,11 @@ proc cli_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
     [row.id for row in discovered] != expected_rules {
     return Err(CheckError.CliContract(.Discovery))
   }
+  let below = findings(root, fp"{cwd}/local", [], .Default)?
+  if [row.filepath for row in below] != ["../.github/workflows/tracked.yml", "../local/action.yaml"] or
+    [row.id for row in below] != expected_rules {
+    return Err(CheckError.CliContract(.Subdirectory))
+  }
   let selected = cd (cwd) { run.capture --text $launcher --profile correctness --select=invalid-event -- .github/workflows/tracked.yml }?
   if selected.status.exit_code()? != 0 or selected.stdout != "" or selected.stderr != "" {
     return Err(CheckError.CliContract(.ProfileSelection))
@@ -220,6 +230,11 @@ proc cli_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
   let missing = cd (cwd) { run.capture --text $launcher -- .github/workflows/tracked.yml missing.yml }?
   if missing.status.exit_code()? != 2 or missing.stdout != "" or !("cannot read file" in missing.stderr) {
     return Err(CheckError.CliContract(.MissingFile))
+  }
+  fp"{cwd}/latin.yml".write(b"name: caf\xe9\n")?
+  let latin = cd (cwd) { run.capture --text $launcher -- latin.yml }?
+  if latin.status.exit_code()? != 2 or latin.stdout != "" or !latin.stderr.starts_with("workflow-lint: latin.yml: ") {
+    return Err(CheckError.CliContract(.NotUtf8))
   }
   fp"{cwd}/linked.yml".symlink(to: p".github/workflows/tracked.yml")?
   let linked = cd (cwd) { run.capture --text $launcher -- linked.yml }?
@@ -331,6 +346,55 @@ proc injection_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
   Ok()
 }
 
+proc matrix_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
+  let cwd = fp"{folder.host_path()?}/matrix-contract"
+  cwd.mkdir()?
+  let source = r"""on: push
+jobs:
+  hosts:
+    runs-on: ubuntu-latest
+    steps: [{run: echo hosts}]
+  dynamic:
+    needs: hosts
+    strategy:
+      matrix:
+        os: [linux]
+        include: ${{ fromJSON(needs.hosts.outputs.include) }}
+    runs-on: ${{ matrix.unknown }}
+    steps:
+      - run: echo ${{ fromJSON() }}
+  static:
+    strategy:
+      matrix:
+        os: [linux]
+        include: [{arch: arm}]
+    runs-on: ${{ matrix.typo }}
+    steps: [{run: 'echo ${{ matrix.arch }}'}]
+  bad-list:
+    strategy:
+      matrix:
+        include: wrong
+        exclude: [wrong]
+    runs-on: ubuntu-latest
+    steps: [{run: echo bad}]
+  bad-expression:
+    strategy:
+      matrix:
+        include: ${{ fromJSON( }}
+    runs-on: ubuntu-latest
+    steps: [{run: echo bad}]
+"""
+  fp"{cwd}/workflow.yml".write(source)?
+  let found = findings(root, cwd, ["workflow.yml"], .Default)?
+  let observed = [MatrixFinding(id: row.id, line: row.line) for row in found]
+  let expected = [MatrixFinding(id: .InvalidExpression, line: 14), MatrixFinding(id: .UndefinedProperty, line: 20),
+    MatrixFinding(id: .InvalidMatrix, line: 25), MatrixFinding(id: .InvalidMatrix, line: 26),
+    MatrixFinding(id: .ExpressionSyntax, line: 32)]
+  if observed != expected { return Err(CheckError.MatrixContract(observed)) }
+  print "workflow-lint matrix: dynamic include, static keys, invalid lists and expressions"
+  Ok()
+}
+
 proc parity(root: Path) -> Result[Unit, Error] {
   let fixtures = fp"{root}/tools/workflow-lint"
   let folder = fs.tempdir()?
@@ -362,6 +426,7 @@ proc parity(root: Path) -> Result[Unit, Error] {
   cli_contract(root, folder)?
   lock_contract(root, folder)?
   injection_contract(root, folder)?
+  matrix_contract(root, folder)?
   let kinds = [entry.kind for entry in exceptions] |> sort-by { f"{.}" } |> unique-by .
   let counts = [f"{kind}={[entry for entry in exceptions if entry.kind == kind].len()}" for kind in kinds].join(separator: ", ")
   print f"workflow-lint strict corpus parity: {files.len()} files, {baseline.len()} frozen findings, {actual.len()} workflow-lint findings, {paths.len()} divergences ({counts})"
@@ -425,6 +490,7 @@ pure describe_error(problem: Error) -> Str {
       let seen = observed.join(separator: ", ")
       f"template-injection: {case}: observed [{seen}]"
     }
+    CheckError.MatrixContract {observed} => f"matrix contract: observed {(json.encode(observed) ?? "encoding failed")}"
     else => problem.message
   }
 }

@@ -1,7 +1,7 @@
 ##! The frozen evaluation contract: hashing it at a revision, comparing two, and materializing it into a worktree.
 
 use definition
-use gitops
+use stdlib.git
 use value
 
 ## One contract file: its repository path, Git mode and content digest.
@@ -10,37 +10,32 @@ export type Entry = {path: Str, mode: Str, sha256: Str}
 ## The contract at a revision: its digest, manifest and the content of every file.
 export type Contract = {revision: Str, digest: Str, manifest: List[Entry], contents: Map[Bytes]}
 
-type Listed = {mode: Str, kind: Str, object: Str, path: Str}
-
-proc parse_tree(output: Bytes) -> Result[List[Listed], Error] {
-  var entries: List[Listed] = []
-  for record in output.utf8()?.split("\u{0}") {
-    if record == "" { continue }
-    let halves = record.split("\t", maxsplit: 1)
-    let metadata = halves[0].split(" ", maxsplit: 2)
-    entries = entries + [Listed(mode: metadata[0], kind: metadata[1], object: metadata[2], path: halves[1])]
+pure mode_of(entry: git.TreeEntry) -> Str {
+  match entry.kind {
+    git.Gitlink => "160000"
+    git.Symlink => "120000"
+    git.Blob => if entry.executable { "100755" } else { "100644" }
   }
-  Ok(entries)
 }
 
 ## Hash the contract paths of a definition at a revision.
 export proc at_revision(root: Path, revision: Str, spec: definition.Definition) -> Result[Contract, Error] {
   var manifest: List[Entry] = []
   var contents: Map[Bytes] = {}
+  let tree = git.tree(root, revision)?
   for relative in spec.paths {
-    let listed = parse_tree(gitops.raw(root, ["--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree", revision, "--", relative])?)?
-    let entries = [item for item in listed if item.path == relative or definition.is_inside(item.path, relative)]
+    for name in tree.undecodable {
+      if definition.is_inside(name.decode_lossy(), relative) { return Err(value.failure(f"contract path {relative} holds a name that is not UTF-8")) }
+    }
+    let entries = [item for item in tree.entries if item.path == relative or definition.is_inside(item.path, relative)]
     if entries.is_empty() { return Err(value.failure(f"contract path {relative} is missing at revision {revision}")) }
     for item in entries {
-      var content = b""
-      if item.kind == "blob" {
-        content = gitops.raw(root, ["cat-file", "blob", item.object])?
-      } else if item.kind == "commit" {
-        content = bytes.from_text("commit:" + item.object)
+      let content = if item.kind == .Gitlink {
+        bytes.from_text("commit:" + item.object_id)
       } else {
-        return Err(value.failure(f"unsupported contract entry {item.path} at {revision}"))
+        git.read_blobs(root, [item.object_id])?.get(item.object_id)?
       }
-      manifest = manifest + [Entry(path: item.path, mode: item.mode, sha256: content.sha256().hex())]
+      manifest = manifest + [Entry(path: item.path, mode: mode_of(item), sha256: content.sha256().hex())]
       contents = contents.set(item.path, content)
     }
   }

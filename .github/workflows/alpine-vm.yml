@@ -1,0 +1,159 @@
+name: Alpine VM journey
+on:
+  pull_request:
+    paths:
+      - "host/setup.sh"
+      - "host/alpine/install.sh"
+      - "host/alpine/xfs-root.sh"
+      - "host/alpine/xfs-root.xsh"
+      - "host/alpine/xfs_stage.xsh"
+      - "host/alpine/xfs_files.xsh"
+      - "host/alpine/xfs_layout.xsh"
+      - "host/alpine/xfs-convert.xsh"
+      - "host/alpine/xfs-init"
+      - "host/alpine/continue.sh"
+      - "host/alpine/continue.xsh"
+      - "host/alpine/continue_state.xsh"
+      - "host/alpine/verify.sh"
+      - "host/alpine/provision.sh"
+      - "host/alpine/provision.xsh"
+      - "host/alpine/prov_cli.xsh"
+      - "host/alpine/prov_sys.xsh"
+      - "host/alpine/prov_tasks.xsh"
+      - "host/alpine/prov_ctrs.xsh"
+      - "host/alpine/dag.xsh"
+      - "host/alpine/tuning.xsh"
+      - "host/alpine/packages.txt"
+      - "host/alpine/tools-server.txt"
+      - "host/alpine/config/clang.cfg"
+      - "host/alpine/config/lid-close"
+      - "host/alpine/config/power-policy.start"
+      - "host/alpine/config/profile.sh"
+      - "host/alpine/config/sudo"
+      - "host/alpine/config/sysctl.conf"
+      - "host/alpine/services/ctrs"
+      - "host/alpine/services/experimental-cgroup"
+      - "host/alpine/packages-desktop.txt"
+      - "host/alpine/build/dwl.sh"
+      - "host/alpine/build/fetch.sh"
+      - "host/alpine/build/ghostty.sh"
+      - "host/alpine/build/helium.sh"
+      - "host/alpine/config/dwl-relative-tags.patch"
+      - "host/alpine/config/dwl.h"
+      - "host/alpine/config/home-session"
+      - "host/alpine/config/udev.conf"
+      - "host/alpine/config/volume"
+      - "host/alpine/services/home-runtime"
+      - "sync"
+      - "bootstrap/xsh-run"
+      - "bootstrap/xsh-library-run"
+      - "bootstrap/xsh-runtime.lock"
+      - "bootstrap/xsh-library.lock"
+      - "tools/sync/**"
+      - "harnesses.json"
+      - "dotfiles/**"
+      - "host/alpine/vm/module.lock"
+      - "host/alpine/vm/guest.xsh"
+      - "host/alpine/vm/vm_qemu.xsh"
+      - "host/alpine/vm/checkpoint.xsh"
+      - "host/alpine/vm/journey.xsh"
+      - "host/alpine/vm/resolve.xsh"
+      - "host/alpine/vm/record.sh"
+      - "host/alpine/vm/offline-curl.sh"
+      - "host/alpine/tests/vm.xsh"
+      - "host/alpine/vm/answers"
+      - "host/alpine/packages-x86_64.txt"
+      - "host/alpine/packages-aarch64.txt"
+      - ".github/workflows/alpine-vm.yml"
+      - "host/alpine/tests/vm.sh"
+      - "host/alpine/tests/vm-host.xsh"
+      - "host/alpine/tests/continue-vm.sh"
+      - "host/alpine/tests/continue-vm.xsh"
+      - "host/alpine/tests/continue-vm-guest.sh"
+      - "host/alpine/tests/xfs-root-vm.sh"
+      - "host/alpine/tests/xfs-root-vm.xsh"
+      - "host/alpine/tests/xfs-root-guest.sh"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  fresh:
+    name: Fresh install and provisioning (x86_64, KVM)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The guest fast-forwards from a bundle of HEAD, which needs HEAD's parents.
+          fetch-depth: 0
+
+      - name: Prepare the VM host
+        run: sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock host/alpine/tests/vm-host.xsh
+
+      - name: Run the fresh install and provisioning journey
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh host/alpine/tests/vm.sh --fresh
+
+  continue:
+    name: One setup command across restarts (x86_64, ${{ matrix.firmware }}, KVM)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [uefi, bios]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The guest clones a bundle of HEAD, which needs HEAD's parents.
+          fetch-depth: 0
+
+      - name: Prepare the VM host
+        run: sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock host/alpine/tests/vm-host.xsh
+
+      - name: Install from the ISO and convert a stable ext4 system
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VM_FIRMWARE: ${{ matrix.firmware }}
+        run: sh host/alpine/tests/continue-vm.sh
+
+  convert:
+    name: Conversion to XFS with power cuts (x86_64, ${{ matrix.firmware }}, KVM)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [uefi, bios]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The guest clones a bundle of HEAD, which needs HEAD's parents.
+          fetch-depth: 0
+
+      - name: Prepare the VM host
+        run: sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock host/alpine/tests/vm-host.xsh
+
+      - name: Convert with the power cut in each phase and with a step that fails
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VM_FIRMWARE: ${{ matrix.firmware }}
+        run: sh host/alpine/tests/xfs-root-vm.sh

@@ -21,12 +21,13 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. The shared >2,048 UTF-8 byte rule instead uses the inline procedure for long owner messages and `simplify` in the original task, without emitting a draft. |
+| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. |
+| `consider` | Explicit | Give pasted advice or a large plan an independent, evidence-grounded second opinion against project policy and the Fleet Creed where applicable: `/consider <proposal>` (`$consider` in Codex or fx, `/skill:consider` in Pi). Cherry-pick justified ideas within existing authority; otherwise recommend, not execute. Not blanket approval. |
 | `eli5` | Explicit | Give a short, simple, technically correct version of the topic, or of your last reply, without dumbing it down. |
 | `yea` | Explicit | Approve everything in the agent's last reply: it continues, does every recommendation in full, and settles each open question as it recommended. Nothing the reply did not name is approved. |
 | `hurry-up` | Explicit | Tell the agent to finish and cut verification. Run it with `/hurry-up`. |
 | `sleep` | Explicit | Proceed unattended while you are asleep: keep working without stopping, decide within authority, park only owner-blocked work. |
-| `resume-session` | Explicit | Continue a specific Codex, Claude, Muse, OpenCode, Pi, Command, Antigravity, DeepSeek, fx, or Devin session's unfinished work in this agent, or the latest session in the current directory: `/resume-session <agent> <session-id|latest>`. |
+| `resume-session` | Explicit | Continue a specific Codex, Claude, Muse, OpenCode, Pi, OMP, Command, Antigravity, DeepSeek, fx, or Devin session's unfinished work in this agent, or the latest session in the current directory: `/resume-session <agent> <session-id|latest>`. |
 | `session-handoff` | Explicit | Export a redacted, portable brief from the current task or a named coding-agent session: `/session-handoff current` or `/session-handoff <agent> <session-id>`. |
 
 ## Review and simplify
@@ -37,13 +38,13 @@ These workflows differ in what they change and how wide they look.
 | --- | --- | --- | --- | --- |
 | `review` | Auto | No | The change you name: a diff, branch, or finished high-risk work | You want a verdict with evidence on any change, including one you did not write. |
 | `double-take` | Explicit | Trivial fixes only | This session's last change or review, then the wider repo if you say yes | The agent just finished something and you want it to look again. It names the pattern, finds what still contradicts it and where the same defect recurs, and fixes the trivial ones. It then asks whether to search the rest of the repo for other places the change applies. |
-| `simplify` | Auto | Yes within task authority; no edits for design or review-only requests | Requested scope | Prevent or reduce avoidable concepts, state, layers and coordination in consequential designs or changes; skip routine edits. |
+| `simplify` | Auto | Yes within task authority; no edits for design or review-only requests | Requested scope | Prevent or reduce avoidable concepts, state, layers and coordination in consequential designs or changes; a short checklist before a session's first code commit. |
 | `ultrareview` | Explicit | Docs, tickets, RFCs | One whole repository | A thorough audit that refreshes docs and files ranked findings in `TODO.md` and `docs/rfc/`. |
 
 Rule of thumb:
 - **Read a change** with `review`.
 - **Re-check your own just-finished work, and spread the fix** with `double-take`. Answer its widening question yes to search the wider repo.
-- **Prevent or reduce avoidable complexity** with `simplify`; implicit use stays within the current task, with no separate cleanup pass.
+- **Prevent or reduce avoidable complexity** with `simplify`; implicit use is a short checklist, loaded once per session before the first code commit. A requested simplification follows its full workflow.
 - **Audit everything** with `ultrareview`.
 
 `review` never edits. Everything else in the table can.
@@ -84,7 +85,8 @@ A campaign is a long, multi-lane effort run from a design doc. Use them in this 
 | --- | --- | --- |
 | `campaign-plan <goal>` | Explicit | Plan a campaign from a goal into `docs/roadmap.md`: survey, baseline, workstreams, and a command that proves each deliverable. |
 | `campaign-preflight` | Explicit | Turn a draft campaign in `docs/roadmap.md` into a final plan an agent can run unattended. |
-| `hillclimb-preflight` | Explicit | Check that an open-ended campaign iterating toward a reference (a port, a rewrite, a parity target) can be run indefinitely by weaker agents. Fix its oracle, frozen targets, progress ratchet, stuck rule and owner checkpoints until it can. |
+| `hillclimb-preflight` | Explicit | Check that an open-ended campaign iterating toward a reference (a port, a rewrite, a parity target) can be run indefinitely by weaker agents. Fix its oracle, frozen targets, progress ratchet, stuck rule and owner checkpoints; defer performance until complete native correctness. |
+| `hillclimb` | Explicit | Execute a qualified reference-driven campaign with mechanical work selection, exclusive claims, reproducible case replay, correctness ratchets and independent landing. Complete 100% of the admitted surface before optimizing. Provisional protocol; use repository-local tools until shared tooling is qualified. |
 | `burn-down-the-backlog` | Explicit | Work the starting `TODO.md` queue through `orchestrate`, honoring prerequisites and priority, one commit per closed ticket, with unattended execution. |
 | `deslop` | Explicit | Work one repository's `TODO-DESLOP.md` from the fleet deslop campaign: ground, diagnose, types, tests with coverage and mutation, dead code, findings, report. |
 | `accelerate` | Auto | Push a running campaign to feature completion: count what is done, measure where wall time went, cut work that moves no feature toward done, fix the dominant cause, and land the next slice. |
@@ -113,7 +115,7 @@ Repo upkeep and getting work merged.
 | --- | --- | --- |
 | `audit-jstack` | Explicit | Reduce tokens and friction per verified task. Trace Code Mode, agent-first CLIs and harness overhead, judge skills and instructions, and prevent repeated failures. `/audit-jstack past 2h` samples recent sessions and `/audit-jstack <repo>` targets one repo. |
 | `create-verification-skill` | Explicit | Write or refresh a repo-local skill that checks a project's real user-facing behavior. `do` looks for one. |
-| `todo` | Auto | Save work for later as a `TODO.md` ticket (P1 to P4) or an RFC. Ask for "save this as a todo". |
+| `todo` | Auto | Save work for later as a `TODO.md` ticket (P0 to P4) or an RFC. Ask for "save this as a todo". |
 
 ## Not listed
 

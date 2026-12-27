@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname -- "$0")/.."
+git init -q
+printf '/.work/\n' >> .git/info/exclude
+git add -f -A
+git -c user.name=niceforge -c user.email=niceforge@example.invalid commit -q --no-verify -m 'sealed source'

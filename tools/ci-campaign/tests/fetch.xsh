@@ -197,21 +197,205 @@ proc test_fetch_through_gh_feeds_collect(suite: harness.Suite) -> Result[Unit, E
   harness.finish(ctx)
 }
 
-proc test_fetch_without_gh_uses_the_api_with_the_environment_token(suite: harness.Suite) -> Result[Unit, Error] {
-  let ctx = harness.context(suite, "fetch-http")?
-  let port = 20000 + time.now() / 1000000 % 20000
-  let base = f"http://127.0.0.1:{port}"
-  let server_dir = fp"{ctx.tmp}/server"
+proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "inspect-receipt")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  let run_doc = harness.at_map(bundle, ["run"])?.set("run_attempt", 2)
+  let page = harness.at_map(bundle, ["jobs"])?
+  let seed = (fetch_job(20, "rerun")?).set("run_attempt", 2)
+  let other = seed.set("id", 21).set("name", "same duration")
+  let broken = seed.set("id", 22).set("name", "failed").set("conclusion", "failure")
+  let skipped = seed.set("id", 23).set("name", "skipped").set("conclusion", "skipped")
+  let pending = seed.set("id", 24).set("name", "in flight").set("status", "in_progress").set("conclusion", null).set("completed_at", null)
+  # GitHub can supply a placeholder started_at for a queued job. Its current wait is
+  # right-censored at the observation, not a completed creation-to-start interval.
+  let queued = seed.set("id", 25).set("name", "Build the Linux test products (xsh)").set("status", "queued").set("conclusion", null).set("started_at", "2026-12-02T00:43:11Z").set("completed_at", null)
+  let canceled = seed.set("id", 26).set("name", "canceled relevant gate").set("conclusion", "cancelled")
+  let prior = fetch_job(10, "old attempt")?
+  let jobs = page.set("total_count", 8).set("jobs", [other, pending, queued, skipped, prior, broken, seed, canceled])
+  harness.edit_json(receipts, {run: run_doc, jobs: jobs, rules: [], fetched_at: "2026-12-02T00:50:00Z"})?
+  let flags = ["inspect", "--receipts", receipts.display(), "--limit", "1"]
+  let result = harness.invoke(ctx, flags)?
+  harness.succeeded("inspect receipt", result)?
+  let output = fp"{ctx.tmp}/summary.json"
+  output.write(result.stdout)?
+  let report = harness.jread(output)?
+  harness.eq_int("attempt", harness.at_int(report, ["run_attempt"])?, 2)?
+  harness.eq_int("observed", harness.at_int(report, ["observed_jobs"])?, 7)?
+  harness.eq_int("omitted", harness.at_int(report, ["omitted_successful_jobs"])?, 1)?
+  let seen = harness.at_list(report, ["jobs"])?
+  var ids: List[Int] = []
+  for job in seen { ids = ids.push(harness.at_int(job, ["id"])?) }
+  harness.eq_json("sorted, cap, preserve abnormal", ids, [20, 22, 26, 23, 24, 25])?
+  harness.eq_json("execution seconds", harness.at(seen[0], ["duration_s"])?, 60.0)?
+  harness.eq_json("job-created wait seconds", harness.at(seen[0], ["job_created_to_started_s"])?, 9.0)?
+  harness.eq_json("skipped time unknown", harness.at(seen[3], ["duration_s"])?, null)?
+  harness.eq_json("in-flight time unknown", harness.at(seen[4], ["duration_s"])?, null)?
+  harness.eq_json("in-flight wait known", harness.at(seen[4], ["job_created_to_started_s"])?, 9.0)
+  harness.eq_json("in-flight observed run age", harness.at(seen[4], ["running_as_of_receipt_s"])?, 400.0)
+  harness.eq_json("queued placeholder is not a start", harness.at(seen[5], ["job_created_to_started_s"])?, null)
+  harness.eq_json("queued observed wait age", harness.at(seen[5], ["waiting_as_of_receipt_s"])?, 409.0)
+  harness.eq_json("queued is not running", harness.at(seen[5], ["running_as_of_receipt_s"])?, null)
+  harness.eq_json("canceled gate remains canceled", harness.at(seen[2], ["conclusion"])?, "cancelled")
+  harness.eq_json("canceled is not waiting", harness.at(seen[2], ["waiting_as_of_receipt_s"])?, null)
+  for bad_observation in ["2026-12-02T00:42:00Z", "unreadable"] {
+    harness.edit_json(receipts, {fetched_at: bad_observation})
+    let stale = harness.invoke(ctx, flags)?
+    harness.succeeded("inspect untrustworthy observation time", stale)
+    output.write(stale.stdout)
+    let stale_jobs = harness.at_list(harness.jread(output)?, ["jobs"])?
+    harness.eq_json("stale running age unknown", harness.at(stale_jobs[4], ["running_as_of_receipt_s"])?, null)
+    harness.eq_json("stale waiting age unknown", harness.at(stale_jobs[5], ["waiting_as_of_receipt_s"])?, null)
+  }
+  let impossible = pending.set("started_at", "2026-12-02T00:43:10Z")
+  harness.edit_json(receipts, {fetched_at: "2026-12-02T00:50:00Z", jobs: jobs.set("jobs", [other, impossible, queued, skipped, prior, broken, seed, canceled])})
+  let inconsistent = harness.invoke(ctx, flags)?
+  harness.succeeded("inspect impossible start", inconsistent)
+  output.write(inconsistent.stdout)
+  let inconsistent_jobs = harness.at_list(harness.jread(output)?, ["jobs"])?
+  harness.eq_json("start before creation wait unknown", harness.at(inconsistent_jobs[4], ["job_created_to_started_s"])?, null)
+  harness.eq_json("start before creation running age unknown", harness.at(inconsistent_jobs[4], ["running_as_of_receipt_s"])?, null)
+  let later = other.set("started_at", "2026-12-02T00:45:00Z").set("completed_at", "2026-12-02T00:46:00Z")
+  harness.edit_json(receipts, {jobs: jobs.set("jobs", [later, pending, queued, skipped, prior, broken, seed, canceled])})
+  let log = fp"{suite.root}/tools/ci-campaign/tests/fixtures/cache-restore.log"
+  let logged = harness.invoke(ctx, [@flags, "--job-log", "20=" + log.display(), "--handoff", "20:21", "--handoff", "20:25", "--handoff", "21:20"])?
+  harness.succeeded("cache receipt and handoffs", logged)
+  output.write(logged.stdout)
+  let extended = harness.jread(output)?
+  let restores = harness.at_list(extended, ["cache_logs"])?
+  harness.eq_int("cache job", harness.at_int(restores[0], ["job_id"])?, 20)
+  let hits = harness.at_list(restores[0], ["cache_restores"])?
+  harness.eq_int("two cache hits", hits.len(), 2)
+  harness.eq_json("tool bytes", harness.at(hits[0], ["archive_bytes"])?, 65890407)
+  harness.eq_json("Forge bytes", harness.at(hits[1], ["archive_bytes"])?, 6953399970)
+  harness.eq_json("Forge kind", harness.at(hits[1], ["hit_kind"])?, "restore_key")
+  harness.eq_json("Forge download", harness.at(hits[1], ["download_s"])?, 156.723466)
+  harness.eq_json("Forge extraction", harness.at(hits[1], ["extract_s"])?, 64.247892)
+  harness.eq_json("Forge total restore", harness.at(hits[1], ["restore_s"])?, 220.971358)
+  let handoffs = harness.at_list(extended, ["handoffs"])?
+  harness.eq_json("producer end to start", harness.at(handoffs[0], ["end_to_start_s"])?, 40.0)
+  harness.eq_json("queued placeholder", harness.at(handoffs[1], ["end_to_start_s"])?, null)
+  harness.eq_json("overlap", harness.at(handoffs[2], ["end_to_start_s"])?, null)
+  let partial_log = fp"{ctx.tmp}/partial.log"
+  let actual = log.read_text()?
+  for incomplete_text in [
+    actual.replace("Cache restored successfully", with: "omitted"),
+    actual.replace("Cache restored from key:", with: "omitted terminal:"),
+    actual.replace("2026-12-23T20:23:36.5627970Z", with: "2026-99-23T20:23:36.5627970Z").replace("2026-12-23T20:23:40.6107394Z", with: "2026-99-23T20:23:40.6107394Z"),
+    actual.replace("2026-12-23T20:23:38.8460693Z Cache restored successfully", with: "2026-12-23T20:23:38.8460693Z Cache restored successfully\n2026-12-23T20:23:38.8460693Z Cache restored successfully").replace("2026-12-23T20:27:21.5820979Z Cache restored successfully", with: "2026-12-23T20:27:21.5820979Z Cache restored successfully\n2026-12-23T20:27:21.5820979Z Cache restored successfully"),
+    actual.replace("65890407 B", with: "65890408 B").replace("6953399970 B", with: "6953399971 B"),
+    actual.replace("Cache restored from key: ", with: "Cache restored from key: wrong-"),
+    actual.replace("2026-12-23T20:23:38.8460693Z", with: "2026-12-23T20:23:38.1750146Z").replace("2026-12-23T20:27:21.5820979Z", with: "2026-12-23T20:26:17.3365049Z"),
+    actual.replace("2026-12-23T20:27:21.5820979Z", with: "2026-12-23T20:26:17.3350000Z").replace("2026-12-23T20:23:38.8460693Z", with: "2026-12-23T20:23:38.1749000Z"),
+  ] {
+    partial_log.write(incomplete_text)
+    let incomplete = harness.invoke(ctx, [@flags, "--job-log", "20=" + partial_log.display()])?
+    harness.succeeded("incomplete cache log", incomplete)
+    output.write(incomplete.stdout)
+    let partial_logs = harness.at_list(harness.jread(output)?, ["cache_logs"])?
+    let partial_hits = harness.at_list(partial_logs[0], ["cache_restores"])?
+    harness.eq_int("preserve incomplete hit observations", partial_hits.len(), 2)
+    for hit in partial_hits {
+      harness.eq_json("incomplete archive bytes", harness.at(hit, ["archive_bytes"])?, null)
+      harness.eq_json("incomplete restore", harness.at(hit, ["restore_s"])?, null)
+    }
+  }
+  let first_line = actual.split("\n")[0]
+  let first_hit = first_line + "\n" + first_line + "\n" + actual.split("\n", 1)[1]
+  partial_log.write(first_hit)
+  let overlapping = harness.invoke(ctx, [@flags, "--job-log", "20=" + partial_log.display()])?
+  harness.succeeded("overlapping same-key hits are ambiguous", overlapping)
+  output.write(overlapping.stdout)
+  let overlap_logs = harness.at_list(harness.jread(output)?, ["cache_logs"])?
+  let overlap_hits = harness.at_list(overlap_logs[0], ["cache_restores"])?
+  harness.eq_int("overlapping hits preserved", overlap_hits.len(), 3)
+  harness.eq_json("first overlapping hit unknown", harness.at(overlap_hits[0], ["restore_s"])?, null)
+  harness.eq_json("second overlapping hit unknown", harness.at(overlap_hits[1], ["restore_s"])?, null)
+  harness.eq_json("independent later hit known", harness.at(overlap_hits[2], ["restore_s"])?, 220.971358)
+  partial_log.write("2026-12-23T20:23:36.5627970Z Cache not found for input keys: missed\n")
+  let repeated = harness.invoke(ctx, [@flags, "--job-log", "20=" + log.display(), "--job-log", "21=" + partial_log.display()])?
+  harness.succeeded("repeatable logs; no observed hit", repeated)
+  output.write(repeated.stdout)
+  let repeated_logs = harness.at_list(harness.jread(output)?, ["cache_logs"])?
+  harness.eq_int("two specified job logs", repeated_logs.len(), 2)
+  harness.eq_json("miss not a hit", harness.at(repeated_logs[1], ["cache_restores"])?, [])
+  let duplicate = harness.invoke(ctx, [@flags, "--job-log", "20=" + log.display(), "--job-log", "20=" + partial_log.display()])?
+  harness.exited("duplicate job log", duplicate, 2)
+  let wrong_attempt = harness.invoke(ctx, [@flags, "--job-log", "10=" + log.display()])?
+  harness.exited("wrong attempt job", wrong_attempt, 2)
+  for invalid_pair in ["20", "20:20", "20:10"] {
+    let rejected = harness.invoke(ctx, [@flags, "--handoff", invalid_pair])?
+    harness.exited("invalid handoff", rejected, 2)
+  }
+  harness.edit_json(receipts, {jobs: jobs})
+  let previous = harness.invoke(ctx, flags + ["--attempt", "1"])?
+  harness.succeeded("inspect prior attempt", previous)?
+  harness.has("prior observation", previous.stdout, "old attempt")?
+  harness.lacks("no later jobs", previous.stdout, "same duration")?
+  harness.edit_json(receipts, {jobs: jobs.set("total_count", 9)})?
+  let partial = harness.invoke(ctx, flags)?
+  harness.exited("partial receipt", partial, 2)?
+  harness.has("partial reason", partial.stderr, "incomplete jobs receipt")?
+  harness.edit_json(receipts, {jobs: jobs, head_sha: harness.SHA_B})?
+  let mismatch = harness.invoke(ctx, flags)?
+  harness.exited("mismatched head", mismatch, 2)?
+  harness.has("mismatch reason", mismatch.stderr, "does not match its run metadata")?
+  harness.finish(ctx)
+}
+
+## Start the fake GitHub server over a directory; the caller ends its process group.
+proc start_fake_server(suite: harness.Suite, ctx: harness.Ctx, server_dir: Path) -> Result[ProcessHandle, Error] {
   server_dir.mkdir(parents: true)?
-  install_routes(server_dir, github_routes(base)?)?
-  let script = f"{suite.root}/{FIXTURES_DIR}/fake_github_server.sh"
-  let server = spawn process.command_argv("/bin/sh", ["sh", script, server_dir.display(), f"{port}"], stdin: p"/dev/null", stdout: fp"{ctx.tmp}/server.out", stderr: fp"{ctx.tmp}/server.err", new_session: true)?
+  let script = f"{suite.root}/{FIXTURES_DIR}/fake_github_server.xsh"
+  let server = spawn process.command_argv(suite.xsh, [suite.xsh, script, server_dir], stdin: p"/dev/null", stdout: fp"{ctx.tmp}/server.out", stderr: fp"{ctx.tmp}/server.err", new_session: true)?
+  Ok(server)
+}
+
+proc fake_server_port(ctx: harness.Ctx, server_dir: Path) -> Result[Int, Error] {
+  let port_file = fp"{server_dir}/port"
+  for attempt in range(600) {
+    if port_file.exists()? { return Ok(port_file.read_text()? as Int) }
+    time.sleep(50ms)?
+  }
+  let errors = fp"{ctx.tmp}/server.err".read_text() ?? ""
+  Err(harness.failure("the fake server never listened: " + errors))
+}
+
+proc response_of(connection: TcpConnection) -> Result[Str, Error] {
+  connection.send(bytes.from_text("GET /absent HTTP/1.1\r\nHost: fake\r\n\r\n"))?
+  var got = b""
+  while true {
+    let piece = connection.recv(65536, timeout: 30s)?
+    break when piece.is_empty()
+    got = bytes.concat([got, piece])
+  }
+  Ok(got.utf8()?)
+}
+
+proc test_fake_server_accepts_while_serving(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fake-server")?
+  let server_dir = fp"{ctx.tmp}/server"
+  let server = start_fake_server(suite, ctx, server_dir)?
   defer { let _ = process.kill_group(server.pid, "TERM") }
-  time.sleep(500ms)?
-  let empty = fp"{ctx.tmp}/empty-path"
-  empty.mkdir(parents: true)?
+  let port = fake_server_port(ctx, server_dir)?
+  let first = net.connect("127.0.0.1", port)?
+  let second = net.connect("127.0.0.1", port)?
+  harness.has("first response", response_of(first)?, "HTTP/1.1 404")?
+  harness.has("second response", response_of(second)?, "HTTP/1.1 404")?
+  harness.finish(ctx)
+}
+
+proc fetch_over_http(suite: harness.Suite, name: Str, prefix: Str) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, name)?
+  let server_dir = fp"{ctx.tmp}/server"
+  let server = start_fake_server(suite, ctx, server_dir)?
+  defer { let _ = process.kill_group(server.pid, "TERM") }
+  let base = f"http://127.0.0.1:{fake_server_port(ctx, server_dir)?}{prefix}"
+  install_routes(server_dir, github_routes(base)?)?
+  let unused_gh = install_gh(ctx, [])?
   let out = fp"{ctx.tmp}/receipts.json"
-  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: empty.display(), GITHUB_API_URL: base, GH_TOKEN: "test-token"})?
+  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: unused_gh.display(), GITHUB_API_URL: base, GH_TOKEN: "github-token", GH_ENTERPRISE_TOKEN: "test-token"})?
   harness.succeeded("fetch over http", result)?
   harness.eq_str("transport", harness.at_str(harness.jread(out)?, ["transport"])?, "http")?
   var tokens: List[Str] = []
@@ -237,6 +421,43 @@ proc test_fetch_without_gh_uses_the_api_with_the_environment_token(suite: harnes
     if name == "transport" or name == "fetched_at" { continue }
     harness.check("gh bundle has " + name, name in gh_table)?
   }
+  harness.finish(ctx)
+}
+
+proc test_fetch_over_http_sends_a_host_only_its_own_token(suite: harness.Suite) -> Result[Unit, Error] {
+  fetch_over_http(suite, "fetch-http", "")?
+  fetch_over_http(suite, "fetch-http-enterprise", "/api/v3")
+}
+
+proc test_fetch_through_gh_names_the_configured_host(suite: harness.Suite) -> Result[Unit, Error] {
+  let forge = "https://forge.example/api/v3"
+  let cases = [
+    {name: "default", host: "github.com", base: "https://api.github.com", variables: {GH_HOST: "", GITHUB_API_URL: ""}},
+    {name: "gh-host", host: "forge.example", base: forge, variables: {GH_HOST: "Forge.Example", GITHUB_API_URL: ""}},
+    {name: "api-url", host: "forge.example", base: forge, variables: {GH_HOST: "", GITHUB_API_URL: forge + "/"}},
+    {name: "both", host: "forge.example", base: forge, variables: {GH_HOST: "forge.example", GITHUB_API_URL: forge}},
+  ]
+  for case in cases {
+    let ctx = harness.context(suite, "fetch-gh-" + case.name)?
+    let bin = install_gh(ctx, github_routes(case.base)?)?
+    let out = fp"{ctx.tmp}/receipts.json"
+    let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: bin.display(), GH_HOST: case.variables.GH_HOST, GITHUB_API_URL: case.variables.GITHUB_API_URL})?
+    harness.succeeded(case.name, result)?
+    harness.eq_str(case.name + " transport", harness.at_str(harness.jread(out)?, ["transport"])?, "gh")?
+    for host in fp"{bin}/hosts.log".read_text()?.lines() { harness.eq_str(case.name + " host", host, case.host)? }
+    harness.finish(ctx)?
+  }
+  Ok()
+}
+
+proc test_fetch_refuses_two_different_hosts(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-two-hosts")?
+  let bin = install_gh(ctx, default_routes()?)?
+  let out = fp"{ctx.tmp}/receipts.json"
+  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: bin.display(), GH_HOST: "forge.example", GITHUB_API_URL: "https://api.github.com"})?
+  harness.exited("fetch", result, 1)?
+  harness.has("conflict", result.stderr, "unset one")?
+  harness.check("no request", !fp"{bin}/requests.log".exists()?)?
   harness.finish(ctx)
 }
 
@@ -379,7 +600,11 @@ proc test_incomplete_rollup_is_not_complete_evidence(suite: harness.Suite) -> Re
 proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
-  failures += harness.report("fetch without gh uses the API with the environment token", test_fetch_without_gh_uses_the_api_with_the_environment_token(suite))
+  failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
+  failures += harness.report("fake server accepts a request while serving another", test_fake_server_accepts_while_serving(suite))
+  failures += harness.report("fetch over http sends a host only its own token", test_fetch_over_http_sends_a_host_only_its_own_token(suite))
+  failures += harness.report("fetch through gh names the configured host", test_fetch_through_gh_names_the_configured_host(suite))
+  failures += harness.report("fetch refuses two different hosts", test_fetch_refuses_two_different_hosts(suite))
   failures += harness.report("fetch reports GitHub errors", test_fetch_reports_github_errors(suite))
   failures += harness.report("receipts schema must be the integer version", test_receipts_schema_must_be_the_integer_version(suite))
   failures += harness.report("fetch rejects a non-numeric run id", test_fetch_rejects_a_non_numeric_run_id(suite))

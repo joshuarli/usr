@@ -1,15 +1,22 @@
-##! xsh_lock.xsh fills the XSH executor's runtime and library locks from offline release fixtures and refuses assets that cannot be pinned.
+##! xsh_lock.xsh fills the XSH runtime, checker and library locks from offline release fixtures and refuses assets that cannot be pinned.
 
 use sync_xsh_lock
 use xsh_prepared as xp
 
 const MODULE = "test_xsh_lock"
 const RUNTIME = "XshLockTests.test_runtime_rows_pin_every_target_from_the_release_sidecars"
+const CHECKER = "XshLockTests.test_checker_rows_pin_the_xsht_asset_of_every_target"
 const SIDECARS = "XshLockTests.test_runtime_refuses_a_sidecar_that_names_another_asset_or_digest"
 const LIBRARY = "XshLockTests.test_library_rows_pin_the_wheel_and_its_untested_modules"
 const REFUSED_WHEELS = "XshLockTests.test_library_refuses_a_wheel_without_sync_modules_or_with_a_wrong_record"
+const ARCHIVE = "XshLockTests.test_library_rows_pin_the_archive_and_its_untested_modules"
+const REFUSED_ARCHIVE = "XshLockTests.test_library_refuses_an_archive_without_sync_modules"
 const REDIRECT = "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept"
+const FORGE = "XshLockTests.test_forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral"
+const PORTABLE = "XshLockTests.test_the_portable_lock_moves_with_the_runtime_lock_or_not_at_all"
 const TAG = "release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const LIBRARY_TAG = "release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+const LIBRARY_DOWNLOADS = "https://github.com/laputa-systems/buildlib/releases/download"
 const TARGETS = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const SUFFIXES = ["aarch64-apple-darwin", "aarch64-linux-musl", "x86_64-linux-musl"]
 const DOWNLOADS = "https://github.com/laputa-systems/xsh/releases/download"
@@ -62,12 +69,12 @@ proc fresh(c: xp.Case) -> Offline {
   Offline(root: c.root, served: {}, count: 0)
 }
 
-proc release(offline: Offline, sidecar: Int) -> Result[Offline, Error] {
+proc release(offline: Offline, sidecar: Int, product: Str = "xsh") -> Result[Offline, Error] {
   var current = offline
   for index in range(TARGETS.len()) {
-    let name = f"xsh-{TAG}-{SUFFIXES[index]}"
+    let name = f"{product}-{TAG}-{SUFFIXES[index]}"
     let url = f"{DOWNLOADS}/{TAG}/{name}"
-    let asset = bytes.from_text(f"#!xsh {TARGETS[index]}")
+    let asset = bytes.from_text(f"#!{product} {TARGETS[index]}")
     let digest = hash.sha256(asset).hex()
     let text = if sidecar == 1 { f"{digest}  dist/{name}\n" } else if sidecar == 2 { f"{"0000000000000000000000000000000000000000000000000000000000000000"}  {name}\n" } else { f"{digest}  {name}\n" }
     current = serve(current, url, asset)?
@@ -102,11 +109,13 @@ proc wheel(modules: Map[Bytes], record: Map[Str]? = null) -> Result[Bytes, Error
 
 type Ran = {code: Int, err: Str, lock: Path}
 
-proc run_lock(c: xp.Case, offline: Offline, kind: Str, release_name: Str) -> Result[Ran, Error] {
+proc run_lock(c: xp.Case, offline: Offline, kind: Str, release_name: Str, extra: Map[Str] = {}) -> Result[Ran, Error] {
   let mapping = fp"{c.root}/urls.json"
   mapping.write(json.encode(offline.served)?)?
   let lock = fp"{c.root}/{kind}.lock"
-  let found = xp.environment(c.root, {SYNC_XSH_OFFLINE_URLS: mapping.display()})?
+  var variables: Map[Str] = {SYNC_XSH_OFFLINE_URLS: mapping.display()}
+  for {key, value} in extra { variables = variables.set(key, value) }
+  let found = xp.environment(c.root, variables)?
   let ran = xp.run_script(fp"{xp.source()?}/xsh_lock.xsh", [kind, release_name, "--lock", lock.display()], found, xp.repository()?)?
   Ok(Ran(code: ran.code, err: ran.err, lock: lock))
 }
@@ -121,16 +130,16 @@ proc lines_of(location: Path) -> Result[List[Str], Error] {
   Ok([line for line in location.read_text()?.split("\n") if line != ""])
 }
 
-proc runtime_rows_pin_every_target(c: xp.Case) -> Result[Unit, Error] {
-  let offline = release(fresh(c), 0)?
-  let ran = run_lock(c, offline, "runtime", TAG)?
-  xp.expect(ran.code == 0, f"runtime lock exited {ran.code}: {ran.err}")?
+proc rows_pin_every_target(c: xp.Case, kind: Str, product: Str) -> Result[Unit, Error] {
+  let offline = release(fresh(c), 0, product)?
+  let ran = run_lock(c, offline, kind, TAG)?
+  xp.expect(ran.code == 0, f"{kind} lock exited {ran.code}: {ran.err}")?
   var expected: List[Str] = []
   for index in range(TARGETS.len()) {
-    let asset = bytes.from_text(f"#!xsh {TARGETS[index]}")
-    expected = expected.push(f"{TARGETS[index]} {DOWNLOADS}/{TAG}/xsh-{TAG}-{SUFFIXES[index]} {asset.len()} {hash.sha256(asset).hex()} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    let asset = bytes.from_text(f"#!{product} {TARGETS[index]}")
+    expected = expected.push(f"{TARGETS[index]} {DOWNLOADS}/{TAG}/{product}-{TAG}-{SUFFIXES[index]} {asset.len()} {hash.sha256(asset).hex()} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
   }
-  xp.same_json("runtime rows", lines_of(ran.lock)?, expected)?
+  xp.same_json(f"{kind} rows", lines_of(ran.lock)?, expected)?
   xp.same_int("lock mode", xp.mode_at(ran.lock)?.bit_and(0o777), 0o644)
 }
 
@@ -168,6 +177,78 @@ proc library_refuses_a_bad_wheel(c: xp.Case) -> Result[Unit, Error] {
   refused_with("a wrong RECORD", tampered, "buildlib/xsh/check_graph.xsh does not match the wheel's RECORD")
 }
 
+proc archive_of(names: List[Str]) -> Result[Bytes, Error] {
+  var bodies: List[Bytes] = []
+  for name in names { bodies = bodies.push(bytes.from_text(name.replace(".xsh", with: "") + "-body")) }
+  zip_of(names, bodies)
+}
+
+proc library_rows_pin_the_archive(c: xp.Case) -> Result[Unit, Error] {
+  let names = SYNC_MODULES + ["readiness.xsh"]
+  let body = archive_of(names)?
+  let url = f"{LIBRARY_DOWNLOADS}/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let ran = run_lock(c, serve(fresh(c), url, body)?, "library", LIBRARY_TAG)?
+  xp.expect(ran.code == 0, f"archive lock exited {ran.code}: {ran.err}")?
+  var expected = [f"archive {url} {body.len()} {hash.sha256(body).hex()}"]
+  for name in names |> sort() |> collect() {
+    expected = expected.push(f"module {name} {hash.sha256(bytes.from_text(name.replace(".xsh", with: "") + "-body")).hex()}")
+  }
+  xp.same_json("archive rows", lines_of(ran.lock)?, expected)
+}
+
+proc library_refuses_a_bad_archive(c: xp.Case) -> Result[Unit, Error] {
+  let url = f"{LIBRARY_DOWNLOADS}/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let lacking = run_lock(c, serve(fresh(c), url, archive_of(["check_graph.xsh"])?)?, "library", LIBRARY_TAG)?
+  refused_with("an archive without modules", lacking, "the archive lacks modules sync imports: tool_cache.xsh tool_install.xsh")?
+  let tests_only = run_lock(c, serve(fresh(c), url, archive_of(["readiness_test.xsh"])?)?, "library", LIBRARY_TAG)?
+  refused_with("a test-only archive", tests_only, "the buildlib XSH archive holds no modules")?
+  refused_with("an invalid release tag", run_lock(c, fresh(c), "library", "release-latest")?, "not a release version: release-latest")
+}
+
+proc forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral(c: xp.Case) -> Result[Unit, Error] {
+  let forge = "https://forge.example"
+  let forge_env: Map[Str] = {GH_HOST: "forge.example", GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok", GH_TOKEN: "gh-tok"}
+  var served: Map[Any] = {}
+  var expected: List[Str] = []
+  for index in range(TARGETS.len()) {
+    let name = f"xsh-{TAG}-{SUFFIXES[index]}"
+    let url = f"{DOWNLOADS}/{TAG}/{name}"
+    let forge_url = f"{forge}/laputa-systems/xsh/releases/download/{TAG}/{name}"
+    let asset = bytes.from_text(f"#!xsh {TARGETS[index]}")
+    let digest = hash.sha256(asset).hex()
+    let asset_file = fp"{c.root}/forge-asset-{index}"
+    asset_file.write(asset)?
+    let sidecar_file = fp"{c.root}/forge-sidecar-{index}"
+    sidecar_file.write(f"{digest}  {name}\n")?
+    served = served.set(forge_url, {path: asset_file.display(), authorization: "Bearer forge-tok"})
+    served = served.set(forge_url + ".sha256", {path: sidecar_file.display(), authorization: "Bearer forge-tok"})
+    expected = expected.push(f"{TARGETS[index]} {url} {asset.len()} {digest} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+  }
+  let runtime_offline = Offline(root: c.root, served: served, count: 0)
+  let runtime_ran = run_lock(c, runtime_offline, "runtime", TAG, forge_env)?
+  xp.expect(runtime_ran.code == 0, f"forge runtime lock exited {runtime_ran.code}: {runtime_ran.err}")?
+  xp.same_json("forge runtime rows are host-neutral", lines_of(runtime_ran.lock)?, expected)?
+  runtime_ran.lock.remove()?
+  let refused = run_lock(c, runtime_offline, "runtime", TAG, forge_env.set("GH_ENTERPRISE_TOKEN", "wrong"))?
+  refused_with("forge refused credential", refused, "https://forge.example answered HTTP status 401")?
+  # The library archive follows the same forge route while its lock row keeps the github.com URL.
+  let names = SYNC_MODULES + ["readiness.xsh"]
+  let archive = archive_of(names)?
+  let archive_file = fp"{c.root}/forge-library.zip"
+  archive_file.write(archive)?
+  let github_url = f"{LIBRARY_DOWNLOADS}/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let forge_url = f"{forge}/laputa-systems/buildlib/releases/download/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let library_served: Map[Any] = {[forge_url]: {path: archive_file.display(), authorization: "Bearer forge-tok"}}
+  let library_offline = Offline(root: c.root, served: library_served, count: 1)
+  let library_ran = run_lock(c, library_offline, "library", LIBRARY_TAG, forge_env)?
+  xp.expect(library_ran.code == 0, f"forge archive lock exited {library_ran.code}: {library_ran.err}")?
+  var library_expected = [f"archive {github_url} {archive.len()} {hash.sha256(archive).hex()}"]
+  for name in names |> sort() |> collect() {
+    library_expected = library_expected.push(f"module {name} {hash.sha256(bytes.from_text(name.replace(".xsh", with: "") + "-body")).hex()}")
+  }
+  xp.same_json("forge library rows are host-neutral", lines_of(library_ran.lock)?, library_expected)
+}
+
 proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   let modules = modules_of(SYNC_MODULES)
   var offline = serve(fresh(c), "http://mirror.invalid/wheel.whl", wheel(modules)?)?
@@ -188,15 +269,61 @@ proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   xp.same("a path redirect", sync_xsh_lock.redirect_target(WHEEL, "/other/w")?, "https://pypi.17166969.xyz/other/w")
 }
 
-const CASES = [RUNTIME, SIDECARS, LIBRARY, REFUSED_WHEELS, REDIRECT]
+proc the_portable_lock_moves_with_the_runtime_lock(c: xp.Case) -> Result[Unit, Error] {
+  let repository = xp.repository()?
+  let kept = fp"{repository}/bootstrap/xsh-runtime.lock"
+  let kept_portable = sync_xsh_lock.portable_lock(kept)
+  if xp.has_file(kept_portable) {
+    xp.same("the repository's portable revision", sync_xsh_lock.x86_revision(kept_portable)?, sync_xsh_lock.x86_revision(kept)?)?
+  }
+  let offline = release(fresh(c), 0)?
+  let lock = fp"{c.root}/runtime.lock"
+  let portable = fp"{c.root}/runtime-portable.lock"
+  let revision = TAG.replace("release-", with: "")
+  xp.same_int("runtime alone", run_lock(c, offline, "runtime", TAG)?.code, 0)?
+  xp.expect(!xp.has_entry(portable), "runtime created a portable lock nobody asked for")?
+  let name = f"xsh-portable-{revision}-x86_64-linux-musl"
+  let url = f"{DOWNLOADS}/portable-{revision}/{name}"
+  let asset = bytes.from_text("#!xsh portable")
+  let digest = hash.sha256(asset).hex()
+  let published = serve(serve(offline, url, asset)?, url + ".sha256", bytes.from_text(f"{digest}  {name}\n"))?
+  let mapping = fp"{c.root}/urls.json"
+  mapping.write(json.encode(published.served)?)?
+  let found = xp.environment(c.root, {SYNC_XSH_OFFLINE_URLS: mapping.display()})?
+  let entry = fp"{xp.source()?}/xsh_lock.xsh"
+  let first = xp.run_script(entry, ["portable", TAG, "--lock", lock.display()], found, repository)?
+  xp.expect(first.code == 0, f"portable lock exited {first.code}: {first.err}")?
+  let row = f"x86_64-unknown-linux-musl {url} {asset.len()} {digest} {revision}"
+  xp.same_json("portable row", lines_of(portable)?, [row])?
+  let other = xp.run_script(entry, ["portable", LIBRARY_TAG, "--lock", lock.display()], found, repository)?
+  xp.same_int("another revision exit", other.code, 1)?
+  xp.has("another revision", other.err, f"pins {TAG}, not {LIBRARY_TAG}")?
+  lock.write("previous\n")?
+  portable.write("previous\n")?
+  let unpublished = run_lock(c, offline, "runtime", TAG)?
+  xp.same_int("unpublished exit", unpublished.code, 1)?
+  xp.has("unpublished", unpublished.err, f"publish portable-{revision} first")?
+  xp.same("the kept runtime lock", lock.read_text()?, "previous\n")?
+  xp.same("the kept portable lock", portable.read_text()?, "previous\n")?
+  xp.same_int("both", run_lock(c, published, "runtime", TAG)?.code, 0)?
+  xp.same_json("moved portable row", lines_of(portable)?, [row])?
+  xp.same("moved revision", sync_xsh_lock.x86_revision(lock)?, revision)
+}
+
+const CASES = [RUNTIME, CHECKER, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT, FORGE, PORTABLE]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
-    "XshLockTests.test_runtime_rows_pin_every_target_from_the_release_sidecars" => runtime_rows_pin_every_target(c)
+    "XshLockTests.test_runtime_rows_pin_every_target_from_the_release_sidecars" => rows_pin_every_target(c, "runtime", "xsh")
+    "XshLockTests.test_checker_rows_pin_the_xsht_asset_of_every_target" => rows_pin_every_target(c, "checker", "xsht")
     "XshLockTests.test_runtime_refuses_a_sidecar_that_names_another_asset_or_digest" => runtime_refuses_a_bad_sidecar(c)
     "XshLockTests.test_library_rows_pin_the_wheel_and_its_untested_modules" => library_rows_pin_the_wheel(c)
     "XshLockTests.test_library_refuses_a_wheel_without_sync_modules_or_with_a_wrong_record" => library_refuses_a_bad_wheel(c)
+    "XshLockTests.test_library_rows_pin_the_archive_and_its_untested_modules" => library_rows_pin_the_archive(c)
+    "XshLockTests.test_library_refuses_an_archive_without_sync_modules" => library_refuses_a_bad_archive(c)
     "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept" => a_redirect_to_plain_http_is_refused(c)
+    "XshLockTests.test_forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral" => forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral(c)
+    "XshLockTests.test_the_portable_lock_moves_with_the_runtime_lock_or_not_at_all" => the_portable_lock_moves_with_the_runtime_lock(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

@@ -7,9 +7,11 @@ const HELP = "LauncherTests.test_help_reference_and_command_pages_are_side_effec
 const DEFAULT = "LauncherTests.test_default_runs_xsh_and_spawns_no_python"
 const SELECTOR = "LauncherTests.test_a_nonempty_executor_selector_exits_2"
 const HOST_ROOT = "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts"
+const ACCOUNT_PATHS = "LauncherTests.test_a_scratch_home_with_the_accounts_xdg_paths_exits_2"
+const SCOPE = "LauncherTests.test_only_all_leaves_this_machine"
 const RUNNERS = "LauncherTests.test_check_runs_the_xsh_driver"
 const TRIPLES = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
-const COMMANDS = ["apply", "plan", "doctor", "links", "tools", "bridge", "list", "launchers", "uninstall", "check", "check docs",
+const COMMANDS = ["apply", "all", "plan", "doctor", "links", "tools", "bridge", "list", "launchers", "uninstall", "check", "check docs",
                   "layers", "hosts", "hosts pull", "hosts plan", "hosts doctor", "hosts apply"]
 const FULL_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -96,6 +98,7 @@ proc default_runs_xsh_and_spawns_no_python(c: xp.Case) -> Result[Unit, Error] {
   let ran = sync_run(c, launcher()?, ["list"], found)?
   xp.expect(ran.code == 0, f"sync list exited {ran.code}: {ran.err}")?
   xp.expect("fd" in ran.out.fields(), "sync list does not name fd")?
+  xp.expect("fx" in ran.out.fields(), "sync list does not name fx")?
   xp.expect(!xp.has_entry(log), "sync ran a host python3")?
   xp.expect(!xp.has_entry(forbidden), "sync bootstrapped the buildlib Python")
 }
@@ -120,6 +123,35 @@ proc a_relative_host_root_exits_2(c: xp.Case) -> Result[Unit, Error] {
   no_entries("home", home)
 }
 
+proc a_scratch_home_with_the_accounts_xdg_paths_exits_2(c: xp.Case) -> Result[Unit, Error] {
+  let account = xp.exec(["/bin/sh", "-c", "eval \"cd ~$(id -un)\" && pwd -P"], {PATH: FULL_PATH}, xp.repository()?)?.out.trim()
+  let home = empty_home(c)?
+  let runtime = fp"{c.root}/xsh"
+  runtime.write("#!/bin/sh\necho started\n", mode: 0o755)?
+  let entry = fp"{c.root}/buildlib.xsh"
+  entry.write("")?
+  let base: Map[Str] = {HOME: home.display(), PATH: FULL_PATH, SYNC_FD_XSH: runtime.display(), SYNC_FD_XSH_ENTRY: entry.display()}
+  let standard: Map[Str] = {XDG_DATA_HOME: ".local/share", XDG_STATE_HOME: ".local/state", XDG_CONFIG_HOME: ".config"}
+  for {key, value} in standard {
+    let refused = sync_run(c, launcher()?, ["tools", "git"], base.set(key, f"{account}/{value}"))?
+    xp.same_int(f"{key} in the account's home", refused.code, 2)?
+    xp.same(f"{key} stdout", refused.out, "")?
+    xp.has(f"{key} stderr", refused.err, f"set {key} inside HOME")?
+    let absent = f"{account}/{value}/absent-{key}"
+    let missing = sync_run(c, launcher()?, ["tools", "git"], base.set(key, absent))?
+    xp.same_int(f"{key} missing directory in the account's home", missing.code, 2)?
+    xp.has(f"{key} missing directory stderr", missing.err, f"set {key} inside HOME")?
+    let bare = sync_run(c, launcher()?, ["tools", "git"], base.set(key, f"{account}/{value}").set("PATH", f"{c.root}/no-programs"))?
+    xp.same_int(f"{key} without id on PATH ({bare.err})", bare.code, 2)?
+    xp.has(f"{key} without id on PATH", bare.err, f"set {key} inside HOME")?
+    let scratch = sync_run(c, launcher()?, ["tools", "git"], base.set(key, f"{c.root}/elsewhere"))?
+    xp.same(f"{key} in scratch ({scratch.err})", scratch.out, "started\n")?
+    let own = sync_run(c, launcher()?, ["tools", "git"], base.set("HOME", account).set(key, f"{account}/{value}"))?
+    xp.same(f"{key} with the account's HOME ({own.err})", own.out, "started\n")?
+  }
+  no_entries("home", home)
+}
+
 proc check_runs_the_xsh_driver(c: xp.Case) -> Result[Unit, Error] {
   let checkout = fp"{c.root}/checkout"
   fp"{checkout}/bootstrap".mkdir(parents: true)?
@@ -131,17 +163,17 @@ proc check_runs_the_xsh_driver(c: xp.Case) -> Result[Unit, Error] {
     target.write("#!/bin/sh\nprintf \"%s\\n\" \"" + target.name() + " $*\" >> " + log.display() + "\nexit 0\n", mode: 0o755)?
   }
   let found: Map[Str] = {HOME: c.root.display(), PATH: f"{c.root}/bin:{FULL_PATH}"}
-  let lists: List[List[Str]] = [["check"], ["check", "docs", "--check"], ["check", "--plan", "--base", "HEAD"]]
+  let lists: List[List[Str]] = [["check"], ["check", "docs", "--check"], ["check", "--plan", "--base", "HEAD"], ["check", "--full", "--base", "HEAD^1", "--shard", "1/4"]]
   for arguments in lists {
     let ran = sync_run(c, copy, arguments, found)?
     xp.same_int(arguments.join(separator: " ") + " exit", ran.code, 0)?
     xp.same(arguments.join(separator: " ") + " stderr", ran.err, "")?
   }
   let calls = log.read_text()?.split("\n") |> where { |line| line != "" } |> collect()
-  xp.same_int("call count", calls.len(), 3)?
+  xp.same_int("call count", calls.len(), lists.len())?
   let driver = f"{checkout}/bootstrap/xsh-runtime.lock {checkout}/tools/checks/checks.xsh --"
-  let rest: List[Str] = ["", " docs --check", " --plan --base HEAD"]
-  for index in range(3) {
+  let rest: List[Str] = ["", " docs --check", " --plan --base HEAD", " --full --base HEAD^1 --shard 1/4"]
+  for index in range(lists.len()) {
     let words = calls[index].split(" ", maxsplit: 2)
     xp.same(f"call {index} program", words[0], "xsh-run")?
     xp.expect(words[1] in TRIPLES, f"call {index} named the runtime target {words[1]}")?
@@ -149,7 +181,23 @@ proc check_runs_the_xsh_driver(c: xp.Case) -> Result[Unit, Error] {
   }
 }
 
-const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, RUNNERS]
+proc only_all_leaves_this_machine(c: xp.Case) -> Result[Unit, Error] {
+  let home = empty_home(c)?
+  let runtime = fp"{c.root}/xsh"
+  runtime.write("#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift 4\nprintf '%s\\n' \"$*\"\n", mode: 0o755)?
+  let entry = fp"{c.root}/buildlib.xsh"
+  entry.write("")?
+  let found: Map[Str] = {HOME: home.display(), PATH: FULL_PATH, SYNC_FD_XSH: runtime.display(), SYNC_FD_XSH_ENTRY: entry.display()}
+  let cases: List[List[Str]] = [["./sync", ""], ["sync", ""], [launcher()?.display(), ""], ["./sync plan", "plan"], ["./sync all", "hosts reconcile"],
+                                 ["sync all --dry-run", "hosts reconcile --dry-run"]]
+  for item in cases {
+    let ran = xp.exec(["/bin/sh"] + item[0].split(" "), found, xp.repository()?)?
+    xp.same_int(f"{item[0]} exit ({ran.err})", ran.code, 0)?
+    xp.same(item[0], ran.out, item[1] + "\n")?
+  }
+}
+
+const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, ACCOUNT_PATHS, SCOPE, RUNNERS]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -157,6 +205,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "LauncherTests.test_default_runs_xsh_and_spawns_no_python" => default_runs_xsh_and_spawns_no_python(c)
     "LauncherTests.test_a_nonempty_executor_selector_exits_2" => a_nonempty_executor_selector_exits_2(c)
     "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts" => a_relative_host_root_exits_2(c)
+    "LauncherTests.test_a_scratch_home_with_the_accounts_xdg_paths_exits_2" => a_scratch_home_with_the_accounts_xdg_paths_exits_2(c)
+    "LauncherTests.test_only_all_leaves_this_machine" => only_all_leaves_this_machine(c)
     "LauncherTests.test_check_runs_the_xsh_driver" => check_runs_the_xsh_driver(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

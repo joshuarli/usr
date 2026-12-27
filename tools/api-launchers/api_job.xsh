@@ -303,7 +303,11 @@ export proc log_path(root: Path, prefix: Str) -> Result[Path, Error] {
   exclude.parent().mkdir(true)?
   let existing = if entry_kind(exclude) == "" { "" } else { exclude.read_text()? }
   if ".work/" not in existing.lines() {
-    exclude.write(existing + (if existing != "" and !existing.ends_with("\n") { "\n" } else { "" }) + ".work/\n")?
+    # Every worktree shares this file, and other jobs and tools add to it at the same time, so it is only ever appended to.
+    exclude.touch(create: true)?
+    let fd = unix.open_fd(exclude, write: true, flags: ["append"])?
+    defer { let _ = unix.close_fd(fd) }
+    unix.write_all_fd(fd, bytes.from_text((if existing != "" and !existing.ends_with("\n") { "\n" } else { "" }) + ".work/\n"))?
   }
   let stamp = time.format(time.now() * 1000000, "%Y%m%dT%H%M%S")?
   let sibling = fs.temp_sibling(fp"{logs}/{prefix}")?
@@ -373,7 +377,7 @@ export proc key_descriptor(key: Str) -> Result[Int, Error] {
     close_fd(reader)
     return Err(failure)
   }
-  let written = try { write_all(writer, bytes.from_text(key)) }
+  let written = try { write_all(writer, bytes.from_text(key))? }
   close_fd(writer)
   location.remove()?
   match written {

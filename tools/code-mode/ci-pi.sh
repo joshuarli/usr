@@ -5,11 +5,11 @@
 #   sh tools/code-mode/ci-pi.sh host                   # this host: macOS arm64, or Linux musl
 #   sh tools/code-mode/ci-pi.sh linux/amd64|linux/arm64  # a pinned Alpine container (needs docker)
 #
-# `host` installs Node from tools/sync/tools.lock.json (buildlib, digest-verified) and
+# `host` installs Node from tools/sync/tools.lock.json (sync_tool_install, digest-verified) and
 # the Pi runtime from tools/pi/runtime.pin.json (ci_pi_install, digest-verified),
 # then runs the XSH probe with that Node. It needs sh, curl, tar with xz, git, bash (Pi's bash tool),
-# procps (the tests call ps -A -o pid=,ppid=), and on Linux musl >= 1.2.5
-# (bootstrap/buildlib-run's requirement, which installs the locked Node).
+# procps (the tests call ps -A -o pid=,ppid=), and on Linux the musl loader, which the locked
+# Node needs.
 #
 # The container form exists because GitHub's JavaScript actions need glibc: checkout happens on
 # the glibc host, and the musl builds the pin ships run in a pinned Alpine image with the
@@ -35,7 +35,7 @@ host() {
     work=${CI_PI_WORK:-$root/.work/ci-pi}
     mkdir -p "$work/tmp"
     # Each helper prints exactly one line on stdout: a directory.
-    bindir=$(sh "$root/bootstrap/buildlib-run" -- -m buildlib tools install node --lock "$root/tools/sync/tools.lock.json" --cache "$work/tools")
+    bindir=$(sh "$root/tools/sync/run-xsh.sh" sync_tool_install node --lock "$root/tools/sync/tools.lock.json" --cache "$work/tools")
     PATH="$bindir:$PATH"; export PATH
     node_path=$(command -v node)
     [ "$node_path" = "$bindir/node" ] || fail "node resolves to $node_path, not the locked build in $bindir"

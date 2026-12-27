@@ -24,10 +24,10 @@ proc assert_eq_int(label: Str, got: Int, want: Int) -> Result[Unit, Error] {
   Ok()
 }
 
-proc wait_detail(code_file: Path, err_file: Path, out_file: Path) -> Result[Str, Error] {
+proc wait_detail(code_file: Path, err_file: Path, out_file: Path, extra: Str) -> Result[Str, Error] {
   let code = code_file.read_text()?.trim()
   return Ok(code) when code == "0"
-  Ok(f"{code} err={err_file.read_text() ?? "?"} out={out_file.read_text() ?? "?"}")
+  Ok(f"{code} err={err_file.read_text() ?? "?"} out={out_file.read_text() ?? "?"} {extra}")
 }
 
 proc assert_true(label: Str, cond: Bool) -> Result[Unit, Error] {
@@ -184,8 +184,9 @@ done
 printf '\n' >> "$log"
 
 mode="${FAKE_AGY_MODE:-success}"
+sleep "${FAKE_AGY_SECONDS:-0}"
 cid="${FAKE_AGY_CONV:-conv-agy-1}"
-model_ev="${FAKE_AGY_RESOLVED_MODEL:-gemini-4-neon-medium}"
+model_ev="${FAKE_AGY_RESOLVED_MODEL:-gemini-helium-xhigh}"
 
 if [ "${FAKE_AGY_WRITE_TRANSCRIPT:-1}" = "1" ]; then
   tdir="${ANTIGRAVITY_HOME:-$HOME/.gemini/antigravity-cli}/brain/${cid}/.system_generated/logs"
@@ -239,10 +240,13 @@ case "$sub" in
     done
     printf 'NEW_SESSION=%s CMD=%s\n' "$sess" "$*" >> "${FAKE_TMUX_LOG:?}"
     "$@" >/dev/null 2>&1 &
+    echo "$!" > "$FAKE_TMUX_LOG.$sess.pid"
     exit 0
     ;;
   has-session)
-    exit 1
+    pid="${FAKE_TMUX_LOG:-}.${2#=}.pid"
+    [ -f "$pid" ] && kill -0 "$(cat "$pid")" 2>/dev/null
+    exit
     ;;
 esac
 exit 1
@@ -260,9 +264,13 @@ done
 host="$1"
 shift
 printf 'SSH_HOST=%s\n' "$host" >> "${FAKE_SSH_LOG:?}"
-if [ -n "${FAKE_SSH_REQUIRE_LOCK:-}" ] && [ ! -d "$FAKE_SSH_REQUIRE_LOCK" ]; then
+if [ -n "${FAKE_SSH_REQUIRE_LOCK:-}" ] && perl -MFcntl=:flock -e 'open(my $f, ">>", $ARGV[0]) or exit 1; exit(flock($f, LOCK_EX | LOCK_NB) ? 0 : 1)' "$FAKE_SSH_REQUIRE_LOCK"; then
   echo "run directory lock not held" >&2
   exit 99
+fi
+if [ -n "${FAKE_SSH_HANG:-}" ]; then
+  echo "$$" > "$FAKE_SSH_HANG"
+  exec sleep 30
 fi
 exec sh -c "$*"
 """
@@ -381,7 +389,7 @@ proc test_codex_failure_refusal_unknown_and_resume(launcher: Path, scratch: Path
   assert_eq_str("provider-refused status", str_at(exec_ref, "status")?, "provider-refused")?
   assert_true("provider-refused resumable=false", !bool_at(exec_ref, "resumable")?)?
   let note = opt_str_at(exec_ref, "note")? ?? ""
-  assert_true("provider-refused note mentions agy Neon Medium", "agy Neon Medium" in note and "cannot be resumed" in note)?
+  assert_true("provider-refused note reports blocker", "report the blocker" in note and "cannot be resumed" in note)?
 
   let r_ref_resume = invoke(launcher, ["resume", out_ref.display(), "--brief", brief2.display()], env_resume)?
   assert_eq_int("resume of provider-refused blocked", r_ref_resume.code, 3)?
@@ -394,6 +402,48 @@ proc test_codex_failure_refusal_unknown_and_resume(launcher: Path, scratch: Path
   let rec_unk = read_json_map(fp"{out_unk}/run.json")?
   assert_eq_str("unknown status", str_at(map_at(map_at(rec_unk, "completion")?, "execution")?, "status")?, "unknown")?
   Ok()
+}
+
+# A run directory records one lane: a second launch would replace its record and session, and a second resume would
+# put two agents on one session.
+proc test_one_lane_per_run_directory(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let fake_bin = fp"{scratch}/bin_one_lane"
+  let home_dir = fp"{scratch}/home_one_lane"
+  let work_dir = fp"{scratch}/work_one_lane"
+  for directory in [fake_bin, home_dir, work_dir] { mkdir_p(directory)? }
+  let brief = fp"{scratch}/one-lane.md"
+  let other = fp"{scratch}/other-lane.md"
+  brief.write("first\n")?
+  other.write("second\n")?
+  let log = fp"{scratch}/one-lane.log"
+  let run_dir = fp"{scratch}/run one lane"
+  let command = ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--out", run_dir.display(), "--brief"]
+  let first = base_env(fake_bin, home_dir, {FAKE_CODEX_LOG: log.display(), FAKE_CODEX_THREAD: "thread-first"})
+  let second = base_env(fake_bin, home_dir, {FAKE_CODEX_LOG: log.display(), FAKE_CODEX_THREAD: "thread-second"})
+
+  write_exec(fp"{fake_bin}/codex", "#!/bin/sh\nexit 9\n")?
+  assert_eq_int("lane without a session", invoke(launcher, command + [other.display()], first)?.code, 1)?
+  install_fake_codex(fake_bin)?
+  let started = invoke(launcher, command + [brief.display()], first)?
+  assert_eq_int(f"directory of a lane without a session is used again: {started.stderr}", started.code, 0)?
+
+  let refused = invoke(launcher, command + [other.display()], second)?
+  assert_eq_int(f"second lane: {refused.stderr}", refused.code, 3)?
+  assert_true("the refusal names the way on", "already records a lane" in refused.stderr and "agent-run resume" in refused.stderr)?
+  let record_path = fp"{run_dir}/run.json"
+  assert_eq_str("kept thread", str_at(map_at(read_json_map(record_path)?, "ids")?, "thread_id")?, "thread-first")?
+  assert_eq_str("kept brief", fp"{run_dir}/brief.md".read_text()?, "first\n")?
+
+  # This test is the launcher that still runs the lane.
+  let settled = record_path.read_text()?
+  record_path.write(settled.replace("\"state\": \"exited\"", with: "\"state\": \"running\""))?
+  assert_true("the record reads running", record_path.read_text()? != settled)?
+  fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
+  let calls = log.read_text()?
+  let resumed = invoke(launcher, ["resume", run_dir.display(), "--brief", other.display()], second)?
+  assert_eq_int(f"resume of a running lane: {resumed.stderr}", resumed.code, 3)?
+  assert_true("the refusal says why", "still running" in resumed.stderr)?
+  assert_eq_str("no second agent", log.read_text()?, calls)
 }
 
 proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: Path) -> Result[Unit, Error] {
@@ -413,12 +463,12 @@ proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: 
   brief.write("review module")?
   brief2.write("apply review")?
 
-  let env1 = base_env(fake_bin, home_dir, {FAKE_AGY_LOG: log.display(), FAKE_AGY_MODE: "success", FAKE_AGY_CONV: "conv-123", FAKE_AGY_RESOLVED_MODEL: "gemini-4-neon-medium"})
+  let env1 = base_env(fake_bin, home_dir, {FAKE_AGY_LOG: log.display(), FAKE_AGY_MODE: "success", FAKE_AGY_CONV: "conv-123", FAKE_AGY_RESOLVED_MODEL: "gemini-helium-xhigh"})
   let r1 = invoke(launcher, ["run", "agy", "--tier", "expert", "--cwd", work_dir.display(), "--brief", brief.display(), "--out", out1.display()], env1)?
   assert_eq_int("agy expert exit", r1.code, 0)?
   let logged1 = log.read_text()?
   assert_true("agy runs inside cwd", f"PWD={work_dir.resolve()?.display()}" in logged1)?
-  assert_true("agy model from policy", "[--model][gemini-4-neon-medium]" in logged1)?
+  assert_true("agy model from policy", "[--model][gemini-helium-xhigh]" in logged1)?
   assert_true("agy skip permissions", "[--dangerously-skip-permissions]" in logged1)?
   assert_true("agy stream-json", "[--output-format][stream-json]" in logged1)?
   assert_true("agy passes brief via -p", "[-p][review module]" in logged1)?
@@ -430,7 +480,7 @@ proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: 
   assert_eq_str("agy conv id", opt_str_at(map_at(rec1, "ids")?, "conversation_id")? ?? "", "conv-123")?
   let ev1 = map_at(rec1, "model_evidence")?
   assert_eq_str("agy evidence resolved", str_at(ev1, "level")?, "resolved")?
-  assert_eq_str("agy resolved model", opt_str_at(ev1, "resolved")? ?? "", "gemini-4-neon-medium")?
+  assert_eq_str("agy resolved model", opt_str_at(ev1, "resolved")? ?? "", "gemini-helium-xhigh")?
   assert_eq_str("agy last.md written", fp"{out1}/last.md".read_text()?.trim(), "agy done")?
   assert_true("agy accepted is null", map_at(rec1, "completion")?.get("accepted")? == null)?
 
@@ -445,7 +495,7 @@ proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: 
 
   log.write("")?
   let env2 = base_env(fake_bin, home_dir, {FAKE_AGY_LOG: log.display(), FAKE_AGY_MODE: "fail", FAKE_AGY_CONV: "conv-fail", FAKE_AGY_WRITE_TRANSCRIPT: "0"})
-  let r2 = invoke(launcher, ["run", "agy", "--model", "gemini-4-neon-low", "--profile", "usr-worker", "--cwd", work_dir.display(), "--brief", brief.display(), "--out", out2.display()], env2)?
+  let r2 = invoke(launcher, ["run", "agy", "--model", "gemini-helium-high", "--profile", "usr-worker", "--cwd", work_dir.display(), "--brief", brief.display(), "--out", out2.display()], env2)?
   assert_eq_int("agy fail exit", r2.code, 1)?
   let logged2 = log.read_text()?
   assert_true("agy passes --agent when --profile given", "[--agent][usr-worker]" in logged2)?
@@ -529,7 +579,7 @@ proc test_policy_prohibitions_and_validation(launcher: Path, scratch: Path) -> R
     assert_true(f"banned model {banned} message", "prohibited" in res.stderr)?
   }
 
-  let r_eff = invoke(launcher, ["run", "agy", "--model", "gemini-4-neon-medium", "--effort", "medium", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
+  let r_eff = invoke(launcher, ["run", "agy", "--model", "gemini-helium-xhigh", "--effort", "medium", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
   assert_eq_int("agy --effort refused", r_eff.code, 2)?
 
   let r_prof = invoke(launcher, ["run", "codex", "--tier", "worker", "--profile", "usr-worker", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
@@ -567,7 +617,8 @@ proc test_remote_ssh_tmux(launcher: Path, scratch: Path) -> Result[Unit, Error] 
     FAKE_AGY_LOG: agy_log.display(),
     FAKE_AGY_MODE: "success",
     FAKE_AGY_CONV: "conv-remote-1",
-    FAKE_AGY_RESOLVED_MODEL: "gemini-4-neon-low",
+    FAKE_AGY_RESOLVED_MODEL: "gemini-helium-high",
+    FAKE_AGY_SECONDS: "1",
   })
   let r_run = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--cwd", remote_cwd.display(), "--brief", brief.display(), "--out", out.display()], env_r)?
   assert_eq_int("remote run exit", r_run.code, 0)?
@@ -612,7 +663,7 @@ if [ -n "${FAKE_CLAUDE_GATE:-}" ]; then
   waited=0
   while [ ! -f "$FAKE_CLAUDE_GATE" ] && [ "$waited" -lt 600 ]; do sleep 0.1; waited=$((waited + 1)); done
 fi
-init() { printf '{"type":"system","subtype":"init","session_id":"%s","model":"%s","cwd":"x"}\n' "$sid" "$model"; }
+init() { printf '{"type":"system","subtype":"init","session_id":"%s","model":"%s","cwd":"x","tools":[%s]}\n' "$sid" "$model" "${FAKE_CLAUDE_TOOLS:-}"; }
 result() { printf '{"type":"result","subtype":"success","is_error":%s,"result":"%s","session_id":"%s"}\n' "$1" "$2" "$sid"; }
 case "$mode" in
   success) init; printf '{"type":"assistant","message":"working"}\n'; result false "all done" ;;
@@ -789,7 +840,7 @@ proc test_claude_tiers_and_record(launcher: Path, scratch: Path) -> Result[Unit,
   assert_eq_str("claude harness", str_at(rec1, "harness")?, "claude")?
   assert_eq_str("claude host defaults to localhost", opt_str_at(rec1, "host")? ?? "", "localhost")?
   assert_eq_str("claude scout model comes from policy", str_at(map_at(rec1, "requested")?, "model")?, "haiku")?
-  assert_true("claude scout requests no effort", opt_str_at(map_at(rec1, "requested")?, "effort")? == null)?
+  assert_eq_str("claude scout effort from policy", opt_str_at(map_at(rec1, "requested")?, "effort")? ?? "", "high")?
   assert_eq_str("claude session id", opt_str_at(map_at(rec1, "ids")?, "session_id")? ?? "", "sess-1")?
   let ev1 = map_at(rec1, "model_evidence")?
   assert_eq_str("claude observed model level", str_at(ev1, "level")?, "resolved")?
@@ -803,7 +854,7 @@ proc test_claude_tiers_and_record(launcher: Path, scratch: Path) -> Result[Unit,
   assert_eq_str("claude last message", fp"{out1}/last.md".read_text()?.trim(), "all done")?
   let logged = r.claude_log.read_text()?
   assert_true("claude headless argv", "[-p][--model][haiku]" in logged and "[--permission-mode][bypassPermissions][--output-format][stream-json][--verbose]" in logged)?
-  assert_true("claude scout passes no --effort", !("--effort" in logged))?
+  assert_true("claude scout passes explicit effort", "[--model][haiku][--effort][high]" in logged)?
   assert_true("claude runs in the lane cwd", f"PWD={r.work_dir.resolve()?.display()}" in logged)?
   assert_true("claude brief carries the wait-inline preamble", "Wait inline for any background command" in logged and "print the git HEAD" in logged)?
   assert_true("claude without a pool exports no slot", "SLOT= LOCK=" in logged)?
@@ -839,6 +890,7 @@ proc test_claude_remote_host(launcher: Path, scratch: Path) -> Result[Unit, Erro
   let rec = wait_json(launcher, r, out, {})?
   assert_eq_str("claude remote host", opt_str_at(rec, "host")? ?? "", "buildbox")?
   assert_eq_str("claude mechanic model from policy", str_at(map_at(rec, "requested")?, "model")?, "sonnet")?
+  assert_eq_str("claude mechanic effort from policy", opt_str_at(map_at(rec, "requested")?, "effort")? ?? "", "low")?
   let remote = map_at(rec, "remote")?
   let remote_dir = str_at(remote, "run_dir")?
   assert_eq_str("claude remote run dir", remote_dir, f"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/remote_run/lane")?
@@ -888,6 +940,9 @@ proc test_claude_slots(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   assert_eq_str("list row state source is live", str_at(first, "state_source")?, "live")?
   assert_eq_str("list row slot", str_at(first, "slot")?, "1")?
   assert_eq_str("list row host", str_at(first, "host")?, "localhost")?
+  let mistyped = invoke(launcher, ["list", f"{r.root}/no such"], rig_env(r, {}))?
+  assert_eq_int("list of a missing directory exits", mistyped.code, 1)?
+  assert_true("list of a missing directory names it", f"no directory {r.root}/no such" in mistyped.stderr)?
   let table = invoke(launcher, ["list", r.root.display()], rig_env(r, {}))?
   assert_true("list table has a header and every lane", "RUN" in table.stdout and "lane_a" in table.stdout and "lane_c" in table.stdout and "failed" in table.stdout)?
 
@@ -1120,8 +1175,8 @@ proc real_tmux_binary() -> Result[Str?, Error] {
 }
 
 # Two waiters auto-continuing the same waiting lane must not both start the next turn.
-# Two waiters over a lock whose owner crashed (dead pid, never released) must still continue once.
-proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+# Two waiters over the lock file of an owner that crashed must still continue once.
+proc test_claude_concurrent_waiters_after_crashed_owner(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = rig(scratch, "claude_concurrent_dead_lock")?
   let out = fp"{r.root}/lane"
   let gate = fp"{r.root}/gate-2"
@@ -1132,8 +1187,7 @@ proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: P
   let _ = run_claude(launcher, r, ["--tier", "worker", "--out", out.display()], env_m)?
   let first = wait_json(launcher, r, out, env_m)?
   assert_eq_str("turn 1 is waiting", exec_status(first)?, "ended-with-background-work")?
-  mkdir_p(fp"{out}/.lock")?
-  fp"{out}/.lock/pid".write("2147483000\n")?
+  fp"{out}/.run.lock".write("")?
   r.claude_log.write("")?
   r.tmux_log.write("")?
   let w1 = fp"{r.root}/w1.json"
@@ -1149,8 +1203,9 @@ proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: P
     "; wait $p2; echo $? > " + shell_quote(c2.display())
   let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
   assert_eq_int("the waiter shell exits", racers.code, 0)?
-  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1)?, "0")?
-  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2)?, "0")?
+  let logs = f"claudelog={r.claude_log.read_text() ?? "?"} tmuxlog={r.tmux_log.read_text() ?? "?"}"
+  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1, logs)?, "0")?
+  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2, logs)?, "0")?
   let rec1 = read_json_map(w1)?
   let rec2 = read_json_map(w2)?
   assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?
@@ -1160,8 +1215,7 @@ proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: P
   assert_eq_int("claude ran once for the continued turn", calls, 1)?
   let starts = r.tmux_log.read_text()?.split("NEW_SESSION=agent-run-lane-t2").len() - 1
   assert_eq_int("one tmux session was started for the continued turn", starts, 1)?
-  assert_true("the reclaimed lock is released", !fp"{out}/.lock".exists()?)?
-  assert_eq_int("no reclaim leftovers", [entry.name for entry in fs.children(out)? if entry.name.starts_with(".lock.stale.")].len(), 0)
+  assert_true("the lock is released", !lock_held(fp"{out}/.run.lock")?)
 }
 
 proc test_claude_concurrent_auto_continue(launcher: Path, scratch: Path) -> Result[Unit, Error] {
@@ -1190,8 +1244,9 @@ proc test_claude_concurrent_auto_continue(launcher: Path, scratch: Path) -> Resu
     "; wait $p2; echo $? > " + shell_quote(c2.display())
   let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
   assert_eq_int("the waiter shell exits", racers.code, 0)?
-  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1)?, "0")?
-  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2)?, "0")?
+  let logs = f"claudelog={r.claude_log.read_text() ?? "?"} tmuxlog={r.tmux_log.read_text() ?? "?"}"
+  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1, logs)?, "0")?
+  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2, logs)?, "0")?
   let rec1 = read_json_map(w1)?
   let rec2 = read_json_map(w2)?
   assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?
@@ -1215,6 +1270,11 @@ proc test_remote_exact_session(launcher: Path, scratch: Path) -> Result[Unit, Er
   assert_eq_int("remote agy lane starts", launched.code, 0)?
   let waited = invoke(launcher, ["wait", out.display(), "--timeout", "60", "--json"], env_r)?
   assert_eq_int("remote agy lane finishes", waited.code, 0)?
+  let lane = fp"{r.root}/tmux-state/agent-run-pre".read_text()?.trim().parse_int()?
+  for _ in range(50) {
+    if process.kill(lane, "0") is Err(_) { break }
+    time.sleep(100ms)?
+  }
   fp"{remote_dir}/exit_code".remove()?
   fp"{r.root}/tmux-state/agent-run-pre2".write(f"{process.current_pid()?}\n")?
   let checked = invoke(launcher, ["status", out.display(), "--json"], env_r)?
@@ -1459,25 +1519,40 @@ proc test_claude_record_before_start(launcher: Path, scratch: Path) -> Result[Un
   Ok()
 }
 
+# Whether another process holds the flock(2) lock on path.
+proc lock_held(lock: Path) -> Result[Bool, Error] {
+  let probe = invoke(p"/bin/sh", ["-c", "perl -MFcntl=:flock -e 'open(my $f, \">>\", $ARGV[0]) or exit 2; exit(flock($f, LOCK_EX | LOCK_NB) ? 0 : 1)' \"$1\"", "sh", lock.display()], {})?
+  if probe.code == 2 { return Err(TestError.Failed(f"cannot open {lock.display()}")) }
+  Ok(probe.code == 1)
+}
+
 # Concurrent launchers share one run.json: every ssh call of a status or resume must run under the run directory's lock.
 proc test_claude_run_directory_lock(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = rig(scratch, "claude_lock")?
   let out = fp"{r.root}/lane"
   let _ = run_claude(launcher, r, ["--tier", "scout", "--host", "fakehost", "--out", out.display()], {})?
   let _ = wait_json(launcher, r, out, {})?
-  let guarded: Map[Str] = {FAKE_SSH_REQUIRE_LOCK: f"{out.display()}/.lock"}
+  let guarded: Map[Str] = {FAKE_SSH_REQUIRE_LOCK: f"{out.display()}/.run.lock"}
   let status = invoke(launcher, ["status", out.display(), "--json"], rig_env(r, guarded))?
   assert_eq_int("status reads the lane under the lock", status.code, 0)?
   let resumed = invoke(launcher, ["resume", out.display(), "--continue"], rig_env(r, guarded))?
   assert_eq_int("resume runs under the lock", resumed.code, 0)?
   let waited = invoke(launcher, ["wait", out.display(), "--timeout", "60", "--json"], rig_env(r, guarded))?
   assert_eq_int("wait refreshes under the lock", waited.code, 0)?
-  assert_true("the lock is released", !fp"{out}/.lock".exists()?)?
-  mkdir_p(fp"{out}/.lock")?
-  fp"{out}/.lock/pid".write("2147483000\n")?
-  let stale = invoke(launcher, ["status", out.display(), "--json"], rig_env(r, {}))?
-  assert_eq_int("a lock whose owner is gone is taken over", stale.code, 0)?
-  assert_true("and released", !fp"{out}/.lock".exists()?)?
+  assert_true("the lock is released", !lock_held(fp"{out}/.run.lock")?)?
+  let order = fp"{r.root}/order"
+  let hold = "perl -MFcntl=:flock -e 'open(my $f, \">>\", $ARGV[0]) or die; flock($f, LOCK_EX) or die; open(my $o, \">>\", $ARGV[1]) or die; print $o \"held\\n\"; close $o; sleep 2; open($o, \">>\", $ARGV[1]) or die; print $o \"released\\n\"; close $o' \"$1\" \"$2\" & " +
+    "while ! [ -s \"$2\" ]; do sleep 0.1; done; \"$3\" status \"$4\" --json > /dev/null; echo \"status $?\" >> \"$2\"; wait"
+  let waited_out = invoke(p"/bin/sh", ["-c", hold, "sh", f"{out.display()}/.run.lock", order.display(), launcher.display(), out.display()], rig_env(r, {}))?
+  assert_eq_int("the holder and the waiting status finish", waited_out.code, 0)?
+  assert_eq_str("status waits for a live holder to release the lock", order.read_text()?, "held\nreleased\nstatus 0\n")?
+  let hung = fp"{r.root}/hung-ssh"
+  let crash = "FAKE_SSH_HANG=\"$1\" \"$2\" status \"$3\" --json > /dev/null 2>&1 & l=$!; " +
+    "while ! [ -s \"$1\" ]; do sleep 0.1; done; kill -9 \"$l\"; wait \"$l\"; " +
+    "\"$2\" status \"$3\" --json > /dev/null; echo \"status $?\"; " +
+    "c=$(cat \"$1\"); if kill -0 \"$c\" 2> /dev/null; then echo 'ssh alive'; kill \"$c\"; else echo 'ssh gone'; fi"
+  let crashed = invoke(p"/bin/sh", ["-c", crash, "sh", hung.display(), launcher.display(), out.display()], rig_env(r, {}))?
+  assert_eq_str("a launcher killed while holding the lock leaves it free, though its ssh child lives on", crashed.stdout, "status 0\nssh alive\n")?
   Ok()
 }
 
@@ -1499,6 +1574,68 @@ proc test_claude_long_run_names(launcher: Path, scratch: Path) -> Result[Unit, E
   let _ = wait_json(launcher, r, out_a, {})?
   let _ = wait_json(launcher, r, out_b, {})?
   Ok()
+}
+
+# The agent has no tools but those of the caller's MCP servers, on every turn, and a lane that had others fails.
+proc test_claude_only_mcp(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_only_mcp")?
+  let config = fp"{r.root}/servers.json"
+  config.write(r"""{"mcpServers":{"environment":{"command":"true"}}}""")?
+  let own: Map[Str] = {FAKE_CLAUDE_TOOLS: "\"mcp__environment__run\""}
+  let out = fp"{r.root}/lane"
+  let started = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display(), "--out", out.display()], own)?
+  assert_eq_int("a lane with only MCP tools starts", started.code, 0)?
+  assert_eq_str("and succeeds", exec_status(wait_json(launcher, r, out, own)?)?, "succeeded")?
+  config.remove()?
+  let resumed = invoke(launcher, ["resume", out.display(), "--continue"], rig_env(r, own))?
+  assert_eq_int("it resumes without the caller's file", resumed.code, 0)?
+  assert_eq_str("and succeeds again", exec_status(wait_json(launcher, r, out, own)?)?, "succeeded")?
+  let logged = r.claude_log.read_text()?.lines()
+  let launches = [line for line in logged if line.starts_with("ARGS=")]
+  assert_eq_int("two turns ran", launches.len(), 2)?
+  for line in logged { if line.starts_with("PWD=") { assert_true(f"Claude Code starts where nothing tells of this machine: {line}", line in ["PWD=/var/empty", "PWD=/private/var/empty"] or "/tmp/agent-run." in line)? } }
+  # The same turn on a system without /var/empty, twice.
+  let script = fp"{out}/remote-exec-turn-1.sh".read_text()?.replace("/var/empty", with: f"{r.root}/absent")
+  r.claude_log.write("")?
+  for _ in [1, 2] {
+    let _ = env (rig_env(r, own)) { run.text sh -c $script }?
+  }
+  let places = [line for line in r.claude_log.read_text()?.lines() if line.starts_with("PWD=")]
+  assert_true(f"the lane keeps a directory of its own: {places.join(" ")}", places.len() == 2 and places[0] == places[1] and "/tmp/agent-run." in places[0])?
+  # This fails if the directory is not empty.
+  let own_place = Path(places[0].byte_slice("PWD=".byte_len()))
+  own_place.remove_dir()?
+  # What somebody else could put there afterwards: a link, or a directory of their own.
+  own_place.symlink(to: r.root)?
+  let uid = run.text id -u?
+  let run_dir = [line.byte_slice("run=".byte_len()).replace("'", with: "") for line in script.lines() if line.starts_with("run=")][0]
+  for entered in if uid.trim() == "0" { [own_place] } else { [own_place, p"/usr"] } {
+    fp"{run_dir}/nowhere".write(f"{entered}\n")?
+    let _ = env (rig_env(r, own)) { run.text sh -c $script }?
+    let later = [line for line in r.claude_log.read_text()?.lines() if line.starts_with("PWD=")]
+    assert_true(f"a turn does not start in {entered}: {later.join(" ")}", later == places)?
+  }
+  own_place.remove()?
+  for line in launches {
+    for part in ["[--restricted]", "[--tools][]", "[--strict-mcp-config]", f"[--mcp-config][{out}/mcp.json]", "[--permission-mode][dontAsk]", "[--allowedTools][mcp__environment]"] {
+      assert_true(f"every turn has {part}: {line}", part in line)?
+    }
+    assert_true("no turn bypasses permissions", "bypassPermissions" not in line)?
+  }
+  config.write(r"""{"mcpServers":{"environment":{"command":"true"}}}""")?
+  for tools in ["\"mcp__environment__run\",\"Bash\"", ""] {
+    let wrong = fp"{r.root}/wrong-{tools.byte_len()}"
+    let variables: Map[Str] = {FAKE_CLAUDE_TOOLS: tools}
+    let _ = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display(), "--out", wrong.display()], variables)?
+    assert_eq_str(f"a lane with the tools [{tools}] fails", exec_status(wait_json(launcher, r, wrong, variables)?)?, "failed")?
+  }
+  let remote = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display(), "--host", "fakehost"], {})?
+  assert_eq_int("another host is refused", remote.code, 2)?
+  let codex = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--only-mcp", config.display()], rig_env(r, {}))?
+  assert_eq_int("codex is refused", codex.code, 2)?
+  config.write("{}")?
+  let none = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display()], {})?
+  assert_eq_int("a file without servers is refused", none.code, 1)
 }
 
 # Flags that a command would silently ignore are refused instead.
@@ -1757,6 +1894,7 @@ proc accept_fixture(scratch: Path, name: Str, usr_root: Path) -> Result[AcceptRi
   let _ = git_checked(env_git, ["-C", repo.display(), "config", "user.email", "test@example.com"])?
   let _ = git_checked(env_git, ["-C", repo.display(), "remote", "set-url", "origin", "https://github.com/owner/repo.git"])?
   let _ = git_checked(env_git, ["-C", repo.display(), "config", "url." + origin.display() + ".insteadOf", "https://github.com/owner/repo.git"])?
+  let _ = git_checked(env_git, ["-C", repo.display(), "remote", "set-url", "--push", "origin", origin.display()])?
   let _ = git_checked(env_git, ["-C", repo.display(), "worktree", "add", "-q", "-b", "feat/lane", lane.display(), "origin/main"])?
   fp"{lane}/feature.txt".write("feature\n")?
   let _ = git_checked(env_git, ["-C", lane.display(), "add", "feature.txt"])?
@@ -2042,7 +2180,7 @@ proc test_accept_dry_run_mutates_nothing(launcher: Path, scratch: Path) -> Resul
   assert_eq_str("origin refs are untouched", git_checked(git_env, ["--git-dir=" + r.origin.display(), "show-ref"])?, refs_before)?
   assert_eq_str("worktree list is untouched", git_checked(git_env, ["-C", r.repo.display(), "worktree", "list", "--porcelain"])?, worktrees_before)?
   assert_true("worktree directory still exists", r.lane.is_dir() ?? false)?
-  assert_true("no lock was left behind", !fp"{r.run_dir}/.lock".exists()?)?
+  assert_true("dry run takes no lock", !fp"{r.run_dir}/.run.lock".exists()?)?
   let log = r.gh_log.read_text()?
   assert_true("dry run only viewed the PR", !("[pr][merge]" in log))?
   Ok()
@@ -2208,10 +2346,27 @@ proc test_accept_repo_and_branch_safety(launcher: Path, scratch: Path) -> Result
   assert_true("head repository mismatch is named", "PR head repository fork/repo does not match origin owner/repo" in head_repo.stderr)?
 
   let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://example.com/owner/repo.git"])?
-  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "url." + r.origin.display() + ".insteadOf", "https://example.com/owner/repo.git"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "--add", "url." + r.origin.display() + ".insteadOf", "https://example.com/owner/repo.git"])?
   let wrong_host = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses an origin on another host", wrong_host.code, 3)?
   assert_true("origin host mismatch is named", "origin host example.com is not github.com" in wrong_host.stderr)?
+  let wrong_host_forge = run_accept(launcher, r, [], {GH_HOST: "forge.example"})?
+  assert_eq_int("accept refuses another host even when a forge is configured", wrong_host_forge.code, 3)?
+  assert_true("configured forge is named in the refusal", "origin host example.com is not github.com or the configured forge forge.example" in wrong_host_forge.stderr)?
+
+  write_default_view(r)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://forge.example/owner/repo.git"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "--add", "url." + r.origin.display() + ".insteadOf", "https://forge.example/owner/repo.git"])?
+  let forge_origin = run_accept(launcher, r, ["--dry-run"], {GH_HOST: "forge.example"})?
+  assert_eq_int("accept allows the configured forge origin", forge_origin.code, 0)?
+  let unconfigured_forge = run_accept(launcher, r, ["--dry-run"], {})?
+  assert_eq_int("accept refuses the forge origin when GH_HOST is unset", unconfigured_forge.code, 3)?
+  assert_true("unconfigured forge origin is named", "origin host forge.example is not github.com" in unconfigured_forge.stderr)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://forge.example/other/repo.git"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "--add", "url." + r.origin.display() + ".insteadOf", "https://forge.example/other/repo.git"])?
+  let wrong_repo = run_accept(launcher, r, ["--dry-run"], {GH_HOST: "forge.example"})?
+  assert_eq_int("accept refuses a forge origin naming another repository", wrong_repo.code, 3)?
+  assert_true("forge repository mismatch is named", "does not match origin other/repo" in wrong_repo.stderr)?
   let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://github.com/owner/repo.git"])?
 
   write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "feat/lane")?
@@ -2393,6 +2548,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: codex tier resolution, config bypass, evidence, status, wait"
   test_codex_failure_refusal_unknown_and_resume(launcher, scratch)?
   print "ok: codex failure, provider refusal, unknown, and resume"
+  test_one_lane_per_run_directory(launcher, scratch)?
+  print "ok: a run directory keeps its one lane, and a running lane is not resumed"
   test_agy_tier_profile_evidence_failure_and_resume(launcher, scratch)?
   print "ok: agy tier resolution, profile, evidence, failure, and resume"
   test_local_status_during_run(launcher, scratch)?
@@ -2403,6 +2560,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: remote ssh + detached tmux run and wait"
   test_claude_tiers_and_record(launcher, scratch)?
   print "ok: claude tiers from policy, observed model, unverified effort, localhost tmux"
+  test_claude_only_mcp(launcher, scratch)?
+  print "ok: claude with only MCP tools: flags on every turn, other or missing tools fail the lane"
   test_claude_remote_host(launcher, scratch)?
   print "ok: claude on an ssh host: remote paths in the record and a digest of the stream"
   test_claude_slots(launcher, scratch)?
@@ -2425,8 +2584,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: claude long run names keep distinct sessions"
   test_claude_concurrent_auto_continue(launcher, scratch)?
   print "ok: concurrent waiters continue a waiting lane once"
-  test_claude_concurrent_waiters_reclaim_dead_lock(launcher, scratch)?
-  print "ok: concurrent waiters reclaim a dead owner's lock and continue once"
+  test_claude_concurrent_waiters_after_crashed_owner(launcher, scratch)?
+  print "ok: concurrent waiters after a crashed lock owner continue once"
   test_claude_flag_hygiene(launcher, scratch)?
   print "ok: claude and codex refuse flags they would ignore"
   test_claude_real_tmux_resume(launcher, scratch)?

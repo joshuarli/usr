@@ -16,13 +16,13 @@ let policy = json.decode(fp"{root}/tools/policy/policy.generated.json".read_text
 let tiers = json.get(policy, ["tiers"], []).require(List[Str])?
 let harness = json.get(policy, ["harnesses"], {}).require(Map[Bool])?
 let banned = json.get(policy, ["bannedModels"], []).require(List[Str])?
-let bridge = harness["pi-subagent-bridge"]
+let bridge = harness["subagent-bridge"]
 let contract_paths = ["dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md",
                       "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
 let global_paths = ["dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
 let skill_path = "dotfiles/base/.agents/skills/orchestrate/SKILL.md"
 let pins_path = "dotfiles/base/.agents/skills/orchestrate/references/pins.md"
-let readme_path = "tools/pi-subagent-bridge/README.md"
+let readme_path = "tools/subagent-bridge/README.md"
 
 pure native_labels() -> List[Label] {
   [Label(harness: "opencode", label: "OpenCode"), Label(harness: "devin", label: "Devin"),
@@ -241,7 +241,12 @@ proc route_segments(text: Str) -> Result[List[Segment], Error] {
   var segments: List[Segment] = []
   for part in text.split(";") {
     let words = part.split("`")
-    let valid = words.len() == 5 and words[2].trim() == "(" and words[4].trim() == ")" and words[4].starts_with(")") and !words[0].trim().is_empty()
+    let closed = if words.len() == 7 {
+      words[4].trim() == ", runtime" and words[4].starts_with(",") and !words[5].is_empty() and words[6].trim() == ")" and words[6].starts_with(")")
+    } else {
+      words.len() == 5 and words[4].trim() == ")" and words[4].starts_with(")")
+    }
+    let valid = closed and words[2].trim() == "(" and !words[0].trim().is_empty()
     return Err(xsh_test.TestError.Failed(f"malformed generated route: {part}")) when !valid
     segments = segments + [Segment(label: words[0].trim().lower().replace(" ", with: "-"), model: words[1], effort: words[3])]
   }
@@ -284,7 +289,7 @@ proc scalars_are(label: Str, fields: Fields, want: Map[Str]) -> Result[Unit, Err
 proc routes_for(tier: Str) -> Result[List[Route], Error] {
   var found: List[Route] = []
   for item in json.get(policy, ["rootRoutes", tier], []).require(List[Any])? {
-    let provider = json.get(item, ["providerID"], "").require(Str)?
+    let provider = json.get(item, ["providerID"], json.get(item, ["provider"], "")).require(Str)?
     found = found + [Route(executor: pstr(item, ["executor"])?, provider: provider, model: pstr(item, ["model"])?, effort: pstr(item, ["effort"])?)]
   }
   Ok(found)
@@ -301,7 +306,7 @@ proc any_routes() -> Result[Bool, Error] {
 }
 
 pure segment_of(route: Route) -> Segment {
-  Segment(label: route.executor, model: if route.executor == "pi" { route.provider + "/" + route.model } else { route.model }, effort: route.effort)
+  Segment(label: route.executor, model: if route.executor in ["pi", "fx"] { route.provider + "/" + route.model } else { route.model }, effort: route.effort)
 }
 
 proc pins_at(keys: List[Any]) -> Result[Map[Pin], Error] {
@@ -382,7 +387,7 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
     }
     expected = expected + banned
     if bridge_identifier {
-      expected = expected + ["pi-subagent-bridge"]
+      expected = expected + ["subagent-bridge"]
     }
     same_tally("summary identifiers", inline_code(text), expected)
   }
@@ -462,7 +467,7 @@ proc delegation_path_matches_bridge_switch(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.has("routing-intro", routing, "If a harness has no native subagent capability, the parent does the work")?
     xsh_test.same("bridge block", block(fx, "bridge")?.trim(), "")?
     xsh_test.expect(!has_word(fx.text, rx"worker_(?:model_check|start|status|resume|steer|reply|handoff|cancel)"), "worker tools are named while the bridge is disabled")?
-    xsh_test.lacks("skill", fx.text, "pi-subagent-bridge scope-check")?
+    xsh_test.lacks("skill", fx.text, "subagent-bridge scope-check")?
     xsh_test.lacks("skill", fx.text, "Return to the bridge when capacity recovers")?
     xsh_test.has("nesting", block(fx, "nesting")?, "native harness's configured depth")?
     xsh_test.has("go-boundary", block(fx, "go-boundary")?, "Pi's native subagent tool")
@@ -489,7 +494,7 @@ proc delegation_path_matches_bridge_switch(fx: Fixture) -> Result[Unit, Error] {
       }
     }
     xsh_test.expect(gathered, "no paragraph names the worker lifecycle methods together")?
-    xsh_test.has("skill", fx.text, "`pi-subagent-bridge`")
+    xsh_test.has("skill", fx.text, "`subagent-bridge`")
   }
 }
 
@@ -497,22 +502,30 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
   xsh_test.expect(tiers.len() == 4, f"unexpected tiers {json.encode(tiers)?}")?
   same_set("rootRoutes", pmap(policy, ["rootRoutes"])?.keys(), tiers)?
   same_set("goModels", pmap(policy, ["nativePi", "goModels"])?.keys(), tiers)?
-  same_set("devinModels", pmap(policy, ["nativePi", "devinModels"])?.keys(), tiers)?
+  same_set("openRouterModels", pmap(policy, ["nativePi", "openRouterModels"])?.keys(), tiers)?
+  xsh_test.expect("devinModels" not in pmap(policy, ["nativePi"])?.keys(), "Devin is native-only")?
   var executors: List[Str] = []
   for tier in tiers {
     for route in routes_for(tier)? {
       executors = executors + [route.executor]
       xsh_test.expect(harness[route.executor], f"{route.executor} is disabled")?
       if route.executor == "pi" {
-        xsh_test.expect(harness[route.provider], f"{route.provider} is disabled")?
+        xsh_test.expect(route.provider != "devin", "Devin is native-only")?
+        let provider_switch = if route.provider == "vercel-ai-gateway" { "vercel-token-pass" } else { route.provider }
+        xsh_test.expect(harness[provider_switch], f"{route.provider} is disabled")?
+      }
+      if route.executor == "codex" {
+        xsh_test.expect(harness["codex-bridge-worker"], "Codex bridge workers are disabled")?
       }
       for family in banned {
         xsh_test.expect(route.model != family and !route.model.starts_with(family + "-"), f"{route.model} is a banned family")?
       }
     }
   }
-  let expert_routes = routes_for("expert")?
-  xsh_test.expect(expert_routes.len() <= 1 or (expert_routes.len() == 2 and expert_routes[1].provider == "openrouter" and expert_routes[1].executor == "pi"), "more than one expert route")?
+  let expert_providers = [route.provider for route in routes_for("expert")? if route.executor == "pi"]
+  xsh_test.expect(expert_providers.len() == routes_for("expert")?.len(), "an expert route is not a Pi route")?
+  let expected_providers = [name for name in ["opencode-go", "vercel-ai-gateway", "openrouter"] if name in expert_providers]
+  xsh_test.expect(expert_providers == expected_providers, f"unexpected expert providers {json.encode(expert_providers)?}")?
   xsh_test.expect("antigravity" not in executors, "antigravity is a root route")?
   xsh_test.expect("god" not in pmap(policy, ["rootRoutes"])?.keys(), "god is a root route")?
   route_table()?
@@ -546,11 +559,12 @@ proc direct_antigravity_models_require_an_availability_check(fx: Fixture) -> Res
     let pins = pins_at(["antigravityDirect", "tiers"])?
     same_set("antigravity tiers", pins.keys(), tiers)?
     var expected = [pstr(policy, ["antigravityDirect", "main", "model"])?, pstr(policy, ["antigravityDirect", "main", "effort"])?,
+                    pstr(policy, ["antigravityDirect", "interactive", "model"])?, pstr(policy, ["antigravityDirect", "interactive", "effort"])?,
                     pstr(policy, ["antigravityDirect", "god", "model"])?, pstr(policy, ["antigravityDirect", "god", "effort"])?, "usr-*"]
     for tier in tiers {
       expected = expected + [pins[tier].name, pins[tier].model, pins[tier].effort]
     }
-    expected = expected + ["pi-subagent-bridge", "model: flash/pro", "agy models"] + models + [pstr(policy, ["antigravityDirect", "manualCarbon"])?]
+    expected = expected + ["subagent-bridge", "model: flash/pro", "agy models"] + models + [pstr(policy, ["antigravityDirect", "manualCarbon"])?]
     same_tally("direct identifiers", inline_code(direct), expected)?
     let antigravity = block(fx, "antigravity")?
     let found = markdown_tables(antigravity)?
@@ -602,7 +616,7 @@ proc no_old_mcp_registration(fx: Fixture) -> Result[Unit, Error] {
   var found = false
   var inside = false
   for line in codex.lines() {
-    if line == "[mcp_servers.pi-subagent-bridge]" {
+    if line == "[mcp_servers.subagent-bridge]" {
       found = true
       inside = true
     } else if inside and line.starts_with("[") {
@@ -612,16 +626,16 @@ proc no_old_mcp_registration(fx: Fixture) -> Result[Unit, Error] {
     }
   }
   if bridge and harness["codex"] {
-    xsh_test.expect(found, "missing pi-subagent-bridge MCP section")?
-    xsh_test.has("section", section, "command = \"pi-subagent-bridge\"")?
+    xsh_test.expect(found, "missing subagent-bridge MCP section")?
+    xsh_test.has("section", section, "command = \"subagent-bridge\"")?
     xsh_test.has("section", section, "\"mcp\"")?
   } else {
     xsh_test.expect(!found, "disabled bridge must not be registered with Codex")?
   }
-  xsh_test.lacks("codex", codex, "usr-opencode-worker")?
+  xsh_test.lacks("codex", codex, "pi-subagent-bridge")?
   let opencode = json.decode(read("dotfiles/base/.config/opencode/opencode.json")?)?
-  xsh_test.lacks("opencode mcp", json.encode(json.get(opencode, ["mcp"], {}))?, "pi-subagent-bridge")?
-  xsh_test.lacks("opencode", json.encode(opencode)?, "usr-opencode-worker")
+  xsh_test.lacks("opencode mcp", json.encode(json.get(opencode, ["mcp"], {}))?, "subagent-bridge")?
+  xsh_test.lacks("opencode", json.encode(opencode)?, "pi-subagent-bridge")
 }
 
 pure mappings(text: Str, pattern: Regex, effort_at: Int) -> List[Str] {
@@ -656,15 +670,15 @@ proc native_subagents_cover_claude_code(fx: Fixture) -> Result[Unit, Error] {
     let fallback_tiers = strings(policy, ["nativeFallback", "tiers"])?
     let claude_models = models_at(["nativeFallback", "claudeModels"])?
     same_set("claudeModels", claude_models.keys(), fallback_tiers)?
-    same_tally("claude mappings", mappings(claude, rx"(?:scout|mechanic|worker|expert)\s*:\s*`[^`]+`", 0),
-               [f"{tier}|{claude_models[tier]}|" for tier in fallback_tiers])?
+    same_tally("claude mappings", mappings(claude, rx"(?:scout|mechanic|worker|expert)\s*:\s*`[^`]+`\s*\(`[^`]+`\)", 3),
+               [f"{tier}|{claude_models[tier]}|{pstr(policy, ["claudeNative", tier, "effort"])?}" for tier in fallback_tiers])?
     xsh_test.expect("expert" not in fallback_tiers, "expert is a fallback tier")?
     xsh_test.expect("expert" not in claude_models.keys(), "expert has a Claude model")?
     xsh_test.expect("expert" in inline_code(claude), "expert is not named in code")?
     if bridge {
       xsh_test.has("claude", claude, "`USR_DELEGATION=native`")?
-      xsh_test.has("skill", fx.text, "pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE")?
-      xsh_test.has("skill", fx.text, "pi-subagent-bridge scope-check --lane ID")?
+      xsh_test.has("skill", fx.text, "subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE")?
+      xsh_test.has("skill", fx.text, "subagent-bridge scope-check --lane ID")?
     } else {
       xsh_test.has("claude", claude, "Use tier-matched native subagents directly")?
       xsh_test.has("claude", claude, "no bridge lane registration is needed")?
@@ -722,11 +736,13 @@ proc native_subagents_cover_codex(fx: Fixture) -> Result[Unit, Error] {
       xsh_test.has("codex", codex, "Use tier-matched native subagents directly")?
       xsh_test.lacks("codex", codex, "USR_DELEGATION")?
     }
-    for needle in ["If a configured pin is unavailable, report that lane unavailable", "cybersecurity content filter stops a lane",
-                   "fresh session on `gpt-6.3-astra`", "`fork_turns=\"none\"` with a self-contained brief", "unspecified-child defaults",
+    for needle in ["If a configured pin is unavailable, report that lane unavailable", "do not route around a refusal",
+                   "`fork_turns=\"none\"` with a self-contained brief", "unspecified-child defaults",
                    "No hook gates native subagents"] {
       xsh_test.has("codex", codex, needle)?
     }
+    xsh_test.lacks("codex", codex, "cybersecurity")?
+    xsh_test.lacks("codex", codex, "fresh session on")?
     for relative in global_paths {
       let generated = body(html_blocks(relative)?, "delegation", relative)?
       xsh_test.has(relative, generated, "Codex native subagents")?
@@ -757,7 +773,7 @@ proc opencode_exception(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.expect(row_models == models, f"models differ: {json.encode(row_models)?}")?
     xsh_test.expect(row_efforts == efforts, f"efforts differ: {json.encode(row_efforts)?}")?
     xsh_test.has("scout model", models["scout"], "free")?
-    for identifier in ["pi-subagent-bridge", "general", "explore", "shell", "edit"] {
+    for identifier in ["subagent-bridge", "general", "explore", "shell", "edit"] {
       xsh_test.has("opencode block", section, "`" + identifier + "`")?
     }
     let config = json.decode(read("dotfiles/base/.config/opencode/opencode.json")?)?
@@ -809,7 +825,7 @@ proc devin_native_agents_pin_swe21_variants(fx: Fixture) -> Result[Unit, Error] 
       let content = yaml_blocks("dotfiles/base/.config/devin/agents/" + pin.name + ".md")?
       scalars_are(pin.name, fields_of(body(content, "native-agent", pin.name)?)?, xsh_test.single("model", pin.model))?
     }
-    let identifiers = if harness["devin-free"] { ["pi-subagent-bridge", "run_subagent", "subagent_explore", "subagent_general"] } else { ["pi-subagent-bridge"] }
+    let identifiers = if harness["devin-free"] { ["subagent-bridge", "run_subagent", "subagent_explore", "subagent_general"] } else { ["subagent-bridge"] }
     for identifier in identifiers {
       xsh_test.has("devin block", section, "`" + identifier + "`")?
     }
@@ -887,7 +903,7 @@ proc global_rule(fx: Fixture) -> Result[Unit, Error] {
       xsh_test.has(relative, generated, "native subagents directly")?
       xsh_test.has(relative, generated, "without bridge probes, fallback or lane registration")?
     } else if any_routes()? {
-      xsh_test.has(relative, generated, "`pi-subagent-bridge`")?
+      xsh_test.has(relative, generated, "`subagent-bridge`")?
     } else {
       xsh_test.has(relative, generated, "blocked")?
     }
@@ -908,7 +924,7 @@ proc global_rule(fx: Fixture) -> Result[Unit, Error] {
       xsh_test.has(entry.harness, generated, "Delegation is blocked: this harness is disabled")?
     }
     xsh_test.has(entry.harness, generated, if harness[entry.harness] { "native" } else { "disabled in harnesses.json" })?
-    xsh_test.lacks(entry.harness, generated, "`pi-subagent-bridge` by default")?
+    xsh_test.lacks(entry.harness, generated, "`subagent-bridge` by default")?
   }
   let generated = body(html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")?, "delegation", "AGENTS.md")?
   if !bridge and harness["codex"] {
@@ -942,7 +958,7 @@ proc native_only_writer_scope_guards_ignore_the_bridge_switch(fx: Fixture) -> Re
           xsh_test.has(relative, lane_guard, field)?
         }
         xsh_test.has(relative, lane_guard, "missing native scope")?
-        xsh_test.lacks(relative, lane_guard, "`pi-subagent-bridge")?
+        xsh_test.lacks(relative, lane_guard, "`subagent-bridge")?
         xsh_test.lacks(relative, lane_guard, "scope-check")?
         xsh_test.has(relative, lane_guard, "ACCEPTANCE: not met")?
       }
@@ -953,14 +969,14 @@ proc native_only_writer_scope_guards_ignore_the_bridge_switch(fx: Fixture) -> Re
   xsh_test.has("native-scope", scope, "never amend pre-existing commits")?
   xsh_test.has("native-scope", scope, "force-push")?
   if bridge {
-    xsh_test.has("native-scope", scope, "pi-subagent-bridge scope-check --lane ID")
+    xsh_test.has("native-scope", scope, "subagent-bridge scope-check --lane ID")
   } else {
     for field in ["base revision", "writable paths", "acceptance proof", "stop conditions"] {
       xsh_test.has("native-scope", scope, field)?
     }
     xsh_test.has("native-scope", scope, "git diff --check")?
     xsh_test.has("native-scope", scope, "untracked paths and the final branch")?
-    xsh_test.lacks("native-scope", scope, "`pi-subagent-bridge")
+    xsh_test.lacks("native-scope", scope, "`subagent-bridge")
   }
 }
 
@@ -979,16 +995,16 @@ proc coordinator_headless_lanes_routing(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.same("pins block", pins_block.trim(), "")
   } else {
     for text in [skill_block, pins_block] {
-      for needle in ["`gemini-4-neon-medium`", "Neon XHigh", "`god`", "docs/antigravity-native.md"] {
+      for needle in ["`gemini-4-neon-medium`", "`gemini-helium-high`", "`gemini-helium-xhigh`", "`god`", "docs/antigravity-native.md"] {
         xsh_test.has("coordinator-lanes", text, needle)?
       }
     }
     xsh_test.has("skill block", skill_block, "not a change to any harness's native subagent pins")?
     xsh_test.has("pins block", pins_block, "agy -p")?
-    xsh_test.has("pins block", pins_block, "--dangerously-skip-permissions")?
+    xsh_test.has("pins block", pins_block, "--output-format stream-json")?
     xsh_test.has("pins block", pins_block, "requested <model>")?
     if harness["codex"] {
-      xsh_test.has("skill block", skill_block, "flagged for possible cybersecurity risk")?
+      xsh_test.has("skill block", skill_block, "do not route around a refusal")?
       xsh_test.has("pins block", pins_block, "codex exec")?
       xsh_test.has("pins block", pins_block, "turn.failed")?
       xsh_test.has("skill block", skill_block, "independent reviewer")?

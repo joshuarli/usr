@@ -1,0 +1,1180 @@
+[
+  {
+    "id": "com.apple.AccessibilityVisualsAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist launches AccessibilityVisualsAgent from AccessibilitySupport.framework and exports com.apple.AccessibilityVisualsAgent."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Accessibility visual-features agent."
+  },
+  {
+    "id": "com.apple.AppSSOAgent.login",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist runs AppSSOAgent -l under AppSSO.framework exporting com.apple.PlatformSSO.login.service-xpc; single sign-on at login."
+    },
+    "capabilities": [
+      "authentication",
+      "login"
+    ],
+    "purpose": "Single sign-on (SSO) agent for the login session."
+  },
+  {
+    "id": "com.apple.AssistiveControl",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist launches 'Assistive Control' from Input Methods exporting the AXAssistiveTouchServer and SwitchControl notification delegate."
+    },
+    "capabilities": [
+      "desktop",
+      "input"
+    ],
+    "purpose": "Assistive Touch / Switch Control accessibility agent."
+  },
+  {
+    "id": "com.apple.Dock",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Core UI (com.apple.Dock.agent) | plist:Label",
+      "detail": "Plist filename is com.apple.Dock.plist but its Label is com.apple.Dock.agent, listed in lean PRESERVE Verify: Core UI; Program is Dock.app."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "The Dock application and dock services."
+  },
+  {
+    "id": "com.apple.DwellControl",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist launches 'Dwell Control' from CoreServices with DwellControl startup/running Mach services."
+    },
+    "capabilities": [
+      "desktop",
+      "input"
+    ],
+    "purpose": "Dwell-based pointing/accessibility control agent."
+  },
+  {
+    "id": "com.apple.ExpansionSlotNotification",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:LimitLoadToHardware | plist:MachServices",
+      "detail": "Plist is limited to MacPro7,1/Mac14,8 and exports a usernotifications delegate for expansion-slot support."
+    },
+    "capabilities": [
+      "hardware",
+      "desktop"
+    ],
+    "purpose": "Notification delegate for expansion-slot hardware events on supported Mac Pro models."
+  },
+  {
+    "id": "com.apple.FamilyControlsAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Family & Parental Controls | plist:Program",
+      "detail": "Plist runs FamilyControlsAgent from FamilyControls.framework; lean lists the label under Family & Parental Controls."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Family Controls / Screen Time agent."
+  },
+  {
+    "id": "com.apple.Finder",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Core UI | plist:Program",
+      "detail": "Plist runs /System/Library/CoreServices/Finder.app; lean PRESERVE lists com.apple.Finder under Verify: Core UI."
+    },
+    "capabilities": [
+      "desktop",
+      "filesystem"
+    ],
+    "purpose": "Finder file manager."
+  },
+  {
+    "id": "com.apple.GameController.gamecontrolleragentd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps | plist:ProgramArguments",
+      "detail": "Plist runs /usr/libexec/gamecontrolleragentd exporting com.apple.GameController.gamecontrolleragentd; lean lists it under Apple Apps."
+    },
+    "capabilities": [
+      "hardware",
+      "input"
+    ],
+    "purpose": "Game controller user-space agent."
+  },
+  {
+    "id": "com.apple.GameController.gamecontrollerd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System - Unused Services | plist:ProgramArguments",
+      "detail": "Plist runs /usr/libexec/gamecontrollerd exporting gamecontrollerd, haptics, driver and system-button services; lean lists it under System - Unused Services."
+    },
+    "capabilities": [
+      "hardware",
+      "input"
+    ],
+    "purpose": "Game controller daemon (driver/haptics/system-button services)."
+  },
+  {
+    "id": "com.apple.LocalAuthentication.UIAgent.login",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Label | plist:MachServices",
+      "detail": "Plist Label is com.apple.LocalAuthentication.UIAgent (not .login) and runs coreautha exporting LocalAuthentication.UI/DFR/Assertions; local authentication at login."
+    },
+    "capabilities": [
+      "authentication",
+      "login",
+      "security"
+    ],
+    "purpose": "Local Authentication (Touch ID / password) UI agent for the login window."
+  },
+  {
+    "id": "com.apple.MENotificationAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Mail | plist:Label",
+      "detail": "Plist Label is com.apple.MENotificationService (not the filename) and runs MENotificationAgent from MediaExtension.framework; lean lists com.apple.MENotificationService under Mail."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Media Extension notification agent."
+  },
+  {
+    "id": "com.apple.MemorySlotNotification",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:LimitLoadToHardware | plist:MachServices",
+      "detail": "Plist is limited to MacPro7,1 and exports a usernotifications delegate for memory-slot support."
+    },
+    "capabilities": [
+      "hardware",
+      "desktop"
+    ],
+    "purpose": "Notification delegate for memory-slot hardware events on supported Mac Pro models."
+  },
+  {
+    "id": "com.apple.MenuBarAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs MenuBarAgent.app with KeepAlive and exports com.apple.MenuBarAgent.systemservices."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Menu bar agent for status-item/system-services handling."
+  },
+  {
+    "id": "com.apple.SafariNotificationAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Safari | plist:Program",
+      "detail": "Plist runs SafariNotificationAgent from the Safari Cryptex exporting com.apple.SafariNotificationAgent; lean lists it under Safari."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Safari notification agent."
+  },
+  {
+    "id": "com.apple.ScriptMenuApp",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Plist runs 'Script Menu' from CoreServices with KeepAlive and RunAtLoad."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "AppleScript Script Menu application."
+  },
+  {
+    "id": "com.apple.SoftwareUpdateNotificationManager",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS App Store | plist:MachServices",
+      "detail": "Plist runs SoftwareUpdateNotificationManager.app exporting a SoftwareUpdate usernotifications delegate; lean lists it under App Store."
+    },
+    "capabilities": [
+      "security-updates",
+      "desktop"
+    ],
+    "purpose": "User-facing notifications for software updates (not the update daemon itself)."
+  },
+  {
+    "id": "com.apple.Spotlight",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+      "detail": "Plist runs Spotlight.app exporting com.apple.Spotlight; lean lists it under Spotlight & Indexing."
+    },
+    "capabilities": [
+      "spotlight",
+      "desktop",
+      "filesystem"
+    ],
+    "purpose": "Spotlight search application and preferences service."
+  },
+  {
+    "id": "com.apple.SystemUIServer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Core UI (com.apple.SystemUIServer.agent) | plist:Label",
+      "detail": "Plist Label is com.apple.SystemUIServer.agent and runs SystemUIServer.app; lean PRESERVE lists it under Verify: Core UI."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "System UI Server hosting menu-bar and system UI services."
+  },
+  {
+    "id": "com.apple.TextInputMenuAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Input & Clipboard | plist:Program",
+      "detail": "Plist runs TextInputMenuAgent.app exporting com.apple.tsm.uiserver; lean PRESERVE lists it under Verify: Input & Clipboard."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "Text-input menu agent (input source menu)."
+  },
+  {
+    "id": "com.apple.TextInputSwitcher",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs TextInputSwitcher.app exporting inputswitcher startup/running/stop services."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Text-input source switcher agent."
+  },
+  {
+    "id": "com.apple.UserEventAgent-LoginWindow",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Plist runs /usr/libexec/UserEventAgent (LoginWindow) with KeepAlive in the LoginWindow session type."
+    },
+    "capabilities": [
+      "login"
+    ],
+    "purpose": "User event agent for the login window session."
+  },
+  {
+    "id": "com.apple.UserNotificationCenter",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist runs /System/Library/CoreServices/uncd exporting com.apple.UNCUserNotification."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "User Notification Center daemon (uncd)."
+  },
+  {
+    "id": "com.apple.UserNotificationCenterAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist runs UserNotificationCenter.app exporting com.apple.UNCUserNotificationAgent."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "User Notification Center agent."
+  },
+  {
+    "id": "com.apple.UserNotificationCenterAgent-LoginWindow",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Plist runs UserNotificationCenter.app with -loginwindow for the login-window session."
+    },
+    "capabilities": [
+      "desktop",
+      "login"
+    ],
+    "purpose": "User Notification Center agent for the login window."
+  },
+  {
+    "id": "com.apple.VoiceOver",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist launches VoiceOver.app from CoreServices with VoiceOver startup/running Mach services."
+    },
+    "capabilities": [
+      "desktop",
+      "audio"
+    ],
+    "purpose": "VoiceOver screen reader."
+  },
+  {
+    "id": "com.apple.WindowManager",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Core UI (com.apple.WindowManager.agent) | plist:Label",
+      "detail": "Plist Label is com.apple.WindowManager.agent and runs WindowManager.app exporting windowmanager server services; lean PRESERVE lists it under Verify: Core UI."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Window Manager agent."
+  },
+  {
+    "id": "com.apple.WindowServer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Core UI | plist:ProgramArguments",
+      "detail": "Plist runs WindowServer -daemon from SkyLight.framework exporting com.apple.windowserver and CoreDisplay services; lean PRESERVE lists it under Verify: Core UI."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "WindowServer display/window server daemon."
+  },
+  {
+    "id": "com.apple.accessibility.AXVisualSupportAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist launches AXVisualSupportAgent.app from UniversalAccess.framework exporting speech-synthesis hot-key and AXVisualSupportAgent services."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Universal Access visual-support agent."
+  },
+  {
+    "id": "com.apple.accessibility.LiveTranscriptionAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist launches Live Captions.app from AccessibilitySharedSupport exporting com.apple.accessibility.LiveTranscriptionAgent."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Live Captions / live transcription accessibility agent."
+  },
+  {
+    "id": "com.apple.accessibility.MotionTrackingAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:ProgramArguments",
+      "detail": "Plist runs MotionTrackingAgent from AccessibilitySharedSupport.framework exporting com.apple.accessibility.MotionTrackingAgent; lean lists it under Focus & Misc."
+    },
+    "capabilities": [
+      "hardware",
+      "input"
+    ],
+    "purpose": "Motion-tracking accessibility agent."
+  },
+  {
+    "id": "com.apple.accessibility.axassetsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist runs axassetsd from AXAssetLoader.framework exporting accessibility.axassetsd.service and accessibility.voices services."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Accessibility assets (including voices) daemon."
+  },
+  {
+    "id": "com.apple.accessibility.dfrhud",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist runs DFRHUD.app from UniversalAccess.framework exporting com.apple.accessibility.dfrhud; purpose not established from the plist alone."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.accessibility.heard",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:MachServices",
+      "detail": "Plist runs 'heard' from HearingCore.framework exporting com.apple.accessibility.heard and a SoundDetectionNotifications delegate; lean lists it under Focus & Misc."
+    },
+    "capabilities": [
+      "audio",
+      "desktop"
+    ],
+    "purpose": "Sound-detection / hearing accessibility agent."
+  },
+  {
+    "id": "com.apple.controlcenter",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Core UI | plist:Program",
+      "detail": "Plist runs ControlCenter.app exporting controlcenter status-items and SystemBanner services; lean PRESERVE lists it under Verify: Core UI."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Control Center application."
+  },
+  {
+    "id": "com.apple.controlcenter.PreloginSystemBannerRenderer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs PreloginSystemBannerRenderer.app limited to LoginWindow session exporting com.apple.PreloginSystemBannerService."
+    },
+    "capabilities": [
+      "desktop",
+      "login"
+    ],
+    "purpose": "Pre-login system banner renderer for the login window."
+  },
+  {
+    "id": "com.apple.controlstrip",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs ControlStrip.app from CoreServices on com.apple.touchbar.matching launch events exporting com.apple.controlstrip."
+    },
+    "capabilities": [
+      "desktop",
+      "hardware"
+    ],
+    "purpose": "Control Strip (Touch Bar) agent."
+  },
+  {
+    "id": "com.apple.corespotlightd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+      "detail": "Plist runs corespotlightd from Metadata.framework exporting spotlight IndexAgent/SearchAgent services; lean lists it under Spotlight & Indexing."
+    },
+    "capabilities": [
+      "spotlight",
+      "filesystem"
+    ],
+    "purpose": "Core Spotlight indexing/search daemon."
+  },
+  {
+    "id": "com.apple.corespotlightservice",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+      "detail": "Plist runs CoreSpotlightService exporting com.apple.corespotlightservice; lean lists it under Spotlight & Indexing."
+    },
+    "capabilities": [
+      "spotlight"
+    ],
+    "purpose": "Core Spotlight service."
+  },
+  {
+    "id": "com.apple.diagnosticextensions.osx.spotlight.helper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System - Spotlight Indexing | plist:Program",
+      "detail": "Plist runs SpotlightHelper from diagnosticextensions.osx.spotlight.appex; lean lists it under System - Spotlight Indexing."
+    },
+    "capabilities": [
+      "spotlight",
+      "diagnostics"
+    ],
+    "purpose": "Diagnostic extension helper for Spotlight."
+  },
+  {
+    "id": "com.apple.efilogin-helper",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:UserName",
+      "detail": "Root LaunchDaemon running efilogin-helper from EFILogin.framework exporting com.apple.efilogin-helper; EFI/login authentication helper."
+    },
+    "capabilities": [
+      "login",
+      "authentication"
+    ],
+    "purpose": "EFI login helper daemon."
+  },
+  {
+    "id": "com.apple.familycontrols",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System - Unused Services | plist:ProgramArguments",
+      "detail": "Plist runs parentalcontrolsd from FamilyControls.framework exporting com.apple.familycontrols and authorizer services; lean lists it under System - Unused Services."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Family Controls / parental-controls daemon."
+  },
+  {
+    "id": "com.apple.familycontrols.useragent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Family & Parental Controls | plist:ProgramArguments",
+      "detail": "Plist runs ParentalControls.app exporting com.apple.familycontrols.useragent; lean lists it under Family & Parental Controls."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Family Controls user agent."
+  },
+  {
+    "id": "com.apple.familynotificationd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Family & Parental Controls | plist:Program",
+      "detail": "Plist runs familynotificationd from FamilyNotification.framework exporting a familynotifications usernotifications delegate; lean lists it under Family & Parental Controls."
+    },
+    "capabilities": [
+      "desktop",
+      "security"
+    ],
+    "purpose": "Family notification daemon."
+  },
+  {
+    "id": "com.apple.iCloudNotificationAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive | plist:ProgramArguments",
+      "detail": "Plist runs iCloudNotificationAgent from iCloudNotification.framework exporting com.apple.ind.xpc and com.apple.ind.aps; lean PRESERVE lists it under Verify: iCloud Drive."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "iCloud push-notification (IND/APS) agent."
+  },
+  {
+    "id": "com.apple.iCloudUserNotifications",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Label | plist:Program",
+      "detail": "Plist Label is com.apple.iCloudUserNotificationsd (not the filename) and runs iCloudUserNotificationsd.app from AOSAccounts.framework."
+    },
+    "capabilities": [
+      "cloud",
+      "desktop"
+    ],
+    "purpose": "iCloud user-notifications agent."
+  },
+  {
+    "id": "com.apple.inputanalyticsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:ProgramArguments",
+      "detail": "Plist runs /usr/libexec/inputanalyticsd exporting com.apple.inputanalyticsd; lean lists it under Telemetry & Analytics."
+    },
+    "capabilities": [
+      "telemetry",
+      "input"
+    ],
+    "purpose": "Input analytics daemon."
+  },
+  {
+    "id": "com.apple.logind",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist runs /System/Library/CoreServices/logind with KeepAlive/RunAtLoad exporting com.apple.logind; core login daemon."
+    },
+    "capabilities": [
+      "login",
+      "authentication"
+    ],
+    "purpose": "Login daemon managing user sessions."
+  },
+  {
+    "id": "com.apple.loginwindow",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs loginwindow.app exporting com.apple.loginwindow; the login window itself."
+    },
+    "capabilities": [
+      "login",
+      "desktop"
+    ],
+    "purpose": "Login window application."
+  },
+  {
+    "id": "com.apple.loginwindow.LWWeeklyMessageTracer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:ProgramArguments | plist:StartCalendarInterval",
+      "detail": "Plist runs LWAnalytics from loginwindow.app on a weekly StartCalendarInterval (00:15); purpose is a naming-based guess and not established from the plist alone."
+    },
+    "capabilities": [
+      "telemetry",
+      "login"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.managedcorespotlightd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+      "detail": "Plist runs managedcorespotlightd from Metadata.framework exporting com.apple.managedcorespotlightd; lean lists it under Spotlight & Indexing."
+    },
+    "capabilities": [
+      "spotlight"
+    ],
+    "purpose": "Managed Core Spotlight daemon."
+  },
+  {
+    "id": "com.apple.menuextra.battery.helper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs bmehelper from Battery.menu exporting com.apple.BMEHelper and a battery-monitor usernotifications delegate."
+    },
+    "capabilities": [
+      "hardware",
+      "desktop"
+    ],
+    "purpose": "Battery menu-extra helper."
+  },
+  {
+    "id": "com.apple.mobile.notification_proxy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:RemoteServices",
+      "detail": "Plist runs /usr/libexec/notification_proxy as root with RemoteServices; system notification proxy."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Mobile notification proxy daemon."
+  },
+  {
+    "id": "com.apple.notificationcenterui",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Notifications (com.apple.notificationcenterui.agent) | plist:Label",
+      "detail": "Plist Label is com.apple.notificationcenterui.agent and runs NotificationCenter.app exporting notificationcenterui.main/menu services; lean PRESERVE lists it under Verify: Notifications."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Notification Center UI agent."
+  },
+  {
+    "id": "com.apple.parentalcontrols.check",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:RunAtLoad",
+      "detail": "Plist runs pcdCheck from FamilyControls.framework with RunAtLoad; parental-controls check helper."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Parental-controls check helper."
+  },
+  {
+    "id": "com.apple.screensharing.menuextra",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Screen Sharing | plist:ProgramArguments",
+      "detail": "Plist runs SSMenuAgent.app from RemoteManagement exporting com.apple.screensharing.menuextra; lean lists it under Screen Sharing."
+    },
+    "capabilities": [
+      "networking",
+      "desktop"
+    ],
+    "purpose": "Screen Sharing menu-extra agent."
+  },
+  {
+    "id": "com.apple.security.agent.login",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist runs SecurityAgent from Security.framework exporting com.apple.security.agent.login; security agent for the login session."
+    },
+    "capabilities": [
+      "authentication",
+      "login",
+      "security"
+    ],
+    "purpose": "Security agent for the login session."
+  },
+  {
+    "id": "com.apple.security.keychain-circle-notification",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Plist runs 'Keychain Circle Notification' from CoreServices; keychain-related notification, within the keychain invariant class."
+    },
+    "capabilities": [
+      "security",
+      "authentication"
+    ],
+    "purpose": "Keychain Circle notification agent."
+  },
+  {
+    "id": "com.apple.spotlightknowledged",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+      "detail": "Plist runs spotlightknowledged from CoreSpotlight.framework on LaunchEvents; lean lists it under Spotlight & Indexing."
+    },
+    "capabilities": [
+      "spotlight",
+      "intelligence"
+    ],
+    "purpose": "Spotlight knowledge agent."
+  },
+  {
+    "id": "com.apple.spotlightknowledged.importer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+      "detail": "Plist runs /usr/libexec/spotlightknowledged.importer exporting com.apple.spotlightknowledged.importer; lean lists it under Spotlight & Indexing."
+    },
+    "capabilities": [
+      "spotlight"
+    ],
+    "purpose": "Spotlight knowledge importer."
+  },
+  {
+    "id": "com.apple.spotlightknowledged.updater",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+      "detail": "Plist runs /usr/libexec/spotlightknowledged.updater -u exporting com.apple.spotlightknowledged; lean lists it under Spotlight & Indexing."
+    },
+    "capabilities": [
+      "spotlight"
+    ],
+    "purpose": "Spotlight knowledge updater."
+  },
+  {
+    "id": "com.apple.universalaccesscontrol",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments | plist:MachServices",
+      "detail": "Plist launches UniversalAccessControl.app from CoreServices with universalaccesscontrol startup/running services."
+    },
+    "capabilities": [
+      "desktop",
+      "input"
+    ],
+    "purpose": "Universal Access control agent."
+  },
+  {
+    "id": "com.apple.usbnotificationagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs /usr/libexec/usbnotificationagent exporting a usernotifications delegate for usbnotificationagent."
+    },
+    "capabilities": [
+      "hardware",
+      "desktop"
+    ],
+    "purpose": "USB notification agent."
+  },
+  {
+    "id": "com.apple.usernotificationsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Notifications | plist:ProgramArguments",
+      "detail": "Plist runs usernotificationsd from UserNotificationsCore.framework exporting usernotifications.coreservice; lean PRESERVE lists it under Verify: Notifications."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "User notifications delivery daemon."
+  },
+  {
+    "id": "com.apple.wallpaper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Label | plist:Program",
+      "detail": "Plist Label is com.apple.wallpaper.agent and runs WallpaperAgent.app exporting com.apple.wallpaper; filename differs from Label."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Wallpaper agent."
+  },
+  {
+    "id": "com.apple.wallpaper.export",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs /usr/libexec/wallpaperexportd exporting com.apple.wallpaper.export."
+    },
+    "capabilities": [
+      "desktop",
+      "filesystem"
+    ],
+    "purpose": "Wallpaper export daemon."
+  },
+  {
+    "id": "com.apple.xpc.loginitemregisterd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:desktop 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program | plist:MachServices",
+      "detail": "Plist runs /usr/libexec/loginitemregisterd exporting com.apple.xpc.loginitemregisterd."
+    },
+    "capabilities": [
+      "login"
+    ],
+    "purpose": "Login-item registration daemon."
+  }
+]

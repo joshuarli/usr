@@ -41,12 +41,14 @@ proc parse(repo: Path, root: Path) -> Result[List[Skill], Error] {
     if !target.is_dir()? { continue }
     let file = fp"{location}/SKILL.md"
     if !file.exists()? {
+      let orders = fp"{location}/commissions"
+      if orders.exists()? and orders.is_dir()? { continue }
       let result = run.capture --text git -C $root check-ignore -q -- f"{entry.name}/"
       if result.status.ok { continue }
       let code = result.status.exit_code()?
       if code != 1 { return Err(fail(f"{relative(repo, location)}: no SKILL.md, and git check-ignore failed (exit {code})")) }
       let ignore = fp"{root}/.gitignore"
-      return Err(fail(f"{relative(repo, location)}: no SKILL.md; add it, or ignore a harness-owned directory in {relative(repo, ignore)}"))
+      return Err(fail(f"{relative(repo, location)}: no SKILL.md; add it, put standing orders for an agent under commissions/, or ignore a harness-owned directory in {relative(repo, ignore)}"))
     }
     candidates = candidates.push(location)
   }
@@ -101,7 +103,7 @@ proc parse(repo: Path, root: Path) -> Result[List[Skill], Error] {
     let raw = fields.get("description") ?? ""
     var description = raw
     if raw.starts_with("\"") and raw.ends_with("\"") { description = json.decode(raw)?.require(Str)? }
-    if raw.starts_with("'") and raw.ends_with("'") { description = raw[1..raw.byte_len() - 1].replace("''", with: "'") }
+    if raw.starts_with("'") and raw.ends_with("'") { description = raw.byte_slice(1, raw.byte_len() - 2).replace("''", with: "'") }
     let flag = fields.get("disable-model-invocation") ?? ""
     if flag != "" and flag != "true" { return Err(fail(f"{relative(repo, file)}: invalid disable-model-invocation")) }
     if (fields.get("name") ?? "") != id { return Err(fail(f"{relative(repo, file)}: name does not match directory: {id}")) }
@@ -241,14 +243,14 @@ proc encoded_skill(repo: Path, skill: Skill, refs: List[Str], indent: Str) -> Re
   Ok("{\n" + fields.join(separator: ",\n") + "\n" + indent + "}")
 }
 proc drive(repo: Path, argv: List[Str]) -> Result[Int, Error] {
-  if argv.len() == 0 { return Err(fail("usage: skills.ts <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
+  if argv.len() == 0 { return Err(fail("usage: skills.sh <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
   let command: Action = match argv[0] {
     "list" => .ListSkills
     "show" => .ShowSkill
     "refs" => .ListReferences
     "check" => .CheckSkills
     "generate" => .GenerateAdapters
-    else => { return Err(fail("usage: skills.ts <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
+    else => { return Err(fail("usage: skills.sh <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
   }
   var root = fp"{repo}/dotfiles/base/.agents/skills"
   var words: List[Str] = []
@@ -270,7 +272,7 @@ proc drive(repo: Path, argv: List[Str]) -> Result[Int, Error] {
   let listing: List[Action] = [.ListSkills, .ShowSkill, .ListReferences]
   let singular: List[Action] = [.ShowSkill, .ListReferences]
   if (as_json and command not in listing) or (check_only and command != .GenerateAdapters) or words.len() != (if command in singular { 1 } else { 0 }) {
-    return Err(fail("usage: skills.ts <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]"))
+    return Err(fail("usage: skills.sh <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]"))
   }
   let skills = parse(repo, root)?
   let ids = [skill.id for skill in skills]
@@ -318,7 +320,7 @@ proc drive(repo: Path, argv: List[Str]) -> Result[Int, Error] {
     return Ok(0)
   }
   let mdtool = fp"{repo}/dotfiles/base/.local/bin/mdtool"
-  let commands = (run.text python3 -I $mdtool commands)?.trim().split("\n")
+  let commands = (run.text $mdtool commands)?.trim().split("\n")
   var known = ids
   if root != fp"{repo}/dotfiles/base/.agents/skills" { known = known + [skill.id for skill in parse(repo, fp"{repo}/dotfiles/base/.agents/skills")?] }
   let pointers = regex.compile(r"(?:\(|;\s)use ([a-z][a-z0-9-]*)")?

@@ -1,51 +1,52 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
-CF ?= cf
-NODE ?= node
-
-.PHONY: help deploy-setup.sh generate check-generated toggle-pi-subagent-bridge toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
+.PHONY: help update generate check-generated toggle-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
 
-deploy-setup.sh: ## Deploy the Alpine bootstrap Worker
-	CF_BIN="$(CF)" sh host/setup-deploy
+update: ## Detect the host and run its upgrader (plan; UPDATE_ARGS=apply to upgrade)
+	@sh host/update $(UPDATE_ARGS)
 
 generate: ## Refresh checked-in model policy projections
-	@$(NODE) tools/policy/generate.ts
-	@$(NODE) tools/policy/subagent-visualization.ts
+	@sh tools/policy/policy.sh generate
 
 check-generated: ## Check policy projections without changing files
-	@$(NODE) tools/policy/generate.ts --check
-	@$(NODE) tools/policy/subagent-visualization.ts --check
+	@sh tools/policy/policy.sh generate --check
 
-toggle-pi-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
-	@$(NODE) tools/policy/toggle-pi-subagent-bridge.ts
+toggle-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
+	@sh tools/policy/policy.sh toggle subagent-bridge
+
+bridge-use-fx: ## Opt in to qualified FX bridge routes; keep native harnesses unchanged
+	@sh tools/policy/policy.sh runtime fx
+
+bridge-use-pi: ## Disable new FX bridge routes and return to the existing Pi policy
+	@sh tools/policy/policy.sh runtime pi
+
+toggle-codex-bridge-worker: ## Flip Codex bridge worker admission without changing native Codex
+	@sh tools/policy/policy.sh toggle codex-bridge-worker
 
 toggle-devin-free: ## Switch Devin between SWE-2.1 Max only and native Fusion; stage changes
-	@$(NODE) tools/policy/toggle-devin-free.ts
+	@sh tools/policy/policy.sh toggle devin-free
 
 toggle-claude-code-mode: ## Turn Claude Code's experimental Code Mode on or off for new sessions; stage the settings
 	@sh tools/code-mode/toggle
 
 toggle-pi-code-mode: ## Toggle hybrid Code Mode for qualified Pi profiles; stage policy
-	@$(NODE) tools/policy/toggle-pi-code-mode.ts
+	@sh tools/policy/policy.sh toggle pi-code-mode
 
 policy: ## Export approved model policy as JSON without provider probes
-	@$(NODE) tools/policy/generate.ts --json
+	@sh tools/policy/policy.sh generate --json
 
 policy-claim: ## Claim the checkout-wide model-policy edit area for this worktree
-	@$(NODE) tools/policy/claim.ts claim
+	@sh tools/policy/claim.sh claim
 
 policy-release: ## Release this worktree's model-policy claim
-	@$(NODE) tools/policy/claim.ts release
+	@sh tools/policy/claim.sh release
 
 policy-claims: ## Show the checkout-wide model-policy claim state
-	@$(NODE) tools/policy/claim.ts status
-
-subagent-visualization: ## Render docs/subagents.html from the typed policy
-	@$(NODE) tools/policy/subagent-visualization.ts
+	@sh tools/policy/claim.sh status
 
 skills-check: ## Check skill metadata and generated adapters
 	@sh tools/skills/skills.sh check

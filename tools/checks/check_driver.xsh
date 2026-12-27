@@ -11,9 +11,8 @@ const DOC = "docs/development.md"
 const BEGIN = "<!-- checks:begin -->"
 const END = "<!-- checks:end -->"
 const TAIL = 4000
-const SUITE_USAGE = "usage: sync check [--plan|--changed] [--json] [--base REV]..."
+const SUITE_USAGE = "usage: sync check [--plan|--changed|--full] [--json] [--base REV]... [--shard K/N] [--only ID[,ID...]]"
 const DOCS_USAGE = "usage: sync check docs [--check]"
-const BUILDLIB_TYPES = ".work/buildlib"
 const RUNTIME_PROBE = "tools/sync/test_runtime_driver.xsh"
 const NS_PER_MS = 1000000
 
@@ -536,12 +535,12 @@ export proc by_id(registry: List[reg.Check], ids: List[Str]) -> Result[List[reg.
   Ok(found)
 }
 
-## Runs the checks to the end, up to jobs at a time, even after one fails. A check that needs the pinned XSH runtime or gh actions-lock is skipped when host cannot provide it. Each check's merged output is printed under an == ID heading when that check finishes, so concurrent checks do not interleave; a summary of exit codes and durations follows in the order of selected. Returns 1 when any check failed.
+## Runs the checks to the end, up to jobs at a time, even after one fails. A check that needs the pinned XSH runtime, gh actions-lock or a command that is not on PATH is skipped when host cannot provide it. Each check's merged output is printed under an == ID heading when that check finishes, so concurrent checks do not interleave; a summary of exit codes and durations follows in the order of selected. Returns 1 when any check failed.
 export proc run_suite(root: Path, selected: List[reg.Check], host: Host, jobs: Int, sink: Sink) -> Result[Int, Error] {
   var runnable: List[reg.Check] = []
   var known = Known(xsh: null, lock: null)
   for check in selected {
-    if check.xsh or check.id == "actions-lock" {
+    if check.xsh or check.id == "actions-lock" or !check.needs.is_empty() {
       let verdict = unmet(check, host, known)?
       known = verdict.known
       if verdict.skip != null {
@@ -591,43 +590,6 @@ export proc run_suite(root: Path, selected: List[reg.Check], host: Host, jobs: I
   Ok(if failed.is_empty() { 0 } else { 1 })
 }
 
-proc buildlib_wheel() -> Result[Str, Error] {
-  let ran = run.capture --text sh bootstrap/buildlib-run -- -P -s -c "import buildlib, sys; sys.stdout.write(buildlib.__file__)"
-  if !ran.status.ok { return Err(CheckError.Setup("cannot locate the buildlib wheel: buildlib-run failed")) }
-  Ok(ran.stdout.trim())
-}
-
-## Unpacks the wheel into .work/buildlib-wheels under root, named by its SHA-256, unless that copy exists, and points root/.work/buildlib at it, because ty cannot read inside a wheel. Returns the unpacked directory.
-export proc unpack_wheel(wheel: Path, root: Path) -> Result[Path, Error] {
-  let store = fp"{root}/.work/buildlib-wheels"
-  let unpacked = fp"{store}/{hash.sha256(wheel)?.hex()}"
-  store.mkdir(parents: true)?
-  if !(unpacked.is_dir() ?? false) {
-    let staging = fp"{store}/.unpack.{process.current_pid()?}"
-    let _ = run.capture --text rm -rf $staging
-    archive.extract(wheel, staging, .Zip)?
-    let placed = staging.rename(to: unpacked)
-    let _ = run.capture --text rm -rf $staging
-    if placed is Err(_) and !(unpacked.is_dir() ?? false) { return Err(CheckError.Setup(f"cannot place the unpacked wheel at {unpacked.display()}")) }
-  }
-  let link = fp"{root}/{BUILDLIB_TYPES}"
-  if !((link.is_symlink() ?? false) and link.readlink()? == unpacked) {
-    let staged = fp"{store}/.link.{process.current_pid()?}"
-    staged.remove(missing_ok: true)?
-    staged.symlink(to: unpacked)?
-    staged.rename(to: link, overwrite: true)?
-  }
-  Ok(unpacked)
-}
-
-## Points ty at the unpacked buildlib wheel, when buildlib runs from a wheel rather than a source directory.
-export proc unpack_buildlib(root: Path) -> Result[Unit, Error] {
-  let source = Path(buildlib_wheel()?)
-  let wheel = source.dirname().dirname()
-  if wheel.ext() == "whl" { let _ = unpack_wheel(wheel, root)? }
-  Ok()
-}
-
 type Finished = {id: Str, argv: List[Str], cwd: Str = ".", skipped: Str? = null, reused: Bool = false, head: Str = "", tree_fingerprint: Str = "", started_at: Str = "", finished_at: Str = "", exit_code: Int = 0, output_tail: Str = ""}
 
 pure record_of(ran: Ran) -> Finished {
@@ -666,11 +628,14 @@ proc plan_in(root: Path, bases: List[Str], registry: List[reg.Check]) -> Result[
   Ok(found)
 }
 
+## The plan positions in the order to start them: costliest recorded cost first, plan order among equals, so long checks overlap short ones instead of tailing the run.
+export pure execution_order(checks: List[Planned]) -> List[Int] {
+  [position for position in range(checks.len())] |> sort-by { |position| (0 - reg.cost(checks[position].check.id)) * 100000 + position } |> collect()
+}
+
 ## Plans the checks for the changed paths and runs the runnable ones, up to jobs at a time. A check that passed on this exact tree before is not run again. Progress goes to the error sink as each check finishes; the results, in plan order, go to the output sink as text or, with as_json, one JSON document. Returns 1 when any check failed.
 export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: List[reg.Check], jobs: Int, sink: Sink) -> Result[Int, Error] {
   let result = plan_in(root, bases, registry)?
-  let typed = [item for item in result.checks if item.check.id == "ty" and item.skip == null]
-  if !typed.is_empty() { unpack_buildlib(root)? }
   let tree = fingerprint(root)?
   let total = result.checks.len()
   let runnable = [item for item in result.checks if item.skip == null].len()
@@ -683,9 +648,10 @@ export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: L
   defer { stopped(running) }
   var completed = 0
   var next = 0
+  let order = execution_order(result.checks)
   while next < total or !running.is_empty() {
     while next < total and running.len() < jobs {
-      let position = next
+      let position = order[next]
       next += 1
       let item = result.checks[position]
       if item.skip != null {
@@ -723,9 +689,20 @@ export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: L
     running = without(running, done.index)
     let ran = finish(slot, done.status)?
     if ran.exit_code == 0 and ran.tree_fingerprint == tree {
-      let marker = passed_marker(root, slot.check, slot.argv, tree)?
-      marker.parent().mkdir(parents: true)?
-      marker.touch()?
+      # Refuse to cache a pass when the observed checkout changed during the
+      # command. Before/after equality is not an immutable execution snapshot.
+      match fingerprint(root) {
+        Ok(after) => {
+          if after == tree {
+            let marker = passed_marker(root, slot.check, slot.argv, tree)?
+            marker.parent().mkdir(parents: true)?
+            marker.touch()?
+          } else {
+            sink.err(f"checks: not caching {slot.check.id}: checkout changed during the check\n")?
+          }
+        }
+        Err(failure) => sink.err(f"checks: not caching {slot.check.id}: cannot fingerprint checkout after the check: {failure.message}\n")?
+      }
     }
     finished[slot.position] = record_of(ran)
     completed += 1
@@ -822,7 +799,7 @@ export proc render_doc(text: Str, registry: List[reg.Check]) -> Result[Str, Erro
   if start < 0 or stop < start or text.split(BEGIN).len() != 2 or text.split(END).len() != 2 {
     return Err(CheckError.Docs(f"{DOC} needs exactly one {BEGIN} ... {END} region"))
   }
-  Ok(text[0..start] + render_table(registry) + text[stop + END.byte_len()..text.byte_len()])
+  Ok(text.byte_slice(0, start) + render_table(registry) + text.byte_slice(stop + END.byte_len()))
 }
 
 ## Rewrites the checks table in docs/development.md under root, or with check_only reports it stale. Returns 1 when it is stale and check_only is set.
@@ -839,7 +816,39 @@ export proc docs(root: Path, registry: List[reg.Check], check_only: Bool, sink: 
   Ok(0)
 }
 
-enum Mode { Suite, Preview, Changed }
+type Shard = {index: Int, count: Int}
+
+## Reads a K/N shard, with K from 1 to N.
+export proc shard_of(text: Str) -> Result[Shard, Error] {
+  let shape = regex.compile("^[1-9][0-9]{0,2}/[1-9][0-9]{0,2}$")?
+  return Err(CheckError.Usage(f"--shard must be K/N with K from 1 to N: {text}")) when !shape.matches(text)
+  let parts = text.split("/")
+  let shard = Shard(index: parts[0].parse_int()?, count: parts[1].parse_int()?)
+  return Err(CheckError.Usage(f"--shard must be K/N with K from 1 to N: {text}")) when shard.index > shard.count
+  Ok(shard)
+}
+
+## The checks of one shard, costliest first. Each check goes to the shard with the least cost so far, so every check is in exactly one shard.
+export proc in_shard(checks: List[reg.Check], shard: Shard) -> List[reg.Check] {
+  let ordered = checks |> sort-by { |check| 0 - reg.cost(check.id) } |> collect()
+  var loads = [0 for _ in range(shard.count)]
+  var mine: List[reg.Check] = []
+  for check in ordered {
+    var least = 0
+    for index in range(shard.count) { least = index when loads[index] < loads[least] }
+    loads[least] = loads[least] + reg.cost(check.id)
+    mine = mine.push(check) when least == shard.index - 1
+  }
+  mine
+}
+
+## The suite and the planned checks that can run on this host, each once. A per-file check is listed once for each file, with that file in its command.
+export proc with_suite(suite: List[reg.Check], planned: List[Planned]) -> List[reg.Check] {
+  let ids = [check.id for check in suite]
+  suite + [{...item.check, argv: item.argv} for item in planned if item.skip == null and !(item.check.id in ids)]
+}
+
+enum Mode { Suite, Preview, Changed, Full }
 
 ## Runs `sync check` with its command-line words: the suite, a plan, the changed checks, or the docs generator. Returns the exit status.
 export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, Error] {
@@ -852,6 +861,9 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
   var mode: Mode = .Suite
   var as_json = false
   var bases: List[Str] = []
+  var shard: Shard? = null
+  var only: List[Str] = []
+  var only_given = false
   var at = 0
   while at < arguments.len() {
     let word = arguments[at]
@@ -860,6 +872,15 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
       mode = .Preview
     } else if word == "--changed" and mode == .Suite {
       mode = .Changed
+    } else if word == "--full" and mode == .Suite {
+      mode = .Full
+    } else if word == "--shard" and shard == null and at < arguments.len() {
+      shard = shard_of(arguments[at])?
+      at += 1
+    } else if word == "--only" and at < arguments.len() {
+      only_given = true
+      for name in arguments[at].split(",") { only = only.push(name) when name != "" and !(name in only) }
+      at += 1
     } else if word == "--json" {
       as_json = true
     } else if word == "--base" and at < arguments.len() {
@@ -869,12 +890,33 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
       return Err(CheckError.Usage(SUITE_USAGE))
     }
   }
-  if mode == .Suite {
-    return Err(CheckError.Usage(SUITE_USAGE)) when as_json or !bases.is_empty()
+  if only_given {
+    return Err(CheckError.Usage(SUITE_USAGE)) when only.is_empty() or mode != .Suite or as_json or shard != null or !bases.is_empty()
+    let selected = by_id(registry, only)?
+    for check in selected {
+      return Err(CheckError.Usage(f"--only cannot run per-file check {check.id}")) when check.per_file
+    }
     let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", cpu.count())?
-    return run_suite(root, by_id(registry, reg.SUITE)?, host_facts(registry)?, jobs, sink)
+    return run_suite(root, selected, host_facts(registry)?, jobs, sink)
   }
+  if mode == .Suite or mode == .Full {
+    return Err(CheckError.Usage(SUITE_USAGE)) when as_json or (mode == .Suite and !bases.is_empty())
+    let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", cpu.count())?
+    var selected = by_id(registry, reg.SUITE)?
+    if mode == .Full {
+      let result = plan_in(root, bases, registry)?
+      for item in result.checks {
+        sink.out(f"skipped {item.check.id}: {item.skip ?? ""}\n")? when item.skip != null
+      }
+      for name in result.unmapped { sink.out(f"unmapped: {name}\n")? }
+      selected = with_suite(selected, result.checks)
+    }
+    selected = in_shard(selected, shard ?? Shard(index: 1, count: 1))
+    return run_suite(root, selected, host_facts(registry)?, jobs, sink)
+  }
+  return Err(CheckError.Usage(SUITE_USAGE)) when shard != null
   if mode == .Preview { return show_plan(root, bases, as_json, registry, sink) }
   let half = cpu.count() / 2
-  run_changed(root, bases, as_json, registry, if half > 1 { half } else { 1 }, sink)
+  let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", if half > 1 { half } else { 1 })?
+  run_changed(root, bases, as_json, registry, jobs, sink)
 }

@@ -43,6 +43,12 @@ check_fails() {
     fi
 }
 
+registry=$test_root/state/usr-drive-artifacts/artifacts.json
+# Creating the file before taking the lock could empty one that another first command has just filled.
+check "list works before any stash" run list
+[ "$(run list --json)" = '[]' ] || { printf 'FAIL: nothing stashed lists as empty\n'; fail_count=$((fail_count + 1)); }
+[ ! -e "$registry" ] || { printf 'FAIL: only a change writes the registry\n'; fail_count=$((fail_count + 1)); }
+
 check "stash records an artifact" run stash --file-id abc --title x.tar --bytes 16 --reason test
 check "duplicate stash upserts" run stash --file-id abc --title x.tar --bytes 32 --reason again
 [ "$(run list --json | jaq 'length')" = 1 ] || { printf 'FAIL: upsert kept one record\n'; fail_count=$((fail_count + 1)); }
@@ -62,6 +68,8 @@ while [ "\$#" -gt 0 ]; do
     esac
 done
 head -c "\${MOCK_BYTES:-0}" /dev/zero >"\$dest"
+[ -z "\${MOCK_WAIT:-}" ] || { : >"$test_root/downloading"; while [ ! -e "$test_root/finish" ]; do sleep 0.05; done; }
+exit "\${MOCK_EXIT:-0}"
 EOF
 chmod +x "$test_root/bin/gwscli"
 
@@ -71,10 +79,73 @@ MOCK_BYTES=32 PATH="$test_root/bin:$PATH" check "fetch downloads and verifies si
 MOCK_BYTES=7 PATH="$test_root/bin:$PATH" check_fails "fetch rejects size mismatch" \
     env HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" sh "$tool" fetch --file-id abc --to "$test_root/bad.bin"
 [ ! -e "$test_root/bad.bin" ] || { printf 'FAIL: fetch removed partial download\n'; fail_count=$((fail_count + 1)); }
+
+# A file already at the destination is replaced only by a whole download, and nothing else is left beside it.
+mkdir "$test_root/kept"
+fetch_kept() {
+    HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" PATH="$test_root/bin:$PATH" \
+        sh "$tool" fetch --file-id abc --to "$test_root/kept/out.bin"
+}
+kept_is() {
+    [ "$(ls -A "$test_root/kept")" = out.bin ] && [ "$(wc -c <"$test_root/kept/out.bin" | tr -d '[:space:]')" = "$1" ] \
+        || { printf 'FAIL: %s\n' "$2"; ls -lA "$test_root/kept"; fail_count=$((fail_count + 1)); }
+    printf mine >"$test_root/kept/out.bin"
+}
+printf mine >"$test_root/kept/out.bin"
+MOCK_BYTES=7 check_fails "fetch of the wrong size over an existing file" fetch_kept
+kept_is 4 "a download of the wrong size keeps the existing file"
+MOCK_BYTES=32 MOCK_EXIT=1 check_fails "failed fetch over an existing file" fetch_kept
+kept_is 4 "a failed download keeps the existing file"
+MOCK_BYTES=32 check "fetch over an existing file" fetch_kept
+kept_is 32 "a whole download replaces the existing file"
+HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" PATH="$test_root/bin:$PATH" MOCK_BYTES=7 MOCK_WAIT=1 \
+    sh "$tool" fetch --file-id abc --to "$test_root/kept/out.bin" >/dev/null 2>&1 &
+stopped=$!
+while [ ! -e "$test_root/downloading" ]; do sleep 0.05; done
+kill -TERM "$stopped"
+: >"$test_root/finish"
+status=0
+wait "$stopped" || status=$?
+[ "$status" = 143 ] || { printf 'FAIL: a stopped fetch exits 143, not %s\n' "$status"; fail_count=$((fail_count + 1)); }
+sleep 0.2
+kept_is 4 "a stopped fetch keeps the existing file"
+MOCK_BYTES=32 PATH="$test_root/bin:$PATH" check_fails "fetch onto a directory" run fetch --file-id abc --to "$test_root/kept"
+kept_is 4 "fetch onto a directory changes nothing"
+ln -s kept/out.bin "$test_root/link"
+MOCK_BYTES=32 PATH="$test_root/bin:$PATH" check "fetch through a symlink" run fetch --file-id abc --to "$test_root/link"
+[ -L "$test_root/link" ] || { printf 'FAIL: fetch keeps a symlink\n'; fail_count=$((fail_count + 1)); }
+kept_is 32 "fetch through a symlink replaces the file it names"
 check_fails "fetch rejects unknown id" run fetch --file-id missing --to "$test_root/nope.bin"
 
 check "drop forgets a record" run drop --file-id abc
 [ "$(run list --json | jaq 'length')" = 0 ] || { printf 'FAIL: registry empty after drop\n'; fail_count=$((fail_count + 1)); }
+
+# A stopped command must not go on without the lock: its write would drop what another command recorded meanwhile.
+mkdir -p "$test_root/slow"
+cat >"$test_root/slow/jaq" <<EOF
+#!/bin/sh
+if [ "\$1" = -n ]; then
+    : >"$test_root/held"
+    while [ ! -e "$test_root/go" ]; do sleep 0.05; done
+elif [ -e "$test_root/go" ]; then
+    sleep 1
+fi
+exec "$(command -v jaq)" "\$@"
+EOF
+chmod +x "$test_root/slow/jaq"
+check "stash before the stopped command" run stash --file-id first --title x --bytes 1
+HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" PATH="$test_root/slow:$PATH" \
+    sh "$tool" stash --file-id stopped --title x --bytes 1 >/dev/null 2>&1 &
+stopped=$!
+while [ ! -e "$test_root/held" ]; do sleep 0.05; done
+kill -TERM "$stopped"
+: >"$test_root/go"
+check "stash after the stopped command" run stash --file-id second --title x --bytes 1
+status=0
+wait "$stopped" || status=$?
+[ "$status" = 143 ] || { printf 'FAIL: a stopped command exits 143, not %s\n' "$status"; fail_count=$((fail_count + 1)); }
+[ "$(run list --json | jaq -r 'map(.file_id) | join(" ")')" = "first second" ] \
+    || { printf 'FAIL: a stopped command changed the registry\n'; fail_count=$((fail_count + 1)); }
 
 printf 'corrupt' >"$test_root/state/usr-drive-artifacts/artifacts.json"
 check_fails "corrupt registry fails loudly" run list

@@ -282,7 +282,7 @@
     "version": "hookc 0.2.1",
     "source": "laputa-systems/hookc@07c7fc3f5470f5fb64ce4912ba4d57f8f92da812",
     "sha256": "c7ac518e99bdb143917f287de1d79a2b416698b1ef2fa248749e5ddf8992af08",
-    "config": "[guard]\nevent = \"PreToolUse\"\ntools = [\"exec\"]\nfield = \"command\"\ncontains = [\"pi-subagent-bridge\", \"'\", '\"', '\\']\n"
+    "config": "[guard]\nevent = \"PreToolUse\"\ntools = [\"exec\"]\nfield = \"command\"\ncontains = [\"subagent-bridge\", \"'\", '\"', '\\']\n"
   },
   "lanes": [
     {

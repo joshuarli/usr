@@ -33,6 +33,7 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
+  --version             print the name and version
   --model MODEL         model ID (default: gpt-6.2-sol; repository model bans
                         apply)
   --effort {none,minimal,low,medium,high,xhigh,max,ultra}

@@ -99,7 +99,7 @@ proc expand_user(raw: Str) -> Result[Str, Error] {
     }
   }
   var trimmed = base
-  while trimmed.ends_with("/") { trimmed = trimmed[0..trimmed.byte_len() - 1] }
+  while trimmed.ends_with("/") { trimmed = trimmed.byte_slice(0, trimmed.byte_len() - 1) }
   let joined = trimmed + rest
   Ok(if joined == "" { "/" } else { joined })
 }

@@ -11,9 +11,9 @@ const QUIET = ["current", "check"]
 const HIDDEN = ["current", "check", "applied"]
 const LABELS: Map[Str] = {current: "current", check: "checked", apply: "to apply", conflict: "conflict",
                           applied: "applied", failed: "failed", blocked: "blocked", tolerated: "tolerated",
-                          login: "signed out", warn: "warning"}
+                          login: "signed out", warn: "warning", skipped: "skipped"}
 const COLORS: Map[Str] = {conflict: "31", failed: "31", blocked: "33", tolerated: "2", apply: "33",
-                          applied: "32", current: "2", check: "2", login: "33", warn: "33"}
+                          applied: "32", current: "2", check: "2", login: "33", warn: "33", skipped: "2"}
 const DETAIL_PREFIXES = ["LINK:", "CONFLICT:", "PRUNE:"]
 
 ## One state and how many tasks are in it.
@@ -106,7 +106,7 @@ export proc render(command: Str, host: Str, lines: List[TaskLine], show_all: Boo
   print f"{paint(f"sync {command}", "1", color)}  {host}"
   let versions = command in ["plan", "doctor"]
   let shown = [line for line in lines if show_all or line.state not in HIDDEN or
-               (versions and line.name in ["tool:codex", "tool:opencode"])]
+               (versions and line.name in ["tool:claude", "tool:codex", "tool:opencode", "tool:xfx"])]
   for row in format_rows(shown, color) {
     print $row
   }

@@ -18,7 +18,7 @@ proc opencode(action: Str) -> Result[Unit, Error] {
 proc mail(action: Str) -> Result[Unit, Error] {
   let switches = sync_links.read_switches(Path(env.get_or("BRIDGE_ROOT", "")?))?
   let setting = sync_bridges.MailEnv(home: env.get_or("HOME", "")?, data_home: env.get_or("XDG_DATA_HOME", "")?,
-                                     config_home: env.get_or("XDG_CONFIG_HOME", "")?, claude: switches.get("claude")?, pi: switches.get("pi")?)
+                                     config_home: env.get_or("XDG_CONFIG_HOME", "")?, claude: switches.get("claude")?, pi: switches.get("pi")?, xfx: switches.get("xfx")?)
   if action == "install" {
     sync_bridges.mail_install(setting)
   } else if action == "check" {
@@ -37,7 +37,7 @@ proc worker_environment() -> Result[sync_bridges.WorkerEnv, Error] {
 
 proc worker_enabled() -> Result[Bool, Error] {
   let switches = sync_links.read_switches(Path(env.get_or("BRIDGE_ROOT", "")?))?
-  switches.get("pi-subagent-bridge")
+  switches.get("subagent-bridge")
 }
 
 proc usage(message: Str, status: Int) -> Result[Unit, Error] {
@@ -63,7 +63,7 @@ let outcome = if helper == "opencode" {
 }
 match outcome {
   Ok(_) => {
-    if helper == "opencode" and rest[0] == "verify-absent" { print "ok: pi-subagent-bridge not registered with OpenCode" }
+    if helper == "opencode" and rest[0] == "verify-absent" { print "ok: subagent-bridge not registered with OpenCode" }
     if helper == "mail" and rest[0] == "check" { print "ok: agent-mail MCP registered and Intercom installation retired" }
   }
   Err(failure) => {

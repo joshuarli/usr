@@ -1,17 +1,23 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
+use sync_net
+use sync_report
+
 const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
 const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "pi"]
 const CLI_HARNESSES = [
   ["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
   ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
-  ["fx", "fx"], ["muse", "muse"], ["dsh", "deepseek"],
+  ["fx", "fx"], ["grok", "grok"], ["muse", "muse"], ["dsh", "deepseek"], ["xfx", "xfx"],
 ]
 const TOOL_EXECUTABLES = [
   ["nodejs", "node", "npm"], ["ffmpeg", "ffmpeg", "ffprobe"], ["shuck", "shellcheck"], ["opencode", "opencode"],
   ["lz", "less"], ["ghostty", "ghostty-custom"], ["ghostty-custom", "ghostty-custom"], ["player", "player"],
-  ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"],
+  ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"], ["gluon", "meson", "ninja", "gluon-build"],
 ]
+## What a CPU older than x86-64-v3 runs instead of an owned build: Alpine's package, for plain x86-64, and the program it installs.
+export const ALPINE_TOOLS = [["fd", "fd", "fd"], ["rg", "ripgrep", "rg"], ["git", "git", "git"], ["python3", "python3", "python3"], ["uv", "uv", "uv"],
+                      ["gh", "github-cli", "gh"], ["shuck", "shellcheck", "shellcheck"], ["lz", "less", "less"]]
 const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
 
 ## The host facts that select the default tool profile.
@@ -31,7 +37,7 @@ export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] 
 export proc install_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {
     if pair[0] == tool {
-      return Ok(switches.get(pair[1])? or (tool == "opencode" and switches.get("pi")? and switches.get("opencode-go")?))
+      return Ok(switches.get(pair[1])? or (tool == "opencode" and !sync_net.portable()? and switches.get("pi")? and switches.get("opencode-go")?))
     }
   }
   Ok(true)
@@ -75,16 +81,19 @@ pure desktop(host: Host) -> Bool {
   [pair for pair in DESKTOP_HOSTS if pair[0] == host.platform and pair[1] == host.arch].len() > 0
 }
 
-## The platform's default tools, filtered by the server profile and the switchboard.
+## The platform's default tools, filtered by the server profile and the switchboard. A control-plane host has none, and neither has Laputa, whose tools come from its generation.
 export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -> Result[List[Str], Error] {
+  return Ok([]) when host.profile in ["control-plane", "laputa"]
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
-  tools += "codex claude devin opencode pi agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
-  if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"] }
+  tools += "codex claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
+  # Google publishes no musl build of Antigravity.
+  if host.musl { tools = [tool for tool in tools if tool != "agy"] }
+  if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "gdrive", "img", "gluon", "lz", "ctrs", "zig"] }
   if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools = tools.push("zzz") }
   if host.platform == "darwin" {
     tools += ["mactop", "view", "ghostty-custom"]
-    if host.arch == "aarch64" { tools = tools.push("agent-desktop") }
+    if host.arch == "aarch64" { tools += ["agent-desktop", "mold"] }
   }
   if host.platform == "darwin" or host.rustup { tools += ["cargo-mutants", "cargo-llvm-cov"] }
   tools = tools.push("gh")
@@ -94,6 +103,8 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   } else if host.platform == "linux" and host.arch == "aarch64" {
     tools = tools.push("mold")
   }
+  # OMP publishes standalone binaries for macOS ARM64 and Linux musl.
+  if (host.platform == "darwin" and host.arch == "aarch64") or (host.platform == "linux" and host.musl and host.arch in ["x86_64", "aarch64"]) { tools = tools.push("omp") }
   if host.profile == "server" {
     if !(server_tools.is_file() ?? false) {
       return Err(InventoryError.Invalid(f"server tool profile is missing: {server_tools}"))
@@ -106,6 +117,36 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
     if install_enabled(tool, switches)? { enabled = enabled.push(tool) }
   }
   Ok(enabled)
+}
+
+## The programs Alpine's packages provide in place of `tools` on a CPU older than x86-64-v3, each with its package.
+export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
+  [[row[2], row[1]] for row in ALPINE_TOOLS if row[0] in tools]
+}
+
+## Tools whose x86-64 build runs on a CPU older than x86-64-v3.
+export const PORTABLE_TOOLS = ["codex", "opencode", "zzz"]
+
+## Those of `tools` that sync installs on a CPU older than x86-64-v3.
+export pure portable(tools: List[Str]) -> List[Str] {
+  [tool for tool in tools if tool in PORTABLE_TOOLS]
+}
+
+## What sync leaves out on a CPU older than x86-64-v3 of the `tools` it would install elsewhere, and why.
+export pure left_out(tools: List[Str]) -> List[sync_report.TaskLine] {
+  let packaged = [row for row in ALPINE_TOOLS if row[0] in tools]
+  let named = [row[0] for row in packaged]
+  let rest = [tool for tool in tools if tool not in named and tool not in PORTABLE_TOOLS]
+  let because = "this CPU is older than x86-64-v3"
+  var lines: List[sync_report.TaskLine] = []
+  if named.len() > 0 {
+    let sources = [f"{row[0]} ({row[1]})" for row in packaged].join(separator: ", ")
+    lines = lines.push(sync_report.TaskLine(name: "tools:alpine", state: "skipped", detail: f"{because}: Alpine packages provide {sources}"))
+  }
+  if rest.len() > 0 {
+    lines = lines.push(sync_report.TaskLine(name: "tools:v3", state: "skipped", detail: f"{because}, which these are built for or run on: {rest.join(separator: ", ")}"))
+  }
+  lines
 }
 
 ## Whether a path is an executable file after following links.
@@ -123,8 +164,16 @@ export proc host_path(absolute: Str) -> Result[Path, Error] {
   Ok(fp"{root}{absolute}")
 }
 
+## The `ID` in the host's os-release file, or an empty string.
+export proc os_id() -> Result[Str, Error] {
+  for line in (host_path("/etc/os-release")?.read_text() ?? "").lines() {
+    return Ok(line.trim()[3..]) when line.trim().starts_with("ID=")
+  }
+  Ok("")
+}
+
 proc musl_userland() -> Result[Bool, Error] {
-  return Ok(true) when host_path("/etc/alpine-release")?.exists() ?? false
+  return Ok(true) when os_id()? == "laputa" or (host_path("/etc/alpine-release")?.exists() ?? false)
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/ldd"
@@ -141,6 +190,7 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   if profile == "" and (mode.is_file() ?? false) {
     profile = mode.read_text()?.trim()
   }
-  let musl = if platform == "linux" and arch == "x86_64" { musl_userland()? } else { false }
+  if profile == "" and platform == "linux" and os_id()? == "laputa" { profile = "laputa" }
+  let musl = if platform == "linux" and arch in ["x86_64", "aarch64"] { musl_userland()? } else { false }
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
 }

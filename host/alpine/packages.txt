@@ -13,6 +13,7 @@ uv
 libgcc
 libstdc++
 libatomic
+jemalloc
 clang>=23
 llvm>=23
 lld>=23

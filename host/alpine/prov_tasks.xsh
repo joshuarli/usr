@@ -3,25 +3,111 @@
 use dag
 use prov_ctrs
 use prov_sys
+use sync_net
+use sync_report
 use tuning
 
 ## A task state observed without changing anything.
 export type Inspected = {task: dag.Task, probe: prov_sys.Probe}
 
 ## A runtime property the task postconditions do not already establish.
-export type Check = {label: Str, kind: Str, arg: Str}
+## `capability` names the hardware or environment the check needs; "none"
+## means it always runs. A check whose capability is absent is reported
+## as skipped, never waived silently.
+export type Check = {label: Str, kind: Str, arg: Str, capability: Str}
 
 type Loader = {defaults: Str, key: Str, generated: Str, regenerate: List[Str], microcode: Bool}
 type SyncTask = {name: Str, state: Str, detail: Str}
 type SyncPlan = {tasks: List[SyncTask]}
+type HostLimits = {name: Str, memory_reserved: Str?}
+type HostRegistry = {hosts: List[HostLimits]}
+type LauncherPin = {schema: Int, tag: Str, target: Str, sha256: Str}
 type Update = {missing: List[Str], content: Str}
 
+## The optional steps an operator may decline, in the order they are offered. The graph is the only place that maps them to tasks.
+export const STEPS = ["tailscale", "github", "containers", "tools"]
+const STEP_DESCRIPTIONS: Map[Str] = {
+  tailscale: "register this host with Tailscale and enable Tailscale SSH",
+  github: "create ~/.ssh/github and log in to GitHub to upload its public key",
+  containers: "install and enable the ctrs container engine",
+  tools: "install the sync tool set",
+}
+const STEP_TASKS: Map[List[Str]] = {
+  tailscale: ["tailscale"],
+  github: ["github-key"],
+  containers: ["ctrs"],
+  tools: ["tools", "bridge"],
+}
 const MODULES = ["tun", "tcp_bbr"]
 const CTRS_DATA_DIR = "/var/lib/ctrs"
+const LAUNCHER = "/usr/local/bin/smolrunners-launcher"
+# What a control-plane host does without: anything to build with, run containers with, or reach GitHub with. It has a
+# budget tree only when the host registry reserves memory on it.
+const DEVELOPMENT = ["rustup", "github-key", "ctrs", "experimental-cgroup", "clang-config", "mold-link", "tools"]
 const FOOT = ["foot", "foot-extra-terminfo"]
+# What a host with a CPU older than x86-64-v3 does without, and why.
+const NEEDS_V3 = [
+  ["ctrs", "ctrs and its microVM guests are x86-64-v3 builds"],
+  ["mold-link", "sync's mold is an x86-64-v3 build; clang links with lld"],
+  ["ghostty", "ghostty-custom is an x86-64-v3 build and needs a newer OpenGL; foot takes its place"],
+  ["helium", "helium is an x86-64-v3 build"],
+  ["bridge", "the bridge serves coding agents, which run on Bun or Node"],
+]
 
 proc fail(message: Str) -> Result[Unit, Error] {
   Err(prov_sys.ProvisionError.Runtime(message))
+}
+
+## Whether a mode offers an optional step.
+export pure mode_has_step(mode: Str, step: Str) -> Bool {
+  step in STEPS and (step == "tailscale" or mode != "control-plane")
+}
+
+## The optional steps a mode offers, in the order they are asked.
+export pure steps_for_mode(mode: Str) -> List[Str] {
+  [step for step in STEPS if mode_has_step(mode, step)]
+}
+
+## What an optional step does, for its prompt and report.
+export pure step_description(step: Str) -> Str {
+  STEP_DESCRIPTIONS.get(step) ?? ""
+}
+
+pure skip_tokens(text: Str) -> List[Str] {
+  text.replace(",", with: " ").fields()
+}
+
+## The first name in SETUP_SKIP that is not an optional step, or an empty string.
+export pure unknown_step(text: Str) -> Str {
+  for step in skip_tokens(text) {
+    if step not in STEPS { return step }
+  }
+  ""
+}
+
+## The skipped steps in offer order, without duplicates.
+export pure normalize_skips(names: List[Str]) -> List[Str] {
+  [step for step in STEPS if step in names]
+}
+
+## The content of /etc/home/skip, deterministic for a set of skipped steps.
+export pure skip_text(names: List[Str]) -> Str {
+  let chosen = normalize_skips(names)
+  if chosen.is_empty() { "" } else { chosen.join("\n") + "\n" }
+}
+
+## The skipped steps a recorded /etc/home/skip names.
+export pure recorded_skips(text: Str) -> List[Str] {
+  normalize_skips([line.trim() for line in text.lines() if line.trim() != ""])
+}
+
+## The tasks a set of skipped steps removes from a graph.
+export pure skipped_tasks(skipped: List[Str]) -> List[Str] {
+  var names: List[Str] = []
+  for step in normalize_skips(skipped) {
+    for name in STEP_TASKS.get(step) ?? [] { names += [name] }
+  }
+  names
 }
 
 pure last_chars(text: Str, count: Int) -> Str {
@@ -185,6 +271,138 @@ pure ctrs_service(c: prov_sys.Context) -> prov_sys.Managed {
   sourced(c, "/etc/init.d/ctrs", 0o755, here_source(c, "services/ctrs"))
 }
 
+pure experimental_service(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/etc/init.d/experimental-cgroup", 0o755, here_source(c, "services/experimental-cgroup"))
+}
+
+# The niceforge class size is a per-host operator choice (the CI budget a host gives Niceforge), so the
+# provisioner keeps one well-formed line naming it and owns everything else in the file.
+const NICEFORGE_BUDGET = rx"^experimental_niceforge_memory_max=\x22[1-9][0-9]*[KMGT]?\x22$"
+const RESERVE = rx"^experimental_memory_reserved=\x22[1-9][0-9]*[KMGT]\x22$"
+
+# The memory that the host registry keeps from work on this host, or an empty string. The host is named as agent-admit names it.
+proc memory_reserved(c: prov_sys.Context) -> Result[Str, Error] {
+  let node = prov_sys.checked(c, ["uname", "-n"])?.stdout.trim().split(".")[0]
+  let registry = fp"{c.usr}/tools/sync/hosts.json"
+  for host in json.read(registry)?.require(HostRegistry)?.hosts {
+    if host.name == node {
+      let size = host.memory_reserved ?? ""
+      if size != "" and !RESERVE.matches(f"experimental_memory_reserved=\"{size}\"") {
+        return Err(prov_sys.ProvisionError.Runtime(f"{registry} reserves {size} of memory on {node}, which is not a count of K, M, G or T"))
+      }
+      return Ok(size)
+    }
+  }
+  Ok("")
+}
+
+proc experimental_conf(c: prov_sys.Context) -> Result[prov_sys.Managed, Error] {
+  let location = prov_sys.at(c, "/etc/conf.d/experimental-cgroup")
+  var budget = ""
+  if prov_sys.is_file(location)? {
+    for line in location.read_text()?.lines() {
+      budget = if NICEFORGE_BUDGET.matches(line) { line + "\n" } else { budget }
+    }
+  }
+  let size = memory_reserved(c)?
+  let reserve = if size == "" { "" } else { f"experimental_memory_reserved=\"{size}\"\n" }
+  Ok(rendered(c, "/etc/conf.d/experimental-cgroup", 0o644, "experimental_owner=\"" + c.user.name + "\"\n" + reserve + budget))
+}
+
+# Whether every line is one the provisioner writes or keeps, so that only the host's reserve can differ.
+pure kept_conf(c: prov_sys.Context, text: Str) -> Bool {
+  let owner = f"experimental_owner=\"{c.user.name}\""
+  [line for line in text.lines() if line != owner and !NICEFORGE_BUDGET.matches(line) and !RESERVE.matches(line)].is_empty()
+}
+
+# Whether the memory.low that services/ctrs sets reaches the containers below it. Every cgroup2 mount made from the
+# host's cgroup namespace replaces these options for the whole host, so a started service does not prove them.
+proc recursiveprot_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  var options: List[Str] = []
+  for line in prov_sys.text_or_empty(prov_sys.at(c, "/proc/mounts"))?.lines() {
+    let fields = line.fields()
+    if fields.len() > 3 and fields[1] == "/sys/fs/cgroup" and fields[2] == "cgroup2" { options = fields[3].split(",") }
+  }
+  let held = "memory_recursiveprot" in options
+  Ok(prov_sys.verdict(held, if held { "/sys/fs/cgroup has memory_recursiveprot" } else { "/sys/fs/cgroup is not mounted with memory_recursiveprot, so memory.low protects no container" }))
+}
+
+proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let conf = experimental_conf(c)?
+  let result = prov_sys.managed_probe(c, conf)?
+  if result.conflict and prov_sys.is_plain_file(conf.path)? {
+    if kept_conf(c, conf.path.read_text()?) { return Ok(prov_sys.verdict(false, f"{conf.path} does not hold this host's declared reserve")) }
+    return Ok(prov_sys.clash(f"{conf.path} delegates the tree to a different user or holds lines home does not keep (only experimental_owner and one experimental_niceforge_memory_max=\"SIZE\"); fix or remove it to provision {c.user.name}"))
+  }
+  Ok(prov_sys.combined([
+    result,
+    prov_sys.managed_probe(c, experimental_service(c))?,
+    prov_sys.service_probe(c, "experimental-cgroup", "default", true)?,
+    recursiveprot_probe(c)?,
+  ]))
+}
+
+proc experimental_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  prov_sys.managed_apply(c, experimental_conf(c)?)?
+  prov_sys.managed_apply(c, experimental_service(c))?
+  # During a boot, which is when a resumed setup runs, OpenRC does not start what a new service needs.
+  let _ = prov_sys.checked(c, ["rc-service", "--ifstopped", "cgroups", "start"])?
+  let running = prov_sys.service_started(c, "experimental-cgroup")?
+  prov_sys.ensure_service(c, "experimental-cgroup", "default", true)?
+  if running { let _ = prov_sys.checked(c, ["rc-service", "experimental-cgroup", "restart"])? }
+  Ok()
+}
+
+proc launcher_pin(c: prov_sys.Context) -> Result[LauncherPin, Error] {
+  let location = fp"{c.usr}/tools/sync/launcher.pin.json"
+  let pin = json.read(location)?.require(LauncherPin)?
+  if pin.schema != 1 or !rx"^[0-9a-f]{64}$".matches(pin.sha256) {
+    return Err(prov_sys.ProvisionError.Runtime(f"{location} is not a launcher pin"))
+  }
+  if pin.target != f"{c.arch}-unknown-linux-musl" { return Err(prov_sys.ProvisionError.Runtime(f"{location} pins no launcher for {c.arch}")) }
+  Ok(pin)
+}
+
+# The release is private and a control-plane host holds no credential for it, so the operator brings the file.
+proc launcher_file() -> Result[Str, Error] {
+  env.get_or("LAUNCHER_FILE", "")
+}
+
+# The bytes of the operator's file, only when they are the pinned program.
+proc launcher_bytes(pin: LauncherPin, file: Str) -> Result[Bytes, Error] {
+  if !prov_sys.is_plain_file(Path(file))? { return Err(prov_sys.ProvisionError.Runtime(f"LAUNCHER_FILE {file} is not a regular file")) }
+  let content = Path(file).read_bytes()?
+  let found = content.sha256().hex()
+  if found != pin.sha256 { return Err(prov_sys.ProvisionError.Runtime(f"LAUNCHER_FILE {file} has digest {found}, not the pinned {pin.sha256}")) }
+  Ok(content)
+}
+
+proc launcher_installed(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let location = prov_sys.at(c, LAUNCHER)
+  let pin = launcher_pin(c)?
+  if !prov_sys.present(location)? { return Ok(prov_sys.verdict(false, f"{location} is missing")) }
+  if !prov_sys.is_plain_file(location)? { return Ok(prov_sys.clash(f"{location} exists and is not a regular file; move it aside")) }
+  let found = location.read_bytes()?.sha256().hex()
+  if found != pin.sha256 { return Ok(prov_sys.verdict(false, f"{location} has digest {found}, not the pinned {pin.sha256}")) }
+  if !prov_sys.root_owned(c, location, 0o755)? { return Ok(prov_sys.verdict(false, f"{location} needs root ownership and mode 755")) }
+  Ok(prov_sys.verdict(true, pin.tag))
+}
+
+# Without the pinned file nothing can be repaired, so that is a conflict, which stops the run before its first change.
+proc launcher_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let file = launcher_file()?
+  if file != "" {
+    if let Err(failure) = launcher_bytes(launcher_pin(c)?, file) { return Ok(prov_sys.clash(failure.message)) }
+  }
+  let installed = launcher_installed(c)?
+  if installed.current or installed.conflict or file != "" { return Ok(installed) }
+  Ok(prov_sys.clash(f"{installed.detail}; set LAUNCHER_FILE to the program of {launcher_pin(c)?.tag} (docs/host-admission.md)"))
+}
+
+proc launcher_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  prov_sys.write_atomic(c, prov_sys.at(c, LAUNCHER), launcher_bytes(launcher_pin(c)?, launcher_file()?)?, 0o755)
+}
+
 pure ctrs_launcher(c: prov_sys.Context) -> prov_sys.Managed {
   sourced(c, "/usr/local/bin/docker", 0o755, f"{c.usr}/dotfiles/base/.local/bin/docker")
 }
@@ -231,6 +449,40 @@ proc ctrs_verify(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
     time.sleep(c.pause)?
   }
   Ok(prov_sys.verdict(false, f"docker info as {c.user.name} does not reach the ctrs engine within 30 seconds"))
+}
+
+# The directory the linked Cargo configuration passes to clang with -B, which runs the ld there, and the path that XSH's
+# and Laputa's container builds mount as their linker.
+const MOLD_LINKS = ["/usr/local/libexec/mold/ld", "/usr/local/bin/mold"]
+
+pure mold_target(c: prov_sys.Context) -> Str {
+  f"{c.user.home}/.local/bin/mold"
+}
+
+proc mold_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let target = mold_target(c)
+  var missing = ""
+  for name in MOLD_LINKS {
+    let link = prov_sys.at(c, name)
+    if !prov_sys.present(link)? {
+      missing = f"{link} is missing"
+    } else if prov_sys.kind_at(link, false)? != "symlink" or link.readlink()?.display() != target {
+      return Ok(prov_sys.clash(f"{link} does not link to {target}; move it aside"))
+    }
+  }
+  return Ok(prov_sys.verdict(false, missing)) when missing != ""
+  Ok(prov_sys.verdict(true, f"selects {target}"))
+}
+
+proc mold_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  for name in MOLD_LINKS {
+    let link = prov_sys.at(c, name)
+    if !prov_sys.present(link)? {
+      link.parent().mkdir(parents: true)?
+      link.symlink(to: Path(mold_target(c)))?
+    }
+  }
+  Ok()
 }
 
 proc clang_major(c: prov_sys.Context) -> Result[Int?, Error] {
@@ -290,14 +542,27 @@ pure install_mode_file(c: prov_sys.Context) -> prov_sys.Managed {
   rendered(c, "/etc/home/install-mode", 0o644, f"{c.mode}\n")
 }
 
+pure skip_file(c: prov_sys.Context) -> prov_sys.Managed {
+  rendered(c, "/etc/home/skip", 0o644, skip_text(c.skipped))
+}
+
 proc install_mode_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   let file = install_mode_file(c)
+  let result = prov_sys.managed_probe(c, file)?
+  var mode_probe = prov_sys.Probe(current: result.current, detail: if result.current { f"{file.path} records {c.mode}" } else { result.detail }, conflict: result.conflict)
   if prov_sys.is_plain_file(file.path)? {
     let recorded = (prov_sys.read_text(file.path)? ?? "").trim()
-    if recorded != c.mode { return Ok(prov_sys.verdict(false, f"{file.path} records {recorded}, not {c.mode}")) }
+    if recorded != c.mode { mode_probe = prov_sys.verdict(false, f"{file.path} records {recorded}, not {c.mode}") }
   }
-  let result = prov_sys.managed_probe(c, file)?
-  Ok(prov_sys.Probe(current: result.current, detail: if result.current { f"{file.path} records {c.mode}" } else { result.detail }, conflict: result.conflict))
+  let skip_managed = skip_file(c)
+  var skip_probe = prov_sys.managed_probe(c, skip_managed)?
+  if skip_probe.conflict and prov_sys.is_plain_file(skip_managed.path)? {
+    let text = prov_sys.text_or_empty(skip_managed.path)?
+    if unknown_step(text) == "" {
+      skip_probe = prov_sys.verdict(false, f"{skip_managed.path} records {skip_tokens(text).join(" ")}")
+    }
+  }
+  Ok(prov_sys.combined([mode_probe, skip_probe]))
 }
 
 proc dotfiles_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
@@ -328,7 +593,6 @@ export proc missing_tools(c: prov_sys.Context) -> Result[List[Str], Error] {
   var missing: List[Str] = []
   for line in launchers {
     let names = line.fields()
-    if names[0] == "agy" { continue }
     var absent = false
     for name in names[1..] {
       if !(fs.access(fp"{c.user.home}/.local/bin/{name}", execute: true) ?? false) { absent = true }
@@ -345,7 +609,8 @@ proc tools_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
 
 proc tools_verify(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   let result = tools_probe(c)?
-  if !result.current { return Ok(result) }
+  # Alpine's own python3 serves a CPU older than x86-64-v3.
+  if !result.current or sync_net.portable()? { return Ok(result) }
   let python = fp"{c.user.home}/.local/bin/python3"
   if !prov_sys.user_ok(c, f"'{python}' -c 'import sqlite3, ssl'")? {
     return Ok(prov_sys.verdict(false, f"{python} cannot import sqlite3 and ssl"))
@@ -463,6 +728,40 @@ proc power_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   Ok()
 }
 
+pure lid_handler(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/etc/acpi/LID/00000080", 0o755, here_source(c, "config/lid-close"))
+}
+
+pure lid_zzz(c: prov_sys.Context) -> Path {
+  prov_sys.at(c, "/usr/local/sbin/zzz")
+}
+
+# acpid runs the handler as root, so it gets a copy that the user's own programs cannot replace.
+proc zzz_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let copy = lid_zzz(c)
+  if !prov_sys.is_plain_file(copy)? { return Ok(prov_sys.verdict(false, f"{copy} is missing")) }
+  if copy.read_bytes()? != fp"{c.user.home}/.local/bin/zzz".read_bytes()? { return Ok(prov_sys.verdict(false, f"{copy} is another version of zzz")) }
+  if !prov_sys.root_owned(c, copy, 0o755)? { return Ok(prov_sys.verdict(false, f"{copy} needs root ownership and mode 0755")) }
+  Ok(prov_sys.verdict(true, "zzz"))
+}
+
+proc lid_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  if prov_sys.at(c, "/sys/bus/acpi/devices").glob("PNP0C0D:*")?.is_empty() { return Ok(prov_sys.verdict(true, "no lid")) }
+  if !prov_sys.is_file(fp"{c.user.home}/.local/bin/zzz")? { return Ok(prov_sys.verdict(false, "zzz is not installed")) }
+  Ok(prov_sys.combined([
+    zzz_probe(c)?,
+    prov_sys.managed_probe(c, lid_handler(c))?,
+    prov_sys.service_probe(c, "acpid", "default", true)?,
+  ]))
+}
+
+proc lid_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  if sync_net.portable()? { let _ = prov_sys.as_user(c, sync_cmd(c, "tools zzz", false))? }
+  prov_sys.write_atomic(c, lid_zzz(c), fp"{c.user.home}/.local/bin/zzz".read_bytes()?, 0o755)?
+  prov_sys.managed_apply(c, lid_handler(c))?
+  prov_sys.ensure_service(c, "acpid", "default", true)
+}
+
 proc bootloader(c: prov_sys.Context) -> Result[Loader?, Error] {
   let loaders = [
     Loader(defaults: "/etc/default/grub", key: "GRUB_CMDLINE_LINUX_DEFAULT", generated: "/boot/grub/grub.cfg",
@@ -481,20 +780,38 @@ proc microcode_images(c: prov_sys.Context) -> Result[List[Str], Error] {
   Ok([image.name() for image in found] |> sort())
 }
 
+# Whether the disk under / takes discards. A partition has no queue of its own; its disk's is one level up.
+proc root_discards(c: prov_sys.Context) -> Result[Bool, Error] {
+  let number = tuning.root_device(prov_sys.text_or_empty(prov_sys.at(c, "/proc/self/mountinfo"))?)
+  if number == "" { return Ok(false) }
+  let device = prov_sys.at(c, f"/sys/dev/block/{number}")
+  if !prov_sys.is_dir(device)? { return Ok(false) }
+  let real = device.resolve()?
+  let disk = if prov_sys.is_file(fp"{real}/partition")? { real.parent() } else { real }
+  let limit = prov_sys.text_or_empty(fp"{disk}/queue/discard_max_bytes")?.trim()
+  Ok(limit != "" and limit.parse_int()? > 0)
+}
+
+## The kernel options this host needs.
+export proc kernel_options(c: prov_sys.Context) -> Result[List[Str], Error] {
+  Ok(tuning.required_options(c.cpu, root_discards(c)?))
+}
+
 proc options_update(c: prov_sys.Context, loader: Loader) -> Result[Update, Error] {
   let text = prov_sys.at(c, loader.defaults).read_text()?
-  let options = tuning.parse_options(text, loader.key, c.cpu)?
-  Ok(Update(missing: tuning.missing(options, c.cpu), content: tuning.with_required(options, c.cpu)))
+  let required = kernel_options(c)?
+  let options = tuning.parse_options(text, loader.key, required)?
+  Ok(Update(missing: tuning.missing(options, required), content: tuning.with_required(options, required)))
 }
 
 proc boot_options_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  let required = tuning.required_options(c.cpu)
+  let required = kernel_options(c)?
   if required.is_empty() { return Ok(prov_sys.verdict(true, "no kernel options required")) }
   let loader = if let found = bootloader(c)? { found } else {
     return Ok(prov_sys.clash("no /etc/default/grub or /etc/update-extlinux.conf; add " + spaced(required) + " to the kernel command line by hand"))
   }
   match options_update(c, loader) {
-    Ok(update) => Ok(prov_sys.verdict(update.missing.is_empty(), if update.missing.is_empty() { f"{loader.key} keeps TSC" } else { f"{loader.key} lacks " + spaced(update.missing) }))
+    Ok(update) => Ok(prov_sys.verdict(update.missing.is_empty(), if update.missing.is_empty() { f"{loader.key} has " + spaced(required) } else { f"{loader.key} lacks " + spaced(update.missing) }))
     Err(failure) => {
       if failure is tuning.OptionsError.Unsafe {
         return Ok(prov_sys.clash(f"{prov_sys.at(c, loader.defaults)}: {failure.message}; fix {loader.key}, then rerun"))
@@ -511,7 +828,7 @@ proc boot_menu_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
     return Ok(prov_sys.clash(f"{generated} is missing; {prov_sys.at(c, loader.defaults)} does not configure the installed bootloader"))
   }
   let microcode = if loader.microcode { microcode_images(c)? } else { [] }
-  let lacking = tuning.boot_config_stale(generated.read_text()?, c.cpu, microcode)
+  let lacking = tuning.boot_config_stale(generated.read_text()?, kernel_options(c)?, microcode)
   Ok(prov_sys.verdict(lacking.is_empty(), if lacking.is_empty() { f"{generated} current" } else { f"{generated} lacks " + spaced(lacking) }))
 }
 
@@ -532,6 +849,17 @@ proc boot_apply(c: prov_sys.Context) -> Result[Unit, Error] {
     let _ = prov_sys.checked(c, loader.regenerate)?
     print f"home: regenerated {prov_sys.at(c, loader.generated)}"
   }
+  Ok()
+}
+
+## Apply the same boot policy before the edge kernel's first start.
+export proc prepare_edge_boot(c: prov_sys.Context) -> Result[Unit, Error] {
+  let before = boot_probe(c)?
+  if before.conflict { return Err(prov_sys.ProvisionError.Refusal(before.detail)) }
+  if before.current { return Ok() }
+  boot_apply(c)?
+  let after = boot_probe(c)?
+  if !after.current { return fail(after.detail) }
   Ok()
 }
 
@@ -597,10 +925,15 @@ proc tailscale_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   } else if unix.isatty(2) {
     eprint "home: Tailscale device authorization is required; open the URL printed below"
     if !prov_sys.interactive(c, ["tailscale", "up", "--ssh", "--timeout=120s"])? {
-      eprint "home: Tailscale authorization did not finish; run: doas tailscale up --ssh"
+      eprint "home: Tailscale authorization did not finish"
     }
   }
   Ok()
+}
+
+## What the operator still has to run while the node is logged out, or nothing.
+export proc tailscale_reminder(c: prov_sys.Context) -> Result[Str, Error] {
+  Ok(if tailscale_state(c)? == "NeedsLogin" { "Tailscale is logged out. Run: doas tailscale up --ssh" } else { "" })
 }
 
 proc tailscale_verify(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
@@ -632,10 +965,44 @@ proc desktop_packages_apply(c: prov_sys.Context, specs: List[Str]) -> Result[Uni
   Ok()
 }
 
+pure udev_conf(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/etc/rc.conf.d/10-home-udev.conf", 0o644, here_source(c, "config/udev.conf"))
+}
+
+# Why udevd is not running, or null when it is.
+proc udev_fault(c: prov_sys.Context) -> Result[Str?, Error] {
+  let pid = prov_sys.text_or_empty(prov_sys.at(c, "/run/udev.pid"))?.trim()
+  if pid == "" { return Ok("/run/udev.pid names no process") }
+  let comm = prov_sys.text_or_empty(prov_sys.at(c, f"/proc/{pid}/comm"))?.trim()
+  if comm == "" { return Ok(f"process {pid} is gone") }
+  if comm != "udevd" { return Ok(f"process {pid} is {comm}") }
+  if !prov_sys.service_started(c, "udev")? { return Ok(f"udevd runs as {pid}, but OpenRC does not count it as started") }
+  Ok(null)
+}
+
 proc udev_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  if !prov_sys.in_runlevel(c, "udev", "sysinit")? { return Ok(prov_sys.verdict(false, "udev does not manage devices")) }
-  if prov_sys.in_runlevel(c, "mdev", "sysinit")? { return Ok(prov_sys.verdict(false, "mdev is still enabled")) }
+  let conf = prov_sys.managed_probe(c, udev_conf(c))?
+  if conf.conflict { return Ok(conf) }
+  for service in ["udev", "udev-trigger", "udev-settle"] {
+    if !prov_sys.in_runlevel(c, service, "sysinit")? { return Ok(prov_sys.verdict(false, f"{service} is not in the sysinit runlevel")) }
+  }
+  if prov_sys.in_any_runlevel(c, "mdev")? { return Ok(prov_sys.verdict(false, "mdev is enabled")) }
+  if let fault = udev_fault(c)? { return Ok(prov_sys.verdict(false, f"udev is not running: {fault}")) }
+  for service in ["udev-trigger", "udev-settle"] {
+    if !prov_sys.service_started(c, service)? { return Ok(prov_sys.verdict(false, f"{service} is not running")) }
+  }
+  let hotplug = prov_sys.text_or_empty(prov_sys.at(c, "/proc/sys/kernel/hotplug"))?
+  if prov_sys.service_started(c, "mdev")? or "mdev" in hotplug { return Ok(prov_sys.verdict(false, "mdev is running")) }
+  if !conf.current { return Ok(conf) }
   Ok(prov_sys.verdict(true, "udev manages devices"))
+}
+
+proc udev_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  let _ = prov_sys.checked(c, ["setup-devd", "udev"])?
+  prov_sys.managed_apply(c, udev_conf(c))?
+  let _ = prov_sys.succeeds(c, ["rc-update", "-a", "del", "mdev"])?
+  let _ = prov_sys.succeeds(c, ["rc-service", "--ifstarted", "mdev", "stop"])?
+  Ok()
 }
 
 proc dwl_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
@@ -732,7 +1099,10 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "sudo-shim" => prov_sys.managed_probe(c, sudo_shim(c))
     "github-key" => github_key_probe(c)
     "ctrs" => ctrs_probe(c)
+    "experimental-cgroup" => experimental_probe(c)
+    "launcher" => launcher_probe(c)
     "clang-config" => clang_probe(c)
+    "mold-link" => mold_probe(c)
     "install-mode" => install_mode_probe(c)
     "dotfiles" => dotfiles_probe(c)
     "tools" => tools_probe(c)
@@ -740,6 +1110,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "kernel-modules" => modules_probe(c)
     "sysctl" => sysctl_probe(c)
     "cpu-policy" => power_probe(c)
+    "lid" => lid_probe(c)
     "boot-config" => boot_probe(c)
     "tailscale" => tailscale_probe(c)
     "desktop-packages" => desktop_packages_probe(c, t.items)
@@ -776,8 +1147,14 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "sudo-shim" => prov_sys.managed_apply(c, sudo_shim(c))
     "github-key" => github_key_apply(c)
     "ctrs" => ctrs_apply(c)
+    "experimental-cgroup" => experimental_apply(c)
+    "launcher" => launcher_apply(c)
     "clang-config" => clang_apply(c)
-    "install-mode" => prov_sys.managed_apply(c, install_mode_file(c))
+    "mold-link" => mold_apply(c)
+    "install-mode" => {
+      prov_sys.managed_apply(c, install_mode_file(c))?
+      prov_sys.managed_apply(c, skip_file(c))
+    }
     "dotfiles" => {
       let _ = prov_sys.as_user(c, sync_cmd(c, "links", false))?
       Ok()
@@ -790,13 +1167,11 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "kernel-modules" => modules_apply(c)
     "sysctl" => sysctl_apply(c)
     "cpu-policy" => power_apply(c)
+    "lid" => lid_apply(c)
     "boot-config" => boot_apply(c)
     "tailscale" => tailscale_apply(c)
     "desktop-packages" => desktop_packages_apply(c, t.items)
-    "udev" => {
-      let _ = prov_sys.checked(c, ["setup-devd", "udev"])?
-      Ok()
-    }
+    "udev" => udev_apply(c)
     "dwl" => {
       let _ = prov_sys.checked(c, ["sh", "build/dwl.sh"])?
       Ok()
@@ -827,6 +1202,7 @@ export proc verify_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe
     "doas" => doas_verify(c)
     "sudo-shim" => sudo_verify(c)
     "ctrs" => ctrs_verify(c)
+    "launcher" => launcher_installed(c)
     "clang-config" => clang_verify(c)
     "tools" => tools_verify(c)
     "sysctl" => sysctl_verify(c)
@@ -909,8 +1285,29 @@ pure managed_task(name: Str, needs: List[Str], location: Str, mode: Int, source:
   dag.task(name, needs, "managed", file_item(location, mode, source))
 }
 
+## What this host goes without, one skipped line each: declined steps, a launcher nobody delivered, and what its CPU cannot run.
+export proc left_out(c: prov_sys.Context) -> Result[List[sync_report.TaskLine], Error] {
+  let declined = [step for step in c.skipped if mode_has_step(c.mode, step)]
+  var lines = [sync_report.TaskLine(name: step, state: "skipped", detail: "skipped optional step; add it later by rerunning setup.sh and answering y for it")
+               for step in declined]
+  if memory_reserved(c)? != "" and !launcher_wanted(c)? {
+    lines += [sync_report.TaskLine(name: "launcher", state: "skipped", detail: f"its release is private; set LAUNCHER_FILE to the program of {launcher_pin(c)?.tag} (docs/host-admission.md)")]
+  }
+  if c.mode == "control-plane" or !sync_net.portable()? { return Ok(lines) }
+  Ok(lines + [sync_report.TaskLine(name: row[0], state: "skipped", detail: f"this CPU is older than x86-64-v3: {row[1]}")
+      for row in NEEDS_V3 if c.mode == "desktop" or row[0] in DEVELOPMENT])
+}
+
+proc launcher_wanted(c: prov_sys.Context) -> Result[Bool, Error] {
+  Ok(launcher_file()? != "" or prov_sys.present(prov_sys.at(c, LAUNCHER))?)
+}
+
 ## The task graph for a mode.
 export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
+  let development = c.mode != "control-plane"
+  let reserving = memory_reserved(c)? != ""
+  let portable = sync_net.portable()?
+  let specs = prov_sys.list_file(c, "packages-desktop.txt")?
   var tasks = [
     dag.holding(dag.task("apk-index", [], "apk-index", []), ["apk"]),
     dag.holding(dag.task("packages", ["apk-index"], "apk", prov_sys.packages(c)?), ["apk"]),
@@ -918,22 +1315,27 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("doas", [], "doas", []),
     dag.task("sudo-shim", ["doas"], "sudo-shim", []),
     dag.task("github-key", [], "github-key", []),
-    dag.task("ctrs", ["packages"], "ctrs", []),
+    dag.task("ctrs", ["packages", "experimental-cgroup"], "ctrs", []),
+    dag.task("experimental-cgroup", ["packages"], "experimental-cgroup", []),
     dag.task("clang-config", ["packages"], "clang-config", []),
+    dag.task("mold-link", ["packages"], "mold-link", []),
     dag.task("install-mode", [], "install-mode", []),
     dag.task("dotfiles", ["install-mode"], "dotfiles", []),
     dag.task("tools", ["dotfiles", "rustup", "packages"], "tools", []),
-    managed_task("login-hook", ["tools"], "/etc/profile.d/home-session.sh", 0o644, "config/profile.sh"),
+    managed_task("login-hook", [if development { "tools" } else { "dotfiles" }], "/etc/profile.d/home-session.sh", 0o644,
+                 if portable and development { "config/profile-portable.sh" } else { "config/profile.sh" }),
     dag.task("kernel-modules", ["packages"], "kernel-modules", []),
     dag.task("sysctl", ["kernel-modules"], "sysctl", []),
     dag.task("cpu-policy", ["install-mode"], "cpu-policy", []),
     dag.task("boot-config", ["packages"], "boot-config", []),
   ]
+  if !development { tasks = [t for t in tasks if t.name not in DEVELOPMENT or (reserving and t.name == "experimental-cgroup")] }
+  if launcher_wanted(c)? { tasks += [dag.task("launcher", [], "launcher", [])] }
   if c.mode == "desktop" {
     tasks += [
-      dag.holding(dag.task("desktop-packages", ["packages"], "desktop-packages", prov_sys.list_file(c, "packages-desktop.txt")?), ["apk"]),
+      dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),
       dag.task("udev", ["desktop-packages"], "udev", []),
-      dag.holding(dag.task("dwl", ["desktop-packages"], "dwl", []), ["apk"]),
+      dag.holding(dag.task("dwl", ["desktop-packages", "clang-config"], "dwl", []), ["apk"]),
       dag.reconciling(dag.holding(dag.task("ghostty", ["desktop-packages"], "ghostty", []), ["apk"])),
       dag.reconciling(dag.holding(dag.task("helium", ["desktop-packages"], "helium", []), ["apk"])),
       managed_task("volume", ["desktop-packages"], "/usr/local/bin/volume", 0o755, "config/volume"),
@@ -941,39 +1343,78 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
       managed_task("home-runtime", ["desktop-packages"], "/etc/init.d/home-runtime", 0o755, "services/home-runtime"),
       dag.task("home-runtime-conf", ["home-runtime"], "home-runtime-conf", []),
       dag.task("seat", ["home-runtime-conf", "home-session", "udev", "dwl", "ghostty"], "seat", []),
+      dag.task("lid", ["tools"], "lid", []),
       dag.task("bridge", ["tools"], "bridge", []),
     ]
   }
+  if portable {
+    if c.mode == "desktop" { tasks += [managed_task("terminal", ["desktop-packages"], "/usr/local/bin/ghostty-custom", 0o755, "config/terminal-portable")] }
+    let omitted = [row[0] for row in NEEDS_V3]
+    tasks = [dag.needing(t, [need for need in t.needs if need not in omitted]) for t in tasks if t.name not in omitted]
+  }
+  let omitted = skipped_tasks(c.skipped)
+  if !omitted.is_empty() {
+    tasks = [dag.needing(t, [need for need in t.needs if need not in omitted]) for t in tasks if t.name not in omitted]
+  }
   let others = [t.name for t in tasks]
-  tasks += [dag.task("tailscale", others, "tailscale", [])]
+  if "tailscale" not in omitted { tasks += [dag.task("tailscale", others, "tailscale", [])] }
   Ok(tasks)
 }
 
 pure check_of(label: Str, kind: Str, arg: Str) -> Check {
-  Check(label: label, kind: kind, arg: arg)
+  Check(label: label, kind: kind, arg: arg, capability: "none")
+}
+
+pure check_cap(label: Str, kind: Str, arg: Str, capability: Str) -> Check {
+  Check(label: label, kind: kind, arg: arg, capability: capability)
+}
+
+## Whether the capability a check needs is present on this host. "none"
+## always applies; "intel-dri" requires an Intel GPU behind renderD128.
+export proc capability_available(c: prov_sys.Context, capability: Str) -> Result[Bool, Error] {
+  if capability == "none" { return Ok(true) }
+  if capability == "intel-dri" {
+    return Ok(prov_sys.text_or_empty(prov_sys.at(c, "/sys/class/drm/renderD128/device/vendor"))?.trim() == "0x8086")
+  }
+  Ok(false)
 }
 
 ## Runtime properties the task postconditions do not already establish.
+## Hardware checks (VA-API decode) carry their capability and are reported
+## as skipped when the capability is absent; software integrity checks
+## always run.
 export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
+  let common = [
+    check_of("no getty autologin", "no-autologin", ""),
+    check_of("no other passwordless doas rules", "no-extra-nopass", ""),
+    check_of("sudo package not installed", "apk-absent", "sudo"),
+  ]
+  if c.mode == "control-plane" {
+    return Ok(
+      [check_of(f"{name} installed", "command", name) for name in ["curl", "git", "ssh", "tmux"]]
+      + [check_of(f"{name} starts at boot", "default-service", name) for name in ["chronyd", "sshd"]]
+      + [check_of(f"{name} is absent", "command-absent", name) for name in ["clang", "gcc", "rustup", "docker"]]
+      + common,
+    )
+  }
   let home = c.user.home
   var found: List[Check] = []
   for name in ["curl", "bash", "jq", "unzip", "zipinfo", "file", "ssh", "uv", "make", "dash", "shellcheck"] {
     found += [check_of(f"{name} installed", "command", name)]
   }
   for tool in ["clang", "ld.lld", "llc"] { found += [check_of(f"{tool} is version 23 or newer", "version23", tool)] }
-  found += [
-    check_of("no getty autologin", "no-autologin", ""),
-    check_of("no other passwordless doas rules", "no-extra-nopass", ""),
-    check_of("sudo package not installed", "apk-absent", "sudo"),
-  ]
-  let tools = prov_sys.as_user_capture(c, sync_cmd(c, "list", true))?.stdout.fields()
+  found += common
+  let portable = sync_net.portable()?
+  if portable {
+    for name in ["fd", "rg", "git", "gh", "sshd", "less"] { found += [check_of(f"{name} installed", "command", name)] }
+  }
+  var tools: List[Str] = []
+  if "tools" not in c.skipped { tools = prov_sys.as_user_capture(c, sync_cmd(c, "list", true))?.stdout.fields() }
   if "ffmpeg" in tools {
     for name in ["ffmpeg", "ffprobe"] { found += [check_of(f"{name} reports version", "user-ok", f"'{home}/.local/bin/{name}' -version")] }
   }
   if "nodejs" in tools {
-    for name in ["node", "npm", "pnpm"] {
-      found += [check_of(f"{name} runs", "user-ok", f"PATH='{home}/.local/bin':$PATH '{home}/.local/bin/{name}' --version")]
-    }
+    for name in ["node", "npm", "pnpm"] { found += [check_of(f"{name} runs", "user-ok", f"PATH='{home}/.local/bin':$PATH '{home}/.local/bin/{name}' --version")] }
   }
   if c.mode != "desktop" { return Ok(found) }
   found += [
@@ -986,6 +1427,7 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
     check_of("ghostty build dependencies removed", "apk-absent", ".home-ghostty-build"),
     check_of("amixer installed", "command", "amixer"),
   ]
+  if portable { found = [check for check in found if !check.label.starts_with("ghostty")] + [check_of("foot installed", "command", "foot")] }
   for name in ["bemenu-run", "grim", "slurp", "wl-copy"] { found += [check_of(f"{name} installed", "command", name)] }
   found += [
     check_of("Vulkan ICD installed", "any-json", "/usr/share/vulkan/icd.d"),
@@ -999,16 +1441,14 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
       check_of("player reports version", "user-ok", f"'{home}/.local/bin/player' --version"),
     ]
   }
-  if c.arch == "x86_64" {
+  if c.arch == "x86_64" and !portable {
     found += [
       check_of("helium tag recorded", "tag-matches", "/usr/local/share/home/helium.tag"),
       check_of("helium shared libraries resolve", "helium-libraries", "/usr/local/lib/helium/current"),
       check_of("helium reports version", "user-ok", "/usr/local/bin/helium --version"),
       check_of("VA-API Intel driver installed", "file", "/usr/lib/dri/i965_drv_video.so"),
     ]
-    if prov_sys.present(prov_sys.at(c, "/dev/dri/renderD128"))? {
-      found += [check_of("VA-API H.264 decode available to user", "user-ok", "vainfo 2>/dev/null | grep -q VAProfileH264")]
-    }
+    found += [check_cap("VA-API H.264 decode available to user", "user-ok", "vainfo 2>/dev/null | grep -q VAProfileH264", "intel-dri")]
   }
   Ok(found)
 }
@@ -1029,8 +1469,9 @@ proc major_at_least(c: prov_sys.Context, minimum: Int, tool: Str) -> Result[Bool
 }
 
 proc libraries_resolve(c: prov_sys.Context, binary: Path, overlay: Map[Str]) -> Result[Bool, Error] {
-  let shown = prov_sys.launch(c, ["ldd", binary.display()], overlay)?
-  Ok(prov_sys.kind_at(binary, true)? != "missing" and "not found" not in (shown.stdout + shown.stderr))
+  if prov_sys.kind_at(binary, true)? == "missing" { return Ok(false) }
+  let shown = prov_sys.launch(c, ["ldd", binary.resolve()?.display()], overlay)?
+  Ok("not found" not in (shown.stdout + shown.stderr))
 }
 
 proc no_extra_nopass(c: prov_sys.Context) -> Result[Bool, Error] {
@@ -1057,6 +1498,8 @@ export proc run_check(c: prov_sys.Context, check: Check) -> Result[Bool, Error] 
   let target = prov_sys.at(c, check.arg)
   match check.kind {
     "command" => command_found(c, check.arg)
+    "command-absent" => Ok(!command_found(c, check.arg)?)
+    "default-service" => prov_sys.in_runlevel(c, check.arg, "default")
     "version23" => major_at_least(c, 23, check.arg)
     "no-autologin" => Ok(!rx"--autologin|\s-a\s".matches(prov_sys.text_or_empty(prov_sys.at(c, "/etc/inittab"))?))
     "no-extra-nopass" => no_extra_nopass(c)

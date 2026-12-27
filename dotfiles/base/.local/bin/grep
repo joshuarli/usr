@@ -1,0 +1,310 @@
+#!/bin/sh
+# `grep -r` at rg's speed, with the system grep's own answer.
+#
+# rg only lists the files that contain some text every match must contain. The system grep then searches those files
+# and prints, so binary files, encodings, locales and patterns behave as they do without this wrapper. A call for which
+# that isn't known to hold runs the system grep unchanged.
+set -eu
+
+# Sets $tool to the first executable called $1 on PATH. With $2 = 1 it passes over scripts: this one, a copy of it, or
+# an older version, which would run this one again without end.
+resolve_tool() {
+    _rt_rest="${PATH:-/usr/bin:/bin}:"
+    while [ -n "$_rt_rest" ]; do
+        _rt_dir=${_rt_rest%%:*}
+        _rt_rest=${_rt_rest#*:}
+        tool="${_rt_dir:-.}/$1"
+        if [ -x "$tool" ] && [ ! -d "$tool" ]; then
+            [ "$2" = 1 ] || return 0
+            _rt_line=
+            { IFS= read -r _rt_line < "$tool"; } 2>/dev/null || :
+            case "$_rt_line" in
+                '#!'*) ;;
+                *) return 0 ;;
+            esac
+        fi
+    done
+    return 1
+}
+
+quote_word() {
+    _qw_rest=$1
+    _qw_sq="'"
+    word="'"
+    while :; do
+        case "$_qw_rest" in
+            *"$_qw_sq"*)
+                word="$word${_qw_rest%%"$_qw_sq"*}'\\''"
+                _qw_rest=${_qw_rest#*"$_qw_sq"}
+                ;;
+            *)
+                word="$word$_qw_rest'"
+                break
+                ;;
+        esac
+    done
+}
+
+add_option() {
+    quote_word "$1"
+    options="$options $word"
+}
+
+# GNU grep takes options after operands, reads the current directory when `-r` has no path, and drops a path's final
+# slash. Others differ, so a call that relies on one of these asks first.
+is_gnu() {
+    if [ -z "$gnu" ]; then
+        case $("$system" --version 2>/dev/null </dev/null) in
+            *'GNU grep'*) gnu=yes ;;
+            *) gnu=no ;;
+        esac
+    fi
+    [ "$gnu" = yes ]
+}
+
+end_run() {
+    [ "${#run}" -le "${#longest}" ] || longest=$run
+    run=
+}
+
+end_alternative() {
+    end_run
+    [ "${#longest}" -ge 2 ] || return 1
+    needles="$needles -e '$longest'"
+    longest=
+}
+
+take_char() {
+    _tc_rest=${rest#?}
+    char=${rest%"$_tc_rest"}
+    rest=$_tc_rest
+}
+
+# Moves $rest past the bracket expression whose `[` was just read.
+skip_bracket() {
+    rest=${rest#^}
+    case "$rest" in
+        ']'*) return 1 ;;
+    esac
+    while :; do
+        case "$rest" in
+            *']'*) ;;
+            *) return 1 ;;
+        esac
+        _sb_part=${rest%%]*}
+        rest=${rest#*]}
+        case "$_sb_part" in
+            *'['*'['*) return 1 ;;
+            *'[:'*':') ;;
+            *'['*) return 1 ;;
+            *) return 0 ;;
+        esac
+    done
+}
+
+# Adds to $needles, for each alternative of pattern $1, the longest run of plain characters that every match contains.
+# Fails when there is none or the pattern has a form that isn't listed here.
+add_needles() {
+    rest=$1
+    run=
+    longest=
+    while [ -n "$rest" ]; do
+        take_char
+        case "$char" in
+            [A-Za-z0-9_\ /,:=@%~\#\!\<\>\&\;\`-])
+                # With -i some locales give "i" a form that rg doesn't know.
+                case "$folds$char" in
+                    1[Ii]) end_run ;;
+                    *) run=$run$char ;;
+                esac
+                ;;
+            # Plain as well, but the needles are kept in quotes.
+            \"|\') end_run ;;
+            # Bash 3.2, macOS's sh, takes `[.` in a set for the start of a named character.
+            [].^\$*+?\(\)\{\}\|\\[])
+                case "$mode$char" in
+                    fixed\\) end_run ;;
+                    fixed*|bre[]+?\(\)\{\}\|]|ere]) run=$run$char ;;
+                    [be]re[.^\$]) end_run ;;
+                    # What a repetition applies to may be absent.
+                    [be]re\*|ere[+?]) run=${run%?}; end_run ;;
+                    [be]re\[) end_run; skip_bracket || return 1 ;;
+                    ere\|) end_alternative || return 1 ;;
+                    [be]re\\)
+                        take_char
+                        case "$mode$char" in
+                            [be]re[].*^\$[]|ere[+?\(\)\{\}\|]) run=$run$char ;;
+                            [be]re[\\bBwWsS\<\>]) end_run ;;
+                            bre\|) end_alternative || return 1 ;;
+                            *) return 1 ;;
+                        esac
+                        ;;
+                    *) return 1 ;;
+                esac
+                ;;
+            *) return 1 ;;
+        esac
+    done
+    end_alternative
+}
+
+# shellcheck disable=SC2120 # it takes its arguments from $patterns
+all_needles() {
+    eval "set -- $patterns"
+    for pattern in "$@"; do
+        add_needles "$pattern" || return 1
+    done
+}
+
+add_pattern() {
+    add_option -e
+    add_option "$1"
+    quote_word "$1"
+    patterns="$patterns $word"
+}
+
+set_mode() {
+    [ -z "$mode" ] || [ "$mode" = "$1" ] || return 1
+    mode=$1
+    add_option "$2"
+}
+
+# Reads the command line into $options (all but -r), $patterns and $paths.
+read_arguments() {
+    ended=0
+    operands=0
+    while [ "$#" -gt 0 ]; do
+        arg=$1
+        shift
+        case "$ended$arg" in
+            0--)
+                ended=1
+                continue
+                ;;
+            0-?*) ;;
+            *)
+                operands=$((operands + 1))
+                if [ -z "$patterns" ]; then
+                    add_pattern "$arg"
+                    from_operand=1
+                    continue
+                fi
+                [ -d "$arg" ] && [ ! -h "$arg" ] || return 1
+                case "$arg" in
+                    *//) return 1 ;;
+                    */) is_gnu || return 1 ;;
+                esac
+                quote_word "$arg"
+                paths="$paths $word"
+                continue
+                ;;
+        esac
+        [ "$operands" = 0 ] || is_gnu || return 1
+        case "$arg" in
+            --recursive) recursive=1 ;;
+            --ignore-case) folds=1; add_option "$arg" ;;
+            --fixed-strings) set_mode fixed "$arg" || return 1 ;;
+            --extended-regexp) set_mode ere "$arg" || return 1 ;;
+            --basic-regexp) set_mode bre "$arg" || return 1 ;;
+            --line-number|--word-regexp|--line-regexp|--files-with-matches|--only-matching|--quiet|--silent|\
+            --no-messages|--no-filename|--with-filename|--text|--line-buffered|--byte-offset|\
+            --max-count=*|--after-context=*|--before-context=*|--context=*)
+                add_option "$arg"
+                ;;
+            --regexp=*)
+                [ "$from_operand" = 0 ] || return 1
+                add_pattern "${arg#*=}"
+                ;;
+            --*) return 1 ;;
+            *)
+                rest=${arg#-}
+                while [ -n "$rest" ]; do
+                    take_char
+                    case "$char" in
+                        r) recursive=1 ;;
+                        i) folds=1; add_option -i ;;
+                        [nwxloqshHab]) add_option "-$char" ;;
+                        F) set_mode fixed -F || return 1 ;;
+                        E) set_mode ere -E || return 1 ;;
+                        G) set_mode bre -G || return 1 ;;
+                        [emABC])
+                            value=$rest
+                            rest=
+                            if [ -z "$value" ]; then
+                                [ "$#" -gt 0 ] || return 1
+                                value=$1
+                                shift
+                            fi
+                            if [ "$char" = e ]; then
+                                [ "$from_operand" = 0 ] || return 1
+                                add_pattern "$value"
+                            else
+                                add_option "-$char"
+                                add_option "$value"
+                            fi
+                            ;;
+                        *) return 1 ;;
+                    esac
+                done
+                ;;
+        esac
+    done
+    [ "$recursive" = 1 ] && [ -n "$patterns" ] || return 1
+    [ -n "$paths" ] || is_gnu
+}
+
+resolve_tool grep 1 || {
+    printf '%s\n' 'grep: no system grep found' >&2
+    exit 127
+}
+system=$tool
+case " $*" in
+    *' -'*r*) ;;
+    *) exec "$system" "$@" ;;
+esac
+# Bash run as sh, as on macOS, sets this variable for itself. It matters to the system grep only when it is exported.
+if [ -n "${POSIXLY_CORRECT+set}" ]; then
+    case "$(export -p)" in
+        *POSIXLY_CORRECT*) exec "$system" "$@" ;;
+    esac
+fi
+resolve_tool rg 0 || exec "$system" "$@"
+quote_word "$tool"
+rg=$word
+
+gnu=
+options=
+patterns=
+paths=
+needles=
+mode=
+folds=0
+recursive=0
+from_operand=0
+read_arguments "$@" || exec "$system" "$@"
+: "${mode:=bre}"
+# shellcheck disable=SC2119
+all_needles || exec "$system" "$@"
+
+[ "$folds" = 0 ] || needles="--ignore-case $needles"
+quote_word "$system"
+exec 3>&1 4>&2
+# The list ends in /dev/null when rg read everything. One system grep gets the whole list, so that context separators
+# and the exit code are its own; without a status it never ran, because the list was too long or incomplete. On 255
+# xargs stops at once. Its -x won't do: on macOS that runs the command for each file by itself.
+status=$(
+    {
+        listed=0
+        eval "$rg --no-config --no-ignore --hidden --text --encoding none --files-with-matches --null \
+            --fixed-strings $needles -- $paths" 2>/dev/null </dev/null || listed=$?
+        [ "$listed" -gt 1 ] || printf '/dev/null\0'
+    } | eval "xargs -0 -n 100000 -s 500000 sh -c '
+            for last; do :; done
+            [ \"\$last\" = /dev/null ] || exit 255
+            status=0
+            \"\$@\" >&3 2>&4 3>&- 4>&- || status=\$?
+            printf %s \"\$status\"
+        ' sh $word -H $options --" 2>/dev/null
+) || :
+[ -n "$status" ] || exec "$system" "$@"
+exit "$status"

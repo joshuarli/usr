@@ -28,6 +28,7 @@ Options:
   --remote NAME  Local remote name (default: origin)
   --push         Push the current branch (default: do not push)
   -h, --help     Show this help
+  --version      Print the name and version
 
 Examples:
   setup-git-client.sh --host server --user josh --repo project --push
@@ -74,6 +75,10 @@ while [ "$#" -gt 0 ]; do
         -h|--help)
             usage
             owned_help
+            exit 0
+            ;;
+        --version)
+            printf '%s\n' 'setup-git-client.sh 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }
             exit 0
             ;;
         *)

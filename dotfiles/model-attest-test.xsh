@@ -57,6 +57,15 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       }
       Ok()
     }
+    "helium-scout-exact-model-and-effort" => {
+      let helium = sample.replace("gemini-4-neon-low", with: "gemini-helium-low")
+      passes("helium low", helium, "{}")?
+      for change in [r"""{"observed_model": "gemini-4-hydrogen-low"}""", r"""{"observed_model": "gemini-helium-high"}""",
+                     r"""{"observed_effort": "medium"}"""] {
+        blocked("helium scout", helium, change)?
+      }
+      Ok()
+    }
     "worker-blocks-wrong-model-and-effort" => {
       for change in [r"""{"observed_model": "gemini-4-hydrogen-high"}""", r"""{"observed_model": "gemini-4-neon-high"}""",
                      r"""{"observed_effort": "high"}"""] {
@@ -107,6 +116,12 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       xsh_test.same_int("usage exit", usage.code, 2)?
       xsh_test.same("usage stdout", usage.out, "")?
       xsh_test.same("usage stderr", usage.err, "usage: model-attest < receipt.json\n")?
+      for flag in ["-h", "--help"] {
+        let help = attest("", [flag])?
+        xsh_test.same_int(flag, help.code, 0)?
+        xsh_test.has(flag, help.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr\n")?
+        xsh_test.same(flag, help.err, "")?
+      }
       let separator = attest(sample, ["--"])?
       xsh_test.same_int("separator exit", separator.code, 2)
     }
@@ -115,7 +130,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else {[
-  "exact-match", "unobservable-and-alias-are-blocked", "worker-blocks-wrong-model-and-effort", "banned-families",
+  "exact-match", "unobservable-and-alias-are-blocked", "helium-scout-exact-model-and-effort", "worker-blocks-wrong-model-and-effort", "banned-families",
   "astra-63-receipts-still-require-exact-model-and-effort", "cli-fail-closed", "reports-every-reason-in-order-as-sorted-json",
   "invalid-input-and-usage-fail-closed",
 ]}

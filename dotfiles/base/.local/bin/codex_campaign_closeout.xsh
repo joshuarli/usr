@@ -641,7 +641,7 @@ pure help_text(verb: Str) -> Str {
   return command_help(spec, true) when spec != null
   var body = usage(null) + "\n\nManage campaign closeout state and its stop hook.\n\npositional arguments:\n  COMMAND"
   for entry in COMMANDS { body += "\n    " + padded(entry.verb, 10) + entry.summary }
-  body += "\n\noptions:\n  -h, --help  show this help message and exit"
+  body += "\n\noptions:\n  -h, --help  show this help message and exit\n  --version   print the name and version"
   for entry in COMMANDS { body += "\n\n" + command_help(entry, false) }
   body += "\n\nExamples:"
   let examples = [entry for entry in COMMANDS if entry.example_args != ""] +

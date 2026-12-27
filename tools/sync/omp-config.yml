@@ -1,0 +1,82 @@
+# OMP-only native overlay, independent of usr's shared bridge policy.
+# Stock OMP with a curated operating policy: native tools, compaction,
+# subagents and sessions stay upstream; unsolicited inference, memory,
+# learning, fallback and peripheral surfaces stay off. Advisor and
+# autonomous workflows remain opt-in via their flags.
+modelRoles:
+  default: stencil/meta/muse-glimmer-1.5:xhigh
+  smol: stencil/meta/muse-glimmer-1.5:medium
+  slow: stencil/meta/muse-glimmer-1.5:xhigh
+  vision: stencil/meta/muse-glimmer-1.5:medium
+  plan: stencil/meta/muse-glimmer-1.5:xhigh
+  commit: stencil/meta/muse-glimmer-1.5:low
+  tiny: stencil/meta/muse-glimmer-1.5:low
+  memory: stencil/meta/muse-glimmer-1.5:low
+  task: stencil/meta/muse-glimmer-1.5:high
+  advisor: stencil/meta/muse-glimmer-1.5:high
+  widget: stencil/meta/muse-glimmer-1.5:low
+  judge: stencil/meta/muse-glimmer-1.5:medium
+enabledModels:
+  - stencil/meta/muse-glimmer-1.5
+retry:
+  modelFallback: false
+  fallbackChains:
+    default: []
+    smol: []
+    slow: []
+    vision: []
+    plan: []
+    commit: []
+    tiny: []
+    memory: []
+    task: []
+    advisor: []
+    widget: []
+    judge: []
+    image: []
+    web: []
+    speech: []
+    dictation: []
+advisor:
+  enabled: false
+memory:
+  backend: off
+autolearn:
+  enabled: false
+compaction:
+  enabled: true
+task:
+  crossInstance: false
+computer:
+  enabled: false
+speech:
+  enabled: false
+stt:
+  enabled: false
+startup:
+  quiet: true
+  changelogMode: hidden
+  checkUpdate: false
+statusLine:
+  preset: compact
+tui:
+  motion: reduced
+display:
+  toolActivity: concise
+  pinnedAgents: collapsed
+  subagentLivePreview: false
+  stepSummaries: false
+update:
+  auto: false
+marketplace:
+  autoUpdate: off
+disabledProviders:
+  - claude
+  - codex
+  - opencode
+  - agents
+  - claude-md
+  - claude-plugins
+  - agent-plugins
+  - mcp-json
+  - omp-plugins

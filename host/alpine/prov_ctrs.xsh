@@ -115,7 +115,11 @@ export proc pin_path(c: prov_sys.Context) -> Result[Path, Error] {
 
 ## The pinned release the host's musl target installs, validated by the same pin rules sync uses.
 export proc release_for(c: prov_sys.Context) -> Result[Release, Error] {
-  let location = pin_path(c)?
+  pinned(pin_path(c)?, c.arch)
+}
+
+## The release the pin at LOCATION gives ARCH's musl target.
+export proc pinned(location: Path, arch: Str) -> Result[Release, Error] {
   let value = match json.read(location) {
     Ok(found) => found
     Err(_) => { return Err(prov_sys.ProvisionError.Runtime(f"cannot read the ctrs release pin {location}")) }
@@ -124,11 +128,11 @@ export proc release_for(c: prov_sys.Context) -> Result[Release, Error] {
   if problem != "" { return Err(prov_sys.ProvisionError.Runtime(f"{location}: {problem}")) }
   let pin = value.require(Map[Any])?
   let tag = pin.get("tag")?.require(Str)?
-  let triple = triple_for(c.arch)
+  let triple = triple_for(arch)
   let targets = pin.get("targets")?.require(Map[Any])?
   let entry = if triple != "" and triple in targets { targets.get(triple)?.require(Map[Any])? } else { {} }
   if triple == "" or entry.keys().to_set() != ["binary", "init"].to_set() {
-    let shown = if triple == "" { c.arch } else { triple }
+    let shown = if triple == "" { arch } else { triple }
     return Err(prov_sys.ProvisionError.Runtime(f"{tag} pins no ctrs engine and agent for {shown}"))
   }
   let base = trim_slashes(pin.get("release_url")?.require(Str)?)
@@ -208,13 +212,23 @@ proc payload_of(archive_path: Path, member: Str, zipped: Bool) -> Result[Bytes?,
   Ok(found.read_bytes()?)
 }
 
+## Where a release lists the digest of every archive.
+export pure sums_url(source: Release) -> Str {
+  f"{source.base}/SHA256SUMS"
+}
+
+## Where a release serves one archive.
+export pure archive_url(source: Release, asset: Asset) -> Str {
+  f"{source.base}/{asset.archive}"
+}
+
 ## Download the pinned engine and agent, verify every digest against SHA256SUMS and the pin, then install them root-owned.
 export proc install(c: prov_sys.Context) -> Result[Unit, Error] {
   let source = release_for(c)?
-  let sums_url = f"{source.base}/SHA256SUMS"
-  let fetched = match sync_fetch.get(sums_url, MAX_SUMS_BYTES) {
+  let sums = sums_url(source)
+  let fetched = match sync_fetch.get(sums, MAX_SUMS_BYTES) {
     Ok(response) => response
-    Err(failure) => { return Err(prov_sys.ProvisionError.Runtime(f"cannot download {sums_url}: {failure.message}")) }
+    Err(failure) => { return Err(prov_sys.ProvisionError.Runtime(f"cannot download {sums}: {failure.message}")) }
   }
   let problem = sums_problem(fetched.body.utf8() ?? "", source.assets)
   if problem != "" { return Err(prov_sys.ProvisionError.Runtime(f"{source.tag}/SHA256SUMS {problem}")) }
@@ -223,7 +237,7 @@ export proc install(c: prov_sys.Context) -> Result[Unit, Error] {
   defer { let _ = scratch.close() }
   for asset in source.assets {
     let archive_path = fp"{scratch.host_path()?}/{asset.archive}"
-    match sync_fetch.download_https(f"{source.base}/{asset.archive}", MAX_ARCHIVE_BYTES, archive_path, 600s, 60s) {
+    match sync_fetch.download_https(archive_url(source, asset), MAX_ARCHIVE_BYTES, archive_path, 600s, 60s) {
       Ok(_) => {}
       Err(failure) => { return Err(prov_sys.ProvisionError.Runtime(f"{asset.archive} download failed: {failure.message}")) }
     }

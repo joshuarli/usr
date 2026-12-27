@@ -1,0 +1,59 @@
+[
+ {
+  "commands": [
+   "muse-install dir=$ROOT/home/.local/bin modify=1 home=real"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/.muse-release-info.json": "file 644 text:{\"version\": \"1.5.0-R11039.1\"}\n",
+   ".local/bin/.muse-version": "file 644 text:1.5.0-R11039.1\n",
+   ".local/bin/muse": "file 755 text:#!/bin/sh\necho muse\n",
+   ".local/bin/muse-bin-1.5.0-R11039.1": "file 755 text:#!/bin/sh\necho muse-bin\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/.muse-release-info.json\nF\t$ROOT/home/.local/bin/.muse-version\nF\t$ROOT/home/.local/bin/muse\nF\t$ROOT/home/.local/bin/muse-bin-1.5.0-R11039.1\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/.muse-release-info.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/.muse-version\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/muse\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/muse-bin-1.5.0-R11039.1\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:muse",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "↓ Installing Muse Code launcher ...",
+   "✓ Installed Muse Code launcher ($ROOT/home/.local/bin/muse)"
+  ],
+  "stdout": []
+ },
+ {
+  ".local": "dir 755",
+  ".local/bin": "dir 755",
+  ".local/bin/.muse-update-checked-at": "file 644 text:1700000000\n",
+  ".local/bin/mine": "file 644 text:foreign\n",
+  ".local/share": "dir 755",
+  ".local/share/buildlib": "dir 755",
+  ".local/state": "dir 755",
+  ".local/state/sync": "dir 755",
+  ".local/state/sync/dl-owned.lock": "file 600 text:"
+ }
+]

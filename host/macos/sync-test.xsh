@@ -19,6 +19,10 @@ proc run_suite(root: Path) -> Result[Unit, Error] {
   expect("set -- brew packages touchid posix-sh dns" in setup, "the default setup sequence changed")?
   expect("tailscale)  step_tailscale ;;" in setup, "Tailscale SSH is not an explicit setup step")?
   print "ok: tailscale ssh remains an explicit setup step"
+
+  expect("sudo-cache) step_sudo_cache ;;" in setup, "sudo-cache is not an explicit setup step")?
+  expect("Defaults:%s timestamp_timeout=%s, timestamp_type=global" in setup, "sudo-cache does not set a shared credential cache")?
+  print "ok: sudo-cache remains an explicit setup step"
   Ok()
 }
 

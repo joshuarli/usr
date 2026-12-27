@@ -14,6 +14,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -30,6 +31,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -184,7 +189,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -309,6 +314,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -325,6 +331,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -604,6 +614,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -620,6 +631,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -774,7 +789,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -899,6 +914,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -915,6 +931,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -1069,7 +1089,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     448,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -1194,6 +1214,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -1210,6 +1231,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -1364,7 +1389,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -1489,6 +1514,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -1505,6 +1531,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -1659,7 +1689,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -1783,6 +1813,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -1799,6 +1830,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -1953,7 +1988,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -2078,6 +2113,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -2094,6 +2130,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -2248,7 +2288,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/extra-link": [
     "link",
@@ -2377,6 +2417,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -2393,6 +2434,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -2547,7 +2592,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -2672,6 +2717,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -2688,6 +2734,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -2842,7 +2892,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -2967,6 +3017,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -2983,6 +3034,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -3137,7 +3192,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -3262,6 +3317,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -3278,6 +3334,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -3432,7 +3492,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -3557,6 +3617,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -3573,6 +3634,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -3727,7 +3792,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -3852,6 +3917,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -3868,6 +3934,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -4022,7 +4092,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -4147,6 +4217,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -4163,6 +4234,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -4317,7 +4392,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -4442,6 +4517,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -4458,6 +4534,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -4612,7 +4692,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -4737,6 +4817,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -4753,6 +4834,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -4907,7 +4992,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -5032,6 +5117,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -5048,6 +5134,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -5202,7 +5292,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -5327,6 +5417,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -5343,6 +5434,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -5497,7 +5592,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -5622,6 +5717,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -5638,6 +5734,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -5792,7 +5892,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -5917,6 +6017,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -5933,6 +6034,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -6087,7 +6192,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -6212,6 +6317,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -6228,6 +6334,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "stale",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -6377,7 +6487,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -6502,6 +6612,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -6518,6 +6629,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -6672,7 +6787,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -6797,6 +6912,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -6813,6 +6929,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -6967,7 +7087,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",

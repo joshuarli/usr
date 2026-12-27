@@ -128,7 +128,8 @@ proc github_release(c: xp.Case, repo: Str, tag: Str, asset: Str, body: Bytes, ch
   let url = f"https://github.com/{repo}/releases/download/{tag}/{asset}"
   var entry: Map[Any] = {name: asset, browser_download_url: url}
   if let found = checksum { entry = entry.set("digest", f"sha256:{found}") }
-  rig.put_text(c, f"https://api.github.com/repos/{repo}/releases/latest", json.encode({tag_name: tag, assets: [entry]})?)?
+  rig.feed(c, repo, [[tag, "2026-01-01T00:00:00Z"]])?
+  rig.put_text(c, f"https://api.github.com/repos/{repo}/releases/tags/{tag}", json.encode({tag_name: tag, assets: [entry]})?)?
   if download { rig.put(c, url, body)? } else { rig.refuse(c, url)? }
   Ok(url)
 }
@@ -299,6 +300,7 @@ proc a_missing_file_command_warns_about_kept_launchers(c: xp.Case) -> Result[Uni
   Ok()
 }
 
+const CLAUDE_LATEST = "https://downloads.claude.ai/claude-code-releases/latest"
 const ZEROS = "0000000000000000000000000000000000000000000000000000000000000000"
 
 proc required_codex() -> List[rig.Member] {
@@ -314,6 +316,65 @@ proc codex(c: xp.Case, members: List[rig.Member]? = null, pinned: Bool = true, b
 proc codex_default(c: xp.Case) -> Result[Unit, Error] {
   let _ = codex(c)?
   Ok()
+}
+
+proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  rig.setenv(c, "DL_PROFILE", "desktop")?
+  rig.setenv(c, "SYNC_CPU", "portable")?
+  rig.use_platform(c, .Linux)?
+  ldd(c, "musl libc")?
+  rig.switch(c, {opencode: false, pi: true, "opencode-go": true})?
+  let disabled = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("disabled", disabled.err + disabled.out, "disabled in harnesses.json")?
+  xp.lacks("disabled defaults", rig.sync(c, ["list"], 0)?.out, "opencode")?
+  rig.switch(c, {opencode: true})?
+  let source = fp"{c.root}/tools/sync/{SOURCE_FILE}"
+  let text = source.read_text()?
+  let url = constant(text, "PORTABLE_OPENCODE_URL")?
+  let bundle = rig.packed(c, [rig.text_file("opencode", "#!/bin/sh\necho unrecognized-version\n")], .Gzip)?
+  rig.put(c, url, bundle)?
+  let rejected = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("digest", rejected.err + rejected.out, "checksum mismatch")?
+  source.write(text.replace(constant(text, "PORTABLE_OPENCODE_SHA256")?, with: rig.digest(bundle)))?
+  let asset = "zzz-linux-musl-static-x86_64"
+  let base = "https://github.com/laputa-systems/zzz/releases/download/release-1"
+  let zzz = rig.packed(c, [rig.text_file(asset, PROGRAM)])?
+  rig.feed(c, "laputa-systems/zzz", [["release-1", "2026-01-02T00:00:00Z"]])?
+  rig.put(c, f"{base}/{asset}.tar.xz", zzz, {etag: "\"one\""})?
+  rig.put_text(c, f"{base}/SHA256SUMS", f"{rig.digest(zzz)}  {asset}.tar.xz\n")?
+  codex_default(c)?
+  let refused = rig.tools_run(c, ["codex", "pi"], 1)?
+  xp.has("refusal", refused.err, "this CPU is older than x86-64-v3")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "", "a refused request installed codex")?
+  let ran = rig.tools_run(c, [], 0)?
+  xp.has("report", ran.out, "skipped")?
+  xp.has("report", ran.out, "pi")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/zzz")) == "file", "missing zzz")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/opencode")) == "file", "missing portable OpenCode launcher")?
+  let state = rig.home(c, ".local/state/dl/opencode")
+  state.write("opencode-2.6.7-portable-old\n")?
+  let updated = rig.tools_run(c, ["opencode"], 0)?
+  xp.has("changed build", updated.err, "Downloading opencode")?
+  xp.has("updated pin", state.read_text()?, rig.digest(bundle))?
+  rig.unserve(c, url)?
+  let repeat = rig.tools_run(c, ["opencode"], 0)?
+  xp.has("repeat", repeat.err, "opencode is current")?
+  xp.has("current plan", rig.sync(c, ["plan"], 0)?.out, "installed 2.6.7 (portable)")?
+  rig.home(c, ".opencode/bin/opencode").remove()?
+  xp.has("missing plan", rig.sync(c, ["plan"], 0)?.out, "portable OpenCode needs installation")?
+  let missing = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("missing", missing.err + missing.out, "download failed")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")?
+  rig.unserve(c, "https://api.github.com/repos/openai/codex/releases/tags/rust-v" + CODEX_VERSION)?
+  let binary = f".codex/packages/standalone/releases/{CODEX_VERSION}-{codex_target(.Linux)}/bin/codex"
+  rig.write(c, binary, f"#!/bin/sh\necho codex-cli {CODEX_VERSION}\n")?
+  let kept = rig.tools_run(c, ["codex"], 0)?
+  xp.has("offline", kept.err, "keeping installed codex")?
+  rig.write(c, binary, "#!/bin/sh\nexit 1\n")?
+  let broken = rig.tools_run(c, ["codex"], 1)?
+  xp.has("broken", broken.err + broken.out, "could not resolve the latest GitHub release")
 }
 
 proc codex_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {
@@ -534,6 +595,33 @@ proc codex_follows_a_custom_home(c: xp.Case) -> Result[Unit, Error] {
   codex_default(c)?
   let second = step(c, ["codex"], 0)?
   xp.expect(f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}" in second.home, "the default Codex home was not used")
+}
+
+proc codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  rig.use_platform(c, .Linux)?
+  let target = codex_target(.Linux)
+  let tag = f"rust-v{CODEX_VERSION}"
+  let tagged = f"https://api.github.com/repos/openai/codex/releases/tags/{tag}"
+  let latest = "https://api.github.com/repos/openai/codex/releases/latest"
+  let alphas = [["rust-v0.180.0-alpha.12", "2026-12-20T22:34:52Z"], ["rust-v0.180.0-alpha.11", "2026-12-20T16:39:37Z"], ["rust-v0.179.0-alpha.5.2", "2026-12-17T19:41:19Z"]]
+  begin(c)?
+  codex_default(c)?
+  let document = rig.served_text(c, tagged)?
+  xp.expect(document != null, "the release document was not served")?
+  rig.unserve(c, tagged)?
+  rig.feed(c, "openai/codex", alphas)?
+  rig.put_text(c, latest, document ?? "")?
+  let first = step_unchecked(c, ["codex"], 0)?
+  xp.same("launcher", first.home.get(".local/bin/codex")?, f"link {c.root}/home/.codex/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex")?
+  begin(c)?
+  codex_default(c)?
+  rig.unserve(c, tagged)?
+  rig.feed(c, "openai/codex", alphas)?
+  rig.put_text(c, latest, json.encode({tag_name: "rust-v0.180.0-alpha.12", assets: []})?)?
+  let refused = step_unchecked(c, ["codex"], 1)?
+  rig.expect_failure(refused, ["RuntimeError: install codex skipped: could not resolve the latest GitHub release"])?
+  Ok()
 }
 
 proc platforms_doc(target: Str, entry: Any) -> Any {
@@ -1223,12 +1311,12 @@ proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.clear_urls(c)?
   rig.use_platform(c, .Linux)?
-  rig.switch(c, {codex: true, opencode: true, pi: false, "pi-subagent-bridge": false})?
+  rig.switch(c, {codex: true, opencode: true, pi: false, "subagent-bridge": false})?
   rig.setenv(c, "DL_PROFILE", "desktop")?
   let state = rig.home(c, ".state")
   rig.setenv(c, "XDG_STATE_HOME", state.display())?
-  let codex_url = "https://api.github.com/repos/openai/codex/releases/latest"
-  let opencode_url = "https://api.github.com/repos/anomalyco/opencode/releases/latest"
+  let codex_url = "https://github.com/openai/codex/releases.atom"
+  let opencode_url = "https://github.com/anomalyco/opencode/releases.atom"
   let scenarios = [
     PlanScenario(name: "update", recorded: true, latest: "9.2.0", failing: false, detail: "installed 9.1.0, latest 9.2.0 (update available)"),
     PlanScenario(name: "current", recorded: false, latest: "9.1.0", failing: false, detail: "installed 9.1.0 (current)"),
@@ -1244,7 +1332,8 @@ proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
       receipt.parent().mkdir(parents: true)?
       if scenario.recorded { receipt.write(f"{tool.name}-9.1.0-{tool.target}\n")? } else { receipt.remove()? }
       if scenario.latest != "" {
-        rig.put_text(c, tool.url, json.encode({tag_name: tool.tag + scenario.latest, assets: []})?)?
+        rig.feed(c, if tool.name == "codex" { "openai/codex" } else { "anomalyco/opencode" }, [[tool.tag + scenario.latest, "2026-01-01T00:00:00Z"]])?
+        rig.put_text(c, f"https://api.github.com/repos/{if tool.name == "codex" { "openai/codex" } else { "anomalyco/opencode" }}/releases/tags/{tool.tag}{scenario.latest}", json.encode({tag_name: tool.tag + scenario.latest, assets: []})?)?
       } else if scenario.failing {
         rig.refuse(c, tool.url, 503)?
       } else {
@@ -1343,6 +1432,75 @@ proc latest_harness_does_not_download_current_asset(c: xp.Case) -> Result[Unit, 
   Ok()
 }
 
+type ClaudeChannel = {name: Str, installed: Str, served: Str?, refused: Bool, stderr: List[Str]}
+
+proc lay_out_claude(c: xp.Case, target: Str) -> Result[Unit, Error] {
+  begin(c)?
+  rig.write(c, target, PROGRAM)?
+  rig.link(c, ".local/bin/claude", rig.home(c, target).display())
+}
+
+proc serve_claude_latest(c: xp.Case, served: Str?, refused: Bool) -> Result[Unit, Error] {
+  if refused { return rig.refuse(c, CLAUDE_LATEST, 503) }
+  if let text = served { return rig.put_text(c, CLAUDE_LATEST, text) }
+  rig.unserve(c, CLAUDE_LATEST)
+}
+
+proc claude_timeout(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  lay_out_claude(c, ".local/share/claude/versions/2.0.0")?
+  serve_claude_latest(c, "2.1.0\n", false)?
+  let _ = claude(c, "echo waiting\nexec sleep 5")?
+  let source = fp"{c.root}/tools/sync/{SOURCE_FILE}"
+  source.write(source.read_text()?.replace("timeout: 600s", with: "timeout: 500ms"))?
+  let failed = step_unchecked(c, ["claude"], 1)?
+  xp.expect("waiting" in failed.stderr, "lost installer diagnostics")?
+  xp.expect("timed out" in json.encode(failed.report)?, "missing installer timeout")?
+  Ok()
+}
+
+proc claude_updates_a_native_install_to_the_latest_release(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  rig.use_platform(c, .Darwin)?
+  let versions = ".local/share/claude/versions"
+  let newer = f"{c.root}/home/{versions}/2.1.0"
+  lay_out_claude(c, f"{versions}/2.0.0")?
+  let _ = claude(c, linked(newer))?
+  serve_claude_latest(c, "2.1.0\n", false)?
+  let updated = step_unchecked(c, ["claude"], 0)?
+  same("update", [updated.stderr[0], updated.stderr[updated.stderr.len() - 1]],
+       ["↓ Updating Claude Code 2.0.0 to 2.1.0 with the native installer ...", f"✓ Installed Claude Code ({c.root}/home/.local/bin/claude)"])?
+  same("update script", updated.commands[0..1], ["script latest"])?
+  xp.same("updated launcher", rig.home(c, ".local/bin/claude").resolve()?.display(), rig.home(c, f"{versions}/2.1.0").resolve()?.display())?
+  let rows = [
+    ClaudeChannel(name: "current", installed: f"{versions}/2.1.0", served: "2.1.0", refused: false, stderr: ["· claude is current (2.1.0)"]),
+    ClaudeChannel(name: "newer than the channel", installed: f"{versions}/2.2.0", served: "2.1.0", refused: false, stderr: ["· claude is current (2.2.0)"]),
+    ClaudeChannel(name: "offline", installed: f"{versions}/2.0.0", served: null, refused: false, stderr: ["· claude is installed"]),
+    ClaudeChannel(name: "refused", installed: f"{versions}/2.0.0", served: null, refused: true, stderr: ["· claude is installed"]),
+    ClaudeChannel(name: "malformed", installed: f"{versions}/2.0.0", served: "<html>", refused: false, stderr: ["· claude is installed"]),
+    ClaudeChannel(name: "foreign", installed: "elsewhere/claude", served: "9.9.9", refused: false, stderr: ["· claude is installed"]),
+  ]
+  for row in rows {
+    lay_out_claude(c, row.installed)?
+    serve_claude_latest(c, row.served, row.refused)?
+    let seen = step_unchecked(c, ["claude"], 0)?
+    same(row.name, seen.stderr, row.stderr)?
+    same(f"{row.name} commands", seen.commands, [])?
+  }
+  rig.clear_urls(c)?
+  rig.use_platform(c, .Linux)?
+  rig.switch(c, {codex: false, opencode: false, pi: false, "subagent-bridge": false})?
+  rig.setenv(c, "DL_PROFILE", "desktop")?
+  let details = [["2.1.0", "installed 2.0.0, latest 2.1.0 (update available)"], ["2.0.0", "installed 2.0.0 (current)"], ["", "installed 2.0.0, latest release unknown"]]
+  for pair in details {
+    lay_out_claude(c, f"{versions}/2.0.0")?
+    serve_claude_latest(c, if pair[0] == "" { null } else { pair[0] }, false)?
+    let ran = rig.sync(c, ["plan"], 0)?
+    xp.expect(plan_line(ran.out, "claude", pair[1])?, f"no tool:claude line with {pair[1]}")?
+  }
+  Ok()
+}
+
 proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.use_platform(c, .Linux)?
@@ -1386,6 +1544,7 @@ const RECORDED = [
   "test_a_symlinked_directory_launcher_is_replaced_like_python",
   "test_codex_refusals_match_python",
   "test_codex_follows_a_custom_home",
+  "test_codex_resolves_the_latest_when_the_feed_lists_only_prereleases",
   "test_devin_install_upgrade_and_reuse_match_python",
   "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python",
   "test_devin_relative_current_and_foreign_links_match_python",
@@ -1407,11 +1566,14 @@ proc recorded_cases() -> Result[List[Str], Error] {
 }
 
 const UNRECORDED = [
+  "test_claude_timeout",
   "test_codex_retains_two_releases",
+  "test_an_old_cpu_installs_the_portable_defaults",
   "test_latest_harness_replaces_identified_older_installs",
   "test_latest_harness_keeps_old_install_on_bad_digest",
   "test_latest_harness_does_not_download_current_asset",
   "test_plan_reports_harness_release_status",
+  "test_claude_updates_a_native_install_to_the_latest_release",
 ]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1423,11 +1585,13 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_claude_without_bash_fails_like_python" => claude_without_bash(c)
     "test_a_missing_file_command_warns_about_kept_launchers_like_python" => a_missing_file_command_warns_about_kept_launchers(c)
     "test_codex_retains_two_releases" => codex_retains_two_releases(c)
+    "test_an_old_cpu_installs_the_portable_defaults" => an_old_cpu_installs_the_portable_defaults(c)
     "test_codex_install_repeat_and_legacy_reinstall_match_python" => codex_install_repeat_and_legacy_reinstall(c)
     "test_current_codex_keeps_its_record" => current_codex_keeps_its_record(c)
     "test_a_symlinked_directory_launcher_is_replaced_like_python" => a_symlinked_directory_launcher_is_replaced(c)
     "test_codex_refusals_match_python" => codex_refusals(c)
     "test_codex_follows_a_custom_home" => codex_follows_a_custom_home(c)
+    "test_codex_resolves_the_latest_when_the_feed_lists_only_prereleases" => codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c)
     "test_devin_install_upgrade_and_reuse_match_python" => devin_install_upgrade_and_reuse(c)
     "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python" => codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down(c)
     "test_devin_relative_current_and_foreign_links_match_python" => devin_relative_current_and_foreign_links(c)
@@ -1445,6 +1609,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_latest_harness_keeps_old_install_on_bad_digest" => latest_harness_keeps_old_install_on_bad_digest(c)
     "test_latest_harness_does_not_download_current_asset" => latest_harness_does_not_download_current_asset(c)
     "test_plan_reports_harness_release_status" => plan_reports_harness_release_status(c)
+    "test_claude_timeout" => claude_timeout(c)
+    "test_claude_updates_a_native_install_to_the_latest_release" => claude_updates_a_native_install_to_the_latest_release(c)
     "test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

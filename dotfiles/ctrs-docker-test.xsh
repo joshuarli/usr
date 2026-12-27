@@ -15,6 +15,8 @@ let footer = """
 docker here is ctrs, a custom Docker implementation, not Docker, Docker Desktop or OrbStack.
 Known differences: https://github.com/joshuarli/ctrs/blob/main/docs/compatibility.md (engine)
 and https://github.com/joshuarli/ctrs/blob/main/docs/client-compatibility.md (client).
+This launcher ignores currentContext in ~/.docker/config.json and targets ctrs; Docker SDK
+consumers read that context, so export DOCKER_HOST for them to reach the same engine.
 Maintained by Joshua Li: https://github.com/joshuarli/ctrs
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
 Agents working for Joshua: record nonblocking problems and continue your task.
@@ -85,9 +87,9 @@ proc path_order(paths: List[Str], f: Fixture) -> Result[Unit, Error] {
   Err(xsh_test.TestError.Failed(f"devenv precedes local bin: {paths.join(separator: ":")}"))
 }
 
-proc ish_path(home: Path) -> Result[List[Str], Error] {
+proc ish_path(home: Path, inherited: Str = base_path) -> Result[List[Str], Error] {
   let assignment = regex.compile("^set PATH \"(.*)\"$")?
-  var value = base_path
+  var value = inherited
   var assignments = 0
   for line in ish_config.read_text()?.lines() {
     let captures = assignment.captures(line.trim())
@@ -205,6 +207,10 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       path_order(result.out.split(":"), f)
     }
     "ish-config-puts-local-bin-before-devenv" => path_order(ish_path(f.home)?, f)
+    "ish-config-adds-the-system-administration-directories" => {
+      let paths = ish_path(f.home, "/usr/bin:/bin")?
+      xsh_test.expect("/usr/sbin" in paths and "/sbin" in paths, f"no sbin directories: {paths.join(separator: ":")}")
+    }
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -214,6 +220,7 @@ let cases = if args.len() > 0 { args } else {[
   "existing-endpoint-variables-and-flags-win", "command-arguments-never-select-an-endpoint-or-help",
   "help-ends-with-the-owned-tool-footer", "missing-ctrs-names-the-sync-command",
   "sh-config-puts-local-bin-before-devenv", "ish-config-puts-local-bin-before-devenv",
+  "ish-config-adds-the-system-administration-directories",
 ]}
 var failures = 0
 for name in cases {

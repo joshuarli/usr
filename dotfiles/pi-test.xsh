@@ -1,9 +1,9 @@
 use xsh_test
 
 type Pin = {providerID: Str, id: Str, variant: Str}
-type Native = {goModels: Map[Pin], devinModels: Map[Pin], devinAgentNames: Map[Str], delegation: Map[List[Str]],
-               devinDelegation: Map[List[Str]], openRouterModels: Map[Pin], openRouterAgentNames: Map[Str],
-               openRouterDelegation: Map[List[Str]], tools: Map[List[Str]], maxSubagentDepth: Int, modelAllowlist: List[Str]}
+type Native = {goModels: Map[Pin], delegation: Map[List[Str]], openRouterModels: Map[Pin], openRouterAgentNames: Map[Str],
+               openRouterDelegation: Map[List[Str]], tokenPassModels: Map[Pin], tokenPassAgentNames: Map[Str],
+               tokenPassDelegation: Map[List[Str]], tools: Map[List[Str]], maxSubagentDepth: Int, modelAllowlist: List[Str]}
 type Policy = {nativePi: Native, harnesses: Map[Bool]}
 type ScopeAgent = {allow: List[Str]}
 type ModelScope = {enforce: Bool, strict: Bool, allow: List[Str], agents: Map[ScopeAgent]}
@@ -93,26 +93,10 @@ proc yaml_fields(block: List[Str]) -> Result[Fields, Error] {
   Ok(Fields(scalars: scalars, lists: lists))
 }
 
-proc product(term: Str) -> Result[Int, Error] {
-  var total = 1
-  for factor in term.split("*") {
-    guard let value = factor.trim().parse_int() else { return Err(xsh_test.TestError.Failed("unsupported arithmetic in Pi deadline constant")) }
-    total = total * value
-  }
-  Ok(total)
-}
-
 proc pi_run_deadline() -> Result[Int, Error] {
-  let text = fp"{source}/tools/pi-subagent-bridge/src/tier-policy.ts".read_text()?
-  for line in text.lines() {
-    if "PI_RUN_DEADLINE_MS:" in line and ": number" in line and "=" in line {
-      let expression = line.split("=")[1].trim()
-      var total = 0
-      for term in expression.split("+") {
-        total += product(term)?
-      }
-      return Ok(total)
-    }
+  let declaration = "export const PI_RUN_DEADLINE_MS = "
+  for line in fp"{source}/tools/policy/policy_data.xsh".read_text()?.lines() {
+    return line.split(declaration)[1].parse_int() when line.starts_with(declaration)
   }
   Err(xsh_test.TestError.Failed("missing PI_RUN_DEADLINE_MS"))
 }
@@ -122,11 +106,11 @@ proc expected_profiles(native: Native) -> Result[List[Profile], Error] {
   for {key: tier, value: pin} in native.goModels {
     profiles += [Profile(name: tier, pin: pin, children: native.delegation.get(tier)?, tools: native.tools.get(tier)?)]
   }
-  for {key: tier, value: pin} in native.devinModels {
-    profiles += [Profile(name: native.devinAgentNames.get(tier)?, pin: pin, children: native.devinDelegation.get(tier)?, tools: native.tools.get(tier)?)]
-  }
   for {key: tier, value: pin} in native.openRouterModels {
     profiles += [Profile(name: native.openRouterAgentNames.get(tier)?, pin: pin, children: native.openRouterDelegation.get(tier)?, tools: native.tools.get(tier)?)]
+  }
+  for {key: tier, value: pin} in native.tokenPassModels {
+    profiles += [Profile(name: native.tokenPassAgentNames.get(tier)?, pin: pin, children: native.tokenPassDelegation.get(tier)?, tools: native.tools.get(tier)?)]
   }
   Ok(profiles)
 }
@@ -160,7 +144,7 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
   for model in native.modelAllowlist {
     xsh_test.same_int(f"allowlist {model}", [other for other in native.modelAllowlist if other == model].len(), 1)?
   }
-  let approved = [model_of(pin) for {value: pin} in native.goModels] + [model_of(pin) for {value: pin} in native.devinModels] + [model_of(pin) for {value: pin} in native.openRouterModels]
+  let approved = [model_of(pin) for {value: pin} in native.goModels] + [model_of(pin) for {value: pin} in native.openRouterModels] + [model_of(pin) for {value: pin} in native.tokenPassModels]
   same_set("allowlist", native.modelAllowlist, approved)?
   let expected = expected_profiles(native)?
   let names = [entry.name for entry in expected]
@@ -185,20 +169,57 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
     xsh_test.expect("god" not in fields.lists.get("allowedAgents")?, f"{entry.name}: delegates to god")?
   }
   xsh_test.expect(!fp"{profile}/agents/muse-worker.md".exists()?, "Muse worker profile is retired")?
-  xsh_test.expect(!fp"{profile}/models.json".exists()?, "No custom OpenCode Zen catalog is permitted for delegated workers")?
+  let model_settings = json.decode(fp"{profile}/models.json".read_text()?)?.require(Map[Any])?
+  let model_providers = model_settings.get("providers")?.require(Map[Any])?
+  xsh_test.same_int("Pi models provider count", model_providers.len(), 2)?
+  xsh_test.expect("opencode-go" in model_providers and "vercel-ai-gateway" in model_providers, "Pi models providers must overlay only opencode-go and vercel-ai-gateway")?
+  let model_provider = model_providers.get("opencode-go")?.require(Map[Any])?
+  xsh_test.same_int("Pi models provider field count", model_provider.len(), 1)?
+  xsh_test.expect("models" in model_provider, "Pi models provider may only list models")?
+  let model_entries = model_provider.get("models")?.require(List[Any])?
+  xsh_test.same_int("Pi models entries", model_entries.len(), 1)?
+  let model_entry = model_entries[0].require(Map[Any])?
+  xsh_test.same_int("Pi overlay model field count", model_entry.len(), 10)?
+  xsh_test.expect("id" in model_entry and "name" in model_entry and "api" in model_entry and "baseUrl" in model_entry, "Pi overlay model fields differ")?
+  xsh_test.expect("reasoning" in model_entry and "input" in model_entry and "cost" in model_entry and "contextWindow" in model_entry, "Pi overlay model fields differ")?
+  xsh_test.expect("maxTokens" in model_entry and "thinkingLevelMap" in model_entry, "Pi overlay model fields differ")?
+  xsh_test.same("Pi overlay model", model_entry.get("id")?.require(Str)?, "muse-ember-1.1")?
+  xsh_test.same("Pi overlay api", model_entry.get("api")?.require(Str)?, "openai-responses")?
+  xsh_test.same("Pi overlay base URL", model_entry.get("baseUrl")?.require(Str)?, "https://opencode.ai/inference/go/openai/v1")?
+  xsh_test.same_int("Pi overlay context", model_entry.get("contextWindow")?.require(Int)?, 1048576)?
+  xsh_test.same_int("Pi overlay max tokens", model_entry.get("maxTokens")?.require(Int)?, 270000)?
+  let model_cost = model_entry.get("cost")?.require(Map[Any])?
+  xsh_test.same_int("Pi overlay cost field count", model_cost.len(), 4)?
+  xsh_test.expect("input" in model_cost and "output" in model_cost and "cacheRead" in model_cost and "cacheWrite" in model_cost, "Pi overlay cost fields differ")?
+  let gateway_provider = model_providers.get("vercel-ai-gateway")?.require(Map[Any])?
+  xsh_test.same_int("Pi gateway provider field count", gateway_provider.len(), 1)?
+  xsh_test.expect("models" in gateway_provider, "Pi gateway provider may only list models")?
+  let gateway_entries = gateway_provider.get("models")?.require(List[Any])?
+  xsh_test.same_int("Pi gateway entries", gateway_entries.len(), 1)?
+  let gateway_entry = gateway_entries[0].require(Map[Any])?
+  xsh_test.same_int("Pi gateway entry field count", gateway_entry.len(), 10)?
+  xsh_test.expect("baseUrl" not in gateway_entry, "Pi gateway overlay must inherit the built-in endpoint")?
+  xsh_test.same("Pi gateway overlay model", gateway_entry.get("id")?.require(Str)?, "deepseek/deepseek-v4.1-flash-1214")?
+  xsh_test.same("Pi gateway overlay api", gateway_entry.get("api")?.require(Str)?, "anthropic-messages")?
+  xsh_test.same_int("Pi gateway context", gateway_entry.get("contextWindow")?.require(Int)?, 1048576)?
+  xsh_test.same_int("Pi gateway max tokens", gateway_entry.get("maxTokens")?.require(Int)?, 262144)?
+  let gateway_cost = gateway_entry.get("cost")?.require(Map[Any])?
+  xsh_test.same_int("Pi gateway cost field count", gateway_cost.len(), 4)?
+  xsh_test.expect("input" in gateway_cost and "output" in gateway_cost and "cacheRead" in gateway_cost and "cacheWrite" in gateway_cost, "Pi gateway cost fields differ")?
+  xsh_test.expect(gateway_entry.get("compat")?.require(Map[Any])?.get("allowEmptySignature")?.require(Bool)?, "Pi gateway compat must allow empty signatures")?
   xsh_test.expect("god" not in [key for {key} in sub.agentOverrides], "god has an override")?
   xsh_test.expect(!fp"{profile}/agents/god.md".exists()?, "god profile exists")?
   xsh_test.expect(!fp"{profile}/AGENTS.md".is_symlink()?, "AGENTS.md is a symlink")?
   let contract = fp"{profile}/AGENTS.md".read_text()?
   let orchestration = fp"{source}/dotfiles/base/.agents/skills/orchestrate/SKILL.md".read_text()?
-  if policy.harnesses.get("pi-subagent-bridge")? {
-    xsh_test.has("contract", contract, "`pi-subagent-bridge` by default")?
+  if policy.harnesses.get("subagent-bridge")? {
+    xsh_test.has("contract", contract, "`subagent-bridge` by default")?
     xsh_test.has("orchestration", orchestration, "`worker_model_check`")?
   } else {
     xsh_test.has("contract", contract, "native subagents directly")?
     xsh_test.has("contract", contract, "Pi's native subagent tool and enabled named tier profiles")?
     xsh_test.has("contract", contract, "without bridge probes, fallback or lane registration")?
-    xsh_test.lacks("contract", contract, "`pi-subagent-bridge` by default")?
+    xsh_test.lacks("contract", contract, "`subagent-bridge` by default")?
     xsh_test.has("orchestration", orchestration, "Pi's native subagent tool")?
     xsh_test.lacks("orchestration", orchestration, "`worker_model_check`")?
   }

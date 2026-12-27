@@ -1,10 +1,13 @@
 #!/bin/sh
 set -eu
-[ "$#" -ge 1 ] || { printf 'usage: test.sh GROUP [CASE...]\n' >&2; exit 2; }
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
-group=$1
-shift
+if [ "$#" -ge 1 ]; then
+    group=$1
+    shift
+else
+    group=offline
+fi
 case "$group" in
     ''|*[!a-z_]*) printf 'pi test: invalid group: %s\n' "$group" >&2; exit 2 ;;
 esac
@@ -18,6 +21,6 @@ esac
 mkdir -p "${TMPDIR:-$root/.work/tmp}"
 TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
 library=$(sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" "$here/library_path.xsh")
-XSH_MODULE_PATH=$library:$root/dotfiles:$root/tools/sync:$here
+XSH_MODULE_PATH=$library:$root/dotfiles:$root/tools/sync:$here:$root/tools/pi:$root/tools/api-launchers:$root/tools/subagent-bridge/src:$root/tools/policy
 export TMPDIR XSH_MODULE_PATH
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/test_$group.xsh" "$root" "$@"

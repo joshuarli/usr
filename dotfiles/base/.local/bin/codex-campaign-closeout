@@ -10,6 +10,7 @@ while [ -L "$self" ]; do
 done
 parent=$(dirname -- "$self")
 root=$(CDPATH='' cd -- "$parent/../../../.." && pwd -P)
+[ "$*" != --version ] || exec /bin/sh "$root/tools/repo-commands/version.sh" codex-campaign-closeout
 host=$(uname -sm)
 case "$host" in
     Darwin\ arm64) triple=aarch64-apple-darwin ;;

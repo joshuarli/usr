@@ -774,12 +774,25 @@ pure commands() -> List[CommandSpec] {
       name: "fetch",
       description: "Read one workflow run's GitHub receipts into a bundle.",
       example: "--repo OWNER/REPO --run-id 123 --out receipts.json",
-      details: "Uses gh api when gh is on PATH. With the HTTP transport, set GH_TOKEN or GITHUB_TOKEN; GITHUB_API_URL defaults to https://api.github.com. The bundle is written after all requests succeed.",
+      details: "Uses gh api when gh is on PATH and the API URL is one gh can address. GITHUB_API_URL or GH_HOST selects another host. With the HTTP transport, set GH_TOKEN or GITHUB_TOKEN for github.com, or GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for another host. The bundle is written after all requests succeed.",
       options: [
         option("--repo", KindText, true, [], null, "owner/name"),
         option("--run-id", KindWhole, true, [], null, "workflow run ID"),
         option("--branch", KindText, false, [], null, "branch whose required checks define the gates (default: the repository's default branch)"),
         option("--out", KindText, true, [], null, "receipts bundle to write"),
+      ],
+    ),
+    CommandSpec(
+      name: "inspect",
+      description: "Print JSON timings and outcomes for jobs in one saved workflow attempt.",
+      example: "--receipts receipts.json --attempt 1",
+      details: "Defaults to the receipt's latest attempt. Job creation-to-start time may include dependency waits; this does not infer gate policy or workflow conclusions.",
+      options: [
+        option("--receipts", KindText, true, [], null, "bundle written by fetch"),
+        option("--attempt", KindWhole, false, [], null, "attempt number (default: latest recorded run attempt)"),
+        option("--limit", KindWhole, false, [], "10", "maximum timed successful jobs; keep all other jobs"),
+        option("--job-log", KindRepeated, false, [], null, "saved raw job log ID=PATH (repeatable)"),
+        option("--handoff", KindRepeated, false, [], null, "caller-selected PRODUCER_ID:CONSUMER_ID (repeatable)"),
       ],
     ),
     CommandSpec(

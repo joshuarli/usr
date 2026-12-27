@@ -12,7 +12,7 @@ Cut the time a change waits for a green pipeline. The wall clock runs from the d
 
 ## Frame it
 
-- **Pick the outcome and trigger.** Time-to-green for a PR, time-to-publish for a release, or runner minutes. Name the workflow, event, and required gates.
+- **Pick the outcome and trigger.** Time to a verdict for a PR, time-to-publish for a release, or runner minutes. Name the workflow, event, and required gates. For a PR measure two waits: push to the last required check when it passes, and push to the first failed job when it does not. An agent fixing its own change waits for the second.
 - **Use the provider's own timings.** Prefer per-step `started_at`/`completed_at` over log wording. On GitHub: `gh run view <run> -R <owner>/<repo>` for jobs; `gh api repos/<owner>/<repo>/actions/jobs/<id> --jq '.steps[] | [.number,.name,.started_at,.completed_at,.conclusion] | @tsv'` for steps; `gh run list --commit <sha> --json ...` for a SHA's queue and status. Queue time is `createdAt` to `started_at`, not run time.
 - **Collect every gate the branch protection requires.** Actions jobs alone are not the pipeline. Pull Actions jobs, Check Runs, and legacy commit statuses together, and match each to its required context and reporting App. A required check reported by a separate App from another repository never appears in the first repository's Actions runs. See [the evidence reference](references/evidence.md).
 - **Build the critical path.** Slowest required gate, its slowest step, and what that step serializes, from the dependency graph and timestamps. Use elapsed time from the trigger to the last required gate. Decompose it into prerequisite waiting, runner waiting, setup, execution, and downstream completion. Mark unavailable components as unknown. Account for overlaps and dependencies.
@@ -35,7 +35,7 @@ Use the [optimization techniques](references/techniques.md) to cut serial work, 
 
 ## GitHub Actions
 
-Use the [GitHub Actions reference](references/github-actions.md) to verify caches, dispatch gates, and workflow triggers. Use `ci-campaign fetch` to read a run's receipts and `ci-campaign collect --receipts` to normalize them. The [campaign procedure](references/campaign.md) covers stale proposals, screening, confirmation, and resume.
+Use the [GitHub Actions reference](references/github-actions.md) to verify caches, dispatch gates, and workflow triggers. Collect and compare Actions evidence with usr's [`ci-campaign`](../../../../../tools/ci-campaign/README.md): `ci-campaign fetch` reads a run's receipts and `ci-campaign collect --receipts` normalizes them. The [campaign procedure](references/campaign.md) covers stale proposals, screening, confirmation, and resume.
 
 **The test:** the slowest required gate shrinks, every required check still runs and can fail the job, and the report shows queue, setup, execution, downstream, and wall time plus runner minutes before and after.
 

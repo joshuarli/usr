@@ -54,6 +54,12 @@ fresh
 printf 'x.exists()\n' > tools/sync/new.xsh
 expect 'an untracked new file with a bare predicate fails' 1 'tools/sync/new.xsh has 1 predicate calls, baseline 0'
 fresh
+printf 'net.request({url: "http://127.0.0.1"})\nnet.download(sent)\n' > tools/sync/new.xsh
+cp tools/sync/new.xsh tools/sync/sync_net.xsh
+expect 'an HTTP call outside sync_net fails, and one in it does not' 1 'tools/sync/new.xsh has 2 net calls, baseline 0'
+printf 'sync_net.request(sent)\nsync_net.download(sent)\n' > tools/sync/new.xsh
+expect 'a call through sync_net passes' 0
+fresh
 printf 'x.chmod(1)\n' > tools/sync/new.xsh
 git_t add tools/sync/new.xsh
 expect 'a staged new file with chmod fails' 1 'tools/sync/new.xsh has 1 chmod calls, baseline 0'

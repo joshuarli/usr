@@ -1,0 +1,7 @@
+chrony
+curl
+git
+ncurses-terminfo
+openssh
+tailscale
+tmux

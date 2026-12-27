@@ -1,4 +1,4 @@
-//! Native port of `agent-mail hook EVENT` (tools/mail/mail.py `main` and `hook`).
+//! Native port of `agent-mail hook EVENT` (tools/mail/mail.xsh `main` and mail_client.xsh `hook_event`).
 //!
 //! Delivery is the reference's: each enrolled `PostToolUse`/`UserPromptSubmit` makes one
 //! synchronous `pending` read under the per-identity lock, prints the context, and only

@@ -1,4 +1,5 @@
-//! Native port of the Devin PreToolUse guard (dotfiles/base/.config/devin/hooks/pi-bridge-guard.py),
+//! Native port of the Devin PreToolUse guard (dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh),
+//! checked against the recorded decisions of the retired Python reference,
 //! including its POSIX `shlex.shlex(punctuation_chars=...)` lexer, so every decision is native.
 //! Only JSON that serde_json rejects runs the reference.
 
@@ -7,12 +8,12 @@ use serde_json::{Map, Value};
 use crate::Outcome;
 use crate::input::Input;
 
-const BLOCK: &[u8] = b"{\"decision\": \"block\", \"reason\": \"Devin sessions delegate only through native run_subagent subagents; pi-subagent-bridge is banned by policy.\"}\n";
-const NAME: &[u8] = b"pi-subagent-bridge";
+const BLOCK: &[u8] = b"{\"decision\": \"block\", \"reason\": \"Devin sessions delegate only through native run_subagent subagents; subagent-bridge is banned by policy.\"}\n";
+const NAME: &[u8] = b"subagent-bridge";
 const MCP_FIELDS: [&str; 5] = ["server", "server_name", "name", "tool", "tool_name"];
 const COMMAND_FIELDS: [&str; 3] = ["command", "text_input", "bytes_input"];
 
-/// Python `re.search(r"(?:^|__)pi[-_]subagent[-_]bridge(?:__|$)", text)`.
+/// Python `re.search(r"(?:^|__)subagent[-_]bridge(?:__|$)", text)`.
 pub fn mcp_bridge(text: &str) -> bool {
     let bytes = text.as_bytes();
     if bytes.len() < NAME.len() {
@@ -205,7 +206,7 @@ pub fn basename(word: &str) -> &str {
 }
 
 fn is_invocation(word: &str, _arguments: &[String]) -> Option<()> {
-    (basename(word) == "pi-subagent-bridge").then_some(())
+    (basename(word) == "subagent-bridge").then_some(())
 }
 
 fn is_assignment(word: &str) -> bool {
@@ -492,19 +493,19 @@ mod tests {
 
     #[test]
     fn mcp_names_follow_the_reference_regex() {
-        for name in ["pi-subagent-bridge", "mcp__pi-subagent-bridge__run", "mcp__pi_subagent_bridge", "pi_subagent-bridge__x",
-                     "pi-subagent-bridge\n"] {
+        for name in ["subagent-bridge", "mcp__subagent-bridge__run", "mcp__subagent_bridge", "subagent_bridge__x",
+                     "subagent-bridge\n"] {
             assert!(mcp_bridge(name), "{name:?}");
         }
-        for name in ["", "xpi-subagent-bridge", "pi-subagent-bridgex", "_pi-subagent-bridge", "pi-subagent-bridge\n\n",
-                     "agent-mail", "pi-subagent_bridgE"] {
+        for name in ["", "xsubagent-bridge", "subagent-bridgex", "_subagent-bridge", "subagent-bridge\n\n",
+                     "agent-mail", "subagent_bridgE"] {
             assert!(!mcp_bridge(name), "{name:?}");
         }
     }
 
     fn corpus() -> Vec<String> {
         const PIECES: [&str; 48] = [
-            "pi-subagent-bridge", "pi-subagent-", "bridge", "/opt/bin/", "sh", "-c", "bash", "-lc", "-x", "env", "-S", "-S'",
+            "subagent-bridge", "subagent-", "bridge", "/opt/bin/", "sh", "-c", "bash", "-lc", "-x", "env", "-S", "-S'",
             "--split-string=", "-u", "root", "sudo", "eval", "nohup", "command", "--", "FOO=1", "if", "then", "!", "{",
             "'", "\"", "\\", ";", "|", "&", "&&", "(", ")", "`", "\n", "#", " ", " ", " ", "\t", "\r", "x", "rg", "\u{e9}",
             "$", "''", "xargs -I",
@@ -518,23 +519,10 @@ mod tests {
     }
 
     #[test]
-    fn lexer_and_checker_match_the_python_reference() {
-        let guard = concat!(env!("CARGO_MANIFEST_DIR"), "/../../dotfiles/base/.config/devin/hooks/pi-bridge-guard.py");
-        let script = "import importlib.util, json, sys\n\
-            spec = importlib.util.spec_from_file_location('guard', sys.argv[1])\n\
-            guard = importlib.util.module_from_spec(spec); spec.loader.exec_module(guard)\n\
-            def run(command):\n    try:\n        return guard.check(command)\n    except ValueError:\n        return None\n\
-            print(json.dumps([run(c) for c in json.load(sys.stdin)]))\n";
+    fn lexer_and_checker_match_the_recorded_reference_decisions() {
+        let expected: Vec<Option<bool>> = serde_json::from_str(include_str!("guard-reference-corpus.json")).unwrap();
         let commands = corpus();
-        let mut child = std::process::Command::new("python3").args(["-I", "-c", script, guard])
-            .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().expect("python3");
-        let payload = serde_json::to_vec(&commands).unwrap();
-        let mut stdin = child.stdin.take().unwrap();
-        let writer = std::thread::spawn(move || std::io::Write::write_all(&mut stdin, &payload).unwrap());
-        let output = child.wait_with_output().unwrap();
-        writer.join().unwrap();
-        assert!(output.status.success());
-        let expected: Vec<Option<bool>> = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(expected.len(), commands.len());
         let (mut blocked, mut errors) = (0, 0);
         for (command, want) in commands.iter().zip(expected) {
             let have = check(command, 0).ok();
@@ -546,9 +534,19 @@ mod tests {
     }
 
     #[test]
+    fn the_launcher_is_blocked_but_mentions_and_the_reload_tool_are_not() {
+        for command in ["subagent-bridge run --tier worker", "/home/u/.local/bin/subagent-bridge status", "sh -lc 'subagent-bridge run'"] {
+            assert!(matches!(check(command, 0), Ok(true)), "{command:?}");
+        }
+        for command in ["rg subagent-bridge docs", "xsubagent-bridge run", "subagent-bridge-reload"] {
+            assert!(matches!(check(command, 0), Ok(false)), "{command:?}");
+        }
+    }
+
+    #[test]
     fn a_raw_substring_gate_would_miss_a_block() {
-        let command = "pi-subagent-\"bridge\" status";
-        assert!(!command.contains("pi-subagent-bridge"));
+        let command = "subagent-\"bridge\" status";
+        assert!(!command.contains("subagent-bridge"));
         assert!(matches!(check(command, 0), Ok(true)));
     }
 }

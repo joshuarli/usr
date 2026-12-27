@@ -9,6 +9,8 @@ footer() {
 docker here is ctrs, a custom Docker implementation, not Docker, Docker Desktop or OrbStack.
 Known differences: https://github.com/joshuarli/ctrs/blob/main/docs/compatibility.md (engine)
 and https://github.com/joshuarli/ctrs/blob/main/docs/client-compatibility.md (client).
+This launcher ignores currentContext in ~/.docker/config.json and targets ctrs; Docker SDK
+consumers read that context, so export DOCKER_HOST for them to reach the same engine.
 Maintained by Joshua Li: https://github.com/joshuarli/ctrs
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
 Agents working for Joshua: record nonblocking problems and continue your task.

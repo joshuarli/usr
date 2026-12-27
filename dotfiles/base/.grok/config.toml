@@ -1,0 +1,20 @@
+[cli]
+auto_update = false
+
+[compat.claude]
+agents = false
+hooks = false
+mcps = false
+rules = false
+skills = false
+
+[compat.cursor]
+agents = false
+hooks = false
+mcps = false
+rules = false
+skills = false
+
+[compat.codex]
+hooks = false
+skills = false

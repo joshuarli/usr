@@ -1,0 +1,2410 @@
+[
+  {
+    "id": "com.apple.AppSSOAgent.login",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is AppSSOAgent -l in the system domain with MachServices com.apple.PlatformSSO.login.service-xpc."
+    },
+    "capabilities": [
+      "authentication",
+      "login"
+    ],
+    "purpose": "Login-session agent for Apple Platform Single Sign-On, exposing the PlatformSSO login XPC service."
+  },
+  {
+    "id": "com.apple.AppSSODaemon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is AppSSODaemon with MachServices com.apple.PlatformSSO.daemon-xpc and ddm-configuration-xpc."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": "System daemon for Apple Platform Single Sign-On, serving the PlatformSSO daemon XPC service."
+  },
+  {
+    "id": "com.apple.AppleCredentialManagerDaemon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is AppleCredentialManagerDaemon with RunAtLoad; the plist does not further describe credential handling."
+    },
+    "capabilities": [
+      "authentication",
+      "security"
+    ],
+    "purpose": "Daemon managing Apple credential storage and access."
+  },
+  {
+    "id": "com.apple.AuthenticationServicesCore.AuthenticationServicesAgent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:MachServices",
+      "detail": "Lean preserves this label as Authentication services; plist MachServices include CredentialUpdate, FileVaultRecoveryKeys and VerificationCodes."
+    },
+    "capabilities": [
+      "authentication",
+      "security"
+    ],
+    "purpose": "User agent for Apple authentication services, including credential update and FileVault recovery-key services."
+  },
+  {
+    "id": "com.apple.CoreAuthentication.agent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is coreauthd with MachServices com.apple.CoreAuthentication.agent and com.apple.LocalAuthentication.ap2."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": "User-facing CoreAuthentication agent backed by coreauthd, providing LocalAuthentication and AP2 XPC services."
+  },
+  {
+    "id": "com.apple.CoreAuthentication.daemon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is coreauthd with MachServices com.apple.LocalAuthentication.apd and aptouchid."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": "System CoreAuthentication daemon backed by coreauthd, providing Touch ID / LocalAuthentication XPC services."
+  },
+  {
+    "id": "com.apple.CrashReporterSupportHelper",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is CrashReporterSupportHelper server-init with MachServices com.apple.CrashReporterSupportHelper."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Crash Reporter support helper serving crash-report collection."
+  },
+  {
+    "id": "com.apple.DiagnosticsReporter",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:Program",
+      "detail": "Lean lists this label under Telemetry & Analytics, but plist Program is Diagnostics Reporter.app."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "User diagnostics reporter for submitting diagnostic reports."
+  },
+  {
+    "id": "com.apple.DiskArbitrationAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is DiskArbitrationAgent with MachServices com.apple.DiskArbitration.DiskArbitrationAgent."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Disk Arbitration user agent notifying of disk/media events."
+  },
+  {
+    "id": "com.apple.EscrowSecurityAlert",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is the EscrowSecurityAlert app; FileVault-escrow role is name-based."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Alerts the user about FileVault escrow / recovery-key state."
+  },
+  {
+    "id": "com.apple.FilesystemUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is FileSystemUIAgent.app from KernelEventAgent.bundle."
+    },
+    "capabilities": [
+      "filesystem",
+      "desktop"
+    ],
+    "purpose": "File-system UI agent presenting file system dialogs."
+  },
+  {
+    "id": "com.apple.InstallerDiagnostics.installerdiagd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics | plist:MachServices",
+      "detail": "Lean lists this label under System \u2014 Analytics; plist Program is installerdiagd with matching MachServices."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Installer diagnostics daemon collecting install-related diagnostics."
+  },
+  {
+    "id": "com.apple.InstallerDiagnostics.installerdiagwatcher",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics | plist:Program",
+      "detail": "Lean lists this label under System \u2014 Analytics; plist Program is installerdiagwatcher."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Watches for installer events to trigger installer diagnostics."
+  },
+  {
+    "id": "com.apple.KernelEventAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is /usr/sbin/KernelEventAgent with KeepAlive."
+    },
+    "capabilities": [
+      "kernel"
+    ],
+    "purpose": "Kernel event agent (KeepAlive) reporting kernel events."
+  },
+  {
+    "id": "com.apple.LocalAuthentication.UIAgent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:MachServices",
+      "detail": "Lean preserves this label as Local auth UI (Touch ID prompts); plist MachServices include com.apple.LocalAuthentication.UI."
+    },
+    "capabilities": [
+      "authentication",
+      "login"
+    ],
+    "purpose": "User agent presenting LocalAuthentication (Touch ID / password) prompts, backed by coreautha."
+  },
+  {
+    "id": "com.apple.LocalAuthentication.UIAgent.login",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist file for this label runs coreautha with the same LocalAuthentication.UI MachServices as the user agent, but its internal Label is com.apple.LocalAuthentication.UIAgent."
+    },
+    "capabilities": [
+      "authentication",
+      "login"
+    ],
+    "purpose": "Login-window variant of the LocalAuthentication UI agent, backed by coreautha."
+  },
+  {
+    "id": "com.apple.LocalAuthentication.userauthd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is userauthd with MachServices com.apple.LocalAuthentication.userauthd."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": "User authentication daemon (userauthd) serving LocalAuthentication requests."
+  },
+  {
+    "id": "com.apple.Maps.pushdaemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is mapspushd with MachServices com.apple.Maps.mapspushd and alloy maps-idswake services; internal Label differs from filename."
+    },
+    "capabilities": [
+      "networking",
+      "desktop"
+    ],
+    "purpose": "Maps push daemon handling Maps push notifications (internal label com.apple.Maps.mapspushd)."
+  },
+  {
+    "id": "com.apple.MobileAccessoryUpdater.fudHelperAgent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:Program",
+      "detail": "Lean lists this label under Focus & Misc, but plist Program is fudHelperAgent from MobileAccessoryUpdater.framework."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": "Firmware-update helper agent for mobile accessories."
+  },
+  {
+    "id": "com.apple.ModelCatalogAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:MachServices",
+      "detail": "Lean lists this label under Apple Intelligence & ML; plist Program is ModelCatalogAgent with MachServices com.apple.modelcatalog.catalog."
+    },
+    "capabilities": [
+      "intelligence",
+      "cloud"
+    ],
+    "purpose": "User agent for the on-device model catalog."
+  },
+  {
+    "id": "com.apple.PerfPowerServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is PerfPowerServices with MachServices com.apple.powerlog.plxpclogger.xpc and KeepAlive."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Performance/power logging service (powerlog)."
+  },
+  {
+    "id": "com.apple.PerfPowerServicesExtended",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is PerfPowerServicesExtended with MachServices com.apple.powerlogd.XPCService.xpc."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Extended performance/power logging service."
+  },
+  {
+    "id": "com.apple.PowerUIAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is PowerUIAgent with MachServices com.apple.powerui.smartChargeManager and lowpowermode delegates."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Power UI agent handling smart-charging and low-power-mode notifications."
+  },
+  {
+    "id": "com.apple.ReportCrash",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:MachServices",
+      "detail": "Lean lists this label under Focus & Misc, but plist Program is ReportCrash agent with MachServices com.apple.ReportCrash."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "User crash reporter capturing application crashes."
+  },
+  {
+    "id": "com.apple.ReportCrash.Root",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is ReportCrash daemon with MachServices com.apple.ReportCrash.DirectoryService."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Root crash reporter daemon handling privileged crash capture."
+  },
+  {
+    "id": "com.apple.SafariLaunchAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS Safari | plist:MachServices",
+      "detail": "Lean lists this label under Safari; plist Program is SafariLaunchAgent with MachServices com.apple.SafariLaunchAgent.push."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Safari launch agent (push) for Safari startup."
+  },
+  {
+    "id": "com.apple.SafeEjectGPUStartupDaemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is SafeEjectGPUExtra.menu SafeEjectGPUStartupDaemon."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Safe-eject daemon for external GPUs at startup."
+  },
+  {
+    "id": "com.apple.SecureBackupDaemon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is com.apple.sbd from CloudServices.framework with MachServices com.apple.SecureBackupDaemon."
+    },
+    "capabilities": [
+      "security",
+      "cloud"
+    ],
+    "purpose": "Daemon for secure (iCloud) backup of keychain data."
+  },
+  {
+    "id": "com.apple.SoftwareUpdateNotificationManager",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS App Store | plist:MachServices",
+      "detail": "Lean lists this label under App Store, but plist Program is SoftwareUpdateNotificationManager with a usernotifications.delegate MachService."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": "Shows Software Update notifications to the user."
+  },
+  {
+    "id": "com.apple.TrustEvaluationAgent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is trustevaluationagent with MachServices com.apple.TrustEvaluationAgent."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Trust evaluation agent for user sessions."
+  },
+  {
+    "id": "com.apple.TrustEvaluationAgent.system",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is trustevaluationagent with MachServices com.apple.TrustEvaluationAgent."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "System trust evaluation agent."
+  },
+  {
+    "id": "com.apple.UpdateSettings",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is UpdateSettingsTool with RunAtLoad."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": "Applies Software Update settings (UpdateSettingsTool) at load."
+  },
+  {
+    "id": "com.apple.UserEventAgent-LoginWindow",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is UserEventAgent (LoginWindow) with KeepAlive; purpose inferred from name."
+    },
+    "capabilities": [
+      "login"
+    ],
+    "purpose": "Login-window user-event agent recording login-window events."
+  },
+  {
+    "id": "com.apple.UserNotificationCenterAgent-LoginWindow",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is UserNotificationCenter -loginwindow with MachServices com.apple.UNCUserNotificationAgent."
+    },
+    "capabilities": [
+      "login",
+      "desktop"
+    ],
+    "purpose": "Login-window notification center agent delivering notifications at login."
+  },
+  {
+    "id": "com.apple.ValidUpdater",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is ValidUpdater with MachServices com.apple.ValidUpdater."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": "Validates software-update payloads."
+  },
+  {
+    "id": "com.apple.accessoryupdaterd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is accessoryupdaterd 120 with MachServices com.apple.MobileAccessoryUpdater and uarp.standaloneCommandListener."
+    },
+    "capabilities": [
+      "security-updates",
+      "hardware"
+    ],
+    "purpose": "Accessory firmware-update daemon (UARP) for paired accessories."
+  },
+  {
+    "id": "com.apple.ak.auth.authKitUIMacService",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is AuthKitUIMacService with MachServices com.apple.ak.auth.authKitUIMacService; function is name-based."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": "AuthKit UI service for Apple ID sign-in prompts on Mac."
+  },
+  {
+    "id": "com.apple.appsleepd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is /usr/sbin/appsleepd with MachServices com.apple.appsleep; internal Label is com.apple.appsleep."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "App sleep daemon (appsleepd) suspending apps."
+  },
+  {
+    "id": "com.apple.audio.AudioComponentRegistrar.daemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is AudioComponentRegistrar -daemon with MachServices com.apple.audio.AudioComponentRegistrar; internal Label drops .daemon."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Audio component registrar daemon registering audio components."
+  },
+  {
+    "id": "com.apple.bridgeOSUpdateProxy",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is bosUpdateProxy from BridgeOSSoftwareUpdate.framework with MachServices com.apple.bridgeOSUpdateProxy."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": "Proxy for bridgeOS (watch) software updates."
+  },
+  {
+    "id": "com.apple.cfnetwork.AuthBrokerAgent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is AuthBrokerAgent with MachServices com.apple.cfnetwork.AuthBrokerAgent."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "CFNetwork authentication broker handling network authentication challenges."
+  },
+  {
+    "id": "com.apple.cfprefsd.xpc.daemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is cfprefsd daemon with MachServices com.apple.cfprefsd.daemon."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "System preferences daemon (cfprefsd daemon) serving preference XPC requests."
+  },
+  {
+    "id": "com.apple.clocksyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is clocksyncd with MachServices com.apple.timesync.manager and ptp.manager."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Clock synchronization daemon (timesync) for PTP/NTP time sync."
+  },
+  {
+    "id": "com.apple.cmio.LaunchCMIOUserExtensionsAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Camera & Video Calls | plist:Program",
+      "detail": "Lean preserves this label as Camera extensions, but plist Program is /usr/bin/true (a no-op stub on this build)."
+    },
+    "capabilities": [
+      "media",
+      "hardware"
+    ],
+    "purpose": "Camera/media extension launcher agent."
+  },
+  {
+    "id": "com.apple.communicationtrustd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is communicationtrustd with SensitiveContentAnalysis MachServices, but its exact purpose is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.controlcenter.PreloginSystemBannerRenderer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is PreloginSystemBannerRenderer.app with MachServices com.apple.PreloginSystemBannerService."
+    },
+    "capabilities": [
+      "login",
+      "desktop"
+    ],
+    "purpose": "Pre-login system banner renderer for the login window."
+  },
+  {
+    "id": "com.apple.coreservices.launchservicesd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is launchservicesd with RunAtLoad and MachServices com.apple.coreservices.launchservicesd."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Launch Services daemon managing app registration and URLs."
+  },
+  {
+    "id": "com.apple.diagnosticd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics | plist:MachServices",
+      "detail": "Lean lists this label under System \u2014 Analytics, but plist Program is diagnosticd with MachServices com.apple.diagnosticd."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Diagnostics daemon collecting and storing system diagnostics."
+  },
+  {
+    "id": "com.apple.diagnosticextensions.osx.spotlight.helper",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing | plist:MachServices",
+      "detail": "Lean lists this label under System \u2014 Spotlight Indexing; plist Program is SpotlightHelper from osx-spotlight.appex."
+    },
+    "capabilities": [
+      "diagnostics",
+      "spotlight"
+    ],
+    "purpose": "Spotlight diagnostic extension helper (osx-spotlight.appex)."
+  },
+  {
+    "id": "com.apple.diagnosticextensions.osx.timemachine.helper",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:MachServices",
+      "detail": "Lean lists this label under System \u2014 Unused Services; plist Program is timemachinehelper from osx-timemachine.appex."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Time Machine diagnostic extension helper (osx-timemachine.appex)."
+  },
+  {
+    "id": "com.apple.diagnosticextensionsd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:MachServices",
+      "detail": "Lean lists this label under Telemetry & Analytics; plist Program is diagnosticextensionsd with MachServices com.apple.diagnosticextensionsd.session."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Diagnostics extensions daemon hosting diagnostic-extension sessions."
+  },
+  {
+    "id": "com.apple.diagnostics_agent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:MachServices",
+      "detail": "Lean lists this label under Telemetry & Analytics; plist Program is diagnostics_agent with KeepAlive and RunAtLoad."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "User diagnostics agent handling osanalytics cache cleanup and reporting."
+  },
+  {
+    "id": "com.apple.diagnosticservicesd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics | plist:MachServices",
+      "detail": "Lean lists this label under System \u2014 Analytics, but plist Program is diagnosticservicesd with matching MachServices."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Diagnostics services daemon handling diagnostic requests."
+  },
+  {
+    "id": "com.apple.diagnosticspushd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:MachServices",
+      "detail": "Lean lists this label under Telemetry & Analytics; plist Program is diagnosticspushd with MachServices com.apple.aps.diagnostics."
+    },
+    "capabilities": [
+      "diagnostics",
+      "networking"
+    ],
+    "purpose": "Push daemon for diagnostics, receiving APS diagnostics pushes."
+  },
+  {
+    "id": "com.apple.diskarbitrationd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Disk & Filesystem | plist:MachServices",
+      "detail": "Lean preserves this label as Disk Arbitration; plist Program is diskarbitrationd with KeepAlive."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Disk Arbitration daemon arbitrating disk/media access."
+  },
+  {
+    "id": "com.apple.diskimagesiod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is diskimagesiod with MachServices com.apple.diskimagesiod.xpc."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Disk image I/O daemon (diskimagesiod)."
+  },
+  {
+    "id": "com.apple.diskimagesiod.ram",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Plist Program is diskimagesiod --ram with MachServices com.apple.diskimagesiod.ram.xpc."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "RAM disk image I/O variant of diskimagesiod (--ram)."
+  },
+  {
+    "id": "com.apple.diskimagesiod.spb",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is diskimagesiod with MachServices com.apple.diskimagesiod.spb.xpc and rootcopy.xpc."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Special-purpose disk image I/O variant of diskimagesiod (spb)."
+  },
+  {
+    "id": "com.apple.diskimagespawner",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is diskimagespawner with MachServices com.apple.diskimagespawner.xpc."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Spawner for disk image I/O daemons."
+  },
+  {
+    "id": "com.apple.diskmanagementstartup",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is diskmanagementstartup gated on a Boot Camp cleanup PathState; purpose is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.diskspaced",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is diskspaced from StorageManagement.framework with MachServices com.apple.diskspaced."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Disk space management agent reporting storage pressure."
+  },
+  {
+    "id": "com.apple.distnoted.xpc.daemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is distnoted daemon with KeepAlive and distributed_notifications MachServices."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Distributed notifications daemon relaying notifications between processes."
+  },
+  {
+    "id": "com.apple.eapolcfg_auth",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is eapolcfg_auth from EAP8021X.framework with MachServices com.apple.eapolcfg_auth."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "802.1X / EAP configuration authentication helper."
+  },
+  {
+    "id": "com.apple.efilogin-helper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is efilogin-helper from EFILogin.framework with matching MachServices, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "login"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.endpointsecurity.endpointsecurityd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is endpointsecurityd with MachServices com.apple.endpointsecurity.endpointsecurityd.xpc and system-extensions."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Endpoint Security daemon enforcing system-extension security policies."
+  },
+  {
+    "id": "com.apple.enhancedloggingd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is enhancedloggingd with MachServices including bug-session-status and file-uploader XPC services."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Enhanced logging daemon managing bug-session logging and file uploads."
+  },
+  {
+    "id": "com.apple.filesystems.fskitd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is fskitd with MachServices com.apple.filesystems.fskitd."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "File system kit daemon (fskitd) for third-party file systems."
+  },
+  {
+    "id": "com.apple.filesystems.userfs_helper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is userfs_helper from UserFS.framework with matching MachServices."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "UserFS helper for user file system operations."
+  },
+  {
+    "id": "com.apple.filesystems.userfsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is userfsd -c -S from UserFS.framework with MachServices com.apple.filesystems.userfsd."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "UserFS daemon managing user file systems."
+  },
+  {
+    "id": "com.apple.fseventsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is fseventsd with KeepAlive, RunAtLoad and MachServices com.apple.FSEvents."
+    },
+    "capabilities": [
+      "filesystem",
+      "spotlight"
+    ],
+    "purpose": "File system events daemon (fseventsd) reporting file changes."
+  },
+  {
+    "id": "com.apple.imklaunchagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Input & Clipboard | plist:MachServices",
+      "detail": "Lean preserves this label as Input method framework; plist Program is imklaunchagent with KeepAlive."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Input method kit launcher agent for input methods."
+  },
+  {
+    "id": "com.apple.inboxupdaterd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is inboxupdaterd gated on factory software-update certificate PathState entries; purpose is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.installerauthagent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is installerauthagent with MachServices com.apple.installerauthagent; role inferred from name and framework."
+    },
+    "capabilities": [
+      "authentication",
+      "security-updates"
+    ],
+    "purpose": "Installer authentication agent from IASUtilities, supporting installer identity checks."
+  },
+  {
+    "id": "com.apple.iomfb_bics_daemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is IOMFB_bics_daemon with control/migration MachServices, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.kernelmanager_helper",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is kernelmanager_helper with MachServices com.apple.KernelManagementHelperServer."
+    },
+    "capabilities": [
+      "kernel",
+      "security"
+    ],
+    "purpose": "Helper for kernelmanagerd serving the KernelManagementHelperServer XPC service."
+  },
+  {
+    "id": "com.apple.kernelmanagerd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is kernelmanagerd with MachServices com.apple.KernelExtensionServer and com.apple.kernelmanagerd.system-extensions."
+    },
+    "capabilities": [
+      "kernel",
+      "security"
+    ],
+    "purpose": "Kernel/system-extension manager serving kernel extension and system-extension XPC services."
+  },
+  {
+    "id": "com.apple.keychainsharingmessagingd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is keychainsharingmessagingd with MachServices com.apple.keychainsharingmessagingd."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Daemon relaying keychain-sharing messages between devices."
+  },
+  {
+    "id": "com.apple.lockd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Plist Program is rpc.lockd with MachServices com.apple.lockd."
+    },
+    "capabilities": [
+      "networking",
+      "filesystem"
+    ],
+    "purpose": "Network file locking daemon (rpc.lockd)."
+  },
+  {
+    "id": "com.apple.lockdownmoded",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is lockdownmoded with MachServices com.apple.lockdownmoded."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Lockdown Mode daemon restricting attack surface and features."
+  },
+  {
+    "id": "com.apple.lockoutagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is lockoutagent, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.logd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is logd with KeepAlive and RunAtLoad and MachServices com.apple.logd."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Unified logging daemon (logd) storing system logs."
+  },
+  {
+    "id": "com.apple.logd_helper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is logd_helper with MachServices com.apple.logd_helper, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.logd_reporter",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is logd_reporter, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.logind",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is logind with KeepAlive and RunAtLoad and MachServices com.apple.logind."
+    },
+    "capabilities": [
+      "login",
+      "authentication"
+    ],
+    "purpose": "Login daemon managing login sessions, wake and logout."
+  },
+  {
+    "id": "com.apple.loginwindow",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is loginwindow.app with MachServices com.apple.loginwindow."
+    },
+    "capabilities": [
+      "login",
+      "authentication"
+    ],
+    "purpose": "Login window application presenting the login prompt."
+  },
+  {
+    "id": "com.apple.loginwindow.LWWeeklyMessageTracer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is LWAnalytics from loginwindow.app, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "telemetry",
+      "login"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.logkextloadsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is logkextloadsd, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "kernel",
+      "diagnostics"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.mdmclient.daemon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is mdmclient daemon with APS push MachServices com.apple.aps.mdmclient.daemon.push.production/development."
+    },
+    "capabilities": [
+      "security",
+      "authentication"
+    ],
+    "purpose": "MDM client daemon receiving and enforcing management (device-management) commands."
+  },
+  {
+    "id": "com.apple.mdmclient.daemon.runatboot",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Plist Program is mdmclient rundaemon with RunAtLoad."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Boot-time MDM client invocation (mdmclient rundaemon) for early management setup."
+  },
+  {
+    "id": "com.apple.mobile.NRDUpdated",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is NRDUpdated with MachServices com.apple.mobile.NRDUpdated, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.mobile.softwareupdated",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is softwareupdated from MobileSoftwareUpdate.framework with MachServices com.apple.mobile.softwareupdated."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": "Mobile software-update daemon (MobileSoftwareUpdate framework)."
+  },
+  {
+    "id": "com.apple.modelcatalogd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is modelcatalogd from ModelCatalogRuntime.framework with MachServices com.apple.modelcatalog.catalog."
+    },
+    "capabilities": [
+      "intelligence",
+      "cloud"
+    ],
+    "purpose": "System daemon for the on-device model catalog."
+  },
+  {
+    "id": "com.apple.msrpc.netlogon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is rpcsvchost -launchd netlogon.bundle."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "NetLogon RPC service for Active Directory domain logon via rpcsvchost."
+  },
+  {
+    "id": "com.apple.netauth.sys.auth",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is NetAuthSysAgent --sys with MachServices com.apple.netauth.sys.auth."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "System network-authentication agent (NetAuthSysAgent) for system accounts."
+  },
+  {
+    "id": "com.apple.netauth.sys.gui",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is NetAuthAgent --sys with MachServices com.apple.netauth.sys.gui."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "System network-authentication GUI agent (NetAuthAgent) for system accounts."
+  },
+  {
+    "id": "com.apple.netauth.user.auth",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is NetAuthSysAgent with MachServices com.apple.netauth.user.auth."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "User network-authentication agent (NetAuthSysAgent)."
+  },
+  {
+    "id": "com.apple.netauth.user.gui",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is NetAuthAgent with MachServices com.apple.netauth.user.gui."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "User network-authentication GUI agent (NetAuthAgent)."
+  },
+  {
+    "id": "com.apple.newsyslog",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is /usr/sbin/newsyslog."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Newsylog daemon rotating system log files."
+  },
+  {
+    "id": "com.apple.online-authd.xpc",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is online-auth-agent with MachServices com.apple.online-auth-agent.xpc; the internal Label is com.apple.online-auth-agent.xpc, not the filename."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": "Online authentication XPC agent (online-auth-agent)."
+  },
+  {
+    "id": "com.apple.peakpowermanagerd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is peakpowermanagerd with RunAtLoad and a telemetry-notification MachService."
+    },
+    "capabilities": [
+      "hardware",
+      "telemetry"
+    ],
+    "purpose": "Peak power manager daemon for power-capacity telemetry."
+  },
+  {
+    "id": "com.apple.perfpowermetricd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is perfpowermetricd with MachServices com.apple.PerfPowerMetricMonitor.xpc."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Performance/power metrics daemon."
+  },
+  {
+    "id": "com.apple.powerchime",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is PowerChime.app."
+    },
+    "capabilities": [
+      "audio",
+      "desktop"
+    ],
+    "purpose": "PowerChime app playing a chime on charger connect."
+  },
+  {
+    "id": "com.apple.powerd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is powerd.bundle/powerd with KeepAlive and MachServices com.apple.PowerManagement.control."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Power management daemon (powerd)."
+  },
+  {
+    "id": "com.apple.powerd.swd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is powerd.bundle/swd gated on /var/log/SleepWakeStacks.gz PathState."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Power daemon sleep/wake diagnostics variant triggered on SleepWakeStacks.gz."
+  },
+  {
+    "id": "com.apple.powerdatad",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is powerdatad with MachServices com.apple.powerdatad."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Power data daemon collecting power usage data."
+  },
+  {
+    "id": "com.apple.powerexperienced",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is powerexperienced with powermodes/resourceusage MachServices."
+    },
+    "capabilities": [
+      "telemetry",
+      "hardware"
+    ],
+    "purpose": "Power-experience daemon tracking power modes and resource usage."
+  },
+  {
+    "id": "com.apple.powerlogHelperd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is powerlogHelperd with MachServices com.apple.powerlogHelperd.XPCService.xpc."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Power log helper daemon."
+  },
+  {
+    "id": "com.apple.printtool.daemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is printtool from PrintCore.framework with MachServices com.apple.printtool.daemon."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Print tool daemon (printtool) for printing services."
+  },
+  {
+    "id": "com.apple.security.DiskUnmountWatcher",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is DiskUnmountWatcher from KerberosHelper; role inferred from name and framework."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Watches disk unmounts to revoke Kerberos / security credentials tied to a volume."
+  },
+  {
+    "id": "com.apple.security.FDERecoveryAgent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is FDERecoveryAgent with RunAtLoad; FileVault role is name-based."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "FileVault (File Data Encryption) recovery agent handling recovery keys."
+  },
+  {
+    "id": "com.apple.security.KeychainStasher",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is KeychainStasher with MachServices com.apple.security.KeychainStasher."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Stashes keychain data while the keychain is unlocked / transitioning."
+  },
+  {
+    "id": "com.apple.security.agent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is SecurityAgent with MachServices com.apple.security.agent."
+    },
+    "capabilities": [
+      "authentication",
+      "security"
+    ],
+    "purpose": "SecurityAgent handling user authorization prompts."
+  },
+  {
+    "id": "com.apple.security.agent.login",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is SecurityAgent with MachServices com.apple.security.agent.login."
+    },
+    "capabilities": [
+      "authentication",
+      "security",
+      "login"
+    ],
+    "purpose": "Login-window SecurityAgent handling authorization prompts at login."
+  },
+  {
+    "id": "com.apple.security.authhost",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is authorizationhost with MachServices com.apple.security.authhost."
+    },
+    "capabilities": [
+      "authentication",
+      "security"
+    ],
+    "purpose": "Authorization host (authorizationhost) for security authorization requests."
+  },
+  {
+    "id": "com.apple.security.authtrampoline",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is authtrampoline with MachServices com.apple.security.authtrampoline."
+    },
+    "capabilities": [
+      "authentication",
+      "security"
+    ],
+    "purpose": "Authorization trampoline forwarding authorization requests to the security host."
+  },
+  {
+    "id": "com.apple.security.cloudkeychainproxy3",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:MachServices",
+      "detail": "Lean preserves this label as iCloud Keychain sync; plist Program is CloudKeychainProxy."
+    },
+    "capabilities": [
+      "security",
+      "cloud"
+    ],
+    "purpose": "Proxy for iCloud Keychain synchronization."
+  },
+  {
+    "id": "com.apple.security.cryptexd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is cryptexd with MachServices com.apple.security.cryptex.xpc and com.apple.security.cryptexd."
+    },
+    "capabilities": [
+      "security",
+      "kernel"
+    ],
+    "purpose": "Cryptex daemon managing sealed, signed system-image containers."
+  },
+  {
+    "id": "com.apple.security.keychain-circle-notification",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is the Keychain Circle Notification app."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Shows keychain-circle (shared keychain) notifications."
+  },
+  {
+    "id": "com.apple.security.syspolicy",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is syspolicyd with MachServices com.apple.security.AppleSystemPolicy.mig and syspolicy.exec."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "System policy daemon (syspolicyd) enforcing Gatekeeper / system policy decisions."
+  },
+  {
+    "id": "com.apple.security.xprotectd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Plist Program is xprotectd with KeepAlive and RunAtLoad."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "XProtect daemon scanning for malware and enforcing XProtect policies."
+  },
+  {
+    "id": "com.apple.securityd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Security & Auth | plist:MachServices",
+      "detail": "Lean preserves this label as Security daemon; plist Program is securityd -i with MachServices com.apple.SecurityServer."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Security daemon (SecurityServer) providing security and keychain services."
+  },
+  {
+    "id": "com.apple.securityd.system",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is securityd_system with MachServices com.apple.securityd.systemkeychain."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "System keychain security daemon (securityd_system)."
+  },
+  {
+    "id": "com.apple.securityuploadd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is securityuploadd with MachServices com.apple.securityuploadd."
+    },
+    "capabilities": [
+      "security",
+      "diagnostics"
+    ],
+    "purpose": "Uploads security-related diagnostic / threat data to Apple."
+  },
+  {
+    "id": "com.apple.sessionlogoutd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is sessionlogoutd with MachServices com.apple.sessionlogoutd, but its exact role is not confirmed from the plist alone."
+    },
+    "capabilities": [
+      "login"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.softwareupdated",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is softwareupdated from Software Update.app with MachServices com.apple.softwareupdated and com.apple.sumaccontroller."
+    },
+    "capabilities": [
+      "security-updates"
+    ],
+    "purpose": "System software-update daemon managing macOS updates."
+  },
+  {
+    "id": "com.apple.spotlightknowledged.updater",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "lean.xsh DISABLE_SECTIONS Spotlight | plist:MachServices",
+      "detail": "Lean lists this label under Spotlight; plist Program is spotlightknowledged.updater -u with MachServices com.apple.spotlightknowledged."
+    },
+    "capabilities": [
+      "spotlight"
+    ],
+    "purpose": "Spotlight knowledge updater updating Spotlight knowledge."
+  },
+  {
+    "id": "com.apple.startupdiskhelper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is startupdiskhelper with MachServices com.apple.startupdiskhelper."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Startup disk helper for startup-disk selection."
+  },
+  {
+    "id": "com.apple.syslogd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is /usr/sbin/syslogd with KeepAlive and MachServices com.apple.system.logger."
+    },
+    "capabilities": [
+      "diagnostics"
+    ],
+    "purpose": "Legacy syslog daemon (syslogd)."
+  },
+  {
+    "id": "com.apple.systemkeychain",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Plist Program is systemkeychain -d."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Manages the system keychain (systemkeychain -d)."
+  },
+  {
+    "id": "com.apple.tccd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is tccd with MachServices com.apple.tccd."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "User TCC (Transparency, Consent and Control) daemon enforcing privacy permissions."
+  },
+  {
+    "id": "com.apple.tccd.system",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is tccd system with MachServices com.apple.tccd.system."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "System TCC daemon enforcing privacy permissions for system services."
+  },
+  {
+    "id": "com.apple.timezoneupdates.tzd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is tzd with timezoneupdates.tzd.server and timezonesync-idswake MachServices."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Time zone data update daemon (tzd)."
+  },
+  {
+    "id": "com.apple.timezoneupdates.tznotify",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is tznotify with a TimeZoneUpdates notification delegate MachService."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Time zone update notification agent."
+  },
+  {
+    "id": "com.apple.trustd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is trustd with MachServices com.apple.trustd."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Trust daemon evaluating certificate / trust decisions."
+  },
+  {
+    "id": "com.apple.trustd.agent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is trustd --agent with MachServices com.apple.trustd.agent."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "User trust agent (trustd --agent) for trust decisions."
+  },
+  {
+    "id": "com.apple.trustdFileHelper",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is trustdFileHelper with MachServices com.apple.trustdFileHelper."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "File helper for trustd, handling trust-related files."
+  },
+  {
+    "id": "com.apple.universalaccessAuthWarn",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is universalAccessAuthWarn launchd -s with MachServices com.apple.universalaccessAuthWarn."
+    },
+    "capabilities": [
+      "authentication",
+      "desktop"
+    ],
+    "purpose": "Warns about Universal Access authentication state."
+  },
+  {
+    "id": "com.apple.usbpowerd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program",
+      "detail": "Plist Program is /usr/libexec/usbpowerd."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "USB power daemon managing USB power delivery."
+  },
+  {
+    "id": "com.apple.xpc.loginitemregisterd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:system 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Plist Program is loginitemregisterd with MachServices com.apple.xpc.loginitemregisterd."
+    },
+    "capabilities": [
+      "login"
+    ],
+    "purpose": "Login item registration daemon (loginitemregisterd) for XPC login items."
+  }
+]

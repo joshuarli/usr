@@ -1,23 +1,22 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-files=$(git ls-files -co --exclude-standard | while read -r f; do
-	[ -f "$f" ] && [ ! -L "$f" ] || continue
-	head -n 1 "$f" | grep -Eq '^#!.*bash( |$)' && continue
-	{ [ "${f%.sh}" != "$f" ] || head -n 1 "$f" | grep -Eq '^#!.*(sh|dash)( |$)'; } && echo "$f"
-done || true)
+# One process reads every first line: a process for each file takes minutes where the system inspects each start.
+kinds=$(git ls-files -co --exclude-standard | while read -r f; do
+	[ -f "$f" ] && [ ! -L "$f" ] && printf './%s\0' "$f"
+done | LC_ALL=C xargs -0 awk '
+	FNR > 1 { next }
+	{ shebang = /^#!/; name = substr(FILENAME, 3) }
+	shebang && /bash( |$)/ { print "bash " name }
+	!(shebang && /bash( |$)/) && (name ~ /\.sh$/ || shebang && /sh( |$)/) { print "sh " name }
+	name ~ /\.py$/ || shebang && /python/ { print "py " name }
+	{ nextfile }')
+of() { printf '%s\n' "$kinds" | sed -n "s/^$1 //p"; }
+# shellcheck disable=SC2046
+shellcheck -S warning -e SC3013 -s sh $(of sh)
+bash=$(of bash)
 # shellcheck disable=SC2086
-shellcheck -S warning -e SC3013 -s sh $files
-files=$(git ls-files -co --exclude-standard | while read -r f; do
-	[ -f "$f" ] && [ ! -L "$f" ] || continue
-	head -n 1 "$f" | grep -Eq '^#!.*bash( |$)' && echo "$f"
-done || true)
-# shellcheck disable=SC2086
-[ -z "$files" ] || shellcheck -S warning -s bash $files
-files=$(git ls-files -co --exclude-standard | while read -r f; do
-	[ -f "$f" ] && [ ! -L "$f" ] || continue
-	{ [ "${f%.py}" != "$f" ] || head -n 1 "$f" | grep -Eq '^#!.*python'; } && echo "$f"
-done || true)
+[ -z "$bash" ] || shellcheck -S warning -s bash $bash
 ruff=$(awk '$1 == "ruff" { print $2 }' bootstrap/python-lint.pin)
-# shellcheck disable=SC2086
-uvx "ruff@$ruff" check --no-cache $files
+# shellcheck disable=SC2046
+uvx "ruff@$ruff" check --no-cache $(of py)

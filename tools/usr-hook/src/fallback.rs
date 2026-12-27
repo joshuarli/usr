@@ -19,39 +19,35 @@ pub enum Reference {
 /// The reference hook command line, as the `sh -c` hook command would run it.
 fn argv(reference: Reference) -> Vec<OsString> {
     let home = std::env::var_os("HOME").unwrap_or_default();
-    let mut path = home;
-    let (program, flags, script, rest): (&str, &[&str], &str, &[&str]) = match &reference {
-        Reference::Disk => ("python3", &["-I", "-S"], "/.local/bin/agent-disk-pressure", &["hook"]),
-        Reference::Standards => {
-            path.push("/.local/bin/standards");
-            return vec![path, "hook".into()];
+    match reference {
+        Reference::Disk => {
+            let mut path = home;
+            path.push("/.local/bin/agent-disk-pressure");
+            vec![fixture_disk_reference().unwrap_or(path), "hook".into()]
         }
-        Reference::Guard => ("python3", &[], "/.config/devin/hooks/pi-bridge-guard.py", &[]),
-        Reference::Mail(event) => return vec!["agent-mail".into(), "hook".into(), event.into()],
-    };
-    path.push(script);
-    let mut argv: Vec<OsString> = vec![program.into()];
-    argv.extend(flags.iter().map(OsString::from));
-    if matches!(reference, Reference::Disk) {
-        argv.extend(fixture_prelude());
+        Reference::Standards => {
+            let mut path = home;
+            path.push("/.local/bin/standards");
+            vec![path, "hook".into()]
+        }
+        Reference::Guard => {
+            let mut path = home;
+            path.push("/.config/devin/hooks/subagent-bridge-guard");
+            vec![path]
+        }
+        Reference::Mail(event) => vec!["agent-mail".into(), "hook".into(), event.into()],
     }
-    argv.push(path);
-    argv.extend(rest.iter().map(OsString::from));
-    argv
 }
 
-/// Test builds forward replay.py's controlled statvfs counters to the reference.
+/// Test builds run the replay fixture's reference, which reads controlled disk counters, in place of the installed one.
 #[cfg(feature = "fixture")]
-fn fixture_prelude() -> Vec<OsString> {
-    match std::env::var_os("HOOK_FASTPATH_STATVFS") {
-        Some(prelude) => vec!["-c".into(), prelude],
-        None => Vec::new(),
-    }
+fn fixture_disk_reference() -> Option<OsString> {
+    std::env::var_os("HOOK_FASTPATH_DISK_REFERENCE").filter(|path| !path.is_empty())
 }
 
 #[cfg(not(feature = "fixture"))]
-fn fixture_prelude() -> Vec<OsString> {
-    Vec::new()
+fn fixture_disk_reference() -> Option<OsString> {
+    None
 }
 
 fn replay_file(bytes: &[u8]) -> std::io::Result<std::fs::File> {

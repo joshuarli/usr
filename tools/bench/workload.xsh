@@ -335,14 +335,12 @@ proc check_tools(home: Path) -> Result[Unit, Error] {
 
 proc plan_wanted(f: Fixture) -> Result[Map[List[Str]], Error] {
   let switches = read_switches(f)?
-  let release = fp"/etc/os-release"
-  let alpine = oracle.regular(release) and "ID=alpine" in [line.trim() for line in release.read_text()?.lines()]
   let declared = fp"{f.root}/host/alpine/tools-server.txt".read_text()?.words()
   var disabled: List[Str] = []
   for tool in declared {
     if !sync_inventory.install_enabled(tool, switches)? { disabled = disabled.push(tool) }
   }
-  Ok(oracle.plan_expectation(declared, f.platform, alpine, switches.get("pi-subagent-bridge")?, disabled))
+  Ok(oracle.plan_expectation(declared, f.platform, switches.get("subagent-bridge")?, disabled))
 }
 
 proc server_tools(f: Fixture) -> Result[List[Str], Error] {
@@ -438,7 +436,7 @@ proc todo_copy(f: Fixture) -> Result[Prepared, Error] {
   git(f, tree, ["init", "-q"])?
   let input = fp"{tree}.json"
   input.write(json.encode({priority: "P2", title: "benchmark added ticket", area: "Bench", where: "tools/bench/bench.xsh",
-                           problem: "A representative ticket body.", recommendation: "Keep it.", fix_with: "none", effort: "S"})?)?
+                           problem: "A representative ticket body.", recommendation: "Keep it.", acceptance: "It stays.", fix_with: "none", effort: "S"})?)?
   Ok(Prepared(call: tool_call(f, f"{bin(f)}/todo", ["add", "--json", "-"], tree, input), home: tree, before: {}))
 }
 
@@ -473,7 +471,7 @@ export proc prepare(f: Fixture, row: Row) -> Result[Prepared, Error] {
     }
     Mdtool => {
       let tree = docs_tree(f)?
-      Ok(Prepared(call: tool_call(f, "python3", ["-I", f"{bin(f)}/mdtool", "check", "--json", "--root", tree.display()], tree, null), home: tree, before: {}))
+      Ok(Prepared(call: tool_call(f, f"{bin(f)}/mdtool", ["check", "--json", "--root", tree.display()], tree, null), home: tree, before: {}))
     }
     TodoList => {
       let tree = backlog_tree(f)?

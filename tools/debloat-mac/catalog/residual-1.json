@@ -1,0 +1,2858 @@
+[
+ {
+  "id": "bootps",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/bootpd but its Label field is com.apple.bootpd, not bootps."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network boot server (bootpd) for BOOTP/DHCP-based booting."
+ },
+ {
+  "id": "com.apple.AOSHeartbeat",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program",
+   "detail": "Plist runs AOSHeartbeat.app from AOSKit.framework with no MachServices shown, but the plist does not state what heartbeat it serves."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.AddressBook.abd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs AddressBookManager from AddressBook.framework and exports com.apple.AddressBook.abd."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Address Book background daemon managing contact data access."
+ },
+ {
+  "id": "com.apple.AppSSOAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs AppSSOAgent from AppSSO.framework and exports PlatformSSO and AppSSO XPC services."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "Single sign-on agent for apps using PlatformSSO/AppSSO."
+ },
+ {
+  "id": "com.apple.AppleQEMUGuestAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/AppleQEMUGuestAgent with KeepAlive on crash, indicating a QEMU guest agent."
+  },
+  "capabilities": [],
+  "purpose": "QEMU guest agent for virtual machines."
+ },
+ {
+  "id": "com.apple.AquaAppearanceHelper.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs AquaAppearanceHelper from SkyLight and exports com.apple.aquaappearancehelper."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.Archetype.textcontextd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/textcontextd and exports personalContext and textcontextd services."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.AskPermissionUI",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Family & Parental Controls | plist:MachServices",
+   "detail": "lean.xsh lists it under Family & Parental Controls and the plist exports com.apple.AskPermissionUI."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User interface for asking permission for restricted actions."
+ },
+ {
+  "id": "com.apple.AssetCache.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs /usr/libexec/AssetCacheAgent/AssetCacheAgent."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Client-side agent for Apple's Asset Cache shared asset store."
+ },
+ {
+  "id": "com.apple.AssetCache.builtin",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs AssetCache and stays alive only while the AssetCache .activated file exists."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Local Asset Cache server serving shared system/app assets."
+ },
+ {
+  "id": "com.apple.AssetCacheLocatorService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under Focus & Misc and the plist runs AssetCacheLocatorService with -a."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Service that locates Asset Cache servers for the local machine."
+ },
+ {
+  "id": "com.apple.AssetCacheManagerService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs the AssetCacheManagerService XPC service and exports its Mach service."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Manager service coordinating Asset Cache contents."
+ },
+ {
+  "id": "com.apple.AssetCacheTetheratorService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs the AssetCacheTetheratorService XPC service and exports its Mach service."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Service that tethers Asset Cache transfers between devices."
+ },
+ {
+  "id": "com.apple.AutoFillPanel",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:MachServices",
+   "detail": "lean.xsh preserves it under Apple Passwords and the plist exports com.apple.rti-autofill."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "AutoFill panel that fills saved credentials and form data."
+ },
+ {
+  "id": "com.apple.BTServer.le",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/sbin/BTLEServer and exports Bluetooth LE audio and logging XPC services."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Bluetooth Low Energy server daemon."
+ },
+ {
+  "id": "com.apple.BTServerAgent.le",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/sbin/BTLEServerAgent and exports com.apple.BTServer.le.agent."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "User-space agent for the Bluetooth Low Energy server."
+ },
+ {
+  "id": "com.apple.BlueTool",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/sbin/BlueTool with -R and exports com.apple.BlueTool."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Bluetooth management tool/daemon handling Bluetooth setup and state."
+ },
+ {
+  "id": "com.apple.CSCSupportd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/CSCSupportd at load, but the plist does not identify CSC or its function."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.CallHistoryPluginHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under iMessage, FaceTime & Phone and the plist runs a CallHistory plugin helper."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Plugin helper that contributes call-history data to call history clients."
+ },
+ {
+  "id": "com.apple.CommCenter-osx",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs CoreTelephony's CommCenter with -L and exports commcenter XPC services."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Cellular telephony and modem communication centre."
+ },
+ {
+  "id": "com.apple.ContainerMigrationService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/ContainerMigrationService and exports its Mach service."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Service that migrates app container data between container formats."
+ },
+ {
+  "id": "com.apple.CryptoTokenKit.ahp",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs ctkahp with -d and exports CryptoTokenKit authentication-hints services."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "CryptoTokenKit authentication-hints provider daemon."
+ },
+ {
+  "id": "com.apple.CryptoTokenKit.ahp.agent",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs ctkahp in agent form and exports the authentication-hints provider agent service."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "CryptoTokenKit authentication-hints provider for user agents."
+ },
+ {
+  "id": "com.apple.DataDetectorsLocalSources",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs /usr/libexec/DataDetectorsLocalSources."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Provides local sources for Data Detectors entity detection."
+ },
+ {
+  "id": "com.apple.DataDetectorsSourceAccess",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:UserName",
+   "detail": "Plist runs DataDetectorsSourceAccess as user _datadetectors and exports its Mach service."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Access broker for Data Detectors source data."
+ },
+ {
+  "id": "com.apple.DesktopServicesHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs DesktopServicesHelper from DesktopServicesPriv and exports its Mach service."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Privileged helper for Finder Desktop Services metadata operations."
+ },
+ {
+  "id": "com.apple.DesktopServicesScriptingHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs DesktopServicesScriptingHelper from DesktopServicesPriv and exports its Mach service."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Scripting helper for Desktop Services operations."
+ },
+ {
+  "id": "com.apple.DeviceConfigurationAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs DeviceConfigurationAgent and exports consumer device-configuration services, but does not state the configuration domain."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.DictationIM",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Siri & Assistant | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under Siri & Assistant and the plist runs DictationIM from Input Methods."
+  },
+  "capabilities": [
+   "input"
+  ],
+  "purpose": "Dictation input method providing speech-to-text input."
+ },
+ {
+  "id": "com.apple.DumpPanic",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs /usr/libexec/DumpPanic with RunAtLoad and KeepAlive on crash to dump panic logs."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Dumps kernel panic logs to disk for crash analysis."
+ },
+ {
+  "id": "com.apple.DumpPanicRecoveryOS",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs /usr/libexec/DumpPanicRecoveryOS with RunAtLoad and KeepAlive on crash."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "RecoveryOS variant that dumps panic logs from the recovery environment."
+ },
+ {
+  "id": "com.apple.FeatureAccessAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs FeatureAccessAgent from CloudSubscriptionFeatures as user mobile and exports com.apple.ind.cloudfeatures."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.FileCoordination",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs filecoordinationd and exports com.apple.FileCoordination with a kernel IPC host-special port."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "File coordination daemon coordinating file access and document locking."
+ },
+ {
+  "id": "com.apple.FileProvider",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive | plist:MachServices",
+   "detail": "lean.xsh preserves it under iCloud Drive and the plist exports FileProvider and fileprovider cache-delete services."
+  },
+  "capabilities": [
+   "filesystem",
+   "cloud"
+  ],
+  "purpose": "File Provider framework daemon backing cloud file providers such as iCloud Drive."
+ },
+ {
+  "id": "com.apple.FolderActionsDispatcher",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs FolderActionsDispatcher.app with the launchd argument and exports its XPC service."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Dispatcher for Folder Actions automations triggered on folders."
+ },
+ {
+  "id": "com.apple.FollowUpUI",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs FollowUpUI.app from CoreFollowUp and exports com.apple.corefollowup.uihelper."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User interface for deferred follow-up prompts and reminders."
+ },
+ {
+  "id": "com.apple.FontRegistryUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs FontRegistryUIAgent from ATS and exports com.apple.FontRegistry.FontRegistryUIAgent."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User interface agent for font registry prompts and activation."
+ },
+ {
+  "id": "com.apple.FontWorker",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs fontworker from ATS and exports com.apple.FontWorker."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Background worker that registers and processes fonts."
+ },
+ {
+  "id": "com.apple.GSSCred",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs GSSCred from the GSS framework and exports com.apple.GSSCred."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "GSS credential-cache daemon for Kerberos/GSSAPI credentials."
+ },
+ {
+  "id": "com.apple.IFCStart",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/ifcstart at load, but the plist does not expand IFC or state its function."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.IOAccelMemoryInfoCollector",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs IOAccelMemoryInfoCollector and exports gpumemd client and source services."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Collector reporting GPU accelerator memory information."
+ },
+ {
+  "id": "com.apple.IOUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program",
+   "detail": "Plist runs IOUIAgent.app with empty ProgramArguments, but the plist does not state which hardware UI it presents."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.InstallerProgress",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:RunAtLoad",
+   "detail": "Plist runs Installer Progress with --showProgress at load and exports com.apple.InstallerProgress."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "Progress interface shown while an installer runs."
+ },
+ {
+  "id": "com.apple.Kerberos.digest-service",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs Heimdal's digest-service and exports org.h5l.ntlm-service."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "NTLM digest service backed by the Heimdal Kerberos stack."
+ },
+ {
+  "id": "com.apple.Kerberos.kadmind",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs Heimdal's kadmind, kept alive only while its kadmind.launchd preference file exists."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "Kerberos administration server for KDC database administration."
+ },
+ {
+  "id": "com.apple.Kerberos.kcm",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs Heimdal's kcm with --launchd and exports org.h5l.kcm."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "Kerberos credential cache manager daemon."
+ },
+ {
+  "id": "com.apple.Kerberos.kdc",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs Heimdal's kdc, kept alive only while KDC launchd preference files or AppleFileServer/smbd/screensharing jobs are enabled."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "Kerberos Key Distribution Center server."
+ },
+ {
+  "id": "com.apple.Kerberos.kpasswdd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs Heimdal's kpasswdd, kept alive only while the kadmind.launchd preference file exists."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "Kerberos password-changing server."
+ },
+ {
+  "id": "com.apple.KeyboardAccessAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs KeyboardAccessAgent with launchd -s and exports KeyboardAccessAgent startup and running services."
+  },
+  "capabilities": [
+   "input"
+  ],
+  "purpose": "Keyboard-access agent handling assistive keyboard access."
+ },
+ {
+  "id": "com.apple.LinkedNotesUIService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs LinkedNotesUIService from PaperKit and exports com.apple.synapse.backlinkindicator."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User interface for linked-notes backlink indicators in Notes."
+ },
+ {
+  "id": "com.apple.MTLAssetUpgraderD",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs MTLAssetUpgraderD with an MTL_SHADER_CACHE_SIZE environment variable and exports its Mach service."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.ManagedClient",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs ManagedClient.app and exports com.apple.ManagedClient.agent."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Managed Device client agent for MDM management."
+ },
+ {
+  "id": "com.apple.ManagedClient.enroll",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs ManagedClient with -e and exports the ManagedClient enroll APS service."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Managed Device enrollment component."
+ },
+ {
+  "id": "com.apple.ManagedClient.mechanism",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs ManagedClient with -x and exports com.apple.ManagedClient.mechanism."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Managed Device mechanism service used by MDM policies."
+ },
+ {
+  "id": "com.apple.ManagedClient.startup",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:LaunchOnlyOnce",
+   "detail": "Plist runs ManagedClient with -i once at load and exports com.apple.ManagedClient.startup."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "One-shot Managed Device startup component."
+ },
+ {
+  "id": "com.apple.ManagedClientAgent.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs ManagedClientAgent with -a and exports a ManagedClient passcode notification delegate."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Managed Device agent handling management notifications."
+ },
+ {
+  "id": "com.apple.ManagedClientAgent.enrollagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:StartInterval",
+   "detail": "Plist runs ManagedClientAgent with -j on a 7200-second interval."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Periodic Managed Device enrollment-check agent."
+ },
+ {
+  "id": "com.apple.ManagedSettingsAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs ManagedSettingsAgent from ManagedSettings.framework and exports com.apple.ManagedSettingsAgent."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Enforces managed settings and restrictions from MDM or parental controls."
+ },
+ {
+  "id": "com.apple.MobileFileIntegrity",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs amfid at load and exports com.apple.amfi.lockdown and com.apple.amfi.xpc."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Apple Mobile File Integrity (AMFI) daemon enforcing code-integrity and Gatekeeper checks."
+ },
+ {
+  "id": "com.apple.NVMeAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs /usr/libexec/NVMeAgent."
+  },
+  "capabilities": [
+   "hardware",
+   "filesystem"
+  ],
+  "purpose": "Agent for NVMe storage device management."
+ },
+ {
+  "id": "com.apple.NowPlayingTouchUI",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:KeepAlive",
+   "detail": "Plist runs NowPlayingTouchUI.app and keeps it alive on crash."
+  },
+  "capabilities": [
+   "media",
+   "desktop"
+  ],
+  "purpose": "Touch UI showing now-playing controls."
+ },
+ {
+  "id": "com.apple.OSDUIHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs OSDUIHelper.app and exports com.apple.OSDUIHelper."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "On-screen display helper for volume and brightness overlays."
+ },
+ {
+  "id": "com.apple.PIPAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs PIPAgent.app and exports com.apple.PIPAgent."
+  },
+  "capabilities": [
+   "media",
+   "desktop"
+  ],
+  "purpose": "Picture-in-Picture agent managing picture-in-picture windows."
+ },
+ {
+  "id": "com.apple.PackageUIKit.InstallStatus",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist runs the Install in Progress app from CoreServices."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Install-status interface shown while a package is installing."
+ },
+ {
+  "id": "com.apple.PasswordService",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs /usr/sbin/PasswordService with -n, kept alive only while /private/var/run/com.apple.slapd.start exists."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "LDAP password service (slapd) backing directory password authentication."
+ },
+ {
+  "id": "com.apple.PlatformSSOUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs PlatformSSOUIAgent from PlatformSSO.framework and exports PlatformSSO UI and authentication-hints services."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "User interface for Platform single sign-on."
+ },
+ {
+  "id": "com.apple.RFBEventHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs RFBEventHelperd from CoreServices and exports com.apple.RFBEventHelper."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Event helper for RFB (VNC) screen-sharing sessions."
+ },
+ {
+  "id": "com.apple.RapportUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay | plist:MachServices",
+   "detail": "lean.xsh preserves it under AirDrop & AirPlay and the plist exports com.apple.RapportUIAgent."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "User interface for Rapport device discovery and nearby-device presence."
+ },
+ {
+  "id": "com.apple.RemoteDesktop",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:KeepAlive",
+   "detail": "Plist runs ARDAgent and stays alive only while the RemoteManagement.launchd file exists."
+  },
+  "capabilities": [
+   "networking",
+   "desktop"
+  ],
+  "purpose": "Apple Remote Desktop agent for remote administration."
+ },
+ {
+  "id": "com.apple.RemoteManagementAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs RemoteManagementAgent and exports RemoteManagement and remote-management APS services."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Remote management agent handling management commands over push."
+ },
+ {
+  "id": "com.apple.ReportMemoryException",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:UserName",
+   "detail": "Plist runs ReportMemoryException as _reportmemoryexception and exports its Mach service."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Records and reports memory exceptions for diagnostics retention."
+ },
+ {
+  "id": "com.apple.ReportSystemMemory",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:UserName",
+   "detail": "Plist runs ReportSystemMemory as _reportsystemmemory and exports its Mach service."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Reports system memory pressure and usage for diagnostics retention."
+ },
+ {
+  "id": "com.apple.SCHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs SCHelper from SystemConfiguration and exports com.apple.SystemConfiguration.helper."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Privileged helper for System Configuration network settings."
+ },
+ {
+  "id": "com.apple.SSInvitationAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs SSInvitationAgent from ScreensharingAgent and exports screen-sharing view/share invitation services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Handles screen-sharing invitations to view or share a screen."
+ },
+ {
+  "id": "com.apple.Safari.History",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Safari | plist:Program",
+   "detail": "lean.xsh lists it under Safari and the plist runs Safari History from the Cryptex and exports SafariCloudHistoryPushAgent."
+  },
+  "capabilities": [
+   "cloud",
+   "desktop"
+  ],
+  "purpose": "Safari history service including cloud history push."
+ },
+ {
+  "id": "com.apple.Safari.PasswordBreachAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:Program",
+   "detail": "lean.xsh preserves it under Apple Passwords and the plist runs PasswordBreachAgent from the Cryptex."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Password breach monitoring for saved passwords."
+ },
+ {
+  "id": "com.apple.Safari.SafeBrowsing.Service",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs the SafariSafeBrowsing service and exports com.apple.Safari.SafeBrowsing.Service."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Safe Browsing service flagging unsafe web content in Safari."
+ },
+ {
+  "id": "com.apple.SafariHistoryServiceAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Safari | plist:Program",
+   "detail": "lean.xsh lists it under Safari and the plist runs SafariHistoryServiceAgent, kept alive while ClearHistoryInProgress exists."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Safari history service agent handling history clearing and service requests."
+ },
+ {
+  "id": "com.apple.ScreenReaderUIServer",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs ScreenReaderUIServer from ScreenReader and exports com.apple.ScreenReaderUIServer with ResetAtClose."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User interface server for the Screen Reader accessibility feature."
+ },
+ {
+  "id": "com.apple.ScreenTimeAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Family & Parental Controls | plist:Program",
+   "detail": "lean.xsh lists it under Family & Parental Controls and the plist runs ScreenTimeAgent from ScreenTimeCore."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Screen Time enforcement agent tracking usage and applying limits."
+ },
+ {
+  "id": "com.apple.ScreenTimeSettingsAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs ScreenTimeSettingsAgent from ScreenTimeSettingsFoundation and exports ScreenTimeSettingsAgent services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Screen Time settings service handling limit and permission settings."
+ },
+ {
+  "id": "com.apple.ServicesUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs ServicesUIAgent and exports com.apple.ServicesTouchBarService."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User interface for the Services menu and related Touch Bar controls."
+ },
+ {
+  "id": "com.apple.SpacesTouchBarAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs SpacesTouchBarAgent.app and exports com.apple.SpacesTouchBarService."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Touch Bar agent for Spaces/desktop management controls."
+ },
+ {
+  "id": "com.apple.StatusKitAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps | plist:Program",
+   "detail": "lean.xsh lists it under Apple Apps and the plist runs StatusKitAgent exporting StatusKit publish/subscribe services."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "StatusKit service sharing presence and status between Apple devices."
+ },
+ {
+  "id": "com.apple.StorageManagement.Service",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs StorageManagementService with WorkingDirectory /tmp and exports com.apple.StorageManagement.Service."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Storage management service reporting and managing disk usage."
+ },
+ {
+  "id": "com.apple.StorageManagementUIHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs STMUIHelper from StorageManagement and exports com.apple.STMUIHelper."
+  },
+  "capabilities": [
+   "filesystem",
+   "desktop"
+  ],
+  "purpose": "User interface helper for Storage Management recommendations."
+ },
+ {
+  "id": "com.apple.SubmitDiagInfo",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs SubmitDiagInfo with server-init and exports OSASubmission and OSASyncProxy clients."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Diagnostic submission server forwarding diagnostic reports for retention and analysis."
+ },
+ {
+  "id": "com.apple.TMHelperAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under Focus & Misc and the plist runs TMHelperAgent from TimeMachine."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Time Machine helper presenting backup notifications and status."
+ },
+ {
+  "id": "com.apple.ThreadCommissionerService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:MachServices",
+   "detail": "lean.xsh lists it under Focus & Misc and the plist exports com.apple.ThreadNetwork.xpc."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Thread network commissioner for Thread (IoT mesh) device commissioning."
+ },
+ {
+  "id": "com.apple.UserEventAgent-Aqua",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs UserEventAgent with the (Aqua) argument and exports xpc.activity control services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User event agent tracking activity in the Aqua user session."
+ },
+ {
+  "id": "com.apple.UserEventAgent-CryptexContainer",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs UserEventAgent with the (CryptexContainer) argument and exports xpc.activity control services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "User event agent for CryptexContainer activity tracking."
+ },
+ {
+  "id": "com.apple.UserEventAgent-System",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs UserEventAgent with the (System) argument and exports xpc.activity control services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "System-level user event agent for activity tracking."
+ },
+ {
+  "id": "com.apple.WirelessRadioManager-osx",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs WirelessRadioManagerd and exports WirelessCoexManager and WirelessRadioManager services."
+  },
+  "capabilities": [
+   "networking",
+   "hardware"
+  ],
+  "purpose": "Wireless radio manager coordinating Wi-Fi/Bluetooth radio coexistence."
+ },
+ {
+  "id": "com.apple.adid",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program | plist:UserName",
+   "detail": "Plist runs CoreADI's adid as _fpsd with KeepAlive on crash, but the plist does not state which identifier or telemetry it manages."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.akd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:MachServices",
+   "detail": "lean.xsh preserves it under Apple Passwords and the plist exports AuthKit sign-in, authorization and anisette services."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "AuthKit daemon for Apple ID sign-in and authorization services."
+ },
+ {
+  "id": "com.apple.alf.agent",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs socketfilterfw and exports com.apple.alf with HideUntilCheckIn."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Application Firewall daemon filtering inbound network connections."
+ },
+ {
+  "id": "com.apple.alf.useragent",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs the Application Firewall Firewall user agent and exports com.apple.alf.useragent."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Application Firewall user agent for firewall prompts and rules."
+ },
+ {
+  "id": "com.apple.alwaysonexclavesd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs alwaysonexclavesd and exports com.apple.alwaysonexclaves, kept alive after initial demand."
+  },
+  "capabilities": [
+   "hardware",
+   "security"
+  ],
+  "purpose": "Always-on secure enclave daemon for hardware-backed authentication and sensing."
+ },
+ {
+  "id": "com.apple.analyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under System \u2014 Analytics and the plist runs CoreAnalytics analyticsd as _analyticsd."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Core Analytics daemon collecting and uploading usage analytics."
+ },
+ {
+  "id": "com.apple.aned",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs aned and exports com.apple.appleneuralengine services."
+  },
+  "capabilities": [
+   "hardware",
+   "intelligence"
+  ],
+  "purpose": "Apple Neural Engine daemon servicing on-device neural engine requests."
+ },
+ {
+  "id": "com.apple.aneuserd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:UserName",
+   "detail": "Plist runs aneuserd as _neuralengine and exports com.apple.aneuserd."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "User-space Neural Engine daemon for per-user neural engine access."
+ },
+ {
+  "id": "com.apple.apfsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Disk & Filesystem | plist:ProgramArguments",
+   "detail": "lean.xsh preserves it under Disk & Filesystem and the plist runs /usr/libexec/apfsd."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "APFS filesystem daemon managing APFS volumes."
+ },
+ {
+  "id": "com.apple.apfsuseragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs APFSUserAgent and exports an apfsuseragent notification delegate."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "User agent presenting APFS-related user notifications."
+ },
+ {
+  "id": "com.apple.appinstalld",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:UserName",
+   "detail": "Plist runs appinstalld from MobileInstallation as _appinstalld and exports com.apple.appinstalld."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "App installation daemon installing and managing apps."
+ },
+ {
+  "id": "com.apple.appleaccountd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs appleaccountd and exports Apple Account (aa.*) XPC services."
+  },
+  "capabilities": [
+   "cloud",
+   "authentication"
+  ],
+  "purpose": "Apple Account daemon managing Apple ID account state and services."
+ },
+ {
+  "id": "com.apple.appleaccounttransparencyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs appleaccounttransparencyd and exports com.apple.appleaccount.transparency."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Apple Account transparency daemon reporting account data handling."
+ },
+ {
+  "id": "com.apple.appledepthd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/appledepthd and exports com.apple.appledepthd, but the plist does not state what depth data it produces."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.appleidsetupd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs appleidsetupd and exports setup, repair and age-migration XPC services."
+  },
+  "capabilities": [
+   "authentication",
+   "cloud"
+  ],
+  "purpose": "Apple ID setup daemon handling sign-in setup and account repair."
+ },
+ {
+  "id": "com.apple.appleseed.fbahelperd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs fbahelperd from Feedback Assistant and exports com.apple.appleseed.fbahelperd."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Feedback Assistant helper for submitting user feedback and diagnostics."
+ },
+ {
+  "id": "com.apple.applespell",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Spell Check & Language | plist:ProgramArguments",
+   "detail": "lean.xsh preserves it under Spell Check & Language and the plist runs AppleSpell.service."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Spell-checking service for text editing."
+ },
+ {
+  "id": "com.apple.applessdstatistics",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:RunAtLoad",
+   "detail": "Plist runs /usr/libexec/applessdstatistics with RunAtLoad false, but the plist does not identify the statistics source or sink."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.arkitd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs arkitd and exports arkit.service control, deviceConnection, gazeTracking and streamingPrediction services."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "ARKit daemon providing augmented-reality device and session services."
+ },
+ {
+  "id": "com.apple.askpermissiond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Family & Parental Controls | plist:Program",
+   "detail": "lean.xsh lists it under Family & Parental Controls and the plist runs askpermissiond at load."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Ask Permission daemon mediating restricted actions for children and managed users."
+ },
+ {
+  "id": "com.apple.asktod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs asktod and exports com.apple.asktod and an askto-idswake service."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Ask To daemon handling permission requests between family members."
+ },
+ {
+  "id": "com.apple.aslmanager",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/sbin/aslmanager and exports com.apple.aslmanager."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Apple System Log manager for unified logging stores."
+ },
+ {
+  "id": "com.apple.asr",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/sbin/asr with launched and exports com.apple.asr."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Apple Software Restore daemon used for system recovery and restore operations."
+ },
+ {
+  "id": "com.apple.assessmentagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program | plist:KeepAlive",
+   "detail": "Plist runs assessmentagent and keeps it alive on PathState for PolicyStore and RecoveryMarkerStore files, but the plist does not state the assessed policy."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.assetsubscriptiond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs assetsubscriptiond and exports com.apple.siri.uaf.subscription.service, but the plist does not state which assets are subscribed."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.atrun",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:StartInterval",
+   "detail": "Plist runs /usr/libexec/atrun every 30 seconds."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": "at(1) job runner daemon executing scheduled at jobs."
+ },
+ {
+  "id": "com.apple.attentionawarenessd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs attentionawarenessd and exports com.apple.AttentionAwareness."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Attention awareness daemon detecting whether the user is present and attending."
+ },
+ {
+  "id": "com.apple.auditd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/sbin/auditd with -l and exports com.apple.auditd on host-special port 9."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "BSD audit daemon recording security audit events."
+ },
+ {
+  "id": "com.apple.autofsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:KeepAlive",
+   "detail": "Plist runs /usr/libexec/autofsd with KeepAlive true."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "autoFS daemon mounting filesystems on demand via automount maps."
+ },
+ {
+  "id": "com.apple.automountd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/automountd and exports com.apple.automountd on host-special port 11."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Automounter daemon mounting filesystems for automount map entries."
+ },
+ {
+  "id": "com.apple.avatarsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under Apple Apps and the plist runs avatarsd from AvatarPersistence."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Avatar persistence service storing and syncing user avatars."
+ },
+ {
+  "id": "com.apple.avbdeviced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs avbdeviced and exports avb.audio driver, configuration and acquire-mode services."
+  },
+  "capabilities": [
+   "audio",
+   "networking"
+  ],
+  "purpose": "Audio Video Bridging (AVB) daemon managing professional audio device streams."
+ },
+ {
+  "id": "com.apple.avconferenced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs avconferenced and exports videoconference.camera and videoconference.avconference services, although its Label field is com.apple.videoconference.camera."
+  },
+  "capabilities": [
+   "media",
+   "audio",
+   "desktop"
+  ],
+  "purpose": "Video conferencing daemon providing the camera and conference audio/video pipeline."
+ },
+ {
+  "id": "com.apple.backgroundtaskmanagement.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Login Items | plist:Program",
+   "detail": "lean.xsh preserves it as a Login Items check and the plist runs BackgroundTaskManagementAgent."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Background Task Management agent handling background-task notifications and UI."
+ },
+ {
+  "id": "com.apple.backgroundtaskmanagementd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Login Items | plist:ProgramArguments",
+   "detail": "lean.xsh preserves it as a Login Items check and the plist runs backgroundtaskmanagementd with -daemon."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Background Task Management daemon registering and scheduling background tasks."
+ },
+ {
+  "id": "com.apple.betaenrollmentd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs betaenrollmentd and exports com.apple.seeding.enrollment-helper."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "purpose": "Beta enrollment (seeding) daemon managing beta software enrollment."
+ },
+ {
+  "id": "com.apple.bird",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive | plist:ProgramArguments",
+   "detail": "lean.xsh preserves it under iCloud Drive and the plist runs bird from iCloudDriveCore."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "iCloud Drive sync daemon (bird) synchronizing files with iCloud Drive."
+ },
+ {
+  "id": "com.apple.bookassetd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs bookassetd from BookLibraryCore and exports bookassetd APS and iBooks services."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Books asset daemon managing book and iBooks media assets."
+ },
+ {
+  "id": "com.apple.bootinstalld",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/bootinstalld and exports com.apple.bootinstalld, but the plist does not state what boot media it installs."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.bsd.dirhelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs dirhelper with CLEAN_FILES_OLDER_THAN_DAYS and exports com.apple.bsd.dirhelper."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Directory helper cleaning stale files older than a configured age."
+ },
+ {
+  "id": "com.apple.btsa",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs BluetoothSetupAssistant with -autoConfigure and exports com.apple.btsa."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Bluetooth setup assistant configuring Bluetooth automatically."
+ },
+ {
+  "id": "com.apple.businessservicesd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs businessservicesd from BusinessChatService and exports com.apple.businessservicesd."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Business Chat service daemon handling business messaging requests."
+ },
+ {
+  "id": "com.apple.cache_delete",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs CacheDelete's deleted binary and exports com.apple.cache_delete services."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Cache deletion service purging user caches on demand."
+ },
+ {
+  "id": "com.apple.calaccessd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Calendar | plist:ProgramArguments",
+   "detail": "lean.xsh preserves it under Calendar and the plist runs calaccessd from CalendarDaemon."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Calendar access daemon serving calendar data to clients."
+ },
+ {
+  "id": "com.apple.calendar.CalendarAgentBookmarkMigrationService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs CalendarAgentBookmarkMigrationService from CalendarMigration and exports its Mach service."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "One-shot service migrating Calendar Agent bookmarks."
+ },
+ {
+  "id": "com.apple.callhistoryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under iMessage, FaceTime & Phone and the plist runs callhistoryd from CallHistory."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Call history daemon recording phone, FaceTime and iMessage call history."
+ },
+ {
+  "id": "com.apple.callverificationd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs callverificationd and exports com.apple.aps.callverification."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Call verification daemon verifying call identity over push."
+ },
+ {
+  "id": "com.apple.captiveagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:UserName",
+   "detail": "Plist runs /usr/libexec/captiveagent as _captiveagent and exports com.apple.captiveagent."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Captive network (hotspot) detection agent prompting for captive-portal sign-in."
+ },
+ {
+  "id": "com.apple.cdpd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs cdpd from CoreCDP and exports com.apple.cdp.daemon, but the plist does not expand CDP or state its function."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.centaurid",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/centaurid with KeepAlive on crash and exports com.apple.centaurid.xpc, but the plist does not state its function."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.cfprefsd.xpc.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs cfprefsd agent and exports com.apple.cfprefsd.agent."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "CoreFoundation preferences agent serving per-user preference reads and writes."
+ },
+ {
+  "id": "com.apple.chronod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs chronod from ChronoCore and exports chrono widget-center and control-center services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Chrono daemon serving widgets and Lock Screen/Control Center widgets."
+ },
+ {
+  "id": "com.apple.ciphermld",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:Program",
+   "detail": "lean.xsh lists it under Apple Intelligence & ML and the plist runs /usr/libexec/ciphermld."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Cipher ML daemon providing on-device machine-learning model services."
+ },
+ {
+  "id": "com.apple.ckdiscretionaryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs ckdiscretionaryd from CloudKitDaemon and exports com.apple.ckdiscretionaryd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "CloudKit discretionary daemon handling non-urgent CloudKit synchronization."
+ },
+ {
+  "id": "com.apple.cmio.ContinuityCaptureAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Continuity | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under Continuity and the plist runs ContinuityCaptureAgent with server."
+  },
+  "capabilities": [
+   "media",
+   "hardware"
+  ],
+  "purpose": "Continuity capture agent sharing camera and screen capture between devices."
+ },
+ {
+  "id": "com.apple.commerce",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS App Store | plist:Program",
+   "detail": "lean.xsh lists it under App Store and the plist runs CommerceKit's commerce binary."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "App Store commerce daemon handling purchases, billing and account transactions."
+ },
+ {
+  "id": "com.apple.companiond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs companiond and exports CompanionServices and DistributedTimers services."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Companion daemon managing companion devices such as Apple Watch."
+ },
+ {
+  "id": "com.apple.configd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Networking | plist:ProgramArguments",
+   "detail": "lean.xsh preserves it under Networking and the plist runs /usr/libexec/configd with KeepAlive true."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "System configuration daemon managing network and system configuration state."
+ },
+ {
+  "id": "com.apple.configureLocalKDC",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:KeepAlive",
+   "detail": "Plist runs configureLocalKDC once, kept alive only while /var/db/.configureLocalKDC is absent, to configure a local KDC."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "Configures a local Kerberos KDC for local authentication."
+ },
+ {
+  "id": "com.apple.contacts.donation-agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under Focus & Misc and the plist runs ContactsDonation's contactsdonationagent."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Donates contact-derived signals to on-device intelligence services."
+ },
+ {
+  "id": "com.apple.contactsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs contactsd from Contacts.framework and exports contactsd persistence and contact-provider services."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Contacts daemon storing and serving address book data."
+ },
+ {
+  "id": "com.apple.containermanagerd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs containermanagerd in agent runmode with user-container mode current and exports com.apple.containermanagerd."
+  },
+  "capabilities": [
+   "filesystem",
+   "security"
+  ],
+  "purpose": "Container manager handling app and user container lifecycle in agent mode."
+ },
+ {
+  "id": "com.apple.containermanagerd.system",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs containermanagerd_system in privileged runmode and exports containermanagerd.system."
+  },
+  "capabilities": [
+   "filesystem",
+   "security"
+  ],
+  "purpose": "Privileged container manager handling system containers."
+ },
+ {
+  "id": "com.apple.corebrightnessd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs corebrightnessd with --launchd, exports com.apple.backlightd and stays alive."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Backlight and display brightness daemon."
+ },
+ {
+  "id": "com.apple.corecaptured",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:StartInterval",
+   "detail": "Plist runs /usr/libexec/corecaptured daily on a 86400-second interval, but the plist does not state what it captures."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.coredatad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/coredatad and exports com.apple.coredatad.cloudkit."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Core Data CloudKit daemon synchronizing Core Data stores via CloudKit."
+ },
+ {
+  "id": "com.apple.coreduetd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:Program",
+   "detail": "lean.xsh lists it under System \u2014 Unused Services and the plist runs /usr/libexec/coreduetd with RunAtLoad."
+  },
+  "capabilities": [
+   "intelligence",
+   "telemetry"
+  ],
+  "purpose": "CoreDuet daemon learning usage patterns to drive proactive behavior."
+ },
+ {
+  "id": "com.apple.coreidvd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/coreidvd and exports com.apple.coreidvd.web-presentment.xpc, but the plist does not state what identity it verifies."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.coreimportd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs coreimportd from Metadata and exports com.apple.spotlight.ImportAgent."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight import agent importing data into the Spotlight index."
+ },
+ {
+  "id": "com.apple.corekdld",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program",
+   "detail": "Plist runs CoreKDL's corekdld, but the plist carries no MachServices and does not state its function."
+  },
+  "capabilities": [
+   "kernel"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.corercd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/corercd and exports com.apple.corercd, but the plist does not state what RCD service it provides."
+  },
+  "capabilities": [],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.corerepaird",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/corerepaird at load and exports corerepair and corerepair.intentControl services."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.coreservices.UASharedPasteboardProgressUI",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs UASharedPasteboardProgressUI from UserActivity and exports its XPC service."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Progress interface for shared pasteboard (clipboard) transfers between devices."
+ },
+ {
+  "id": "com.apple.coreservices.appleevents",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:UserName",
+   "detail": "Plist runs appleeventsd with --server as _appleevents and exports com.apple.coreservices.appleevents."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "AppleEvents server routing inter-application AppleScript events."
+ },
+ {
+  "id": "com.apple.coreservices.sharedfilelistd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:residual-1 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs sharedfilelistd and exports com.apple.coreservices.sharedfilelistd.xpc."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Shared file list daemon tracking recently used and favorite files."
+ }
+]

@@ -7,12 +7,15 @@ ish
 stuff
 e
 fz
+fx
+omp
 fs
 srv
 git
 python3
 uv
 gh
+gdrive
 zzz
 shuck
 vault

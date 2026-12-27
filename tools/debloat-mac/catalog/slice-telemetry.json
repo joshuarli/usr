@@ -1,0 +1,1272 @@
+[
+ {
+  "slice": "telemetry",
+  "feature": "Telemetry / diagnostics, analytics & promoted content",
+  "build": "27.2.1-26B131",
+  "configuration": [
+   {
+    "control": "preference",
+    "domain": "com.apple.SubmitDiagInfo",
+    "key": "AutoSubmit",
+    "semantics": "When false, automatic submission of diagnostic and usage data to Apple is off (Settings > Privacy & Security > Diagnostics & Usage).",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "preference",
+    "domain": "com.apple.SubmitDiagInfo",
+    "key": "ThirdPartyData",
+    "semantics": "Controls whether third-party app diagnostic data is submitted (paired with AutoSubmit in community hardening guides; not verified on this host, where the domain is absent).",
+    "scope": "system",
+    "evidence": "inferred",
+    "persistence": "unknown"
+   },
+   {
+    "control": "preference",
+    "domain": "com.apple.CrashReporter",
+    "key": "DialogType",
+    "semantics": "Set to 'none' in lean.xsh USER_DEFAULTS to suppress crash-report dialogs; does not stop diagnostic collection or submission.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "restriction",
+    "key": "allowDiagnosticSubmission",
+    "semantics": "MDM com.apple.applicationaccess: if false, the system prevents the device from automatically submitting diagnostic reports to Apple (Apple device-management yaml, macOS 10.13+).",
+    "evidence": "documented",
+    "persistence": "survives reboot (profile-enforced)"
+   },
+   {
+    "control": "restriction",
+    "key": "allowApplePersonalizedAdvertising",
+    "semantics": "MDM com.apple.applicationaccess: intended to stop personalized advertising/promoted content; the Apple yaml's content text on this host fetch appeared mismatched, so semantics are name-based.",
+    "evidence": "inferred",
+    "persistence": "survives reboot (profile-enforced)"
+   },
+   {
+    "control": "settings-ui",
+    "domain": "System Settings > Privacy & Security > Diagnostics & Usage",
+    "key": "Send diagnostic and usage data to Apple",
+    "semantics": "User consent toggle gating diagnostic/usage submission; backed by the com.apple.SubmitDiagInfo AutoSubmit preference.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.diagnostics_agent",
+    "semantics": "User diagnostics agent: KeepAlive+RunAtLoad, serves com.apple.osanalytics.user.cachedelete; lean disables it but system.json marks it protected.",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.diagnosticspushd",
+    "semantics": "APS push receiver for diagnostics (com.apple.aps.diagnostics); demand-started, no KeepAlive.",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.analyticsagent",
+    "semantics": "User CoreAnalytics agent (analyticsagent binary).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metrickitd",
+    "semantics": "MetricKit daemon (metrickit.xpc / metrickitsource.xpc).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.inputanalyticsd",
+    "semantics": "Input-analytics daemon (inputanalyticsd Mach service).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.geoanalyticsd",
+    "semantics": "Geo-analytics daemon (geoanalyticsd Mach service, RunAtLoad false).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.triald",
+    "semantics": "Trial experiment user daemon (triald.internal / namespace-management).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.feedbackd",
+    "semantics": "Feedback daemon (centralized-feedback Mach service).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.ap.promotedcontentd",
+    "semantics": "Promoted-content daemon (promotedcontent.metrics / pcinterface).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.ap.adprivacyd",
+    "semantics": "Ad-privacy daemon (attribution / opt-out Mach services).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.BiomeAgent",
+    "semantics": "User Biome publisher/access agent (BiomeStreams).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.biomesyncd",
+    "semantics": "Biome sync daemon (APS-backed ContextSync).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.dprivacyd",
+    "semantics": "Differential-privacy daemon (user domain; also a system LaunchDaemon of the same label).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.webprivacyd",
+    "semantics": "Web-privacy daemon (webprivacyd Mach service).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.analyticsd",
+    "semantics": "CoreAnalytics system daemon (analyticsd / agent / messagetracer).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.diagnosticd",
+    "semantics": "Diagnostics daemon collecting and storing diagnostics locally (protected; disabling contradicts diagnostics-retention floor).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.diagnosticservicesd",
+    "semantics": "Diagnostics-services daemon (protected; diagnostics retention).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.diagnosticextensionsd",
+    "semantics": "Diagnostics-extensions daemon (user domain; also hosts spotlight/timemachine helpers in system domain).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.cloudtelemetryd",
+    "semantics": "CloudTelemetry.framework daemon; lean audit table: system, Disable.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.libsqlite3.dbtelemetryd",
+    "semantics": "SQLite db-telemetry daemon (/usr/libexec/dbtelemetryd); lean audit table: system, Disable.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.triald.system",
+    "semantics": "Trial system daemon (triald_system).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.biomed",
+    "semantics": "Biome system daemon (biome access/compute Mach services).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.audioanalyticsd",
+    "semantics": "Audio-analytics daemon.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.wifianalyticsd",
+    "semantics": "Wi-Fi analytics daemon (wifianalyticsd Mach service).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.usbctelemetryd",
+    "semantics": "USB-C telemetry daemon (/usr/libexec/usbctelemetryd).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.osanalytics.osanalyticshelper",
+    "semantics": "OS-analytics helper server-init (corereporting.report-services).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.sysmond",
+    "semantics": "System-monitoring daemon (sysmond Mach service).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.tailspind",
+    "semantics": "Tailspin daemon (tailspind.ktrace_background).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.symptomsd",
+    "semantics": "Symptoms daemon (symptom_analytics Mach service).",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot (disabled.plist; reset by major upgrades per lean.xsh)"
+   }
+  ],
+  "userspace": [
+   "com.apple.BiomeAgent",
+   "com.apple.DiagnosticsReporter",
+   "com.apple.InstallerDiagnostics.installerdiagd",
+   "com.apple.InstallerDiagnostics.installerdiagwatcher",
+   "com.apple.UsageTrackingAgent",
+   "com.apple.amsengagementd",
+   "com.apple.analyticsagent",
+   "com.apple.analyticsd",
+   "com.apple.ap.adprivacyd",
+   "com.apple.ap.promotedcontentd",
+   "com.apple.appleseed.seedusaged",
+   "com.apple.appleseed.seedusaged.postinstall",
+   "com.apple.audioanalyticsd",
+   "com.apple.backgroundassets.user",
+   "com.apple.betaenrollmentagent",
+   "com.apple.betaenrollmentd",
+   "com.apple.biomed",
+   "com.apple.biomesyncd",
+   "com.apple.cloudtelemetryd",
+   "com.apple.coreduetd",
+   "com.apple.diagnosticd",
+   "com.apple.diagnosticextensions.osx.spotlight.helper",
+   "com.apple.diagnosticextensions.osx.timemachine.helper",
+   "com.apple.diagnosticextensionsd",
+   "com.apple.diagnostics_agent",
+   "com.apple.diagnosticservicesd",
+   "com.apple.diagnosticspushd",
+   "com.apple.dprivacyd",
+   "com.apple.ecosystemagent",
+   "com.apple.ecosystemanalyticsd",
+   "com.apple.ecosystemd",
+   "com.apple.feedbackd",
+   "com.apple.geoanalyticsd",
+   "com.apple.inputanalyticsd",
+   "com.apple.libsqlite3.dbtelemetryd",
+   "com.apple.metrickitd",
+   "com.apple.osanalytics.osanalyticshelper",
+   "com.apple.spindump",
+   "com.apple.spindump_agent",
+   "com.apple.symptomsd",
+   "com.apple.symptomsd-diag",
+   "com.apple.symptomsd-diag.agent",
+   "com.apple.symptomsd.distributed-agent",
+   "com.apple.sysdiagnose",
+   "com.apple.sysdiagnose_agent",
+   "com.apple.sysdiagnose_helper",
+   "com.apple.sysmond",
+   "com.apple.tailspind",
+   "com.apple.triald",
+   "com.apple.triald.system",
+   "com.apple.usbctelemetryd",
+   "com.apple.webprivacyd",
+   "com.apple.wifianalyticsd"
+  ],
+  "assets": [],
+  "limitations": [
+   "No functional preference switch verified for analyticsd, metrickitd, triald, inputanalyticsd, geoanalyticsd, audioanalyticsd, wifianalyticsd, usbctelemetryd, cloudtelemetryd, dbtelemetryd, or promotedcontentd/adprivacyd on this host: their user/system preference domains were absent (defaults read errors) and plist presence alone is not evidence of a switch.",
+   "Consent (AutoSubmit / allowDiagnosticSubmission) gates upload only; local collection persists: diagnostics_agent is KeepAlive+RunAtLoad, diagnosticd/diagnosticservicesd are protected for diagnostics retention, and sysdiagnose is preserved as on-demand manual diagnostics.",
+   "launchctl disable writes disabled.plist but major OS upgrades may reset it (lean.xsh header); many daemons are demand-started via Mach/XPC, so disable prevents respawn but does not remove the binary or its Mach services.",
+   "System-domain disables require sudo (unavailable/read-only on this host); system launchctl print-disabled was not verified.",
+   "No TCC consent gate was verified for any telemetry daemon in this slice; promoted-content/ad-privacy suppression rests only on launchctl disable plus the inferred allowApplePersonalizedAdvertising restriction.",
+   "No MobileAsset types or downloadable asset families were verified for telemetry; assets is empty rather than guessed.",
+   "Duplicate ownership conflicts with existing shards: diagnosticextensionsd, diagnostics_agent, diagnosticspushd appear as unknown in telemetry.json but protected in system.json; this slice follows system.json (protected).",
+   "allowDiagnosticSubmissionModification is listed as macOS n/a in Apple's restrictions yaml, so it is not relied on for macOS."
+  ],
+  "status": "research-only"
+ },
+ {
+  "id": "com.apple.BiomeAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs BiomeStreams BiomeAgent with biome PublicStreamAccess/compute services; lean lists it under Telemetry & Analytics."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "User Biome agent (BiomeStreams) publishing device activity to the local Biome store."
+ },
+ {
+  "id": "com.apple.DiagnosticsReporter",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs Diagnostics Reporter.app; system.json marks it protected (diagnostics retention)."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "User diagnostics reporter app for submitting diagnostic reports."
+ },
+ {
+  "id": "com.apple.InstallerDiagnostics.installerdiagd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs InstallerDiagnostics installerdiagd; system.json marks it protected."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Installer diagnostics daemon collecting install-related diagnostics."
+ },
+ {
+  "id": "com.apple.InstallerDiagnostics.installerdiagwatcher",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs installerdiagwatcher; system.json marks it protected."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Watches installer events to trigger installer diagnostics."
+ },
+ {
+  "id": "com.apple.UsageTrackingAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs UsageTracking.framework UsageTrackingAgent with com.apple.UsageTrackingAgent Mach services; semantic role beyond usage tracking not verified."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Usage-tracking agent serving UsageTracking Mach services (APS-backed)."
+ },
+ {
+  "id": "com.apple.amsengagementd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs AppleMediaServicesUI amsengagementd with com.apple.aps.amsengagementd Mach service."
+  },
+  "capabilities": [
+   "telemetry",
+   "cloud"
+  ],
+  "purpose": "Apple Media Services engagement daemon serving ams engagement/catalog-sync Mach services."
+ },
+ {
+  "id": "com.apple.analyticsagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs CoreAnalytics.framework Support/analyticsagent."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "User-side CoreAnalytics agent (analyticsagent)."
+ },
+ {
+  "id": "com.apple.analyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs CoreAnalytics.framework Support/analyticsd with com.apple.analyticsd Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "CoreAnalytics system daemon (analyticsd / agent / messagetracer Mach services)."
+ },
+ {
+  "id": "com.apple.ap.adprivacyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/adprivacyd with com.apple.ap.adprivacyd.opt-out and attribution Mach services."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Ad-privacy daemon serving ad-sheet/attribution/opt-out Mach services."
+ },
+ {
+  "id": "com.apple.ap.promotedcontentd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/promotedcontentd with com.apple.ap.promotedcontent.metrics Mach service."
+  },
+  "capabilities": [
+   "telemetry",
+   "cloud"
+  ],
+  "purpose": "Promoted-content daemon serving promoted-content metrics/pcinterface Mach services."
+ },
+ {
+  "id": "com.apple.appleseed.seedusaged",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs Feedback Assistant.app seedusaged."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Feedback Assistant (seed) usage daemon."
+ },
+ {
+  "id": "com.apple.appleseed.seedusaged.postinstall",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|RunAtLoad",
+   "detail": "Plist runs Feedback Assistant.app seedusaged with RunAtLoad true."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Feedback Assistant (seed) usage daemon, post-install variant (RunAtLoad)."
+ },
+ {
+  "id": "com.apple.audioanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/audioanalyticsd with com.apple.audioanalyticsd Mach service."
+  },
+  "capabilities": [
+   "telemetry",
+   "audio"
+  ],
+  "purpose": "Audio-analytics daemon (audioanalyticsd Mach service)."
+ },
+ {
+  "id": "com.apple.backgroundassets.user",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/backgroundassets.user; whether it carries telemetry vs generic asset downloads not verified."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.betaenrollmentagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/betaenrollmentagent with com.apple.seeding.client Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Beta-enrollment client serving com.apple.seeding.client Mach service."
+ },
+ {
+  "id": "com.apple.betaenrollmentd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/betaenrollmentd with com.apple.seeding.enrollment-helper Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Beta-enrollment system daemon (seeding enrollment-helper Mach service)."
+ },
+ {
+  "id": "com.apple.biomed",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs BiomeStreams biomed with com.apple.biome.access.system Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Biome system daemon (biome access/compute Mach services)."
+ },
+ {
+  "id": "com.apple.biomesyncd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/biomesyncd with com.apple.aps.biomesyncd Mach service."
+  },
+  "capabilities": [
+   "telemetry",
+   "cloud"
+  ],
+  "purpose": "Biome sync daemon (APS-backed ContextSync) syncing Biome data."
+ },
+ {
+  "id": "com.apple.cloudtelemetryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs CloudTelemetry.framework Support/cloudtelemetryd with com.apple.cloudtelemetryd Mach service; lean audit table: system, Disable."
+  },
+  "capabilities": [
+   "telemetry",
+   "cloud"
+  ],
+  "purpose": "Cloud-telemetry daemon (CloudTelemetry.framework cloudtelemetryd)."
+ },
+ {
+  "id": "com.apple.coreduetd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/coreduetd RunAtLoad with com.apple.coreduetd.knowledge Mach service; local activity-knowledge store, not verified as upload."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "CoreDuet daemon (knowledge store Mach service, RunAtLoad)."
+ },
+ {
+  "id": "com.apple.diagnosticd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/diagnosticd with com.apple.diagnosticd Mach service; system.json marks it protected (diagnostics retention)."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Diagnostics daemon collecting and storing system diagnostics locally."
+ },
+ {
+  "id": "com.apple.diagnosticextensions.osx.spotlight.helper",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs DiagnosticExtensions osx-spotlight.appex SpotlightHelper; system.json marks it protected."
+  },
+  "capabilities": [
+   "diagnostics",
+   "spotlight"
+  ],
+  "purpose": "Spotlight diagnostic-extension helper (osx-spotlight.appex)."
+ },
+ {
+  "id": "com.apple.diagnosticextensions.osx.timemachine.helper",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs DiagnosticExtensions osx-timemachine.appex timemachinehelper; system.json marks it protected."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Time Machine diagnostic-extension helper (osx-timemachine.appex)."
+ },
+ {
+  "id": "com.apple.diagnosticextensionsd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/diagnosticextensionsd with com.apple.diagnosticextensionsd.session Mach service; system.json marks it protected (telemetry.json had unknown)."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Diagnostics-extensions daemon hosting diagnostic-extension sessions."
+ },
+ {
+  "id": "com.apple.diagnostics_agent",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|KeepAlive|RunAtLoad",
+   "detail": "Plist runs /System/Library/CoreServices/diagnostics_agent KeepAlive+RunAtLoad with com.apple.osanalytics.user.cachedelete; system.json marks it protected."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "User diagnostics agent (KeepAlive, RunAtLoad) handling osanalytics cache cleanup and reporting."
+ },
+ {
+  "id": "com.apple.diagnosticservicesd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /System/Library/CoreServices/diagnosticservicesd; system.json marks it protected."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Diagnostics-services daemon handling diagnostic requests."
+ },
+ {
+  "id": "com.apple.diagnosticspushd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/diagnosticspushd with com.apple.aps.diagnostics Mach service; system.json marks it protected."
+  },
+  "capabilities": [
+   "diagnostics",
+   "networking"
+  ],
+  "purpose": "Push daemon for diagnostics, receiving APS diagnostics pushes."
+ },
+ {
+  "id": "com.apple.dprivacyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "LaunchAgent and LaunchDaemon plists both run /usr/libexec/dprivacyd; user plist exposes com.apple.dprivacyd Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Differential-privacy daemon (dprivacyd Mach service) in both user and system domains."
+ },
+ {
+  "id": "com.apple.ecosystemagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs Ecosystem.framework ecosystemagent; Mach services suggest Rosetta/URL validation rather than telemetry, so classification as telemetry is name-based only."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Ecosystem user agent serving Rosetta-preference and URL-validation Mach services."
+ },
+ {
+  "id": "com.apple.ecosystemanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs EcosystemAnalytics.framework ecosystemanalyticsd with com.apple.ecosystem_analytics.rosetta_analysis Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Ecosystem analytics daemon (Rosetta analysis Mach service)."
+ },
+ {
+  "id": "com.apple.ecosystemd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs Ecosystem.framework ecosystemd; telemetry role is name-based only, Mach services are Rosetta/deprecation related."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Ecosystem system daemon serving Rosetta-usage/deprecation-warning Mach services."
+ },
+ {
+  "id": "com.apple.feedbackd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/feedbackd with com.apple.feedbackd.centralized-feedback Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Feedback daemon serving centralized-feedback and FeedbackAssistant notification Mach services."
+ },
+ {
+  "id": "com.apple.geoanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs GeoAnalytics.framework geoanalyticsd with com.apple.geoanalyticsd Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Geo-analytics daemon (geoanalyticsd Mach service)."
+ },
+ {
+  "id": "com.apple.inputanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/inputanalyticsd with com.apple.inputanalyticsd Mach service."
+  },
+  "capabilities": [
+   "telemetry",
+   "input"
+  ],
+  "purpose": "Input-analytics daemon (inputanalyticsd Mach service) for input/typing telemetry."
+ },
+ {
+  "id": "com.apple.libsqlite3.dbtelemetryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs /usr/libexec/dbtelemetryd; lean audit table: system, Disable."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "SQLite database telemetry daemon (dbtelemetryd)."
+ },
+ {
+  "id": "com.apple.metrickitd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/metrickitd with com.apple.metrickit.xpc Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "MetricKit daemon serving metrickit.xpc / metrickitsource.xpc Mach services."
+ },
+ {
+  "id": "com.apple.osanalytics.osanalyticshelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /System/Library/CoreServices/osanalyticshelper server-init with com.apple.corereporting.report-services Mach service."
+  },
+  "capabilities": [
+   "diagnostics",
+   "telemetry"
+  ],
+  "purpose": "OS-analytics helper server (server-init) serving corereporting / diagnosticmonitor Mach services."
+ },
+ {
+  "id": "com.apple.spindump",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/sbin/spindump with com.apple.spinreporterd Mach service; crash/hang capture is protected per shard rules."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Spin-dump daemon (libquitd/spinreporterd) capturing process hangs."
+ },
+ {
+  "id": "com.apple.spindump_agent",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/spindump_agent with com.apple.spinreporteragent Mach service."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "User spin-dump agent (spinreporteragent Mach service)."
+ },
+ {
+  "id": "com.apple.symptomsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/symptomsd with com.apple.symptom_analytics Mach service."
+  },
+  "capabilities": [
+   "diagnostics",
+   "telemetry"
+  ],
+  "purpose": "Symptoms daemon serving symptom_analytics / managed-events Mach services."
+ },
+ {
+  "id": "com.apple.symptomsd-diag",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/symptomsd-diag with com.apple.symptom_diagnostics Mach service."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Symptoms-diag daemon serving symptom_diagnostics Mach services."
+ },
+ {
+  "id": "com.apple.symptomsd-diag.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/symptomsd-diag with com.apple.symptom_diagnostics_collection Mach service."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "User symptoms-diag agent (symptom_diagnostics_collection Mach service)."
+ },
+ {
+  "id": "com.apple.symptomsd.distributed-agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs /usr/libexec/symptomsd-distributed."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "User distributed symptoms agent (symptomsd-distributed)."
+ },
+ {
+  "id": "com.apple.sysdiagnose",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "sysdiagnose.plist and sysdiagnose.darwinos.plist both carry Label com.apple.sysdiagnose; lean header: on-demand manual diagnostics, keep it."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "On-demand sysdiagnose service (sysdiagnosed) \u2014 manual diagnostics collection, preserved by lean."
+ },
+ {
+  "id": "com.apple.sysdiagnose_agent",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/sysdiagnose_helper with com.apple.sysdiagnose_agent Mach service; on-demand diagnostics, preserved by lean."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "User sysdiagnose agent (sysdiagnose_helper)."
+ },
+ {
+  "id": "com.apple.sysdiagnose_helper",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs /usr/libexec/sysdiagnose_helper; on-demand diagnostics, preserved by lean."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Sysdiagnose helper daemon (sysdiagnose_helper)."
+ },
+ {
+  "id": "com.apple.sysmond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/sysmond with com.apple.sysmond Mach service; telemetry role is name-based only."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "System-monitoring daemon (sysmond Mach service)."
+ },
+ {
+  "id": "com.apple.tailspind",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/tailspind with com.apple.tailspind.ktrace_background Mach service."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "purpose": "Tailspin daemon (tailspind Mach service) for crash-log symbolication/ktrace."
+ },
+ {
+  "id": "com.apple.triald",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/triald with com.apple.triald.internal Mach service."
+  },
+  "capabilities": [
+   "telemetry",
+   "cloud"
+  ],
+  "purpose": "Trial (experiment) user daemon serving triald namespace/cache-delete Mach services."
+ },
+ {
+  "id": "com.apple.triald.system",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/triald_system with com.apple.triald.system.internal Mach service."
+  },
+  "capabilities": [
+   "telemetry",
+   "cloud"
+  ],
+  "purpose": "Trial (experiment) system daemon (triald_system)."
+ },
+ {
+  "id": "com.apple.usbctelemetryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist runs /usr/libexec/usbctelemetryd."
+  },
+  "capabilities": [
+   "telemetry",
+   "hardware"
+  ],
+  "purpose": "USB-C telemetry daemon (usbctelemetryd)."
+ },
+ {
+  "id": "com.apple.webprivacyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs WebPrivacy.framework webprivacyd with com.apple.webprivacyd Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Web-privacy daemon (webprivacyd Mach service)."
+ },
+ {
+  "id": "com.apple.wifianalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "slice:telemetry 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program|MachServices",
+   "detail": "Plist runs /usr/libexec/wifianalyticsd with com.apple.wifianalyticsd Mach service."
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": "Wi-Fi analytics daemon (wifianalyticsd Mach service)."
+ }
+]

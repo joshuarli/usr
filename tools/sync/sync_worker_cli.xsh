@@ -21,7 +21,7 @@ export proc perform(environment: Environment, helper: Str, words: List[Str], com
       match ran {
         Ok(_) => {
           if words[0] == "check" {
-            print (if ctx.enabled { "ok: pi-subagent-bridge MCP and dependency current" } else { "ok: pi-subagent-bridge disabled and not registered" })
+            print (if ctx.enabled { "ok: subagent-bridge MCP and dependency current" } else { "ok: subagent-bridge disabled and not registered" })
           }
           Ok()
         }

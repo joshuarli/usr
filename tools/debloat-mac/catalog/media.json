@@ -1,0 +1,1156 @@
+[
+  {
+    "id": "com.apple.AMPArtworkAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs AMPLibrary.framework's AMPArtworkAgent with MachService com.apple.amp.artworkd; listed in lean.xsh Apple Apps section."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Provides artwork/covers for Music and media libraries."
+  },
+  {
+    "id": "com.apple.AMPDeviceDiscoveryAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs AMPDevices.framework AMPDeviceDiscoveryAgent; MachServices include com.apple.amp.devicediscoveryd."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Discovers media-capable devices for AirPlay-style playback."
+  },
+  {
+    "id": "com.apple.AMPDevicesAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs AMPDevices.framework AMPDevicesAgent exposing com.apple.amp.devicesd and com.apple.amp.library.devicecontents."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Tracks and serves information about media devices and their library contents."
+  },
+  {
+    "id": "com.apple.AMPLibraryAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs AMPLibrary.framework AMPLibraryAgent exposing com.apple.amp.library and com.apple.amp.library.sharing."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Maintains the Music/media library database and its sharing."
+  },
+  {
+    "id": "com.apple.AMPSystemPlayerAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs AMPSystemPlayerAgent from iTunesLibrary.framework with MachServices com.apple.amp.SystemPlayer and MPMusicPlayerControllerInternal."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "System-wide media playback control for Music and other players."
+  },
+  {
+    "id": "com.apple.AirPlayUIAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS AirDrop & AirPlay",
+      "detail": "Runs AirPlayUIAgent.app with KeepAlive and RunAtLoad; lean.xsh preserves it as AirPlay UI."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Shows AirPlay receiver/output UI."
+  },
+  {
+    "id": "com.apple.AirPlayXPCHelper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS AirDrop & AirPlay",
+      "detail": "Daemon /usr/libexec/AirPlayXPCHelper exposing coremedia endpoint, routing and volume XPC services; lean.xsh preserves it."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Handles AirPlay XPC endpoint discovery, routing and playback sessions."
+  },
+  {
+    "id": "com.apple.ContextStoreAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:KeepAlive PathState + Program",
+      "detail": "CoreDuetContext ContextStoreAgent gated by PathState files for screenTimeEnabled, arcadeEnabled and crossfireEnabled."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Stores context data gated on screen-time, Arcade and Crossfire enablement."
+  },
+  {
+    "id": "com.apple.FontValidator",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "File com.apple.FontValidator.plist actually carries Label com.apple.ATS.FontValidator and runs ATS FontValidator -runAsAgent; launchctl found no gui service under the shard id."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Validates fonts via the Apple Type Services (ATS) framework."
+  },
+  {
+    "id": "com.apple.GameController.gamecontrolleragentd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs /usr/libexec/gamecontrolleragentd; lean.xsh lists it under Apple Apps (Games)."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Per-user game controller handling for games and game input."
+  },
+  {
+    "id": "com.apple.GameController.gamecontrollerd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS System \u2014 Unused Services",
+      "detail": "Daemon /usr/libexec/gamecontrollerd (user _gamecontrollerd) exposing driver, haptics and system-button MachServices; lean.xsh lists it."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "System game controller daemon handling driver, haptics and button input."
+  },
+  {
+    "id": "com.apple.GamePolicyAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs /usr/libexec/GamePolicyAgent exposing com.apple.GamePolicyAgent.daemon and GamePolicyNotifications delegate."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Enforces game policies and related notifications for games."
+  },
+  {
+    "id": "com.apple.GenerativeFunctions.agentstored",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "agentstored from AgentSessionKitRuntime exposes com.apple.generativeexperiences.agentSessionStore and com.apple.aps.agentstored."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Stores session and media data for generative (Apple Intelligence) agent features."
+  },
+  {
+    "id": "com.apple.amp.mediasharingd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs AMPSharing.framework mediasharingd with MachService com.apple.amp.mediasharingd; RunAtLoad true."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Shares media libraries with other devices."
+  },
+  {
+    "id": "com.apple.applekeystored",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon /usr/libexec/applekeystored exposes com.apple.applekeystored; key-store daemon backing device identity/keychain security."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Stores device identity keys backing keychain and secure authentication."
+  },
+  {
+    "id": "com.apple.appstoreagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs AppStoreDaemon.framework appstoreagent exposing storekitservice and ondemandd appinstall/appreview services; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Per-user App Store client handling installs, reviews and StoreKit requests."
+  },
+  {
+    "id": "com.apple.appstorecomponentsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs AppStoreComponents.framework appstorecomponentsd exposing com.apple.appstorecomponentsd.xpc."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Provides App Store components (install/update UI and services) to the App Store app."
+  },
+  {
+    "id": "com.apple.appstored",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS System \u2014 App Store",
+      "detail": "Daemon /System/Library/PrivateFrameworks/AppStoreDaemon.framework/Support/appstored (user _appstore) exposing com.apple.appstored.xpc."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "System App Store daemon handling downloads and installs."
+  },
+  {
+    "id": "com.apple.audio.AudioComponentRegistrar",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "User agent runs AudioToolbox AudioComponentRegistrar exposing com.apple.audio.AudioComponentRegistrar and AudioComponentPrefs; same Label as the daemon plist."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Registers audio components (Audio Units) and their preferences for the user."
+  },
+  {
+    "id": "com.apple.audio.AudioComponentRegistrar.daemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon file com.apple.audio.AudioComponentRegistrar.daemon.plist carries the same Label com.apple.audio.AudioComponentRegistrar as the agent and runs AudioComponentRegistrar -daemon."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Registers audio components system-wide (daemon form of the user agent)."
+  },
+  {
+    "id": "com.apple.audio.coreaudiod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS Audio",
+      "detail": "Daemon /usr/sbin/coreaudiod (user _coreaudiod) exposing audiohald and coremedia system-controller XPC; lean.xsh preserves it as Core Audio."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Core Audio HAL daemon managing audio devices and sessions system-wide."
+  },
+  {
+    "id": "com.apple.audio.micactivityd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program + Label",
+      "detail": "File com.apple.audio.micactivityd.plist actually carries Label com.apple.audio.isolated.micactivityd, Program /usr/libexec/micactivityd, _Conclave set, and an isolated sandbox profile exists on host."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Reports microphone activity for the mic-in-use indicator."
+  },
+  {
+    "id": "com.apple.audio.systemsoundserverd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon /usr/sbin/systemsoundserverd exposing com.apple.audio.SystemSoundServer-OSX."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Plays system sounds and alerts."
+  },
+  {
+    "id": "com.apple.audioanalyticsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS System \u2014 Analytics",
+      "detail": "Daemon /usr/libexec/audioanalyticsd (user root) exposing com.apple.audioanalyticsd; lean.xsh lists it under System \u2014 Analytics."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Collects audio usage analytics."
+  },
+  {
+    "id": "com.apple.audiomxd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon /usr/libexec/audiomxd (user _audiomxd) exposing AudioSession, coremedia routing/volume and mediaexperience XPC services."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Media experience daemon coordinating audio sessions, routing and volume."
+  },
+  {
+    "id": "com.apple.bluetoothaudiod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "User agent /usr/sbin/bluetoothaudiod exposing com.apple.bluetoothaudiod."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Handles Bluetooth audio connections and codecs."
+  },
+  {
+    "id": "com.apple.bookdatastored",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs BookDataStore.framework bookdatastored exposing com.apple.iBooks.BookDataStoreService."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Stores Books (iBooks) library and reading data."
+  },
+  {
+    "id": "com.apple.campo",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh header",
+      "detail": "Runs /System/Applications/Siri AI.app/Contents/MacOS/Siri AI; lean.xsh header states disabling this label stops the Siri AI app."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Launches the Siri AI app."
+  },
+  {
+    "id": "com.apple.cmio.videodriverkithostextension",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon runs the cmio.videodriverkithostextension system extension binary (user _cmiodalassistants)."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Hosts the Video Driver Kit camera extension."
+  },
+  {
+    "id": "com.apple.contextstored",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon CoreDuetContext contextstored exposing com.apple.coreduetd.context."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Stores and serves CoreDuet context data."
+  },
+  {
+    "id": "com.apple.datastored",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon /usr/libexec/datastored exposing com.apple.xpc.datastore."
+    },
+    "capabilities": [],
+    "purpose": "Provides a generic XPC data-store service."
+  },
+  {
+    "id": "com.apple.diskimagesiod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon /usr/libexec/diskimagesiod (user _diskimagesiod) exposing diskimagesiod.xpc and cachedelete."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Mounts and manages disk images (DMG) for the user."
+  },
+  {
+    "id": "com.apple.diskimagesiod.ram",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon runs /usr/libexec/diskimagesiod --ram exposing com.apple.diskimagesiod.ram.xpc."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Creates RAM disk images."
+  },
+  {
+    "id": "com.apple.diskimagesiod.spb",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon runs /usr/libexec/diskimagesiod exposing diskimagesiod.spb.xpc and rootcopy.xpc."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Handles disk-image special-purpose bundles and root-copy operations."
+  },
+  {
+    "id": "com.apple.diskimagespawner",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon runs diskimagespawner (user root) exposing com.apple.diskimagespawner.xpc."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Spawns disk image I/O helpers on demand."
+  },
+  {
+    "id": "com.apple.facetimemessagestored",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone",
+      "detail": "Runs FaceTimeMessageStore.framework facetimemessagestored exposing videomessaging and aps.facetimemessagestored services."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Stores FaceTime messages and video-messaging state."
+  },
+  {
+    "id": "com.apple.fairplayd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon CoreFP.framework fairplayd (user _fpsd) exposing com.apple.fairplayd, com.apple.arcade.fpsd and com.apple.fpsd."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "FairPlay DRM daemon serving content-protection services."
+  },
+  {
+    "id": "com.apple.fairplaydeviceidentityd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon /usr/libexec/fairplaydeviceidentityd (user _fpsd) exposing com.apple.fairplaydeviceidentityd."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Provides the device identity used by FairPlay content protection."
+  },
+  {
+    "id": "com.apple.gamed",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs /usr/libexec/gamed exposing com.apple.gamed and Game Center notification delegate; lean.xsh lists it."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Game Center daemon handling game accounts, scores and multiplayer."
+  },
+  {
+    "id": "com.apple.gamepolicyd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS System \u2014 Unused Services",
+      "detail": "Daemon /usr/libexec/gamepolicyd exposing gamepolicyd.tool and .app privileged services."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "System-side game policy enforcement for parental/game policies."
+  },
+  {
+    "id": "com.apple.gamesaved",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs /usr/libexec/gamesaved exposing com.apple.gamesaved."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Saves and syncs game progress and save data."
+  },
+  {
+    "id": "com.apple.historicalaudiod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:Program + Label",
+      "detail": "File com.apple.historicalaudiod.plist actually carries Label com.apple.audio.isolated.historicalaudiod, Program /usr/libexec/historicalaudiod, _Conclave set; purpose not verified from plist."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.homed",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs HomeKitDaemon.framework homed exposing HomeKit, Matter and homekit.xpc services; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "HomeKit daemon managing smart-home accessories and automations."
+  },
+  {
+    "id": "com.apple.homeenergyd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs HomeEnergyDaemon.framework homeenergyd exposing aps.homeenergyd and energykit stores."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Energy reporting for HomeKit/EnergyKit (home energy usage)."
+  },
+  {
+    "id": "com.apple.homeeventsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs HomeKitEvents.framework homeeventsd exposing com.apple.homekitevents.xpc."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Delivers HomeKit event notifications and history."
+  },
+  {
+    "id": "com.apple.imagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone",
+      "detail": "Runs IMCore.framework imagent.app exposing aps.imagent and MobileSMS/iChat notification delegates."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "iMessage and SMS messaging agent."
+  },
+  {
+    "id": "com.apple.imageplaygroundd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Intelligence & ML",
+      "detail": "Runs SuggestedImage.framework imageplaygroundd exposing GenerativePlaygroundApp notifications and onDemandImageRequesterService; lean.xsh lists it."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Generates images on demand for Image Playground."
+  },
+  {
+    "id": "com.apple.itunescloudd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs iTunesCloud.framework itunescloudd exposing itunescloud music-subscription-status and library-auth-token services; lean.xsh lists it."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "iCloud Music (Apple Music) cloud library and subscription service."
+  },
+  {
+    "id": "com.apple.jetsamproperties.Mac",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:structure",
+      "detail": "File has no Label and no Program: plutil shows only a Version4 data tree of per-process jetsam memory-limit overrides (e.g. com.apple.AccessibilityUIServer)."
+    },
+    "capabilities": [
+      "kernel"
+    ],
+    "purpose": "Data file holding per-process jetsam memory-limit overrides consumed by the memory manager."
+  },
+  {
+    "id": "com.apple.locationaccessstored",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices + LaunchEvents",
+      "detail": "Exposes com.apple.locationaccessstored.registration and reacts to locationd prefs notifications; TCC location-access backing store."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Stores location-access authorisation decisions (TCC location service)."
+  },
+  {
+    "id": "com.apple.mbusertrampoline",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon runs Setup Assistant.app/Resources/mbusertrampoline (user root) exposing com.apple.mbusertrampoline."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Trampoline launching Setup Assistant user-side components."
+  },
+  {
+    "id": "com.apple.mediaanalysisd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Photos & Media Analysis",
+      "detail": "Runs MediaAnalysis.framework mediaanalysisd exposing photos, analysis and videosession services; lean.xsh lists it."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Analyses media (Photos) for classification, faces and search features."
+  },
+  {
+    "id": "com.apple.mediacontinuityd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/libexec/mediacontinuityd exposing com.apple.mediacontinuitykit.coex."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Coordinates media continuity (handoff/coexistence) between devices."
+  },
+  {
+    "id": "com.apple.mediaremoteagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs MediaRemote.framework mediaremoteagent with KeepAlive on crash; no MachServices in plist."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Per-user MediaRemote agent for remote media control."
+  },
+  {
+    "id": "com.apple.mediaremoted",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon MediaRemote.framework mediaremoted exposing mediacontrol.xpc and aps.mediaremoted."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "System MediaRemote daemon handling remote media-control requests."
+  },
+  {
+    "id": "com.apple.mediastream.mstreamd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Photos & Media Analysis",
+      "detail": "Runs MediaStream.framework mstreamd exposing mediastream.sharing and sharing push services; lean.xsh lists it."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Streams media content between devices (MediaStream sharing)."
+  },
+  {
+    "id": "com.apple.musicd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon MusicKit.framework musicd exposing com.apple.musicd."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "MusicKit daemon serving music playback and library services."
+  },
+  {
+    "id": "com.apple.security.authtrampoline",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs Security.framework authtrampoline exposing com.apple.security.authtrampoline; authentication trampoline for privileged auth operations."
+    },
+    "capabilities": [
+      "authentication"
+    ],
+    "purpose": "Trampolines privileged authentication operations from the Security framework."
+  },
+  {
+    "id": "com.apple.storeaccountd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs CommerceKit storeaccountd exposing com.apple.storeaccountd; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "App Store account handling."
+  },
+  {
+    "id": "com.apple.storeassetd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs CommerceKit storeassetd exposing com.apple.storeassetd; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Downloads and manages App Store assets (icons, screenshots, bundles)."
+  },
+  {
+    "id": "com.apple.storedownloadd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs CommerceKit storedownloadd exposing com.apple.storedownloadd; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Handles App Store downloads."
+  },
+  {
+    "id": "com.apple.storekitagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs StoreKit.framework storekitagent exposing storekitservice and aps.storekitservice; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "StoreKit agent handling in-app purchases and transactions."
+  },
+  {
+    "id": "com.apple.storelegacy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs CommerceKit storelegacy exposing com.apple.storeagent-xpc; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Legacy App Store agent handling older store requests."
+  },
+  {
+    "id": "com.apple.storereceiptinstaller",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS System \u2014 App Store",
+      "detail": "Daemon CommerceKit ReceiptInstaller (user root) exposing com.apple.storereceiptinstaller; lean.xsh lists it."
+    },
+    "capabilities": [
+      "security"
+    ],
+    "purpose": "Installs App Store purchase receipts."
+  },
+  {
+    "id": "com.apple.storeuid",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS App Store",
+      "detail": "Runs CommerceKit storeuid.app exposing com.apple.storeuid and storeagent.storekit; lean.xsh lists it."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "App Store UI daemon handling store dialogs and purchase UI."
+  },
+  {
+    "id": "com.apple.tvremoted",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/libexec/tvremoted exposing com.apple.tvremotecore.xpc."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Apple TV remote-control service."
+  },
+  {
+    "id": "com.apple.usbaudiod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Daemon usbaudio.bundle usbaudiod (user _coreaudiod) exposing com.apple.usbaudiod."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "USB audio device driver daemon."
+  },
+  {
+    "id": "com.apple.videosubscriptionsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:media 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+      "detail": "Runs /usr/libexec/videosubscriptionsd exposing com.apple.VideoSubscriberAccount.videosubscriptionsd; lean.xsh lists it."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Manages TV/video subscription accounts and entitlements."
+  }
+]

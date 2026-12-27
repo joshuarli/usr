@@ -72,7 +72,7 @@ proc capture(search: Str, program: Path, argv: List[Str], extra: Map[Str]) -> Re
 proc passthrough(search: Str, program: Path, argv: List[Str]) -> Result[Int, Error] {
   let env_map = overlay(search, {})
   if env.get_or("SYNC_JSON_PROGRESS", "")? != "" {
-    return exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map, stdout: p"/dev/stderr"))?)
+    return exit_of(process.run(process.command_argv("/bin/sh", sync_locked.stderr_redirect_argv(argv), env: env_map))?)
   }
   exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map))?)
 }
@@ -86,28 +86,6 @@ proc failed_command(argv: List[Str], code: Int) -> Error {
   NodeError.Failed(f"command failed ({code}): {argv.join(separator: " ")}")
 }
 
-proc digits(part: Str) -> Bool {
-  part != "" and part.delete("0123456789") == ""
-}
-
-proc version_parts(value: Str) -> List[Int] {
-  [if digits(part) { part.parse_int() ?? 0 } else { 0 } for part in value.split(".")]
-}
-
-proc version_at_least(have: Str, need: Str) -> Bool {
-  var left = version_parts(have)
-  var right = version_parts(need)
-  while left.len() < right.len() { left = left.push(0) }
-  while right.len() < left.len() { right = right.push(0) }
-  var index = 0
-  while index < left.len() {
-    if left[index] > right[index] { return true }
-    if left[index] < right[index] { return false }
-    index += 1
-  }
-  true
-}
-
 proc valid_version(version: Str) -> Result[Bool, Error] {
   Ok(regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+([.-][A-Za-z0-9.-]+)?$")?.matches(version))
 }
@@ -115,7 +93,7 @@ proc valid_version(version: Str) -> Result[Bool, Error] {
 proc node_meets_minimum(search: Str) -> Result[Bool, Error] {
   return Ok(false) when which(search, "node") == null
   let ran = named(search, "node", ["node", "-p", "process.versions.node"], {})?
-  Ok(ran.code == 0 and version_at_least(ran.out.trim(), NODE_MINIMUM))
+  Ok(ran.code == 0 and sync_release.version_at_least(ran.out.trim(), NODE_MINIMUM))
 }
 
 proc npm_view(search: Str, spec: Str) -> Result[Str, Error] {
@@ -203,11 +181,11 @@ proc download(url: Str, dest: Path) -> Bool {
 
 pure node_digest(target: Str) -> Str {
   match target {
-    "darwin-arm64" => "ed2461748e9a1e17ade92ec7b2a55c23ec72f09b6ff7eeb00202bd788484a15c"
-    "linux-arm64" => "0af6ae087025c25735f571b807d7e9d13b6ad55e5f726e6f904f8afa55257841"
-    "linux-arm64-musl" => "670be6eca85943fb8960e036126976e0ffff655ccfed705b388ac221710c3d13"
-    "linux-x64" => "ee507b08ec5891df5214f038531a657c3e7ffadf1eb9fd3fafc4fd2f4e841eff"
-    else => "ef5f1552b595f6d76856934f92512460cfdd62035384e4677c79f7689ae3c141"
+    "darwin-arm64" => "f57163975f193461791479aaeae7705a03b2fc151f7993455c7891570ca77094"
+    "linux-arm64" => "58fe2d2072ccdae29e42ee49f66c734f159fc8651f97db8810888163ee940052"
+    "linux-arm64-musl" => "27cc77bca81e534bc9cf0cfac9bd89b4f116233dec5942e8e78b530f3407b40a"
+    "linux-x64" => "af4cd12f3fba69799876ec5fba7d076f50e113bdba135bceb6dc15b4a448c11e"
+    else => "5a5f41a473b0bd867b9b746b435be894444c88a2da8b49b7e036b1dbf505852b"
   }
 }
 
@@ -634,7 +612,13 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let metadata = match env.get("USR_PNPM_RELEASE_METADATA") {
     Ok(supplied) => supplied
     Err(_) => {
-      match sync_fetch.get("https://api.github.com/repos/pnpm/pnpm/releases/latest", 16777216) {
+      let feed = match sync_fetch.get("https://github.com/pnpm/pnpm/releases.atom", 16777216) {
+        Ok(response) => response.body.utf8() ?? ""
+        Err(failure) => { return unchecked(site, "pnpm", f"cannot fetch pnpm release metadata: {fetch_failure(failure)}") }
+      }
+      let found = sync_release.newest_stable(feed)?
+      if found == "" { return unchecked(site, "pnpm", "cannot fetch pnpm release metadata: no stable release in the Atom feed") }
+      match sync_fetch.get(f"https://api.github.com/repos/pnpm/pnpm/releases/tags/{found}", 16777216) {
         Ok(response) => response.body.utf8() ?? ""
         Err(failure) => { return unchecked(site, "pnpm", f"cannot fetch pnpm release metadata: {fetch_failure(failure)}") }
       }
@@ -870,9 +854,14 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
     return Err(sync_locked.skip(site, "agent-browser", f"{current} is not a managed link"))
   }
   let missing = f"no {asset} in the latest release"
-  let release = if let found = release_of(sync_release.fetch_text("https://api.github.com/repos/vercel-labs/agent-browser/releases/latest"), asset, false)? {
-    found
-  } else {
+  var found_release: Release? = null
+  for tag in sync_release.release_tags("https://github.com/vercel-labs/agent-browser/releases.atom", "v", "")? {
+    if let found = release_of(sync_release.fetch_text(f"https://api.github.com/repos/vercel-labs/agent-browser/releases/tags/{tag}"), asset, false)? {
+      found_release = found
+      break
+    }
+  }
+  let release = if let found = found_release { found } else {
     return unchecked(site, "agent-browser", missing)
   }
   if !release.found { return unchecked(site, "agent-browser", missing) }
@@ -885,7 +874,7 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
   if !usable or !regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag) {
     return unchecked(site, "agent-browser", f"the latest release has no usable SHA-256 for {asset}")
   }
-  if !version_at_least(tag[1..], "0.43.0") {
+  if !sync_release.version_at_least(tag[1..], "0.43.0") {
     return unchecked(site, "agent-browser", f"latest release {tag} is older than the required v0.43.0")
   }
   let record = f"{tag}:{expected}"

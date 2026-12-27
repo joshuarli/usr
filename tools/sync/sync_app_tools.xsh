@@ -10,8 +10,8 @@ use sync_release
 
 const MAX_BODY = 4294967296
 const MIRROR_BASE = "https://mirror.17166969.xyz/current"
-const ANTIGRAVITY_SCRIPT = "736e0e2f638f21467952c61ae2e327eb5cfd89d86474506cc10153657aed2f8b"
-const MUSE_SCRIPT = "882381728554f6b2b875a3d0279d32de17845a2f77bb11b4c95a4bee6d1f24c2"
+const ANTIGRAVITY_SCRIPT = "abb07a17706483ac90b568548f27cca9e795813465864febc87c434586c729b9"
+const MUSE_SCRIPT = "774443377dd816b3bbbc55576c403bb3a39d48d98f4b4f34fe223fe8f446475e"
 const GHOSTTY_ASSET = "Ghostty-Custom-aarch64-apple-darwin.dmg"
 const GHOSTTY_BUNDLE_ID = "com.joshuarli.ghostty-custom"
 const GHOSTTY_NAMES = ["ghostty", "ghostty-custom"]
@@ -76,11 +76,6 @@ proc download_file(url: Str, dest: Path) -> Bool {
   }
 }
 
-proc latest_tag(feed: Str, prefix: Str) -> Result[Str, Error] {
-  let tags = sync_release.release_tags(feed, prefix, "")?
-  Ok(if tags.len() > 0 { tags[0] } else { "" })
-}
-
 proc search_path(site: sync_locked.Site) -> Result[Str, Error] {
   let inherited = env.get_or("PATH", "")?
   let managed = fp"{site.data}/nodejs/current/bin"
@@ -117,7 +112,7 @@ proc launch(site: sync_locked.Site, argv: List[Str], extra: Map[Bytes], capture:
   let overrides = extra.set("PATH", bytes.from_text(search))
   if !capture {
     let status = if site.progress_stderr {
-      process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides, stdout: p"/dev/stderr"))?
+      process.run(process.command_argv("/bin/sh", sync_locked.stderr_redirect_argv(argv), env: overrides))?
     } else {
       process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides))?
     }
@@ -199,10 +194,72 @@ proc legacy_binary(site: sync_locked.Site, name: Str) -> Result[Bool, Error] {
   Ok(kind.starts_with("Mach-O ") or kind.starts_with("ELF "))
 }
 
+# Google's official musl-labelled CLI feed is separate from the GitHub
+# release assets. Do not fall back to the dynamically linked glibc build.
+proc install_antigravity_musl(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
+  let tool = "antigravity"
+  let arch = arch_of(site)
+  let platform = if arch == "x86_64" { "linux_amd64_musl" } else if arch == "aarch64" { "linux_arm64_musl" } else { "" }
+  return Err(sync_locked.skip(site, tool, "no musl CLI for this architecture")) when platform == ""
+  let endpoint = f"https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json"
+  let response = match sync_fetch.get(endpoint, 65536) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, "official musl manifest is unavailable")) }
+  }
+  let manifest = json.decode(response.body.utf8() ?? "")?.require(Map[Any])?
+  let url = manifest.get("url")?.require(Str)?
+  let expected = manifest.get("sha512")?.require(Str)?
+  let file_arch = if arch == "x86_64" { "x64" } else { "arm64" }
+  let prefix = "https://storage.googleapis.com/antigravity-public/antigravity-cli/"
+  if !url.starts_with(prefix) or !url.ends_with(f"/cli_linux_{file_arch}_musl.tar.gz") or url.find("-musl/") == null {
+    return Err(sync_locked.skip(site, tool, "manifest does not identify an official musl archive"))
+  }
+  return Err(sync_locked.skip(site, tool, "invalid musl archive SHA512")) when !regex.compile("^[0-9a-f]{128}$")?.matches(expected)
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let base = scratch.host_path()?
+  let packed = fp"{base}/agy.tar.gz"
+  sync_locked.fetching(site, f"Downloading Antigravity CLI ({platform}) ...")
+  return Err(sync_locked.skip(site, tool, "musl archive download failed")) when !download_file(url, packed)
+  return Err(sync_locked.skip(site, tool, "musl archive checksum mismatch")) when hash.digest_file(packed, "sha512")?.hex() != expected
+  let names = archive_names(packed, false) ?? []
+  let candidates = [name for name in names if name in ["antigravity", "./antigravity", "agy", "./agy"]]
+  return Err(sync_locked.skip(site, tool, "musl archive must contain exactly one CLI binary")) when candidates.len() != 1
+  let member = if let found = member_bytes(packed, candidates[0])? { found } else {
+    return Err(sync_locked.skip(site, tool, "could not extract musl CLI"))
+  }
+  return Err(sync_locked.skip(site, tool, "musl CLI is not ELF")) when member.len() < 4 or member.slice(0, 4).hex() != "7f454c46"
+  let destination = fp"{site.dest}/agy"
+  return Err(sync_locked.skip(site, tool, f"{destination} already exists")) when sync_locked.lexists(destination)
+  let staged = fs.temp_sibling(destination)?
+  defer { if sync_locked.lexists(staged) { staged.unlink()? } }
+  staged.write(member, mode: 0o755)?
+  let search = search_path(site)?
+  let reader = if on_path(search, "readelf") != null { "readelf" } else if on_path(search, "llvm-readelf") != null { "llvm-readelf" } else { "" }
+  if reader != "" {
+    let inspected = launch(site, [reader, "-l", "-d", staged.display()], {LC_ALL: bytes.from_text("C")}, true)?
+    if !inspected.ok or inspected.out.find("INTERP") != null or inspected.out.find("(NEEDED)") != null {
+      return Err(sync_locked.skip(site, tool, "musl CLI has external dynamic dependencies or invalid ELF"))
+    }
+  }
+  let private_home = fp"{base}/home"
+  private_home.mkdir()?
+  let version = launch(site, [staged.display(), "--version"], {HOME: bytes.from_text(private_home.display())}, true)?
+  return Err(sync_locked.skip(site, tool, "musl CLI failed its version smoke test")) when !version.ok
+  let claim = sync_locked.owned("F", destination)
+  sync_locked.intend(site, [claim])?
+  staged.rename(to: destination, overwrite: false)?
+  sync_locked.ok(site, f"Installed Antigravity CLI ({destination})")
+  Ok(sync_locked.Effect(claims: [claim], removed: [], changed: true))
+}
+
 proc install_antigravity(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   if installed(site, "agy") {
     sync_locked.current(site, "agy is installed")
     return Ok(sync_locked.UNCHANGED)
+  }
+  if site.platform == "linux" and sync_inventory.host(site.platform, arch_of(site), site.home)?.musl {
+    return install_antigravity_musl(site)
   }
   sync_locked.fetching(site, "Installing Antigravity CLI ...")
   let scratch = fs.tempdir()?
@@ -248,15 +305,30 @@ proc install_muse(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   }
   let record = fp"{site.state}/muse"
   if sync_locked.lexists(record) { record.unlink()? }
+  var claims = [sync_locked.owned("F", launcher)]
+  let version_file = fp"{site.dest}/.muse-version"
+  let version = match version_file.read_text() {
+    Ok(found) => found.trim(),
+    Err(_) => ""
+  }
+  if regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+-R[0-9]+(\\.[0-9]+)?$")?.matches(version) {
+    let payload = fp"{site.dest}/muse-bin-{version}"
+    if sync_locked.followed_file(payload) { claims = claims.push(sync_locked.owned("F", payload)) }
+  }
+  for sidecar in [version_file, fp"{site.dest}/.muse-release-info.json"] {
+    if sync_locked.followed_file(sidecar) { claims = claims.push(sync_locked.owned("F", sidecar)) }
+  }
   sync_locked.ok(site, f"Installed Muse Code launcher ({site.dest}/muse)")
-  Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher)], removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }
+
+const FX_VERSION = "0.0.21"
 
 pure fx_platform(platform: Str, arch: Str) -> Str {
   match f"{platform}/{arch}" {
-    "darwin/aarch64" => "macos-aarch64"
-    "linux/aarch64" => "linux-aarch64"
-    "linux/x86_64" => "linux-x86_64"
+    "darwin/aarch64" => "aarch64-apple-darwin"
+    "linux/aarch64" => "aarch64-unknown-linux-musl"
+    "linux/x86_64" => "x86_64-unknown-linux-musl"
     else => ""
   }
 }
@@ -271,12 +343,12 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
       return Err(sync_locked.skip(site, "fx", f"{fx} already exists outside dl management"))
     }
   }
-  let asset = f"fx-{target}.tar.gz"
+  let asset = f"fx-{FX_VERSION}-{target}.tar.xz"
   var pinned_tag = ""
   var pinned_sha = ""
   if let held = sync_locked.pinned_release(site, "fx")? {
-    if held.repository != "vercel-labs/fx" {
-      return Err(sync_locked.skip(site, "fx", f"build.pin.json pins fx to {held.repository}, not vercel-labs/fx"))
+    if held.repository != "laputa-systems/fx" {
+      return Err(sync_locked.skip(site, "fx", f"build.pin.json pins fx to {held.repository}, not laputa-systems/fx"))
     }
     let wanted = match held.assets.get(site.triple) {
       Ok(found) => found
@@ -288,19 +360,23 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/vercel-labs/fx/releases.atom", "")? }
-  return unchecked(site, "fx", "no release found") when tag == ""
-  let base = f"https://github.com/vercel-labs/fx/releases/download/{tag}"
+  var tag = pinned_tag
+  if tag == "" {
+    let choice = sync_release.newest_complete(site, "fx", "laputa-systems/fx", "release-", [asset])?
+    return unchecked(site, "fx", "no release found") when choice.examined.len() == 0
+    return unchecked(site, "fx", sync_release.unavailable(site, asset, choice)) when choice.tag == ""
+    tag = choice.tag
+  }
+  let base = f"https://github.com/laputa-systems/fx/releases/download/{tag}"
   var expected = pinned_sha
   if expected == "" {
-    let sums = if let found = download(f"{base}/{asset}.sha256") { found } else {
-      return unchecked(site, "fx", f"{asset}.sha256 is unavailable")
+    let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
+      return unchecked(site, "fx", "SHA256SUMS download failed")
     }
-    let fields = (sums.utf8() ?? "").words()
-    expected = if fields.len() > 0 { fields[0] } else { "" }
+    expected = sync_release.sums_for(sums.utf8() ?? "", asset)
   }
   if expected.count_chars() != 64 or !regex.compile("^[0-9a-fA-F]*$")?.matches(expected) {
-    return unchecked(site, "fx", f"{asset}.sha256 is invalid")
+    return unchecked(site, "fx", f"{asset} checksum is invalid")
   }
   let record = f"{tag}:{expected}"
   if is_current(site, "fx", record) {
@@ -312,14 +388,17 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{asset}"
   if !download_file(f"{base}/{asset}", archive_path) {
-    return Err(sync_locked.skip(site, "fx", f"{asset} download failed"))
+    let held = if pinned_tag != "" { f"; pinned release {tag}: {sync_release.holds(base)}" } else { "" }
+    return Err(sync_locked.skip(site, "fx", f"{asset} download failed{held}"))
   }
   return Err(sync_locked.skip(site, "fx", f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
   let names = archive_names(archive_path, false) ?? []
-  if [name for name in names if name == "fx"].len() != 1 {
+  let stem = asset[0..asset.count_chars() - 7]
+  let member_name = f"{stem}/bin/fx"
+  if [name for name in names if name == member_name].len() != 1 {
     return Err(sync_locked.skip(site, "fx", f"{asset} does not contain exactly one fx binary"))
   }
-  let member = if let found = member_bytes(archive_path, "fx")? { found } else {
+  let member = if let found = member_bytes(archive_path, member_name)? { found } else {
     return Err(sync_locked.skip(site, "fx", f"{asset} could not extract fx"))
   }
   return Err(sync_locked.skip(site, "fx", f"{asset} could not extract fx")) when member.len() == 0
@@ -350,6 +429,8 @@ pure same_tokens(left: List[sync_json_text.Token], right: List[sync_json_text.To
   true
 }
 
+const RETIRED_FX_CONTRIBUTOR = "meta/muse-spark-1.3-contributor"
+
 proc merge_settings(found: List[sync_json_text.Token], desired: List[sync_json_text.Token]) -> Result[Merged, Error] {
   var merged = found
   var changed = false
@@ -376,6 +457,22 @@ proc merge_settings(found: List[sync_json_text.Token], desired: List[sync_json_t
         changed = true
       }
       merged = sync_json_text.set_member(merged, 0, member.key, value)
+    }
+  }
+  if let review = sync_json_text.lookup(merged, 0, "review_model") {
+    if merged[review].kind == "str" and merged[review].text == RETIRED_FX_CONTRIBUTOR {
+      merged = sync_json_text.remove_member(merged, 0, "review_model")
+      changed = true
+    }
+  }
+  if let models = sync_json_text.lookup(merged, 0, "models") {
+    if merged[models].kind == "{" {
+      if let gateway = sync_json_text.lookup(merged, models, "gateway") {
+        if merged[gateway].kind == "str" and merged[gateway].text == RETIRED_FX_CONTRIBUTOR {
+          merged = sync_json_text.remove_member(merged, models, "gateway")
+          changed = true
+        }
+      }
     }
   }
   Ok(Merged(found: merged, changed: changed))
@@ -469,12 +566,20 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/joshuarli/ghostty/releases.atom", "release-")? }
-  return unchecked(site, tool, "no prerelease found") when tag == ""
+  var tag = pinned_tag
+  if tag == "" {
+    let choice = sync_release.newest_complete(site, tool, "joshuarli/ghostty", "release-", [GHOSTTY_ASSET])?
+    return unchecked(site, tool, "no prerelease found") when choice.examined.len() == 0
+    return unchecked(site, tool, sync_release.unavailable(site, GHOSTTY_ASSET, choice)) when choice.tag == ""
+    tag = choice.tag
+  }
   let base = f"https://github.com/joshuarli/ghostty/releases/download/{tag}"
   let url = f"{base}/{GHOSTTY_ASSET}"
   let record = sync_fetch.asset_id(url)
-  return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}") when record == ""
+  if record == "" {
+    return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}; pinned release {tag}: {sync_release.holds(base)}") when pinned_tag != ""
+    return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}")
+  }
   let configured = env.get_or("GHOSTTY_APPLICATIONS_DIR", "")?
   let apps = Path(if configured == "" { "/Applications" } else { configured })
   let app = fp"{apps}/Ghostty Custom.app"
@@ -576,23 +681,6 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   sync_locked.ok(site, f"Installed {app} ({tag})")
   claims = claims + [sync_locked.owned("D", app), sync_locked.owned("F", launcher), recorded]
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
-}
-
-pure int_parts(value: Str) -> List[Int] {
-  [if part != "" and part.delete("0123456789") == "" { part.parse_int() ?? 0 } else { 0 } for part in value.split(".")]
-}
-
-pure version_at_least(have: Str, need: Str) -> Bool {
-  var left = int_parts(have)
-  var right = int_parts(need)
-  while left.len() < right.len() { left = left.push(0) }
-  while right.len() < left.len() { right = right.push(0) }
-  var index = 0
-  while index < left.len() {
-    if left[index] != right[index] { return left[index] > right[index] }
-    index += 1
-  }
-  true
 }
 
 pure strerror(errno: Int) -> Str {
@@ -705,13 +793,11 @@ proc desktop_release(site: sync_locked.Site, arch: Str) -> Result[Release?, Erro
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  let release_url = if pinned_tag != "" {
-    f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{pinned_tag}"
-  } else {
-    "https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"
+  let chosen = if pinned_tag != "" { pinned_tag } else {
+    sync_release.newest_stable(sync_release.fetch_text("https://github.com/vercel-labs/agent-desktop/releases.atom"))?
   }
-  let fetched_text = sync_release.fetch_text(release_url)
-  let decoded = match json.decode(fetched_text) {
+  return Ok(null) when chosen == ""
+  let decoded = match json.decode(sync_release.fetch_text(f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{chosen}")) {
     Ok(found) => found
     Err(_) => { return Ok(null) }
   }
@@ -935,7 +1021,7 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   if site.platform != "darwin" or arch != "aarch64" {
     return Err(sync_locked.skip(site, tool, f"desktop installation supports macOS 27+ arm64, not {site.platform}/{arch}"))
   }
-  if !version_at_least(mac_version(site), "27.0") { return Err(sync_locked.skip(site, tool, "macOS 27 or newer is required")) }
+  if !sync_release.version_at_least(mac_version(site), "27.0") { return Err(sync_locked.skip(site, tool, "macOS 27 or newer is required")) }
   let root = fp"{site.data}/agent-desktop-native"
   let launcher = fp"{site.dest}/agent-desktop"
   let current = fp"{root}/current"
@@ -959,7 +1045,7 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     return unchecked(site, tool, "no stable macOS release with a usable SHA-256 digest")
   }
   let tag = found.tag
-  if !version_at_least(tag[1..tag.count_chars()], "1.3.1") {
+  if !sync_release.version_at_least(tag[1..tag.count_chars()], "1.3.1") {
     return unchecked(site, tool, f"latest release {tag} is older than the required v1.3.1")
   }
   let record = f"{tag}:{found.expected}"

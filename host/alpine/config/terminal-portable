@@ -1,0 +1,5 @@
+#!/bin/sh
+# dwl and home-session start the terminal as `ghostty-custom -e ish`. A CPU that can run neither gets foot, which draws without OpenGL, and the login shell.
+set -eu
+[ "$*" != '-e ish' ] || set --
+exec foot "$@"

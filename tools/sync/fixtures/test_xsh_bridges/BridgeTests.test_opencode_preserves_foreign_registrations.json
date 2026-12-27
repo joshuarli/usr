@@ -5,19 +5,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ],\n        \"extra\": 1\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ],\n        \"extra\": 1\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ],\n        \"extra\": 1\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ],\n        \"extra\": 1\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -29,12 +29,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ],\n        \"extra\": 1\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ],\n        \"extra\": 1\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -43,19 +43,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\",\n          \"more\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\",\n          \"more\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\",\n          \"more\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\",\n          \"more\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -67,12 +67,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\",\n          \"more\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\",\n          \"more\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -81,19 +81,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ],\n        \"codemode\": true\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ],\n        \"codemode\": true\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ],\n        \"codemode\": true\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ],\n        \"codemode\": true\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -105,12 +105,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ],\n        \"codemode\": true\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ],\n        \"codemode\": true\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -119,19 +119,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": null,\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": null,\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": null,\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": null,\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -143,12 +143,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": null,\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": null,\n        \"command\": [\n          \"subagent-bridge\",\n          \"mcp\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -157,19 +157,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": \"pi-subagent-bridge\"\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": \"subagent-bridge\"\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": \"pi-subagent-bridge\"\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": \"subagent-bridge\"\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -181,12 +181,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": \"pi-subagent-bridge\"\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": \"subagent-bridge\"\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -195,19 +195,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--other\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--other\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--other\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--other\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -219,12 +219,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--other\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--other\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -233,19 +233,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"relative/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"relative/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"relative/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"relative/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -257,12 +257,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"relative/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"relative/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -271,19 +271,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/x/y.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/x/y.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/x/y.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/x/y.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -295,12 +295,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/x/y.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/x/y.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -309,19 +309,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          3\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          3\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          3\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          3\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -333,12 +333,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          3\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          3\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -347,19 +347,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"bash\",\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"bash\",\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"bash\",\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"bash\",\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -371,12 +371,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"bash\",\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"bash\",\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -385,19 +385,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"a\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"a\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"a\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"a\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -409,12 +409,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"a\"\n        ]\n      },\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          \"node\",\n          \"a\"\n        ]\n      },\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -423,19 +423,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": [\n        1\n      ],\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": [\n        1\n      ],\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": [\n        1\n      ],\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": [\n        1\n      ],\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -447,12 +447,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": [\n        1\n      ],\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": [\n        1\n      ],\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -461,19 +461,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": null,\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": null,\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": null,\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": null,\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -485,12 +485,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": null,\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": null,\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ],
  [
@@ -499,19 +499,19 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": \"text\",\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": \"text\",\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": \"text\",\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": \"text\",\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -523,12 +523,12 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": \"text\",\n      \"usr-opencode-worker\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/opencode-worker/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": \"text\",\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/elsewhere/usr/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ]
 ]

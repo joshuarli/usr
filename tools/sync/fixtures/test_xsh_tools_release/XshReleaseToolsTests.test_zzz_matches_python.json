@@ -424,7 +424,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed zzz (zzz-linux-musl-static-x86_64 archive is unavailable; will retry next run)"
+   "! Warning: keeping installed zzz (zzz-linux-musl-static-x86_64 archive is not available for linux/x86_64 in the newest 1 release(s): release-1; will retry next run)"
   ],
   "stdout": [],
   "tree": {

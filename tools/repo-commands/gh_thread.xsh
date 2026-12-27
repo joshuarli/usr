@@ -1,5 +1,7 @@
 ##! Reply to, resolve, or react on a GitHub pull-request review thread or comment, so skills do not retype the GraphQL and REST plumbing (USR-185).
 
+use footer
+
 error GhThreadError = Usage | Command
 
 type Ran = {code: Int, out: Str, err: Str}
@@ -8,6 +10,7 @@ const REACTIONS = ["+1", "-1", "laugh", "hooray", "confused", "heart", "rocket",
 
 const USAGE = """
 usage: gh-thread <command> [args]
+       gh-thread -h | --version
 
   reply THREAD_ID --body TEXT    reply to a review thread (PRRT_...)
   resolve THREAD_ID              resolve a review thread
@@ -36,37 +39,34 @@ proc gh(argv: List[Str]) -> Result[Unit, Error] {
   Ok()
 }
 
+## The value of a command given as ID FLAG VALUE. More words mean that VALUE was not quoted, and part of it would be lost.
 proc flag_value(argv: List[Str], flag: Str) -> Result[Str, Error] {
-  var index = 0
-  while index < argv.len() {
-    if argv[index] == flag {
-      if index + 1 >= argv.len() { return Err(usage(f"{flag} requires a value")) }
-      return Ok(argv[index + 1])
-    }
-    index += 1
-  }
-  Err(usage(f"{flag} is required"))
+  if argv.len() < 3 or argv[1] != flag { return Err(usage(f"expected ID {flag} VALUE")) }
+  if argv.len() > 3 { return Err(usage(f"unexpected argument {argv[3]}; quote the value of {flag}")) }
+  Ok(argv[2])
 }
 
 proc dispatch(argv: List[Str]) -> Result[Int, Error] {
+  if argv == ["-h"] or argv == ["--help"] {
+    footer.help(USAGE)
+    return Ok(0)
+  }
   if argv.len() == 0 { return Err(usage("a command is required")) }
   let command = argv[0]
   let rest = argv[1..]
   if command == "reply" {
-    if rest.len() < 1 { return Err(usage("reply requires a thread id")) }
     let body = flag_value(rest, "--body")?
     let query = "mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}"
     gh(["api", "graphql", "-f", f"query={query}", "-f", f"id={rest[0]}", "-f", f"body={body}"])?
     return Ok(0)
   }
   if command == "resolve" {
-    if rest.len() < 1 { return Err(usage("resolve requires a thread id")) }
+    if rest.len() != 1 { return Err(usage("resolve takes one thread id")) }
     let query = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
     gh(["api", "graphql", "-f", f"query={query}", "-f", f"id={rest[0]}"])?
     return Ok(0)
   }
   if command == "react" {
-    if rest.len() < 1 { return Err(usage("react requires a comment id")) }
     let content = flag_value(rest, "--content")?
     if content not in REACTIONS { return Err(usage(f"unsupported reaction {content}")) }
     gh(["api", "-X", "POST", f"repos/{{owner}}/{{repo}}/pulls/comments/{rest[0]}/reactions", "-f", f"content={content}"])?

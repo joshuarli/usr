@@ -39,7 +39,7 @@ The difficult parity obligations are provider transports, exact model/effort enf
 
 Comparing the adopted PI build with latest HEAD found unchanged upstream versions, preserved source snapshots, and headless-profile transformation. The newer commits mainly concern build/release hardening, tests, Windows removal and repacking, CLI help, and documentation. A newer PI-build commit alone does not imply new runtime feature requirements.
 
-Relevant sources: [usr runtime pin](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/pi/runtime.pin.json), [PI upstream inventory](https://github.com/joshuarli/pi-build/blob/235d3be03fc03dec6f217a3d9a2ff71a6f200c98/sources/upstreams.json), [FX experiment pin](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/pi-subagent-bridge/experiment/fx/pin.json).
+Relevant sources: [usr runtime pin](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/pi/runtime.pin.json), [PI upstream inventory](https://github.com/joshuarli/pi-build/blob/235d3be03fc03dec6f217a3d9a2ff71a6f200c98/sources/upstreams.json), [FX experiment pin](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/subagent-bridge/experiment/fx/pin.json).
 
 ## 3. Feature-parity matrix
 
@@ -68,7 +68,7 @@ Relevant sources: [usr runtime pin](https://github.com/joshuarli/usr/blob/5657b6
 | Linux musl x86-64 / ARM64 | Selected PI distributions | Experiment installer rejects Linux | Pin and qualify native FX artifacts per architecture |
 | Remove all PI distribution files | Also affects companion packaging | Not addressed | Migrate remaining packaging consumers separately |
 
-Source map: [FX adapter](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/pi-subagent-bridge/src/fx.ts), [shared lifecycle](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/pi-subagent-bridge/src/hybrid.ts), [typed tier policy](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/pi-subagent-bridge/src/tier-policy.ts), [existing FX evidence](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/docs/verification/runtime-independence-fx.md).
+Source map: [FX adapter](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/subagent-bridge/src/fx.ts), [shared lifecycle](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/subagent-bridge/src/hybrid.ts), [typed tier policy](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/subagent-bridge/src/tier-policy.ts), [existing FX evidence](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/docs/verification/runtime-independence-fx.md).
 
 ## 4. Concrete defects and drift
 
@@ -87,7 +87,7 @@ The error text also exposes executor-specific wording in the shared path. The me
 
 **Repair:** represent completion outcome and durable session identity independently. Verified termination can preserve a validated session token without becoming success. Unknown process termination, corrupt records, changed pins, or mismatched worktrees must still block continuation. A cancelled or timed-out worker must not trigger an automatic replacement model or replay.
 
-Relevant code: [FX result handling](../../tools/pi-subagent-bridge/src/fx.ts), [shared resume path](../../tools/pi-subagent-bridge/src/hybrid.ts), [native delegation](../../tools/pi-subagent-bridge/src/native-delegation.ts), and [Pi port](../../tools/pi-subagent-bridge/src/pi-port.ts). The source-map links above pin the audit revision.
+Relevant code: [FX result handling](../../tools/subagent-bridge/src/fx.ts), [shared resume path](../../tools/subagent-bridge/src/hybrid.ts), [native delegation](../../tools/subagent-bridge/src/native-delegation.ts), and [Pi port](../../tools/subagent-bridge/src/pi-port.ts). The source-map links above pin the audit revision.
 
 ### 4.2 Deadline reporting is incorrect, and experiment budgets are not worker parity
 
@@ -111,7 +111,7 @@ Pinned FX source permits CLI effort omission when metadata does not support the 
 
 ACP rejects unsupported startup efforts. A released-binary probe confirmed rejection of `medium` when fixture metadata advertised only `high`. The production integration should generate route-specific metadata permitting only the admitted effort where possible, check restored settings, and test retry requests. Disable helper/model work that could change route economics, or explicitly account for it.
 
-Sources: [FX model-capability resolution](https://github.com/vercel-labs/fx/blob/d1d4a883382daf8f2e7447dc361978312cf403d2/src/core/config/model_capabilities.zig), [FX retry loop](https://github.com/vercel-labs/fx/blob/d1d4a883382daf8f2e7447dc361978312cf403d2/src/core/agent/runtime/orchestrator.zig), [current live profile](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/pi-subagent-bridge/experiment/fx/live-pilot.mjs).
+Sources: [FX model-capability resolution](https://github.com/vercel-labs/fx/blob/d1d4a883382daf8f2e7447dc361978312cf403d2/src/core/config/model_capabilities.zig), [FX retry loop](https://github.com/vercel-labs/fx/blob/d1d4a883382daf8f2e7447dc361978312cf403d2/src/core/agent/runtime/orchestrator.zig), [current live profile](https://github.com/joshuarli/usr/blob/5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf/tools/subagent-bridge/experiment/fx/live-pilot.mjs).
 
 ## 5. Web search without PI
 
@@ -235,8 +235,8 @@ Do not build a second bridge or redo accepted runtime independence. Preserve sou
 | Check | Result | Limit |
 | --- | --- | --- |
 | Current `usr` source/history and selected PI build comparison | Completed | Source audit |
-| Existing [FX fixtures](../../tools/pi-subagent-bridge/test/fx.test.ts) | 24 passed, zero failures | Fake FX processes; Node 24.22.3 below project minimum |
-| [No-Pi fixture](../../tools/pi-subagent-bridge/test/no-pi.test.ts) | Blocked at owner socket creation | Instrumented reproduction identified `listen EPERM`; not counted as passing or a bridge defect |
+| Existing [FX fixtures](../../tools/subagent-bridge/test/fx.test.ts) | 24 passed, zero failures | Fake FX processes; Node 24.22.3 below project minimum |
+| [No-Pi fixture](../../tools/subagent-bridge/test/no-pi.test.ts) | Blocked at owner socket creation | Instrumented reproduction identified `listen EPERM`; not counted as passing or a bridge defect |
 | Actual shared bridge: FX deadline and cancellation | Both recovery gaps reproduced | Deterministic fake FX; no provider inference |
 | FX deadline telemetry | `null` reproduced despite enforced cap | Same diagnostic probes |
 | Released FX Linux x86-64 binary | Published checksum matched; static ELF; version 0.0.17 | Not Alpine ARM64 qualification |

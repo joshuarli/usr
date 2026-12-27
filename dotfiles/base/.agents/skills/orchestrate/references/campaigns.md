@@ -6,7 +6,7 @@ Campaign mechanics never expand the authority grant.
 
 ## Default shape: parallel where files are disjoint
 
-Run every ready slice that owns disjoint files at once, each writer in its own worktree, up to `perf-gate-ready -s` headroom and what the parent can review and integrate. Slices that share files, including shared contracts, schemas, indexes, and lockfiles, run serially, however large the backlog. A red integration branch pauses new lanes until it is green. Review and integration bound the width, and a slice parked unaccepted is worth nothing. Finish a started feature before starting another; three half-done features are worth less than one done.
+Run every ready slice that owns disjoint files at once, each writer in its own worktree, up to `perf-gate-ready -s` headroom and what the parent can review and integrate. Slices that share files, including shared contracts, schemas, indexes, and lockfiles, run serially, however large the backlog. A red integration branch pauses new lanes until it is green. Review and integration bound the width, and a slice parked unaccepted is worth nothing. Prefer finishing started features when they compete for capacity; release independent ready slices without waiting for unrelated work. Prioritize the critical path over keeping every lane busy.
 
 A slice is one capability with one acceptance command that runs locally in minutes. If a deliverable's proof needs hardware, hosts, or services that are not available, split it. The local part is a slice. The rest goes on the doc's **Needs environment** list, which never blocks local work or the campaign's local completion.
 
@@ -49,7 +49,7 @@ Run this after each accepted slice, on resume, and whenever a slice fails twice.
 ## Run a slice
 
 1. **Brief.** Give the item ID, base revision, owned and forbidden files, expected outcome, acceptance command, attempt limit, and known failed approaches.
-2. **Launch.** A parallel writer gets a parent-owned worktree under `.work/wt/`. Run `perf-gate-ready -s` before adding width.
+2. **Launch.** A parallel writer gets a parent-owned worktree under `.work/wt/`. Run `perf-gate-ready -s` before adding width. Start each slice in a fresh child: a follow-up to a live child carries only review corrections to its own slice, because a child that keeps finished slices rereads their context on every turn.
 3. **Integrate only green work.** Review the diff, merge it, and run the slice's acceptance command and the narrowest affected suite on the integrated tree. Reuse a child's evidence only when integration changed none of its inputs. Red work stays on its branch. It never lands on the integration branch as "provisional".
 4. **Validate in groups when it is cheaper.** Compatible accepted slices can share one wider-suite run at a milestone. If the group fails, bisect, fix or revert the culprit, and rerun.
 5. **Steer, then pick the next slice.** Follow the [worktree lifecycle](../SKILL.md#worktree-lifecycle).

@@ -14,6 +14,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi",
     "F\t<root>/home/.pi/agent/settings.json"
@@ -31,6 +32,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -99,8 +104,9 @@
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi",
-   "sync: registered pi-subagent-bridge for Claude Code",
-   "sync: registered pi-subagent-bridge for Pi",
+   "sync: registered agent-mail MCP server for XFX",
+   "sync: registered subagent-bridge for Claude Code",
+   "sync: registered subagent-bridge for Pi",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
@@ -127,7 +133,24 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",
@@ -230,7 +253,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -359,7 +382,7 @@
    ".pi/agent/mcp.json": [
     "file",
     384,
-    "420d3da5dbd2d79eb972a4c0104ba2ac8d0c2f58488aa05daa9119e412baf304"
+    "4d56edc50fcf139b9cee24e2747bd4aa72c57a87836340ac6813c7b6649a61a7"
    ],
    ".pi/agent/settings.json": [
     "link",
@@ -382,6 +405,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi",
     "F\t<root>/home/.pi/agent/settings.json"
@@ -399,6 +423,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",
@@ -488,7 +516,24 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",
@@ -591,7 +636,7 @@
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/bin/pi": [
     "file",
     493,
-    "433011d6725f6dd0c239d7877f1259591193f7b1362c093036692161db980d34"
+    "9c51cc8615e9f9baf4c5e7a48ffe79f2333c52b6da6db1b88c0deba777ed4d20"
    ],
    ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/node_modules": [
     "dir",
@@ -720,7 +765,7 @@
    ".pi/agent/mcp.json": [
     "file",
     384,
-    "420d3da5dbd2d79eb972a4c0104ba2ac8d0c2f58488aa05daa9119e412baf304"
+    "4d56edc50fcf139b9cee24e2747bd4aa72c57a87836340ac6813c7b6649a61a7"
    ],
    ".pi/agent/settings.json": [
     "link",
@@ -775,7 +820,8 @@
    "LINK: <root>/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
-   "sync: registered agent-mail MCP server for Pi"
+   "sync: registered agent-mail MCP server for Pi",
+   "sync: registered agent-mail MCP server for XFX"
   ],
   "stdout": [],
   "tree": {
@@ -783,6 +829,23 @@
     "file",
     384,
     "b8ca28540be1ff802d26532badc3a43dc4dade1f8d8577ec344d08519fa23d17"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",
@@ -921,6 +984,23 @@
     384,
     "b8ca28540be1ff802d26532badc3a43dc4dade1f8d8577ec344d08519fa23d17"
    ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
+   ],
    ".local": [
     "dir",
     493
@@ -1048,7 +1128,8 @@
   "stderr": [
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
-   "sync: registered pi-subagent-bridge for Claude Code",
+   "sync: registered agent-mail MCP server for XFX",
+   "sync: registered subagent-bridge for Claude Code",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
   "stdout": [],
@@ -1056,7 +1137,24 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",
@@ -1190,7 +1288,24 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",

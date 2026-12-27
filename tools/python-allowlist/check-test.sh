@@ -56,6 +56,30 @@ fresh
 rm a.py
 expect 'a deleted allowlisted file fails' 1
 fresh
+printf '#!/usr/bin/env python3\nprint(1)\n' > tool
+expect 'an untracked Python-shebang script fails' 1
+fresh
+mkdir deep
+printf '#!/usr/bin/python3.15 -I\n' > deep/tool
+git_t add deep/tool
+expect 'a staged nested Python-shebang script fails' 1
+fresh
+printf '#!/bin/sh\n# #!/usr/bin/env python3\nexec true\n' > tool
+printf '#!/bin/sh\nprintf "#!/usr/bin/env python3\\n"\n' > writer
+expect 'a script that mentions a Python shebang after its first line passes' 0
+fresh
+printf '#!/usr/bin/env python3\n' > tool
+printf 'a.py\nsub/b.py\ntool\n' > tools/python-allowlist/allowlist.txt
+expect 'an allowlisted Python-shebang script passes' 0
+fresh
+printf '# a comment\na.py\nsub/b.py\n' > tools/python-allowlist/allowlist.txt
+expect 'a comment line in the allowlist is not a path' 0
+fresh
+printf '#!/usr/bin/env python3\n' > ignored.py
+printf 'ignored.py\n' > .gitignore
+printf '\000#!/usr/bin/env python3\n' > blob
+expect 'an ignored file and a binary file pass' 0
+fresh
 rm tools/python-allowlist/allowlist.txt
 expect 'a missing allowlist is unavailable, not a pass' 2
 

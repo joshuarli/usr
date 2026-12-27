@@ -13,13 +13,8 @@ need() {
     command -v "$1" >/dev/null 2>&1 || fail "needs $1 on PATH"
 }
 
-ensure_registry() {
-    mkdir -p "$state_dir"
-    [ -f "$registry" ] || printf '[]\n' >"$registry"
-}
-
 with_lock() {
-    ensure_registry
+    mkdir -p "$state_dir"
     lock_dir=$state_dir/.lock
     tries=0
     while ! mkdir "$lock_dir" 2>/dev/null; do
@@ -27,7 +22,10 @@ with_lock() {
         [ "$tries" -ge 50 ] && fail "registry locked: $lock_dir"
         sleep 0.1
     done
-    trap 'rmdir "$lock_dir"' EXIT HUP INT TERM
+    trap 'rmdir "$lock_dir"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     "$@"
     status=$?
     rmdir "$lock_dir"
@@ -37,6 +35,7 @@ with_lock() {
 
 read_registry() {
     need jaq
+    [ -e "$registry" ] || { printf '[]\n'; return; }
     jaq -e . "$registry" 2>/dev/null || fail "registry is not valid JSON: $registry"
 }
 
@@ -102,7 +101,6 @@ cmd_list() {
         esac
     done
     [ "$#" -eq 0 ] || fail "list takes no arguments"
-    ensure_registry
     old=$(read_registry)
     if [ "$format" = json ]; then
         printf '%s\n' "$old"
@@ -150,19 +148,36 @@ cmd_fetch() {
     done
     [ -n "$file_id" ] || fail "fetch needs --file-id"
     [ -n "$dest" ] || fail "fetch needs --to"
-    ensure_registry
     old=$(read_registry)
     # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
     want=$(printf '%s' "$old" | jaq --arg id "$file_id" -r '[.[] | select(.file_id == $id) | .bytes][0] // empty')
     [ -n "$want" ] || fail "no record for file id: $file_id"
-    gwscli drive download_file_content --fileId "$file_id" -o "$dest" >/dev/null \
+    path=$dest
+    [ ! -L "$path" ] || path=$(readlink -f "$path")
+    if [ -e "$path" ] && [ ! -f "$path" ]; then fail "not a regular file: $dest"; fi
+    # The download becomes PATH only once it is whole, so a failed one leaves a file already there as it was.
+    part_dir=$(mktemp -d "$(dirname -- "$path")/.$prog.XXXXXX")
+    trap 'rm -rf "$part_dir"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    gwscli drive download_file_content --fileId "$file_id" -o "$part_dir/part" >/dev/null \
         || fail "download failed for file id: $file_id"
-    got=$(wc -c <"$dest" | tr -d '[:space:]')
-    if [ "$got" != "$want" ]; then
-        rm -f "$dest"
-        fail "size mismatch for $file_id: registry says $want bytes, downloaded $got"
-    fi
+    got=$(wc -c <"$part_dir/part" | tr -d '[:space:]')
+    [ "$got" = "$want" ] || fail "size mismatch for $file_id: registry says $want bytes, downloaded $got"
+    mv -f -- "$part_dir/part" "$path"
     printf '%s\n' "$dest"
+}
+
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
 }
 
 usage() {
@@ -172,6 +187,10 @@ Usage: $prog <command> [options]
 Track Google Drive-staged build artifacts so cleanup can find and
 reclaim them. Records live in the per-host state directory and never
 in the repository.
+
+Options:
+  -h, --help  Show this help.
+  --version   Print the name and version.
 
 Commands:
   stash --file-id ID --title TITLE --bytes N [--local-path PATH] [--reason TEXT]
@@ -183,7 +202,8 @@ Commands:
       with gwscli drive trash_file in your own terminal.
   fetch --file-id ID --to PATH
       Download a stashed artifact with gwscli and verify its size
-      against the record.
+      against the record. A file at PATH is replaced only by a whole
+      download.
 
 Examples:
   $prog stash --file-id 1wIpaGrVp3 --title target.tar.zst --bytes 5242880 --reason disk-pressure
@@ -191,8 +211,8 @@ Examples:
   $prog fetch --file-id 1wIpaGrVp3 --to /tmp/target.tar.zst
   $prog drop --file-id 1wIpaGrVp3
 
-Maintained by Joshua Li: https://github.com/joshuarli/usr
 EOF
+    owned_help
 }
 
 if [ "$#" -eq 0 ]; then
@@ -201,6 +221,7 @@ if [ "$#" -eq 0 ]; then
 fi
 case $1 in
     -h | --help) usage ;;
+    --version) printf '%s\n' 'drive-artifacts 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; } ;;
     stash) shift; cmd_stash "$@" ;;
     list) shift; cmd_list "$@" ;;
     drop) shift; cmd_drop "$@" ;;

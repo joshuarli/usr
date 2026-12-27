@@ -9,6 +9,7 @@ use model
 use ordered
 use pyjson
 use stats
+use stdlib.git
 
 proc required(opts: cmdline.Opts, dest: Str) -> Str {
   cmdline.text(opts, dest) ?? ""
@@ -904,7 +905,7 @@ export proc combine(opts: cmdline.Opts) -> Result[Int, Error] {
   let candidate = model.require_sha(required(opts, "candidate_rev"), "--candidate-rev")?
   let repo = cmdline.text(opts, "repo") ?? ""
   if repo != "" {
-    match gitops.git_describe(repo, candidate) {
+    match git.commit_id(Path(repo), candidate) {
       Ok(_) => {}
       Err(failure) => {
         complain("ci-campaign: " + failure.message)
@@ -918,7 +919,7 @@ export proc combine(opts: cmdline.Opts) -> Result[Int, Error] {
     let accepted = source.accepted.revision
     var contained: Bool? = null
     if repo != "" {
-      contained = gitops.git_is_ancestor(repo, accepted, candidate)?
+      contained = git.is_ancestor(Path(repo), accepted, candidate) ?? { |failure| return Err(jv.invalid(failure.message)) }
     }
     sources += [model.SourceContribution(experiment: source_name, accepted_revision: accepted, contained: contained)]
   }

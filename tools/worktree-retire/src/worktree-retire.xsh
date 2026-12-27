@@ -12,6 +12,7 @@ positional arguments:
 
 options:
   -h, --help         show this help message and exit
+  --version          print the name and version
   --into INTO        integration revision resolved against the current
                      directory when it belongs to this repository
   --discard-ignored  allow removal of ignored files
@@ -21,15 +22,20 @@ The caller must establish that the lane is finished and quiescent. The checkout
 must be unlocked, clean and free of a bridge lease. Its HEAD must be an ancestor
 of REV, REV must contain the exact net changes of a lane with no unique merge
 commits, or every lane commit must have an equal patch on REV (git cherry) with
-no later REV commit touching the lane's paths; such a lane keeps its branch. The
-integration check runs before the ignored-files check. Before removing anything,
-every path under the checkout must be owned by the caller, with owner rwx on
+no later REV commit touching the lane's paths; such a lane keeps its branch. A
+detached HEAD with no surviving ref is kept unless its patch is integrated into
+a revision retained by a surviving ref. The integration check runs before the
+ignored-files check. Before removing anything, every path under the checkout
+must be owned by the caller, with owner rwx on
 directories; otherwise the lane is kept with the offending paths and the chmod
 or container chown that fixes them. A directory whose Git registration is
 already gone (an interrupted removal) is finished by a rerun, which deletes the
 directory and leaves branches alone. REV resolves against the current directory when it belongs to this
 repository, otherwise against the primary checkout. Ignored files are listed
-and block removal unless --discard-ignored is given. A branch is deleted only
+and block removal unless --discard-ignored is given; the checkout's own .work/
+is disposable and does not count unless .work/wt holds another worktree, and an
+ignored directory with a valid CACHEDIR.TAG (such as cargo's target/) never
+counts. A branch is deleted only
 when its history is in the integration revision, a surviving ref retains that
 revision, and the branch is no longer checked out.
 

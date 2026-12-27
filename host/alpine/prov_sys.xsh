@@ -1,5 +1,6 @@
 ##! Process, file, service and managed-file helpers for the Alpine provisioner.
 
+use sync_net
 use tuning
 
 ## A failure the provisioner reports as an error.
@@ -8,8 +9,8 @@ export error ProvisionError = Runtime | Missing | Refusal
 ## The configured login account.
 export type Account = {name: Str, uid: Int, gid: Int, home: Path}
 
-## Everything a task needs to know about the host it provisions; root prefixes every system path and the owner is the identity managed files are chowned to.
-export type Context = {mode: Str, user: Account, arch: Str, cpu: tuning.Cpu, authkey: Str, root: Str, usr: Str, here: Str, owner_uid: Int, owner_gid: Int, pause: Duration}
+## Everything a task needs to know about the host it provisions; root prefixes every system path and the owner is the identity managed files are chowned to. SKIPPED names the optional steps this run declines.
+export type Context = {mode: Str, user: Account, arch: Str, cpu: tuning.Cpu, authkey: Str, root: Str, usr: Str, here: Str, owner_uid: Int, owner_gid: Int, pause: Duration, skipped: List[Str]}
 
 ## One observation of a task: whether it holds, why not, and whether the cause is a conflict that needs the operator.
 export type Probe = {current: Bool, detail: Str, conflict: Bool}
@@ -23,7 +24,7 @@ export type Managed = {path: Path, mode: Int, source: Str, rendered: Str}
 ## The repository the provisioner expects the usr checkout to come from.
 export const USR_URL = "https://github.com/joshuarli/usr"
 ## The install modes.
-export const MODES = ["server", "desktop"]
+export const MODES = ["server", "desktop", "control-plane"]
 const NO_ENV: Map[Str] = {}
 const REV = rx"^[0-9a-f]{40}$"
 
@@ -141,7 +142,9 @@ export proc write_atomic(c: Context, dest: Path, content: Bytes, mode: Int) -> R
   staged.write(content, 0o600)?
   chown_root(c, staged)?
   staged.chmod(mode)?
+  fs.fsync(staged)?
   staged.rename(to: dest, overwrite: true)?
+  fs.fsync(dest.parent())?
   Ok()
 }
 
@@ -217,6 +220,12 @@ export proc in_runlevel(c: Context, service: Str, level: Str) -> Result[Bool, Er
   Ok([line for line in shown.lines() if (line.fields().get(0) ?? "") == service].len() > 0)
 }
 
+## Whether a service is enabled in any runlevel.
+export proc in_any_runlevel(c: Context, service: Str) -> Result[Bool, Error] {
+  let shown = capture(c, ["rc-update", "show"])?.stdout
+  Ok([line for line in shown.lines() if (line.fields().get(0) ?? "") == service].len() > 0)
+}
+
 ## Whether a service is running.
 export proc service_started(c: Context, service: Str) -> Result[Bool, Error] {
   succeeds(c, ["rc-service", service, "status"])
@@ -261,7 +270,9 @@ export proc list_file(c: Context, name: Str) -> Result[List[Str], Error] {
 
 ## The package specs a mode installs on this architecture.
 export proc packages(c: Context) -> Result[List[Str], Error] {
-  Ok(list_file(c, "packages.txt")? + list_file(c, f"packages-{c.arch}.txt")?)
+  if c.mode == "control-plane" { return list_file(c, "packages-control-plane.txt") }
+  let portable = if sync_net.portable()? { list_file(c, "packages-portable.txt")? } else { [] }
+  Ok(list_file(c, "packages.txt")? + list_file(c, f"packages-{c.arch}.txt")? + portable)
 }
 
 proc committed(c: Context, source: Path, actual: Bytes) -> Result[Bool, Error] {

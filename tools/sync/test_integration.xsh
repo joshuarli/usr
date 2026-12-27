@@ -198,6 +198,64 @@ proc links_converge_before_and_after_source_removal(c: xp.Case) -> Result[Unit, 
   xp.check(c.fixture, home_state(rig)?)
 }
 
+# Journals a link at `.bashrc` as a killed run leaves it: `staged` keeps the staged link, otherwise the destination already is that link.
+proc journal_link(rig: Rig, staged: Bool) -> Result[Path, Error] {
+  let dest = fp"{rig.home}/.bashrc"
+  let text = dest.readlink()?
+  let stage = ".sync-link-" + repeated("0", 32).join("")
+  let link = if staged { fp"{rig.home}/{stage}" } else { dest }
+  if staged { link.symlink(to: text)? }
+  let meta = fs.stat(link, follow_symlinks: false)?
+  let folder = fp"{rig.home}/.local/state/sync/dl-owned.pending-links"
+  folder.mkdir()?
+  let journal = fp"{folder}/{hash.sha256(bytes.from_text(dest.display())).hex()}.json"
+  journal.write(json.encode({path: dest.display(), target: rig.home.display(), stage: stage, text: text.display(), device: meta.dev, inode: meta.ino})? + "\n",
+                mode: 0o600)?
+  Ok(journal)
+}
+
+proc links_replan_what_an_interrupted_run_was_changing(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let journal = journal_link(rig, true)?
+  fp"{rig.root}/dotfiles/base/.bashrc".rename(to: fp"{rig.root}/dotfiles/linux/.bashrc")?
+  git(rig, ["-C", rig.root.display(), "add", "dotfiles"])?
+  let _ = sync(rig, ["links"])?
+  xp.expect(!xp.has_entry(journal), "the journal was not removed")?
+  xp.same("link", fp"{rig.home}/.bashrc".resolve()?.display(), f"{rig.root}/dotfiles/linux/.bashrc")
+}
+
+proc uninstall_refuses_an_unfinished_link(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let dest = fp"{rig.home}/.bashrc"
+  let journal = journal_link(rig, false)?
+  let owned = fp"{rig.home}/.local/state/sync/dl-owned"
+  owned.write([line + "\n" for line in owned.read_text()?.lines() if line != f"F\t{dest}"].join(""))?
+  xp.has("the refusal", sync(rig, ["uninstall"], status: 1)?.err, f"an interrupted run left links unfinished: {dest}; run `sh sync links` first")?
+  xp.expect(xp.has_entry(dest) and xp.has_entry(owned), "the refused uninstall removed something")?
+  let _ = sync(rig, ["links"])?
+  let _ = sync(rig, ["uninstall"])?
+  xp.expect(!xp.has_entry(dest) and !xp.has_entry(journal), "the finished link survived uninstall")
+}
+
+proc a_killed_runs_copy_of_the_claude_settings_is_removed(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let settings = fp"{rig.home}/.claude.json"
+  settings.write("{\"mcpServers\": {\"mine\": {\"command\": \"x\"}, \"agent-mail\": {\"type\": \"stdio\", \"command\": \"agent-mail\", \"args\": [\"mcp\"]}}}\n", mode: 0o600)?
+  let copy = fp"{rig.home}/..claude.json.aB3dE6.tmp"
+  copy.write(settings.read_text()?, mode: 0o600)?
+  let mine = fp"{rig.home}/..claude.json.original"
+  mine.write("mine")?
+  let _ = sync(rig, ["uninstall"])?
+  let after = settings.read_text()?
+  xp.has("the user's server", after, "mine")?
+  xp.lacks("sync's server", after, "agent-mail")?
+  xp.expect(!xp.has_entry(copy), "a killed run's copy of the settings was left")?
+  xp.same("a user's own copy", mine.read_text()?, "mine")
+}
+
 proc conflict_and_tolerance(c: xp.Case) -> Result[Unit, Error] {
   let rig = links_rig(c)?
   fp"{rig.home}/.bashrc".write("custom")?
@@ -295,7 +353,7 @@ proc reset_home(rig: Rig) -> Result[Unit, Error] {
 
 proc tools_rig(c: xp.Case, plan_target: Bool = false) -> Result[Rig, Error] {
   let base = checkout(c)?
-  copy_sources(base.root, ["usr-hook.pin.json"])?
+  copy_sources(base.root, ["usr-hook.pin.json", "omp.pin.json", "omp-release-key.pem", "omp-config.yml", "omp-launch.sh"])?
   fp"{base.root}/bin/uname".remove()?
   let triple = triple_of()?
   let lock = base.lock
@@ -651,8 +709,8 @@ proc home_rig(c: xp.Case) -> Result[Rig, Error] {
 
 proc observe(c: xp.Case, rig: Rig, arguments: List[Str], status: Int = 0, with_home: Bool = true, with_stderr: Bool = false) -> Result[List[Any], Error] {
   let ran = sync(rig, arguments, status: status)?
-  var output = xp.host_text(ran.out)?
-  if xp.has_entry(fp"{rig.root}/bin/uname") { output = output.replace(rig.triple, with: PLAN_TARGET) }
+  let target = if xp.has_entry(fp"{rig.root}/bin/uname") { PLAN_TARGET } else { "<target>" }
+  let output = xp.host_text(ran.out)?.replace(rig.triple, with: target)
   var tasks: List[Any] = []
   var shown: Any = output
   if "--json" in arguments {
@@ -712,6 +770,42 @@ proc plan_inspects_an_existing_zig_state(c: xp.Case) -> Result[Unit, Error] {
   xp.expect("tool:zig" in names_of(observe(c, rig, ["plan", "--json"], with_home: false)?)?, "tool:zig is not planned")
 }
 
+proc linux_home_without_host_setup(c: xp.Case) -> Result[Unit, Error] {
+  let base = tools_rig(c)?
+  let bin = fp"{base.root}/commands"
+  bin.mkdir()?
+  for program in [p"/usr/bin/dirname", p"/bin/uname", p"/bin/sh", p"/usr/bin/git"] {
+    fp"{bin}/{program.name()}".symlink(to: program)?
+  }
+  let rig = with_var(base, "PATH", bin.display())
+  let etc = fp"{rig.root}/host-root/etc"
+  etc.mkdir()?
+  fp"{etc}/resolv.conf".write("nameserver 192.0.2.1\n")?
+  fp"{rig.root}/host/alpine".mkdir(parents: true)?
+  fp"{rig.root}/host/alpine/tools-server.txt".write("fd\n")?
+  script(rig.root, "host/setup-linux", "#!/bin/sh\necho attempted > \"$SYNC_HOST_ROOT/etc/attempt\"\nexit 99\n")?
+  fp"{rig.root}/dotfiles/linux/.profile".write("profile\n")?
+  git(rig, ["init", "-q"])?
+  git(rig, ["add", "dotfiles"])?
+  for id in ["alpine", "debian"] {
+    fp"{etc}/os-release".write(f"ID={id}\n")?
+    let before = xp.tree(etc, rig.root)?
+    let plan = tasks_of(sync(rig, ["plan", "--json"])?)?
+    xp.same_json("home plan", names_of(plan)? |> sort() |> collect(), ["links", "tool:fd"])?
+    let applied = tasks_of(sync(rig, ["apply", "--json"])?)?
+    xp.same_json("installed", states_of(applied)?, ["applied", "applied"])?
+    xp.same("profile", fp"{rig.home}/.profile".read_text()?, "profile\n")?
+    xp.expect(xp.has_file(fp"{rig.home}/.local/bin/fd"), "fd missing")?
+    xp.same_json("repeat", states_of(tasks_of(sync(rig, ["apply", "--json"])?)?)?, ["current", "current"])?
+    let portable = with_var(rig, "SYNC_CPU", "portable")
+    let tasks = tasks_of(sync(portable, ["apply", "--json"])?)?
+    xp.expect(alpine_of(tasks)? == null, "portable sync scheduled host setup")?
+    xp.same_json("host files", xp.tree(etc, rig.root)?, before)?
+    reset_home(rig)?
+  }
+  Ok()
+}
+
 proc alpine_of(tasks: List[Any]) -> Result[List[Str]?, Error] {
   for item in tasks {
     if field(item, "name")? == "host:alpine" { return Ok([field(item, "state")?, field(item, "detail")?]) }
@@ -722,15 +816,46 @@ proc alpine_of(tasks: List[Any]) -> Result[List[Str]?, Error] {
 proc alpine_host_setup_from_the_host_root(c: xp.Case) -> Result[Unit, Error] {
   let rig = home_rig(c)?
   fp"{rig.root}/bin/uname".remove()?
+  # The real uname stays, so the libc must not come from the machine that runs the test: OMP is planned on musl Linux only.
+  script(rig.root, "bin/ldd", "#!/bin/sh\nprintf 'ldd (GNU libc) 2.39\\n'\n")?
   xp.expect(alpine_of(observe(c, rig, ["plan", "--json"])?)? == null, "host:alpine is planned on a bare host root")?
   let host_root = fp"{rig.root}/host-root"
   fp"{host_root}/etc/unbound".mkdir(parents: true)?
   fp"{host_root}/etc/os-release".write("ID=alpine\n")?
-  let config = fp"{host_root}/etc/unbound/unbound.conf"
-  config.write("server:\n")?
-  script(rig.root, "bin/unbound-checkconf", f"#!/bin/sh\n[ \"$1\" = \"{config}\" ]\n")?
   let found = alpine_of(observe(c, rig, ["plan", "--json"])?)?
-  xp.same_json("host:alpine", found, ["check", "Unbound config valid"])
+  xp.expect(found == null, "the home plan schedules Alpine host setup")
+}
+
+proc planned(rig: Rig, status: Int) -> Result[List[Any], Error] {
+  json.decode(last_of(sync(rig, ["plan", "--json"], status: status)?.out))?.require(Map[Any])?.get("tasks")?.require(List[Any])
+}
+
+proc laputa_host_verifies_its_generation(c: xp.Case) -> Result[Unit, Error] {
+  let rig = with_var(home_rig(c)?, "DL_PROFILE", "")
+  fp"{rig.root}/bin/uname".remove()?
+  fp"{rig.root}/host-root/etc".mkdir(parents: true)?
+  fp"{rig.root}/host-root/etc/os-release".write("NAME=\"Laputa Linux\"\nID=laputa\n")?
+  let shipped = fp"{xp.repository()?}/host/laputa/required.txt".read_text()?.words()
+  xp.expect("git" in shipped and "ssh" in shipped, "the required commands lack git or ssh")?
+  let required = fp"{rig.root}/host/laputa/required.txt"
+  required.parent().mkdir(parents: true)?
+  required.write("sh laputa-absent-command\n")?
+  xp.same("default tools", sync(rig, ["list"])?.out, "")?
+  let tasks = planned(rig, 1)?
+  xp.expect([name for name in names_of(tasks)? if name.starts_with("tool:") or name == "host:alpine"].is_empty(), "a Laputa host plans tool installs")?
+  xp.expect("mail-mcp" in names_of(tasks)?, "a Laputa host does not plan the agent-mail registration")?
+  let refused = [item for item in tasks if field(item, "name")? == "host:laputa"]
+  xp.expect(refused.len() == 1, "host:laputa is not planned")?
+  xp.same("state", field(refused[0], "state")?, "conflict")?
+  xp.has("detail", field(refused[0], "detail")?, "this Laputa generation lacks laputa-absent-command;")?
+  let _ = sync(rig, ["apply"], status: 1)?
+  xp.expect(!xp.has_entry(fp"{rig.home}/.config"), "a refused run linked the home")?
+  required.write("sh\n")?
+  # Whether the home shares file extents depends on the filesystem that runs the test.
+  let shares = fs.copy_file(required, fp"{rig.root}/clone", reflink: "always") is Ok(_)
+  let found = [item for item in planned(rig, if shares { 0 } else { 1 })? if field(item, "name")? == "host:laputa"]
+  xp.same("complete generation", field(found[0], "state")?, if shares { "current" } else { "conflict" })?
+  xp.has("complete detail", field(found[0], "detail")?, if shares { "carries the required commands" } else { "cannot share file extents" })
 }
 
 proc bridge_report(c: xp.Case) -> Result[Unit, Error] {
@@ -781,7 +906,7 @@ proc desktop_plan_with_every_switch_on(c: xp.Case) -> Result[Unit, Error] {
 
 proc desktop_plan_reports_a_disabled_bridge(c: xp.Case) -> Result[Unit, Error] {
   let rig = desktop(home_rig(c)?)?
-  switch(rig, {"pi-subagent-bridge": false})?
+  switch(rig, {"subagent-bridge": false})?
   let details = details_of(observe(c, rig, ["plan", "--json"])?)?
   xp.same("claude-mcp", details.get("claude-mcp")?, "bridge absent (disabled)")?
   xp.same("pi-mcp", details.get("pi-mcp")?, "bridge absent (disabled)")
@@ -810,6 +935,9 @@ proc desktop_apply_attempts_every_default_tool_on_macos(c: xp.Case) -> Result[Un
 const CASES = [
   "XshLinksIntegrationTests.test_links_report_and_state",
   "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal",
+  "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing",
+  "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link",
+  "XshLinksIntegrationTests.test_a_killed_runs_copy_of_the_claude_settings_is_removed",
   "XshLinksIntegrationTests.test_conflict_and_tolerance",
   "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access",
   "XshLinksIntegrationTests.test_layers_reject_duplicate_owners",
@@ -835,7 +963,7 @@ const CASES = [
   "XshHomeIntegrationTests.test_desktop_plan_with_every_switch_on",
   "XshHomeIntegrationTests.test_desktop_plan_reports_a_disabled_bridge",
 ] 
-const LINUX_CASES = ["XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root"]
+const LINUX_CASES = ["XshHomeIntegrationTests.test_linux_home_without_host_setup", "XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root", "XshHomeIntegrationTests.test_laputa_host_verifies_its_generation"]
 const DARWIN_CASES = ["XshToolsIntegrationTests.test_bare_tools_attempts_the_macos_app_tools",
                       "XshHomeIntegrationTests.test_desktop_apply_attempts_every_default_tool_on_macos"]
 const REPLAY_CASES = [LEASE, CORRUPTED]
@@ -844,6 +972,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "XshLinksIntegrationTests.test_links_report_and_state" => links_report_and_state(c)
     "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal" => links_converge_before_and_after_source_removal(c)
+    "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing" => links_replan_what_an_interrupted_run_was_changing(c)
+    "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link" => uninstall_refuses_an_unfinished_link(c)
+    "XshLinksIntegrationTests.test_a_killed_runs_copy_of_the_claude_settings_is_removed" => a_killed_runs_copy_of_the_claude_settings_is_removed(c)
     "XshLinksIntegrationTests.test_conflict_and_tolerance" => conflict_and_tolerance(c)
     "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access" => links_create_parent_directories_with_private_write_access(c)
     "XshLinksIntegrationTests.test_layers_reject_duplicate_owners" => layers_reject_duplicate_owners(c)
@@ -866,7 +997,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshHomeIntegrationTests.test_plan_checks_a_current_reconciled_task" => plan_checks_a_current_reconciled_task(c)
     "XshHomeIntegrationTests.test_doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor" => doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor(c)
     "XshHomeIntegrationTests.test_plan_inspects_an_existing_zig_state" => plan_inspects_an_existing_zig_state(c)
+    "XshHomeIntegrationTests.test_linux_home_without_host_setup" => linux_home_without_host_setup(c)
     "XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root" => alpine_host_setup_from_the_host_root(c)
+    "XshHomeIntegrationTests.test_laputa_host_verifies_its_generation" => laputa_host_verifies_its_generation(c)
     "XshHomeIntegrationTests.test_bridge_report" => bridge_report(c)
     "XshHomeIntegrationTests.test_bridge_applies_mail_registration" => bridge_applies_mail_registration(c)
     "XshHomeIntegrationTests.test_doctor_report" => doctor_report(c)

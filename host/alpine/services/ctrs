@@ -1,5 +1,6 @@
 #!/sbin/openrc-run
 # From joshuarli/ctrs examples/openrc/ctrs at 1c5b4cbca8317d52aaf52ff1fc48aafe05b44393.
+# Local addition: start_post protects the containers from the experimental cgroup tree.
 
 description="ctrs container engine (Docker Engine API on a local Unix socket)"
 
@@ -7,6 +8,8 @@ description="ctrs container engine (Docker Engine API on a local Unix socket)"
 : "${CTRS_DATA_DIR:=/var/lib/ctrs/engine}"
 : "${CTRS_SOCKET:=/run/ctrs/docker.sock}"
 : "${CTRS_SOCKET_GROUP:=ctrs}"
+: "${CTRS_CGROUP_ROOT:=/sys/fs/cgroup}"
+: "${CTRS_PROTECT_WAIT:=30}"
 
 command="$CTRS_BIN"
 command_args="daemon"
@@ -24,6 +27,33 @@ depend() {
 start_pre() {
 	export CTRS_DATA_DIR CTRS_SOCKET CTRS_SOCKET_GROUP
 	checkpath --directory --mode 0755 /run/ctrs
+}
+
+# Containers keep memory and CPU ahead of /sys/fs/cgroup/experimental. The agent creates its
+# container cgroups after the engine starts, so wait up to CTRS_PROTECT_WAIT seconds for them.
+# memory.low on the service cgroup also protects every cgroup below it when the hierarchy is
+# mounted with memory_recursiveprot, which the experimental-cgroup service arranges. The engine
+# keeps its default OOM score: containers inherit it, and ad-hoc ones must stay killable.
+# A host without these cgroups starts the engine unprotected, with a warning.
+start_post() {
+	local cg i=0 ready=
+	while [ -z "$ready" ]; do
+		for cg in "$CTRS_CGROUP_ROOT/ctrs" "$CTRS_CGROUP_ROOT/openrc.${RC_SVCNAME}/ctrs"; do
+			[ ! -d "$cg" ] || ready=yes
+		done
+		[ -z "$ready" ] || break
+		if [ "$i" -ge "$CTRS_PROTECT_WAIT" ]; then
+			ewarn "no container cgroup after $i s; only the service cgroup is protected"
+			break
+		fi
+		sleep 1
+		i=$((i + 1))
+	done
+	for cg in "$CTRS_CGROUP_ROOT/ctrs" "$CTRS_CGROUP_ROOT/openrc.${RC_SVCNAME}" "$CTRS_CGROUP_ROOT/openrc.${RC_SVCNAME}/ctrs"; do
+		[ -d "$cg" ] || continue
+		echo 4G >"$cg/memory.low" && echo 1000 >"$cg/cpu.weight" || ewarn "cannot protect $cg"
+	done
+	return 0
 }
 
 # The agent moves the daemon into a ctrs-host leaf of the service cgroup and

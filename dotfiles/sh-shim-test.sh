@@ -42,8 +42,11 @@ got=$(env -u XDG_CACHE_HOME -u XDG_DATA_HOME PATH="$sysbin" HOME="$home" XDG_CON
 expect 'unset XDG directories default beneath HOME' "$cfg|$home/.cache|$home/.local/share" "$got"
 
 got=$(env -u XDG_CONFIG_HOME PATH="$sysbin" HOME="$scratch/cfg-home" "$shim" -c "printf x" 2>&1 >/dev/null)
-expect 'a missing shared config still reports itself' \
-    "sh: $scratch/cfg-home/.config/sh/config.sh not readable, continuing without shared environment" "$got"
+expect 'a missing shared config still reports itself as a note' \
+    "sh: note: $scratch/cfg-home/.config/sh/config.sh not readable; continuing without shared environment" "$got"
+
+got=$(env -u XDG_CONFIG_HOME PATH="$sysbin" HOME=/root "$shim" -c "printf x" 2>&1 >/dev/null)
+expect 'a privileged HOME does not warn about the user config' '' "$got"
 
 got=$(env -i "$shim" -c 'printf ok' 2>&1)
 expect 'env -i through the shim prints only the command output' ok "$got"

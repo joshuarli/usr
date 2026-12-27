@@ -4,7 +4,7 @@
 #	signingkey = /Users/josh/.ssh/github.pub
 
 [url "git@github.com:"]
-    insteadOf = https://github.com/
+    pushInsteadOf = https://github.com/
 
 [core]
     # pager = diff-pretty
@@ -34,12 +34,28 @@
     l = log
     unstage = reset --
 
+# Hooks for owned repositories only: a hook here also runs in every other clone, whose commits follow other rules.
+# The host is broadened so a configured forge can activate them; owned-hook validates the remote host is github.com or GH_HOST.
+[includeIf "hasconfig:remote.*.url:git@*:joshuarli/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:git@*:laputa-systems/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:https://*/joshuarli/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:https://*/laputa-systems/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:ssh://*/joshuarli/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:ssh://*/laputa-systems/**"]
+    path = owned-hooks.gitconfig
+
 [push]
     default = current
     autoSetupRemote = true
 
 [branch]
-    autoSetupMerge = always
+    # Not "always": a branch made from a local one would have this repository as its remote, and a plain git push would send nothing.
+    autoSetupMerge = true
 
 [pull]
     rebase = true

@@ -5,16 +5,20 @@ use sync_app_tools
 use sync_archive_tools
 use sync_bundles
 use sync_fetch
+use sync_grok
 use sync_harness_tools
 use sync_inventory
 use sync_links
 use sync_locked
+use sync_net
 use sync_node
+use sync_omp
 use sync_ownership
 use sync_pi
 use sync_release_tools
 use sync_report
 use sync_usr_hook
+use sync_xfx
 
 ## A tools request the XSH executor refuses.
 export error ToolsError = Unsupported | Invalid
@@ -30,16 +34,22 @@ export pure claims_lease(ownership: Path, pid: Int) -> Path {
 
 ## Observe one tool as Python sync's `installed` probe does.
 export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check_graph.Probe, Error] {
+  if tool == "omp" { return sync_omp.probe(site, root) }
+  if tool == "grok" { return sync_grok.probe(site, root) }
   if tool == "usr-hook" {
     let observed = sync_usr_hook.observe(site, root)?
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
   }
+  if tool == "xfx" { return sync_xfx.probe(site, root) }
   let selected = sync_locked.activation(site, tool)?
   if let found = selected {
     let observed = sync_locked.observe(site, found)?
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
   }
   let missing = [name for name in sync_inventory.executables(tool) if !sync_inventory.runnable(fp"{site.dest}/{name}")]
+  if tool == "opencode" and sync_net.portable()? and sync_harness_tools.portable_opencode_needs_install(site)? {
+    return Ok(check_graph.Probe(current: false, detail: "portable OpenCode needs installation", conflict: false))
+  }
   if tool == "ctrs" and missing.len() == 0 {
     let absent = sync_archive_tools.absent_ctrs_parts(site)?
     return Ok(check_graph.Probe(current: false, detail: "missing " + absent.join(separator: ", "), conflict: false)) when absent.len() > 0
@@ -86,14 +96,20 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
   let before = footprint(site, tool)?
-  let installed = if tool == "usr-hook" {
+  let installed = if tool == "omp" {
+    sync_omp.install(site, root)
+  } else if tool == "usr-hook" {
     sync_usr_hook.install(site, root, ownership, fetch_release)
+  } else if tool == "xfx" {
+    sync_xfx.install(site, root, ownership, fetch_release)
   } else if tool in sync_bundles.TOOLS {
     sync_bundles.install(site, tool, ownership)
   } else if tool in sync_harness_tools.TOOLS {
     sync_harness_tools.install(site, tool)
   } else if tool == "pi" {
     sync_pi.install(site, root)
+  } else if tool == "grok" {
+    sync_grok.install(site, root)
   } else if sync_release_tools.supported(site.platform, tool) {
     sync_release_tools.install(site, ownership, tool)
   } else if tool in sync_node.TOOLS {
@@ -161,11 +177,19 @@ proc soft_names(order: List[Str], needs: Map[List[Str]], outcomes: Map[check_gra
 
 ## Whether the XSH executor can install a tool on a platform.
 export proc supported(platform: Str, tool: Str) -> Bool {
-  return true when tool == "usr-hook"
+  return true when tool in ["usr-hook", "omp", "xfx"]
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
   return true when tool == "pi"
+  return true when tool == "grok"
   sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool)
+}
+
+## Report what a command leaves out on a CPU older than x86-64-v3, when that is everything it would do; returns 0.
+export proc left_out(command: Str, arguments: List[Str], skipped: List[sync_report.TaskLine]) -> Result[Int, Error] {
+  let host = sync_report.host()?
+  if "--json" in arguments { sync_report.render_json(command, host, skipped)? } else { sync_report.render(command, host, skipped, false)? }
+  Ok(0)
 }
 
 ## Reconcile the named tools, or the platform defaults, and print the report; returns the exit status.
@@ -175,9 +199,13 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   let home = env.path("HOME")?
   let platform = if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }
   let switches = sync_links.read_switches(root)?
-  let chosen = if names.len() > 0 { names } else {
+  let asked = if names.len() > 0 { names } else {
     sync_inventory.default_tools(sync_inventory.host(platform, triple.split("-")[0], home)?, fp"{root}/host/alpine/tools-server.txt", switches)?
   }
+  let portable = sync_net.portable()?
+  let skipped = if portable { sync_inventory.left_out(asked) } else { [] }
+  return Err(ToolsError.Invalid([line.detail for line in skipped].join(separator: "; "))) when names.len() > 0 and skipped.len() > 0
+  let chosen = if portable { sync_inventory.portable(asked) } else { asked }
   if names.len() > 0 {
     var disabled: List[Str] = []
     for name in names {
@@ -205,7 +233,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   for name in graph.order {
     tasks = tasks.set(name, check_graph.Task(probe: observe, apply: install, verify: observe, resources: [], reconcile: name != "pi-auth"))
   }
-  execute("tools", arguments, ownership, ownership, graph, tasks, [])
+  execute("tools", arguments, ownership, ownership, graph, tasks, skipped)
 }
 
 ## Reconcile a selected graph under the writer lease at `writer` and the claims lease beside `ownership`, print the `command` report, and return the exit status.
@@ -222,6 +250,11 @@ export proc execute(command: Str, arguments: List[Str], writer: Path, ownership:
   sync_ownership.discard_abandoned(writer)?
   ownership.parent().mkdir(parents: true)?
   sync_ownership.drop_stale_claims(ownership)?
+  let home = env.path("HOME")?
+  let data = env.path("XDG_DATA_HOME", fallback: fp"{home}/.local/share")?
+  let _ = sync_locked.discard_stale_stages(fp"{home}/.local/bin")?
+  let _ = sync_archive_tools.discard_stale_staging(home)?
+  let _ = sync_locked.discard_stale_cache_stages(fp"{data}/buildlib/cache")?
   let claims = claims_lease(ownership, process.current_pid()?)
   return Err(ToolsError.Invalid(f"symlinked claims lease: {claims}")) when claims.is_symlink() ?? false
   claims.write("")?

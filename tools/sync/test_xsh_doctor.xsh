@@ -1,11 +1,14 @@
 ##! sync doctor through the XSH executor, checked against recordings on a disposable home, with Python unavailable to the XSH run.
 
+use sync_capabilities
+use sync_inventory
+use sync_locked
+use sync_ownership
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 
 const MODULE = "test_xsh_doctor"
-const FEATURES = ["pi-subagent-bridge", "devin-free"]
-const BRIDGE_TABLE = "[mcp_servers.pi-subagent-bridge]\ncommand = 'x'\n"
+const BRIDGE_TABLE = "[mcp_servers.subagent-bridge]\ncommand = 'x'\n"
 const MAIL_TABLE = "[mcp_servers.agent-mail]\ncommand = 'agent-mail'\n"
 const NOISE = r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$"
 const OPENCODE_TARGETS: Map[Str] = {"aarch64-apple-darwin": "darwin-arm64", "x86_64-unknown-linux-musl": "linux-x64", "aarch64-unknown-linux-musl": "linux-arm64"}
@@ -20,6 +23,7 @@ exec sh "$(dirname -- "$0")/sync.real" "$@"
 """
 const PYTHON_STUB = "#!/bin/sh\necho python-attempted >&2\nexit 99\n"
 const STUB = "#!/bin/sh\nexit 0\n"
+const MUSL_LDD = "#!/bin/sh\necho 'musl libc (x86_64)' >&2\nexit 1\n"
 const VALIDATOR = r"""#!/bin/sh
 [ "$1" = "@CONFIG@" ] || exit 9
 echo "$1: checked"
@@ -37,12 +41,15 @@ const DRIFTED = "XshDoctorTests.test_a_drifted_path_alone_does_not_offer_the_pla
 const INTENTS = "XshDoctorTests.test_unproven_install_intents_are_listed_apart_and_never_offered_to_prove"
 const VERSIONS = "XshDoctorTests.test_doctor_reports_recorded_harness_versions_without_a_release_lookup"
 const LAUNCHERS = "XshDoctorTests.test_default_tool_launchers_missing_partial_and_complete"
+const GLUON = "XshDoctorTests.test_desktop_gluon_launchers_match_the_activated_commands"
 const UNREADABLE = "XshDoctorTests.test_unreadable_tool_list_and_launchers"
 const SWITCHES = "XshDoctorTests.test_bridge_switches_with_and_without_launchers"
 const REGISTERED = "XshDoctorTests.test_registered_bridge_is_configured_and_a_disabled_one_is_stale"
 const CORE = "XshDoctorTests.test_core_follows_the_pi_switch"
 const TABLES = "XshDoctorTests.test_codex_configuration_tables"
 const CODEX_LAUNCHER = "XshDoctorTests.test_codex_bridge_needs_its_launcher"
+const GROK = "XshDoctorTests.test_grok_isolation_reads_the_configured_values"
+const RIVER = "XshDoctorTests.test_river_settings_and_daemon_shell_are_checked"
 const MAIL = "XshDoctorTests.test_mail_registered_and_unregistered"
 const OPENCODE = "XshDoctorTests.test_opencode_bridge_registered_and_absent"
 const CAPABILITIES = "XshDoctorTests.test_capability_warnings_and_unreadable_inventories"
@@ -50,6 +57,9 @@ const INSTRUCTIONS = "XshDoctorTests.test_agent_instructions_and_skills_present_
 const SYMLINKED = "XshDoctorTests.test_symlinked_configuration_skills_and_owned_directories_are_followed"
 const HOMEBREW = "XshDoctorTests.test_homebrew_and_the_posix_shell_selection"
 const ALPINE = "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc"
+const CORRUPT_CACHE = "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current"
+const DOCKER_CONTEXT = "XshDoctorTests.test_docker_context_divergence_is_reported"
+const GITHUB_LOGIN = "XshDoctorTests.test_a_broken_github_login_is_listed_as_signed_out"
 
 type Seen = {stdout: List[Str], stderr: List[Str], passed: Bool, quiet_stderr: List[Str]?}
 
@@ -91,7 +101,7 @@ proc harness_names(c: xp.Case) -> Result[List[Str], Error] {
 proc only(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
   var found: Map[Bool] = {}
   for name in harness_names(c)? { found = found.set(name, true) }
-  found = found.set("pi-subagent-bridge", false)
+  found = found.set("subagent-bridge", false).set("grok", false)
   for pair in changes { found = found.set(pair.key, pair.value) }
   rig.switch(c, found)
 }
@@ -101,8 +111,9 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   fp"{c.root}/sync".rename(to: fp"{c.root}/sync.real")?
   rig.script(c, "sync", FAKE_SYNC)?
   rig.script(c, "python-stub/python3", PYTHON_STUB)?
+  if !darwin()? { rig.script(c, "bin/ldd", MUSL_LDD)? }
   git(c, ["init", "-q", c.root.display()])?
-  switch(c, {"pi-subagent-bridge": false})
+  switch(c, {"subagent-bridge": false, grok: false})
 }
 
 proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
@@ -112,7 +123,15 @@ proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
 proc stub(c: xp.Case, names: List[Str]) -> Result[Unit, Error] {
   fp"{c.root}/home/.local/bin".mkdir(parents: true)?
   for name in names { rig.script(c, f"home/.local/bin/{name}", STUB)? }
+  if "omp" in names { record_omp(c)? }
   Ok()
+}
+
+## Records the omp stub as sync's own: the plan refuses to replace an omp launcher sync did not record.
+proc record_omp(c: xp.Case) -> Result[Unit, Error] {
+  let record = fp"{c.root}/home/.local/state/sync/dl-owned"
+  record.parent().mkdir(parents: true)?
+  sync_ownership.merge(record, [sync_locked.owned("F", fp"{c.root}/home/.local/bin/omp")], [])
 }
 
 proc words(text: Str) -> List[Str] {
@@ -148,7 +167,7 @@ proc install_claude_core(c: xp.Case) -> Result[Unit, Error] {
 }
 
 proc healthy(c: xp.Case) -> Result[Unit, Error] {
-  switch(c, {"pi-subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
+  switch(c, {"subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
   rig.script(c, "bin/brew", "#!/bin/sh\nexit 0\n")?
   rig.script(c, "bin/readlink", "#!/bin/sh\n[ \"$1\" != /private/var/select/sh ] || { echo /bin/dash; exit 0; }\nexec /usr/bin/readlink \"$@\"\n")?
   stub(c, launchers(c)?)
@@ -156,7 +175,7 @@ proc healthy(c: xp.Case) -> Result[Unit, Error] {
 
 proc policy(c: xp.Case, marks: Map[Str] = {}) -> Result[Unit, Error] {
   var names: List[Str] = []
-  for name in harness_names(c)? { if name not in FEATURES { names = names.push(name) } }
+  for name in harness_names(c)? { if name not in sync_capabilities.FEATURE_SWITCHES { names = names.push(name) } }
   var capabilities: List[Any] = []
   let kinds: List[Str] = ["resume", "fork"]
   for kind in kinds {
@@ -437,6 +456,29 @@ proc default_tool_launchers_missing_partial_and_complete(c: xp.Case) -> Result[U
   says("complete", compare(c)?, "ok: default tool launchers exist")
 }
 
+proc desktop_gluon_launchers_match_the_activated_commands(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  setenv(c, "DL_PROFILE", "desktop")?
+  let site = sync_locked.Site(home: fp"{c.root}/home", dest: fp"{c.root}/home/.local/bin", state: fp"{c.root}/home/.local/state/dl",
+                              cache: fp"{c.root}/home/.local/share/buildlib/cache", data: fp"{c.root}/home/.local/share",
+                              lock: fp"{c.root}/tools.lock.json", ownership: fp"{c.root}/home/.local/state/sync/dl-owned",
+                              triple: host_triple()?, platform: if darwin()? { "darwin" } else { "linux" }, verbose: false, color: false,
+                              progress_stderr: false)
+  let activated = sync_locked.activation(site, "gluon")?
+  let declared = sync_inventory.executables("gluon")
+  xp.same_json("activated launchers", if let found = activated { found.launchers } else { [] }, declared)?
+  let listing = words(sync_run(c, ["launchers", "gluon"])?.out)
+  xp.expect(listing.len() > 1 and listing[0] == "gluon", f"launchers line: {listing.join(separator: " ")}")?
+  xp.same_json("launchers line", listing[1..listing.len()], declared)?
+  let seen = observe(c, true)?
+  let stdout = lined(seen.stdout)
+  var missing: List[Str] = []
+  for line in seen.stdout { if line.starts_with("missing: gluon ") { missing = missing.push(line) } }
+  xp.check(c.fixture, {declared: declared, listing: listing, missing: missing})?
+  for launcher in declared { xp.has(f"missing {launcher}", stdout, f"missing: gluon (~/.local/bin/{launcher})")? }
+  xp.lacks("bare gluon", stdout, "missing: gluon (~/.local/bin/gluon)")
+}
+
 proc launcher_reply(c: xp.Case, text: Str, status: Int) -> Result[Unit, Error] {
   let file = put(c, "fake-launchers", text)?
   setenv(c, "FAKE_LAUNCHERS", file.display())?
@@ -477,31 +519,31 @@ proc bridge_switches_with_and_without_launchers(c: xp.Case) -> Result[Unit, Erro
   let claude = "MCP bridge configuration is stale"
   let pi = "Pi MCP bridge configuration is stale"
   let opencode = "OpenCode MCP bridge"
-  bridge_case(c, {"pi-subagent-bridge": false}, [], ["ok: Claude bridge is disabled and unregistered", "ok: Pi bridge is disabled and unregistered", "ok: OpenCode bridge is not registered"], [])?
-  bridge_case(c, {"pi-subagent-bridge": false, pi: false}, [], ["ok: Pi bridge is disabled and unregistered"], [])?
-  bridge_case(c, {"pi-subagent-bridge": true}, [], [], ["Claude", "Pi bridge", "OpenCode"])?
-  bridge_case(c, {"pi-subagent-bridge": true}, stubs, ["problem: Claude " + claude, pi, "ok: OpenCode bridge is not registered"], [])?
-  bridge_case(c, {"pi-subagent-bridge": true, pi: false}, stubs, ["problem: Claude " + claude], ["Pi bridge", "Pi MCP"])?
-  bridge_case(c, {"pi-subagent-bridge": true, claude: false, opencode: false}, stubs, [pi], ["Claude", opencode])?
-  bridge_case(c, {"pi-subagent-bridge": true}, ["pi"], [pi], ["Claude", "OpenCode"])
+  bridge_case(c, {"subagent-bridge": false}, [], ["ok: Claude bridge is disabled and unregistered", "ok: Pi bridge is disabled and unregistered", "ok: OpenCode bridge is not registered"], [])?
+  bridge_case(c, {"subagent-bridge": false, pi: false}, [], ["ok: Pi bridge is disabled and unregistered"], [])?
+  bridge_case(c, {"subagent-bridge": true}, [], [], ["Claude", "Pi bridge", "OpenCode"])?
+  bridge_case(c, {"subagent-bridge": true}, stubs, ["problem: Claude " + claude, pi, "ok: OpenCode bridge is not registered"], [])?
+  bridge_case(c, {"subagent-bridge": true, pi: false}, stubs, ["problem: Claude " + claude], ["Pi bridge", "Pi MCP"])?
+  bridge_case(c, {"subagent-bridge": true, claude: false, opencode: false}, stubs, [pi], ["Claude", opencode])?
+  bridge_case(c, {"subagent-bridge": true}, ["pi"], [pi], ["Claude", "OpenCode"])
 }
 
 proc registered_bridge_is_configured_and_a_disabled_one_is_stale(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  only(c, {"pi-subagent-bridge": true, pi: false})?
+  only(c, {"subagent-bridge": true, pi: false})?
   stub(c, ["claude"])?
   rig.script(c, "bin/node", "#!/bin/sh\nexit 0\n")?
   install_claude_core(c)?
   says("configured", compare(c, true)?, "ok: Claude bridge is configured")?
-  switch(c, {"pi-subagent-bridge": false})?
+  switch(c, {"subagent-bridge": false})?
   let ran = compare(c)?
   says("stale", ran, "problem: Claude MCP bridge configuration is stale")?
-  says("registration", ran, "disabled pi-subagent-bridge MCP registration or ownership record is still present")
+  says("registration", ran, "disabled subagent-bridge MCP registration or ownership record is still present")
 }
 
 proc core_follows_the_pi_switch(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  switch(c, {"pi-subagent-bridge": true, pi: true, codex: false})?
+  switch(c, {"subagent-bridge": true, pi: true, codex: false})?
   stub(c, ["claude", "pi"])?
   says("dependency", compare(c)?, "Pi SDK worker dependency is not installed")?
   switch(c, {pi: false})?
@@ -513,13 +555,13 @@ proc core_follows_the_pi_switch(c: xp.Case) -> Result[Unit, Error] {
 proc codex_configuration_tables(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   let tables: List[List[Str]] = [["none", ""], ["bridge", BRIDGE_TABLE], ["mail", MAIL_TABLE], ["both", BRIDGE_TABLE + MAIL_TABLE],
-                                 ["wildcard", "[mcp_serversXpi-subagent-bridge]\n[mcp_servers_agent-mail]\n"],
-                                 ["indented", "  [mcp_servers.pi-subagent-bridge]\n [mcp_servers.agent-mail]\n"],
-                                 ["no trailing newline", "[mcp_servers.agent-mail]"], ["other", "[mcp_servers.pi-subagent-bridge-two]\n"]]
+                                 ["wildcard", "[mcp_serversXsubagent-bridge]\n[mcp_servers_agent-mail]\n"],
+                                 ["indented", "  [mcp_servers.subagent-bridge]\n [mcp_servers.agent-mail]\n"],
+                                 ["no trailing newline", "[mcp_servers.agent-mail]"], ["other", "[mcp_servers.subagent-bridge-two]\n"]]
   let bridges: List[Bool] = [true, false]
   for bridge in bridges {
     for table in tables {
-      switch(c, {"pi-subagent-bridge": bridge, codex: true})?
+      switch(c, {"subagent-bridge": bridge, codex: true})?
       let _ = put(c, "home/.codex/config.toml", table[1])?
       says(f"codex {table[0]}", compare(c)?, "Codex")?
     }
@@ -533,16 +575,76 @@ proc codex_configuration_tables(c: xp.Case) -> Result[Unit, Error] {
 
 proc codex_bridge_needs_its_launcher(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  only(c, {"pi-subagent-bridge": true, claude: false, opencode: false, pi: false})?
+  only(c, {"subagent-bridge": true, claude: false, opencode: false, pi: false})?
   let _ = put(c, "home/.codex/config.toml", BRIDGE_TABLE + MAIL_TABLE)?
   let absent = compare(c)?
   xp.same_int("status", absent.code, 1)?
-  says("missing launcher", absent, "problem: Codex MCP bridge launcher pi-subagent-bridge is missing or not executable (~/.local/bin/pi-subagent-bridge)")?
+  says("missing launcher", absent, "problem: Codex MCP bridge launcher subagent-bridge is missing or not executable (~/.local/bin/subagent-bridge)")?
   xp.lacks("configured", absent.out, "ok: Codex bridge is configured")?
-  stub(c, ["pi-subagent-bridge"])?
+  stub(c, ["subagent-bridge"])?
   let present = compare(c)?
   says("configured", present, "ok: Codex bridge is configured")?
   xp.lacks("launcher", present.out, "Codex MCP bridge launcher")
+}
+
+proc portable_codex_skips_bridge(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  only(c, {"subagent-bridge": true, codex: true, opencode: false})?
+  let _ = put(c, "home/.codex/config.toml", BRIDGE_TABLE + MAIL_TABLE)?
+  setenv(c, "SYNC_CPU", "portable")?
+  let portable = doctor(c)?
+  xp.lacks("portable bridge", portable.out, "Codex MCP bridge launcher")?
+  says("portable instructions", portable, "canonical agent instructions are available or not declared")?
+  stub(c, ["opencode"])?
+  xp.lacks("disabled", doctor(c)?.out, "OpenCode bridge is not registered")?
+  switch(c, {opencode: true})?
+  says("portable OpenCode", doctor(c)?, "OpenCode bridge is not registered")?
+  let _ = put(c, "home/.config/opencode/opencode.json", "{\"mcp\":{\"servers\":{\"subagent-bridge\":{\"type\":\"local\",\"command\":[\"subagent-bridge\",\"mcp\"]}}}}")?
+  says("stale portable bridge", doctor(c)?, "problem: OpenCode MCP bridge is registered")
+}
+
+proc grok_isolation_reads_the_configured_values(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  switch(c, {grok: true})?
+  let tracked = fp"{xp.repository()?}/dotfiles/base/.grok/config.toml".read_text()?
+  let _ = put(c, "home/.grok/config.toml", tracked)?
+  says("tracked", doctor(c)?, "ok: Grok compatibility cells are off")?
+  for changed in [tracked.replace("hooks = false", with: "hooks = true"), tracked.replace("auto_update = false", with: "auto_update = true"), "# auto_update = false\n"] {
+    let _ = put(c, "home/.grok/config.toml", changed)?
+    says("changed", doctor(c)?, "problem: Grok compatibility cells")?
+  }
+  switch(c, {grok: false})?
+  xp.lacks("grok off", doctor(c)?.out, "Grok")
+}
+
+proc river_settings_and_daemon_shell_are_checked(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  xp.lacks("no River", doctor(c)?.out, "River Pilot")?
+  let settings = "home/.config/river-pilot/config.toml"
+  let agent = "home/Library/LaunchAgents/ai.river.pilot.daemon.plist"
+  let pinned = "defaultModel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\ndefaultEffort = \"max\"\nupdateChannel = \"main\"\n\n[review]\nmodel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\n\n[worktrees]\nlocation = \"managed\"\n\n[models.\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"]\ncontextWindows = [1000000, 200000]\n"
+  let narrow = "<key>EnvironmentVariables</key>\n<dict>\n\t<key>PATH</key>\n\t<string>/bin</string>\n"
+  let environment = narrow.replace("/bin", with: f"/bin:{c.root}/home/.local/bin")
+  let shell = "\t<key>SHELL</key>\n\t<string>/bin/zsh</string>\n</dict>\n"
+  let _ = put(c, settings, pinned)?
+  let _ = put(c, agent, environment + shell)?
+  let matching = doctor(c)?
+  says("matching", matching, "ok: River Pilot model, effort and worktree settings match")?
+  says("shell", matching, "ok: River Pilot daemon runs commands through zsh")?
+  says("tools directory", matching, "ok: River Pilot daemon PATH has ~/.local/bin")?
+  let _ = put(c, agent, narrow + shell)?
+  let unreachable = doctor(c)?
+  says("no tools directory", unreachable, f"problem: River Pilot daemon PATH lacks {c.root}/home/.local/bin, so its search tool cannot find rg; run: plutil -replace EnvironmentVariables.PATH -string \"/bin:{c.root}/home/.local/bin\"")?
+  says("shell without tools directory", unreachable, "ok: River Pilot daemon runs commands through zsh")?
+  let _ = put(c, settings, pinned.replace("1000000, 200000", with: "200000, 1000000"))?
+  says("window order", doctor(c)?, "problem: River Pilot config.toml differs in models.river/deepseek-ai/DeepSeek-V4.1-Flash-1214.contextWindows; run:")?
+  let _ = put(c, settings, pinned.replace("\"max\"", with: "\"xhigh\"").replace("[review]", with: "[other]"))?
+  let _ = put(c, agent, environment + "</dict>\n")?
+  let drifted = doctor(c)?
+  says("drifted", drifted, "problem: River Pilot config.toml differs in defaultEffort, review.model; run:")?
+  says("no shell", drifted, "problem: River Pilot daemon has no SHELL=/bin/zsh")?
+  let _ = put(c, settings, "not toml [")?
+  says("unreadable", doctor(c)?, "problem: River Pilot config.toml differs in defaultEffort, defaultModel, models.river/deepseek-ai/DeepSeek-V4.1-Flash-1214.contextWindows, review.model, worktrees.location")
 }
 
 proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
@@ -559,17 +661,17 @@ proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
 
 proc opencode_bridge_registered_and_absent(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  switch(c, {"pi-subagent-bridge": true, pi: false, claude: false, codex: false})?
+  switch(c, {"subagent-bridge": true, pi: false, claude: false, codex: false})?
   stub(c, ["opencode"])?
   says("not registered", compare(c)?, "ok: OpenCode bridge is not registered")?
-  let config = "{\"mcp\": {\"servers\": {\"pi-subagent-bridge\": {\"type\": \"local\", \"command\": [\"pi-subagent-bridge\", \"mcp\"]}}}}"
+  let config = "{\"mcp\": {\"servers\": {\"subagent-bridge\": {\"type\": \"local\", \"command\": [\"subagent-bridge\", \"mcp\"]}}}}"
   let _ = put(c, "home/.config/opencode/opencode.json", config)?
   says("registered", compare(c, true)?, "problem: OpenCode MCP bridge is registered")?
   let _ = put(c, "home/.config/opencode/opencode.json", "{broken")?
   says("broken", compare(c)?, "problem: OpenCode MCP bridge is registered")?
   fp"{c.root}/home/.local/bin/opencode".remove()?
   xp.lacks("no launcher", compare(c)?.out, "OpenCode")?
-  switch(c, {"pi-subagent-bridge": false})?
+  switch(c, {"subagent-bridge": false})?
   says("stale", compare(c)?, "OpenCode MCP bridge is registered")
 }
 
@@ -634,7 +736,8 @@ proc symlinked_configuration_skills_and_owned_directories_are_followed(c: xp.Cas
   fp"{c.root}/home/.codex/config.toml".symlink(to: put(c, "codex-config.toml", MAIL_TABLE)?)?
   let linked = fp"{c.root}/home/linked-dir"
   linked.symlink(to: fp"{c.root}/dotfiles")?
-  let _ = put(c, "home/.local/state/sync/dl-owned", f"D\t{linked}\n")?
+  let recorded = fp"{c.root}/home/.local/state/sync/dl-owned".read_text()?
+  let _ = put(c, "home/.local/state/sync/dl-owned", recorded + f"D\t{linked}\n")?
   let ran = compare(c)?
   says("skills", ran, "ok: shared agent skills are available or not declared")?
   says("codex", ran, "ok: Codex agent-mail MCP server is configured")?
@@ -668,6 +771,8 @@ proc alpine_dns_reads_the_host_root_not_the_real_etc(c: xp.Case) -> Result[Unit,
   healthy(c)?
   xp.lacks("alpine", compare(c, true)?.out, "Alpine DNS:")?
   let _ = put(c, "host-root/etc/os-release", "ID=alpine\n")?
+  xp.lacks("optional DNS", compare(c, true)?.out, "Alpine DNS:")?
+  fp"{c.root}/host-root/etc/unbound".mkdir()?
   says("missing", compare(c, true)?, "problem: Unbound configuration or validator is missing")?
   let config = put(c, "host-root/etc/unbound/unbound.conf", "server:\n")?
   let validator = put(c, "host-root/usr/sbin/unbound-checkconf", VALIDATOR.replace("@CONFIG@", with: config.display()))?
@@ -679,13 +784,113 @@ proc alpine_dns_reads_the_host_root_not_the_real_etc(c: xp.Case) -> Result[Unit,
   says("output", failed, f"{config}: checked")
 }
 
+proc a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c: xp.Case) -> Result[Unit, Error] {
+  let parsed = sync_locked.parse_tool_check_line("fd failed /cache/fd: sha256 mismatch")?
+  xp.same("check tool", parsed.tool, "fd")?
+  xp.expect(parsed.status == .Failed, "the failed status was not parsed")?
+  match sync_locked.parse_tool_check_line("unexpected output") {
+    Err(_) => {}
+    Ok(_) => xp.fail("the check adapter accepted unrecognized text")?
+  }
+  start(c)?
+  let triple = host_triple()?
+  let name = f"fd-{triple}.tar.xz"
+  let expected = "#!/bin/sh\nprintf '%s\\n' 'fd test'\n"
+  let archive = rig.packed(c, [rig.file(f"fd-{triple}", bytes.from_text(expected), 0o755)], .Xz)?
+  let digest = hash.sha256(archive).hex()
+  let lock = fp"{c.root}/tools.lock.json"
+  let document = json.read(lock)?.require(Map[Any])?
+  let tools = document.get("tools")?.require(Map[Any])?
+  let fd = tools.get("fd")?.require(Map[Any])?
+  var assets: Map[Any] = {}
+  assets = assets.set(triple, {name: name, size: archive.len(), sha256: digest})
+  json.write(lock, document.set("tools", tools.set("fd", fd.set("assets", assets))))?
+  let url = f"https://github.com/laputa-systems/fd/releases/download/release-test/{name}"
+  rig.put(c, url, archive)?
+  let cache = fp"{c.root}/home/.local/share/buildlib/cache/fd"
+  if xp.has_entry(cache) { cache.remove()? }
+  let installed = sync_run(c, ["tools", "fd", "--json"])?
+  let payload = fp"{cache}/{digest}/fd"
+  xp.expect(xp.has_file(payload), f"fd payload missing at {payload}: {installed.out}{installed.err}")?
+  xp.expect(xp.has_file(fp"{cache}/{digest}/.buildlib-manifest"), "the install wrote no manifest")?
+  switch(c, {"subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
+  rig.script(c, "bin/brew", "#!/bin/sh\nexit 0\n")?
+  rig.script(c, "bin/readlink", "#!/bin/sh\n[ \"$1\" != /private/var/select/sh ] || { echo /bin/dash; exit 0; }\nexec /usr/bin/readlink \"$@\"\n")?
+  let names = launchers(c)?
+  stub(c, [name for name in names if name != "fd"])?
+  let healthy_doctor = doctor(c)?
+  xp.has("verified", healthy_doctor.out, "ok: cached tool payloads verify")?
+  xp.lacks("healthy report", healthy_doctor.out, "cached tool payload failed verification")?
+  let mode = fs.stat(payload)?.mode.bit_and(0o777)
+  payload.write(bytes.from_text("corrupted"), mode)?
+  let broken = doctor(c)?
+  xp.has("corrupt report", broken.out, "problem: cached tool payload failed verification: fd:")?
+  xp.has("repair advice", broken.out, "sh sync prove repairs cached tool payloads that fail verification")?
+  let repaired = sync_run(c, ["prove"])?
+  xp.has("repaired", repaired.out, f"repaired: fd {cache}/{digest}")?
+  xp.same("restored payload", payload.read_text()?, expected)?
+  let fixed = doctor(c)?
+  xp.has("verified again", fixed.out, "ok: cached tool payloads verify")?
+  xp.lacks("fixed report", fixed.out, "cached tool payload failed verification")?
+  let current = sync_run(c, ["tools", "fd", "--json"])?
+  xp.has("current detail", current.out, f"\"detail\":\"fd {digest[0..12]} is current\"")?
+  Ok()
+}
+
+proc docker_context_divergence_is_reported(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  healthy(c)?
+  let baseline = doctor(c)?
+  xp.has("baseline passed", baseline.out, "ok: doctor passed")?
+  xp.lacks("baseline quiet", baseline.out, "currentContext")?
+  let config = put(c, "home/.docker/config.json", "{\"currentContext\": \"colima\"}\n")?
+  let divergent = doctor(c)?
+  xp.has("divergent passed", divergent.out, "ok: doctor passed")?
+  xp.same_int("divergent status", divergent.code, baseline.code)?
+  let endpoint = if darwin()? { f"{c.root}/home/.local/share/ctrs/run/docker.sock" } else { "/run/ctrs/docker.sock" }
+  xp.has("context warning", divergent.out,
+         "warn: ~/.docker/config.json sets currentContext \"colima\": the docker launcher targets ctrs for CLI calls while Docker SDK consumers resolve that context; export DOCKER_HOST=unix://")?
+  xp.has("workaround endpoint", divergent.out, f"export DOCKER_HOST=unix://{endpoint} to pin both to ctrs")?
+  let quiet_files: List[List[Str]] = [
+    ["no context", "{\"auths\": {}}\n"],
+    ["empty context", "{\"currentContext\": \"\"}\n"],
+    ["non-string context", "{\"currentContext\": 1}\n"],
+    ["null context", "{\"currentContext\": null}\n"],
+    ["non-object config", "[]\n"],
+    ["malformed config", "{broken\n"],
+  ]
+  for item in quiet_files {
+    let _ = put(c, "home/.docker/config.json", item[1])?
+    let ran = doctor(c)?
+    xp.has(f"{item[0]} passed", ran.out, "ok: doctor passed")?
+    xp.same_int(f"{item[0]} status", ran.code, baseline.code)?
+    xp.lacks(f"{item[0]} quiet", ran.out, "currentContext")?
+  }
+  config.remove()?
+  let absent = doctor(c)?
+  xp.has("absent passed", absent.out, "ok: doctor passed")?
+  xp.same_int("absent status", absent.code, baseline.code)?
+  xp.lacks("absent quiet", absent.out, "currentContext")
+}
+
+proc a_broken_github_login_is_listed_as_signed_out(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  healthy(c)?
+  let signed_in = doctor(c)?
+  xp.lacks("signed in", signed_in.out, "auth:github")?
+  rig.script(c, "home/.local/bin/gh", "#!/bin/sh\n[ \"$*\" != 'auth status --hostname github.com' ] || exit 1\nexit 0\n")?
+  let broken = doctor(c)?
+  xp.expect(rx"auth:github +not signed in — gh auth login".matches(broken.out), f"signed out: {broken.out}")?
+  xp.same_int("advisory", broken.code, signed_in.code)
+}
+
 proc cases() -> Result[List[Str], Error] {
-  let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, UNREADABLE, SWITCHES, REGISTERED, CORE,
-               TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW]
+  let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, GLUON, UNREADABLE, SWITCHES, REGISTERED, CORE,
+               TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW, CORRUPT_CACHE, DOCKER_CONTEXT]
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
-const REPLAY_CASES = [CORRUPTED]
+const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK, RIVER, "XshDoctorTests.test_portable_codex_skips_bridge"]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -700,12 +905,16 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_unproven_install_intents_are_listed_apart_and_never_offered_to_prove" => unproven_install_intents_are_listed_apart_and_never_offered_to_prove(c)
     "XshDoctorTests.test_doctor_reports_recorded_harness_versions_without_a_release_lookup" => doctor_reports_recorded_harness_versions_without_a_release_lookup(c)
     "XshDoctorTests.test_default_tool_launchers_missing_partial_and_complete" => default_tool_launchers_missing_partial_and_complete(c)
+    "XshDoctorTests.test_desktop_gluon_launchers_match_the_activated_commands" => desktop_gluon_launchers_match_the_activated_commands(c)
     "XshDoctorTests.test_unreadable_tool_list_and_launchers" => unreadable_tool_list_and_launchers(c)
     "XshDoctorTests.test_bridge_switches_with_and_without_launchers" => bridge_switches_with_and_without_launchers(c)
     "XshDoctorTests.test_registered_bridge_is_configured_and_a_disabled_one_is_stale" => registered_bridge_is_configured_and_a_disabled_one_is_stale(c)
     "XshDoctorTests.test_core_follows_the_pi_switch" => core_follows_the_pi_switch(c)
     "XshDoctorTests.test_codex_configuration_tables" => codex_configuration_tables(c)
     "XshDoctorTests.test_codex_bridge_needs_its_launcher" => codex_bridge_needs_its_launcher(c)
+    "XshDoctorTests.test_portable_codex_skips_bridge" => portable_codex_skips_bridge(c)
+    "XshDoctorTests.test_grok_isolation_reads_the_configured_values" => grok_isolation_reads_the_configured_values(c)
+    "XshDoctorTests.test_river_settings_and_daemon_shell_are_checked" => river_settings_and_daemon_shell_are_checked(c)
     "XshDoctorTests.test_mail_registered_and_unregistered" => mail_registered_and_unregistered(c)
     "XshDoctorTests.test_opencode_bridge_registered_and_absent" => opencode_bridge_registered_and_absent(c)
     "XshDoctorTests.test_capability_warnings_and_unreadable_inventories" => capability_warnings_and_unreadable_inventories(c)
@@ -713,6 +922,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_symlinked_configuration_skills_and_owned_directories_are_followed" => symlinked_configuration_skills_and_owned_directories_are_followed(c)
     "XshDoctorTests.test_homebrew_and_the_posix_shell_selection" => homebrew_and_the_posix_shell_selection(c)
     "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc" => alpine_dns_reads_the_host_root_not_the_real_etc(c)
+    "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current" => a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c)
+    "XshDoctorTests.test_docker_context_divergence_is_reported" => docker_context_divergence_is_reported(c)
+    "XshDoctorTests.test_a_broken_github_login_is_listed_as_signed_out" => a_broken_github_login_is_listed_as_signed_out(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

@@ -10,6 +10,7 @@ use records
 use report
 use snapshot
 use state
+use stdlib.git
 use value
 
 error TestError = Failed(message: Str)
@@ -199,7 +200,7 @@ proc assert_stale_rejected(worker: Path, basis: Str, accepted: Str, paths: List[
   let candidate = value.member(found, "candidate")
   expect(tgit(worker, ["rev-parse", text_at(candidate, "ref")])? == text_at(candidate, "commit"), "candidate ref names its commit")?
   expect(tgit(worker, ["rev-parse", text_at(candidate, "commit") + "^"])? == basis, "candidate sits on its basis")?
-  let expected_patch = gitops.raw(worker, ["diff", "--binary", basis, text_at(candidate, "commit")])?
+  let expected_patch = git.output(worker, ["diff", "--binary", basis, text_at(candidate, "commit")])?
   expect(Path(text_at(candidate, "patch")).read_bytes()? == expected_patch, "retained patch is the basis diff")?
   let recorded = last_of(value.elements(value.member(status_of(worker)?, "attempts")))
   expect(text_at(recorded, "result") == "invalid" and text_at(recorded, "error") == text_at(found, "error"), "attempt recorded invalid")?
@@ -570,7 +571,7 @@ proc recovered_stale_candidate_patch_is_its_own_change() -> Result[Unit, Error] 
   let pending = fixed_pending(worker, spec, dir, current, "crash after the ref", "run_stale", null, "snapshot")?
   let _ = records.reconcile(worker, spec, pending, dir)?
   let commit = tgit(root, ["rev-parse", f"refs/experiments/fixture/{attempt}"])?
-  let expected = gitops.raw(root, ["diff", "--binary", original, commit])?
+  let expected = git.output(root, ["diff", "--binary", original, commit])?
   expect(retained.read_bytes()? == expected, "patch is the diff from the original basis")?
   expect(!(b"impl.txt" in expected), "the accepted change is not in the patch")?
   expect(tgit(root, ["rev-parse", "refs/experiments/fixture/accepted"])? == accepted, "accepted unchanged")
@@ -936,6 +937,7 @@ proc usage_errors_help_and_version() -> Result[Unit, Error] {
   let bare = command(root, [])?
   let long = command(root, ["--help"])?
   expect(long.code == 0 and "usage: experiment" in long.out, "--help")?
+  expect("Maintained by Joshua Li: https://github.com/joshuarli/usr\n" in long.out, "maintainer footer")?
   expect(bare.code == 0 and bare.out == long.out, f"bare invocation prints the help text, exit {bare.code}")?
   let version = command(root, ["--version"])?
   expect(version.code == 0 and "experiment" in version.out, "--version")?

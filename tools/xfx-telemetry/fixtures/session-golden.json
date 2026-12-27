@@ -1,0 +1,62 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "fedcba9876543210fedcba9876543210",
+    "store_root": "/home/example/.local/state/xfx/sessions/v2/fedcba9876543210fedcba9876543210",
+    "provenance": "xfx",
+    "workspace": {"cwd": "/work/tree", "worktree": "/work/tree"},
+    "lineage": {"parent_id": "parent-session", "relation": "subagent", "resumed_from": "prior-session"},
+    "producer": {"harness": "xfx", "version": "0.0.21"},
+    "created_at": null,
+    "updated_at": null
+  },
+  "entries": [
+    {"turn_id": 1, "index": 0, "role": "user", "kind": "message", "text": "PROMPT-MARKER-DO-NOT-PRINT please fix the ledger", "text_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "truncated": false, "timestamp": null, "committed": true, "origin": "model"},
+    {"turn_id": 1, "index": 1, "role": "assistant", "kind": "tool_call", "text": "TOKEN-LEAK-MARKER-9f3", "text_digest": null, "truncated": false, "timestamp": null, "committed": true, "origin": "model", "tool": "shell", "call_id": "call-1", "status": "completed"},
+    {"turn_id": 1, "index": 2, "role": "tool", "kind": "tool_result", "text": "SECRET-ARG-MARKER", "text_digest": null, "truncated": false, "timestamp": null, "committed": true, "origin": "model", "tool": "shell", "call_id": "call-1", "status": "completed"}
+  ],
+  "usage": [
+    {
+      "request_id": "g-1",
+      "model": "plan-model",
+      "effort": "high",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": null,
+      "input_tokens": 20,
+      "output_tokens": 5,
+      "reasoning_tokens": 2,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 10,
+      "cache_epoch": "g-1",
+      "status": "completed",
+      "unknown": [],
+      "future_usage_field": "ignored"
+    },
+    {
+      "request_id": "g-aux",
+      "model": "plan-model",
+      "effort": "low",
+      "purpose": "auxiliary",
+      "turn_id": 1,
+      "timestamp": null,
+      "input_tokens": 8,
+      "output_tokens": 2,
+      "reasoning_tokens": null,
+      "cache_read_tokens": null,
+      "cache_write_tokens": null,
+      "cache_epoch": "g-1",
+      "status": "completed",
+      "unknown": ["reasoning_tokens", "cache_read_tokens", "cache_write_tokens"]
+    }
+  ],
+  "tool_calls": [
+    {"call_id": "call-1", "tool": "shell", "turn_id": 1, "arguments_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "arguments_text": "ARG-MARKER-HIDDEN", "result_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "result_text": "RESULT-MARKER-HIDDEN", "result_status": "success", "duration_ms": 12, "permission": {"decision": "ask", "resolution": "allow", "outcome": "allowed", "guard": "shell", "timeout": false}}
+  ],
+  "skills": [],
+  "lifecycle": [],
+  "xd": [],
+  "xd_error": null,
+  "future_top_level_field": {"ignored": true}
+}

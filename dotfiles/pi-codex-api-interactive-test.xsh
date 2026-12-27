@@ -1,7 +1,7 @@
 use pi_launcher
 use xsh_test
 
-type Options = {prompt: Str, print: Bool}
+type Options = {print: Bool, prompt: Str, session: Str?, profile: Str, sessions: Str}
 type Capture = {argv: List[Str], env: Map[Str], options: Options}
 
 const RESUME_TOKEN = "fixture-osc7577-token-0123456789"
@@ -78,16 +78,16 @@ if "--check" in sys.argv:
     assert "PI_CODEX_API_KEY_FD" not in os.environ
     if os.environ.get("FIXTURE_PREFLIGHT") == "fail":
         print("fixture guard rejected", file=sys.stderr); sys.exit(1)
-    print(json.dumps({"type":"pi_api.ready"})); sys.exit(0)
-options = json.loads(sys.argv[5])
-if options.get("listModels"):
+    print(json.dumps({"type":"pi_api.ready", "provider":"openai", "model":"gpt-6.2-sol", "effort":"medium"})); sys.exit(0)
+setup = json.loads(Path(sys.argv[2]).read_text())
+if setup["list_models"]:
     assert "PI_CODEX_API_KEY_FD" not in os.environ
     print("openai/gpt-6.2-sol"); sys.exit(0)
 fd = int(os.environ.pop("PI_CODEX_API_KEY_FD"))
 with os.fdopen(fd, "rb") as pipe: key = pipe.read().decode()
 assert key == "sk-fixture-vault-key-not-real"
 assert key not in json.dumps(dict(os.environ))
-Path(os.environ["FIXTURE_CAPTURE"]).write_text(json.dumps({"argv":sys.argv[1:], "env":dict(os.environ), "options":options}))
+Path(os.environ["FIXTURE_CAPTURE"]).write_text(json.dumps({"argv":sys.argv[1:], "env":dict(os.environ), "options":{**setup["session"], "profile":setup["profile"], "sessions":setup["sessions"]}}))
 if os.environ.get("FIXTURE_WAIT"):
     print("ready", flush=True)
     signal.pause()
@@ -114,8 +114,8 @@ proc print_credential_pipe_and_failure_status(rig: pi_launcher.Rig) -> Result[Un
   xsh_test.same("PI_PROGRAM_STATUS", capture.env.get("PI_PROGRAM_STATUS")?, "1")?
   xsh_test.lacks("resume report", result.out + result.err, "\x1b]7577;")?
   xsh_test.expect(json.decode(fp"{rig.root}/vault-call.json".read_text()?)?.require(List[Str])? == ["get", "CODEX_API_KEY"], "vault arguments differ")?
-  xsh_test.expect(!Path(capture.argv[2]).exists()?, "profile directory was kept")?
-  xsh_test.expect(Path(capture.argv[3]).is_dir()?, "work directory is missing")
+  xsh_test.expect(!Path(capture.options.profile).exists()?, "profile directory was kept")?
+  xsh_test.expect(Path(capture.options.sessions).is_dir()?, "the history directory is missing")
 }
 
 proc preflight_failure_and_list_models_never_unlock(rig: pi_launcher.Rig) -> Result[Unit, Error] {
@@ -135,6 +135,25 @@ proc pipes_rejected_and_invalid_options_do_not_unlock(rig: pi_launcher.Rig) -> R
     xsh_test.same_int(f"{json.encode(argv)?} {result.err}", result.code, 2)?
   }
   no_vault("invalid options", rig)
+}
+
+proc only_this_profiles_history_can_be_named(rig: pi_launcher.Rig) -> Result[Unit, Error] {
+  let sessions = fp"{rig.home}/data/pi-codex-api/sessions"
+  sessions.mkdir(parents: true)?
+  for location in [sessions / "own.jsonl", rig.root / "foreign.jsonl"] { location.write("{}\n")? }
+  (sessions / "linked.jsonl").symlink(to: rig.root / "foreign.jsonl")?
+  for given in [f"{rig.root}/foreign.jsonl", f"{sessions}/linked.jsonl", f"{sessions}/../../../../foreign.jsonl", f"{sessions}/absent.jsonl"] {
+    let refused = pi_launcher.invoke(rig, launcher, ["--print", "--session", given, "fixture"])?
+    xsh_test.same_int(f"{given}: {refused.err}", refused.code, 1)?
+    xsh_test.has(given, refused.err, "--session")?
+  }
+  no_vault("a foreign session", rig)?
+  for given in ["0192", f"{sessions}/own.jsonl"] {
+    let accepted = pi_launcher.invoke(rig, launcher, ["--print", "--session", given, "fixture"])?
+    xsh_test.same_int(f"{given}: {accepted.err}", accepted.code, 0)?
+  }
+  let capture = json.decode(fp"{rig.root}/capture.json".read_text()?)?.require(Capture)?
+  xsh_test.same("the named session", capture.options.session ?? "", (sessions / "own.jsonl").resolve()?.display())
 }
 
 proc sigint_cleans_profile_and_retains_signal_death(rig: pi_launcher.Rig) -> Result[Unit, Error] {
@@ -159,7 +178,7 @@ proc sigint_cleans_profile_and_retains_signal_death(rig: pi_launcher.Rig) -> Res
   xsh_test.has("stderr", errors.read_text()?, "interrupted")?
   xsh_test.lacks("output", output.read_text()? + errors.read_text()?, pi_launcher.secret())?
   let capture = json.decode(fp"{rig.root}/capture.json".read_text()?)?.require(Capture)?
-  xsh_test.expect(!Path(capture.argv[2]).exists()?, "profile directory was kept")
+  xsh_test.expect(!Path(capture.options.profile).exists()?, "profile directory was kept")
 }
 
 proc terminal_session_restores_the_terminal_and_hints_resume(rig: pi_launcher.Rig) -> Result[Unit, Error] {
@@ -216,6 +235,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "print-credential-pipe-and-failure-status" => print_credential_pipe_and_failure_status(rig)
     "preflight-failure-and-list-models-never-unlock" => preflight_failure_and_list_models_never_unlock(rig)
     "pipes-rejected-and-invalid-options-do-not-unlock" => pipes_rejected_and_invalid_options_do_not_unlock(rig)
+    "only-this-profiles-history-can-be-named" => only_this_profiles_history_can_be_named(rig)
     "sigint-cleans-profile-and-retains-signal-death" => sigint_cleans_profile_and_retains_signal_death(rig)
     "terminal-session-restores-the-terminal-and-hints-resume" => terminal_session_restores_the_terminal_and_hints_resume(rig)
     "help-and-version-are-offline-and-do-not-unlock" => help_and_version_are_offline_and_do_not_unlock(rig)
@@ -225,7 +245,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "print-credential-pipe-and-failure-status", "preflight-failure-and-list-models-never-unlock",
-  "pipes-rejected-and-invalid-options-do-not-unlock", "sigint-cleans-profile-and-retains-signal-death",
+  "pipes-rejected-and-invalid-options-do-not-unlock", "only-this-profiles-history-can-be-named", "sigint-cleans-profile-and-retains-signal-death",
   "terminal-session-restores-the-terminal-and-hints-resume", "help-and-version-are-offline-and-do-not-unlock",
 ]}
 var failures = 0

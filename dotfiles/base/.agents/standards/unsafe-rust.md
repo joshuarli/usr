@@ -33,7 +33,7 @@ This extends the `rust` standard, whose "Documentation and unsafe code" section 
 
 ### Unsafe blocks
 
-- Keep each `unsafe {}` block to one unsafe operation where practical, with a `// SAFETY:` comment directly above it (`clippy::undocumented_unsafe_blocks`, `clippy::multiple_unsafe_ops_per_block`).
+- Keep each `unsafe {}` block to one unsafe operation where practical, with a `// SAFETY:` comment directly above it.
 - An `unsafe fn` body is not an unsafe context: wrap each unsafe operation in its own block (`unsafe_op_in_unsafe_fn`, warn by default in the 2024 edition).
 
 ### Rust 2024 forms
@@ -66,7 +66,7 @@ This extends the `rust` standard, whose "Documentation and unsafe code" section 
 Apply these only when bringing a whole repository up to this standard with `/standardize`, not at the completion gate.
 
 - Add `#![forbid(unsafe_code)]` to every crate root that contains no unsafe code.
-- Enable `unsafe_op_in_unsafe_fn` on crates still on an edition before 2024, and the Clippy lints `undocumented_unsafe_blocks` and `multiple_unsafe_ops_per_block`.
+- Enable `unsafe_op_in_unsafe_fn` on crates still on an edition before 2024.
 - Migrate to the 2024 forms above. Adding a Miri gate needs a nightly toolchain, which is the owner's decision; report it rather than adding one.
 
 **Report:** unsafe blocks added, removed, or narrowed; soundness arguments changed; gates run and unsafe paths left unverified.

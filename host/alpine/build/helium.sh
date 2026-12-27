@@ -1,27 +1,31 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+. build/fetch.sh
 
 repo=https://github.com/laputa-systems/chromium-build
 tagdir=/usr/local/share/home
 tagfile=$tagdir/helium.tag
 libroot=/usr/local/lib/helium
 target=/usr/local/bin/helium
+runtime_packages='libva libva-intel-driver'
+build_packages=xz
 
 fail() { printf 'home: %s\n' "$*" >&2; exit 1; }
 say() { printf 'home: %s\n' "$*"; }
 
-arch=$(apk --print-arch)
+arch=${HOME_ARCH:-$(apk --print-arch)}
 case $arch in
 	x86_64) ;;
 	*)
+		case ${1:-} in --packages | --urls) exit 0 ;; esac
 		say "helium is not available for $arch; skipping"
 		exit 0
 		;;
 esac
 
 latest_tag() {
-	feed=$(curl -fsSL "$repo/releases.atom") || return
+	feed=$(fetch "$repo/releases.atom") || return
 	printf '%s\n' "$feed" | awk '
 		/<entry>/ { in_entry = 1; updated = ""; tag = "" }
 		in_entry && /<updated>/ {
@@ -53,12 +57,24 @@ case ${1:-} in
 		printf '%s\n' "$tag"
 		exit 0
 		;;
+	--packages)
+		# shellcheck disable=SC2086
+		printf '%s\n' $runtime_packages $build_packages
+		exit 0 ;;
+	--urls)
+		tag=$(latest_tag)
+		[ -n "$tag" ] || fail 'no helium release found'
+		base=$repo/releases/download/$tag/helium-${tag#helium-}-linux-x86_64-musl.tar.xz
+		printf '%s\n' "$repo/releases.atom" "$base" "$base.sha256" "$base.acceptance.json"
+		exit 0
+		;;
 	'') ;;
-	*) fail "usage: $0 [--version]" ;;
+	*) fail "usage: $0 [--version|--packages|--urls]" ;;
 esac
 
 if [ ! -f /usr/lib/libva.so.2 ] || [ ! -f /usr/lib/dri/i965_drv_video.so ]; then
-	apk add --quiet libva libva-intel-driver ||
+	# shellcheck disable=SC2086
+	apk add --quiet $runtime_packages ||
 		fail 'could not install the Intel VA-API runtime'
 fi
 
@@ -100,12 +116,13 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-apk add --quiet --virtual .home-helium-build xz
+# shellcheck disable=SC2086
+apk add --quiet --virtual .home-helium-build $build_packages
 
 say "downloading helium $version"
-curl -fsSL "$repo/releases/download/$tag/$asset" -o "$work/$asset" || fail "$asset download failed"
-curl -fsSL "$repo/releases/download/$tag/$asset.sha256" -o "$work/$asset.sha256" || fail "$asset.sha256 download failed"
-curl -fsSL "$repo/releases/download/$tag/$asset.acceptance.json" -o "$work/$asset.acceptance.json" ||
+fetch "$repo/releases/download/$tag/$asset" "$work/$asset" || fail "$asset download failed"
+fetch "$repo/releases/download/$tag/$asset.sha256" "$work/$asset.sha256" || fail "$asset.sha256 download failed"
+fetch "$repo/releases/download/$tag/$asset.acceptance.json" "$work/$asset.acceptance.json" ||
 	fail "$asset.acceptance.json download failed"
 
 expected=$(awk 'NR == 1 { print $1 }' "$work/$asset.sha256")
@@ -144,7 +161,8 @@ if [ ! -d "$release" ]; then
 fi
 
 [ -f "$release/package-manifest.json" ] || fail "$release has no package manifest"
-jq -e --arg version "$version" '
+# The manifest names the product version, without the package revision in the tag.
+jq -e --arg version "${version%-r*}" '
 	.schema == 1 and .status == "complete" and .product == "helium" and
 	.product_version == $version and .architecture == "amd64" and
 	.launcher == "helium-wrapper" and .executable == "helium" and

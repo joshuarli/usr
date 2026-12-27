@@ -22,13 +22,18 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 OWNED_HELP
         exit 0 ;;
+    '') ;;
+    *)
+        printf 'worktree-create: unexpected argument: %s (try worktree-create -h)\n' "$1" >&2
+        exit 2 ;;
 esac
 # WorktreeCreate hook for Claude Code: put every worktree at <repo>/.work/wt/<name>.
 # Claude's default is <repo>/.claude/worktrees; the working-files rule keeps all
 # worktrees and state under .work, and nothing in /tmp. Reads the hook JSON on
 # stdin and prints the worktree path as the last stdout line; git's own output
 # goes to stderr so it cannot be mistaken for the path. A clean worktree left by
-# an interrupted run is resumed instead of recreated, and the source worktree's
+# an interrupted run is resumed instead of recreated, a branch that Git left
+# without its worktree is used again, and the source worktree's
 # .worktreeinclude seeds ignored state after Git's post-checkout hook has run.
 set -eu
 
@@ -101,11 +106,21 @@ resumes() {
 if [ -e "$dir" ] || [ -L "$dir" ]; then
     if ! resumes; then
         printf '%s\n' "worktree-create: refusing existing '$dir'; it is not a clean worktree for $base" >&2
+        # Git locks a worktree for as long as it checks it out, so a killed run leaves the lock.
+        git_dir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir 2>/dev/null) || git_dir=
+        if [ -n "$git_dir" ] && [ "$(cat "$git_dir/locked" 2>/dev/null)" = initializing ]; then
+            printf '%s\n' "worktree-create: its checkout never finished; unless another one is still running, remove it and try again: git -C '$root' worktree remove -f -f '$dir'" >&2
+        fi
         exit 1
     fi
     printf '%s\n' "worktree-create: resuming interrupted worktree $dir" >&2
 else
-    set -- worktree add --no-track -b "worktree-$name" "$dir" "$base"
+    # An interrupted "git worktree add" removes the worktree and keeps its new branch, which then still points at the base.
+    if [ "$(git -C "$root" rev-parse --verify --quiet "refs/heads/worktree-$name")" = "$base" ]; then
+        set -- worktree add "$dir" "worktree-$name"
+    else
+        set -- worktree add --no-track -b "worktree-$name" "$dir" "$base"
+    fi
     git_bin=git
     managed_git="${GIT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/git}/current/bin/git"
     if [ -x "$managed_git" ] &&

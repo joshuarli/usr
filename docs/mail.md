@@ -1,9 +1,9 @@
 # Agent mail reference
 
-`agent-mail` provides durable mailboxes for agent sessions. The hub uses a
-threaded HTTP JSON server. Senders can deliver while recipients are offline.
-A recipient can read pending mail and advance its delivered cursor with `--ack`.
-The hub retains its append-only message logs after acknowledgement.
+`agent-mail` provides durable mailboxes for agent sessions. The hub is an HTTP
+JSON server. Senders can deliver while recipients are offline. A recipient can
+read pending mail and advance its delivered cursor with `--ack`. The hub retains
+its append-only message logs after acknowledgement.
 
 ## Hub and enrollment
 
@@ -100,7 +100,7 @@ runs `agent-mail pending --json`, prints the pending messages as one JSON array,
 and reports through its exit status: 0 nothing pending, 3 mail waiting, 1
 `agent-mail` failed, 2 invalid option. With `--ack` it acknowledges what it
 returns, so each message wakes a session once. It is a separate launcher so the
-hook reference `tools/mail/mail.py` stays byte-identical to the one the native
+hook reference under `tools/mail/` stays byte-identical to the one the native
 `usr-hook` embeds.
 
 Run `agent-mail mcp` as a stdio MCP server. It implements JSON-RPC 2.0 and MCP
@@ -120,15 +120,17 @@ channel messages.
 | Harness | Wakeup path |
 | --- | --- |
 | Claude Code | Channel notification, plus the tracked `PostToolUse`, `UserPromptSubmit` and `Stop` hooks |
-| Codex | The tracked `UserPromptSubmit`, `PostToolUse` and `Stop` hooks in `~/.codex/config.toml`, the same commands as Claude's, with trusted hashes kept by `python3 -I tools/hook-fastpath/replay.py codex-trust --write` |
+| Codex | The tracked `UserPromptSubmit`, `PostToolUse` and `Stop` hooks in `~/.codex/config.toml`, the same commands as Claude's, with trusted hashes kept by `sh tools/hook-fastpath/replay.sh codex-trust --write` |
 | Pi | The `agent-mail.js` extension runs `agent-mail-check --ack` before each agent run and adds the messages as a context message when the exit status is 3; scoped workers skip it |
 | OpenCode | No hook runs. Poll explicitly: call `pending` (without `ack`) at the start of each turn and before reporting completion, then `pending` with `ack` once the messages are handled. `agent-mail-check` is the shell form |
-| Devin, Antigravity, Copilot, fx, Muse | No `agent-mail` registration; these harnesses neither send nor receive mail |
+| XFX | The scoped FX_HOME profile wires the mail hooks on `UserPromptSubmit`, `PostToolUse` and `Stop` beside the `agent-mail` MCP server; interactive sync registration is below |
+| Devin, Antigravity, Copilot, fx, Grok Build, Muse | No `agent-mail` registration; these harnesses neither send nor receive mail |
 
-`tools/mail/test_mail.py` proves each row offline against a scratch hub: it runs
-the registered Claude and Codex hook commands, runs the Pi extension against a
-fake Pi API, checks the OpenCode registration and its poll step, runs `agent-mail-check`,
-and fails when `harnesses.json` enables a harness the table does not declare.
+`sh dotfiles/xsh-test.sh mail` (source `dotfiles/mail-test.xsh`) proves each row
+offline against a scratch hub: it runs the registered Claude and Codex hook
+commands, runs the Pi extension against a fake Pi API, checks the OpenCode
+registration and its poll step, runs `agent-mail-check`, and fails when
+`harnesses.json` enables a harness the table does not declare.
 
 The same distinction applies to identity. The session name is derived from the
 nearest ancestor agent process, including Claude, Codex, Pi, OpenCode, Devin,
@@ -149,6 +151,7 @@ configures:
 | --- | --- |
 | Claude Code | `agent-mail` in `~/.claude.json` `mcpServers`, written by the `mail-mcp` task in `tools/sync/sync_bridges.xsh` |
 | Pi | `agent-mail` in `~/.pi/agent/mcp.json` `mcpServers`, written by the same task |
+| XFX | `agent-mail` in `~/.fx/profiles/interactive/mcp.json` `mcp`, written by the same task while the `xfx` switch is on |
 | Codex | the tracked `[mcp_servers.agent-mail]` entry in `~/.codex/config.toml` |
 | OpenCode | the tracked `mcp.servers.agent-mail` entry in `~/.config/opencode/opencode.json` |
 
@@ -156,7 +159,9 @@ The tracked Claude hooks in `dotfiles/base/.claude/settings.json` and Codex hook
 `usr-hook mail PostToolUse`, `usr-hook mail UserPromptSubmit` and
 `usr-hook mail Stop` when `~/.local/bin/usr-hook` is installed, and otherwise
 `agent-mail hook PostToolUse`, `agent-mail hook UserPromptSubmit` and
-`agent-mail hook Stop`. The native hook answers the same way; it runs the
+`agent-mail hook Stop`. Both harnesses stop a mail hook after 10 seconds, so a
+hub that does not answer cannot hold up a tool call for longer; the message is
+shown at a later hook. The native hook answers the same way; it runs the
 `agent-mail` reference for anything it cannot prove
 ([details](../tools/usr-hook/README.md#mail)). An entry or file sync did not create is never adopted:
 an `agent-mail` entry that is not this server form is refused, and unrelated

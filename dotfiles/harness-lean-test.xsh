@@ -8,8 +8,8 @@ let source = p".".resolve()?
 let python = process.which("python3")?
 let shim_source = fp"{source}/dotfiles/base/.local/lib/harness-shims"
 let names = ["codex", "claude", "copilot", "pi", "opencode", "devin", "agy", "fx", "muse", "dsh"]
-let switch_ids = ["claude", "codex", "pi", "opencode", "opencode-go", "openrouter", "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
-                  "pi-subagent-bridge", "devin-free"]
+let switch_ids = ["claude", "codex", "pi", "opencode", "opencode-go", "openrouter", "devin", "antigravity", "copilot", "fx", "fx-worker", "grok", "muse", "deepseek",
+                  "subagent-bridge", "devin-free", "codex-bridge-worker", "vercel-token-pass", "xfx", "xfx-subscription", "xfx-worker"]
 let policy_env = ["CLAUDE_CODE_ENABLE_CFC", "DO_NOT_TRACK"]
 let fake = r"""
 import json, os, sys
@@ -90,11 +90,12 @@ proc build(work: Path) -> Result[Rig, Error] {
     links += f" && ln -s '{shim_source}/{name}' '{shims}/{name}'"
     xsh_test.write_exec(fp"{bin}/{name}", f"#!/bin/sh\nexec '{python}' -I -S '{client}' \"$@\"\n")?
   }
+  xsh_test.write_exec(fp"{bin}/agent-admit", fp"{source}/dotfiles/base/.local/bin/agent-admit".read_text()?)?
   let linked = shell(links)?
   xsh_test.same_int(linked.err, linked.code, 0)?
   var scene: Map[Str] = {
     HOME: home.display(), PATH: f"{shims}:{shims}:{bin}:/usr/bin:/bin", SYNC_XSH_CACHE: xsh_cache(), HARNESS_TEST_CAPTURE: f"{home}/capture.json",
-    HARNESS_TEST_KEEP: "ordinary inherited value",
+    HARNESS_TEST_KEEP: "ordinary inherited value", USR_ADMISSION_TREE: f"{home}/no-admission-tree",
   }
   for name in policy_env {
     scene[name] = "inherited"
@@ -425,8 +426,8 @@ proc pi_disabled_default_stops_before_native_start_and_accepts_explicit_enabled_
     xsh_test.has(json.encode(args)?, result.err, "default provider 'opencode-go' is disabled")?
     xsh_test.has(json.encode(args)?, result.err, "--provider with --model")?
   }
-  for args in [["--provider", "devin", "--model", "fixture", "prompt"], ["--model", "devin/fixture:high", "prompt"],
-               ["--provider", "opencode-go", "--provider", "devin", "--model", "fixture"], ["--help"], ["--version"], ["--list-models"],
+  for args in [["--provider", "openrouter", "--model", "fixture", "prompt"], ["--model", "openrouter/fixture:high", "prompt"],
+               ["--help"], ["--version"], ["--list-models"],
                ["auth", "login"]] {
     forwarded(rig, rig.scene, "pi", args, args)?
   }
@@ -453,7 +454,8 @@ proc pi_reads_current_settings_without_an_environment_enable_override(rig: Rig) 
   let _ = refused(rig, with_env(rig.scene, xsh_test.single("USR_ENABLE_DEVIN", "1")), "pi", ["prompt"])?
   switches["devin"] = true
   save(rig, switches)?
-  forwarded(rig, rig.scene, "pi", ["prompt"], ["prompt"])
+  let _ = refused(rig, rig.scene, "pi", ["prompt"])?
+  Ok()
 }
 
 proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig: Rig) -> Result[Unit, Error] {
@@ -469,12 +471,13 @@ proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig:
     xsh_test.expect(output == outputs[0], "the help texts differ")?
   }
   for detail in ["--auth-export", "--launch", "--version", "agy = antigravity", "dsh = deepseek", "Exit status:", "Examples:",
-                 "HOME", "PI_CODING_AGENT_DIR", "harnesses.json", ".pi/settings.json"] {
+                 "HOME", "PI_CODING_AGENT_DIR", "harnesses.json", ".pi/settings.json",
+                 "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\n"] {
     xsh_test.has("help", outputs[0], detail)?
   }
   let result = helper_run(rig, rig.scene, ["--version"])?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.same("version", result.out, "harness-enabled 1.0\n")?
+  xsh_test.same("version", result.out, "harness-enabled 1.0 (source tree)\n")?
   xsh_test.same("version stderr", result.err, "")
 }
 
@@ -521,6 +524,24 @@ proc switch_helper_aliases_keep_guard_and_configuration_exit_statuses(rig: Rig) 
   xsh_test.expect(!rig.capture.exists()?, "helper checks must never launch a client")
 }
 
+proc agent_sessions_start_outside_the_admission_tree(rig: Rig) -> Result[Unit, Error] {
+  let tree = fp"{rig.home}/experimental"
+  fp"{tree}/agent".mkdir(parents: true)?
+  let launcher = fp"{rig.home}/launcher"
+  xsh_test.write_exec(launcher, "#!/bin/sh\necho 'launcher: fixture budget is full' >&2\nexit 75\n")?
+  let scene = with_env(rig.scene, {USR_ADMISSION_TREE: tree.display(), USR_ADMISSION_LAUNCHER: launcher.display()})
+  for name in ["claude", "codex", "pi"] {
+    let args = ["two words", "--", "$(not executed)"]
+    let launched = xsh_test.exec_launched(env_argv(scene) + [f"{rig.shims}/{name}"] + args, rig.home, input: "input unchanged\n", limit: 5s)?
+    xsh_test.same_int(f"{name} {launched.run.err}", launched.run.code, 0)?
+    let record = json.decode(rig.capture.read_text()?)?.require(Capture)?
+    xsh_test.same_int(f"{name} process ID", record.pid, launched.pid)?
+    same_args(name, record.argv, if name == "codex" { ["--no-daemon"] + args } else { args })?
+    xsh_test.same(f"{name} stdin", record.stdin, "input unchanged\n")?
+  }
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -553,6 +574,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "switch-helper-bare-and-harness-help-share-full-config-independent-help" => switch_helper_bare_and_harness_help_share_full_config_independent_help(rig)
     "switch-helper-parser-rejects-usage-errors-and-preserves-launch-help" => switch_helper_parser_rejects_usage_errors_and_preserves_launch_help(rig)
     "switch-helper-aliases-keep-guard-and-configuration-exit-statuses" => switch_helper_aliases_keep_guard_and_configuration_exit_statuses(rig)
+    "agent-sessions-start-outside-the-admission-tree" => agent_sessions_start_outside_the_admission_tree(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -574,6 +596,7 @@ let cases = if args.len() > 0 { args } else {[
   "switch-helper-bare-and-harness-help-share-full-config-independent-help",
   "switch-helper-parser-rejects-usage-errors-and-preserves-launch-help",
   "switch-helper-aliases-keep-guard-and-configuration-exit-statuses",
+  "agent-sessions-start-outside-the-admission-tree",
 ]}
 var failures = 0
 for name in cases {

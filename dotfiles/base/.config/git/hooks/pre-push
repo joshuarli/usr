@@ -1,5 +1,0 @@
-#!/bin/sh
-# core.hooksPath replaces a repository's own hooks directory, so run its pre-push by hand.
-repo_hook=$(git rev-parse --git-common-dir)/hooks/pre-push
-[ -x "$repo_hook" ] && exec "$repo_hook" "$@"
-exit 0

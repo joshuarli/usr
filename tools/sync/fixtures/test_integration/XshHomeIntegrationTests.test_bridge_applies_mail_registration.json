@@ -2,6 +2,10 @@
  {
   "home": {
    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+   ".fx": "dir 755",
+   ".fx/profiles": "dir 755",
+   ".fx/profiles/interactive": "dir 755",
+   ".fx/profiles/interactive/mcp.json": "file 600 text:{\n  \"mcp\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
    ".local": "dir 755",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",

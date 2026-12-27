@@ -443,13 +443,57 @@ proc mold_installs_its_locked_tar_xz_release(c: xp.Case) -> Result[Unit, Error] 
   xp.same_json("repeat home", steps[1].home, steps[0].home)
 }
 
-proc mold_top(c: xp.Case) -> Result[Str, Error] {
-  Ok(f"mold-3.0.0-{b.arch(c)?}-linux-musl")
+proc mold_claims_missing_cache_parents_for_uninstall(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = compare(c, ["mold"], [plan("mold_served_empty_cache")])?
+  let owned = entry_of(steps[0], ".local/state/sync/dl-owned")?[2].require(List[Str])?
+  let cache = f"{c.root}/home/.local/share/buildlib"
+  for directory in [cache, f"{cache}/cache", f"{cache}/cache/mold"] {
+    xp.expect(f"E\t{directory}" in owned, f"the install does not own {directory}")?
+  }
+  let _ = rig.sync(c, ["uninstall"])?
+  xp.expect(!xp.has_entry(fp"{cache}"), "uninstall left empty buildlib cache parents")?
+  Ok()
 }
 
-proc mold_body(c: xp.Case) -> Result[Bytes, Error] {
-  let top = mold_top(c)?
-  rig.packed(c, [rig.file(f"{top}/bin/mold", b.program("mold", "3.0.0"), 0o755), rig.sym(f"{top}/bin/ld.mold", "mold", 0o755),
+proc mold_on_macos_links_ld64_mold(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "darwin")?
+  let steps = trace(c, ["mold"], [plan("mold_served", 0, "3.1.0"), plan("noop")])?
+  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["current"]])?
+  xp.same_json("ld64.mold", entry_of(steps[0], ".local/bin/ld64.mold")?, kit.link_of("mold"))?
+  absent(steps[0], ".local/bin/ld.mold")?
+  xp.same_json("repeat home", steps[1].home, steps[0].home)?
+  let _ = rig.sync(c, ["uninstall"])?
+  for name in ["mold", "ld64.mold"] { xp.expect(!xp.has_entry(fp"{c.root}/home/.local/bin/{name}"), f"uninstall left {name}")? }
+  Ok()
+}
+
+proc mold_upgrades_and_keeps_the_install_it_cannot_replace(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, ["mold"], [plan("mold_served"), plan("mold_served", 0, "3.1.0"), plan("mold_corrupted", 1, "3.2.0")])?
+  xp.same_json("states", [states(each)? for each in steps[0..2]], [["applied"], ["applied"]])?
+  let upgraded = entry_of(steps[1], ".local/bin/mold")?
+  xp.expect(json.encode(upgraded)? != json.encode(entry_of(steps[0], ".local/bin/mold")?)?, "the upgrade kept the old release")?
+  xp.same_json("the kept release", entry_of(steps[2], ".local/bin/mold")?, upgraded)?
+  xp.same_json("the kept alias", entry_of(steps[2], ".local/bin/ld.mold")?, kit.link_of("mold"))
+}
+
+proc mold_refuses_an_alias_it_does_not_own(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, ["mold"], [plan("mold_foreign_alias", 1)])?
+  expect_failure(steps[0], ["ld.mold is not managed by sync"])?
+  absent(steps[0], ".local/bin/mold")?
+  xp.same("the foreign alias", fp"{c.root}/home/.local/bin/ld.mold".read_text()?, "mine\n")
+}
+
+proc mold_top(c: xp.Case, version: Str) -> Result[Str, Error] {
+  if triple(c)? == "aarch64-apple-darwin" { return Ok(f"mold-{version}-arm64-macos") }
+  Ok(f"mold-{version}-{b.arch(c)?}-linux-musl")
+}
+
+proc mold_body(c: xp.Case, version: Str = "3.0.0") -> Result[Bytes, Error] {
+  let top = mold_top(c, version)?
+  rig.packed(c, [rig.file(f"{top}/bin/mold", b.program("mold", version), 0o755), rig.sym(f"{top}/bin/ld.mold", "mold", 0o755),
                  rig.sym(f"{top}/libexec/mold/ld", "../../bin/mold", 0o755), rig.file(f"{top}/share/doc/mold/LICENSE", b.bytes_of("license\n"), 0o644)], .Xz)
 }
 
@@ -630,6 +674,24 @@ proc ctrs_installs_repeats_and_replaces(c: xp.Case) -> Result[Unit, Error] {
   ctrs_install_steps(c, "linux")
 }
 
+proc stale_ctrs_and_launcher_staging_is_reclaimed(c: xp.Case) -> Result[Unit, Error] {
+  let steps = compare(c, ["ctrs"], [plan("ctrs_stale_staging")])?
+  let step = steps[0]
+  xp.same_json("states", states(step)?, ["applied"])?
+  xp.has("installed", join_err(step), f"✓ Installed {c.root}/home/.local/bin/ctrs (release-{SHA})")?
+  absent(step, ".local/share/ctrs/.tmpAb12Cd")?
+  absent(step, ".local/bin/.ctrs.Ab12Cd.tmp")?
+  absent(step, ".local/bin/.old-link.Xy12Z9.tmp")?
+  present(step, ".local/share/ctrs/notes")?
+  present(step, ".local/share/ctrs/.tmpABC")?
+  present(step, ".local/share/ctrs/.tmpNotes")?
+  present(step, ".local/bin/.foreign.tmp")?
+  present(step, ".local/bin/.foreign.123.top")?
+  present(step, ".local/bin/.tmpNotes")?
+  present(step, ".local/bin/.directory.Stage1.tmp")?
+  Ok()
+}
+
 proc ctrs_installs_tar_xz(c: xp.Case) -> Result[Unit, Error] {
   for platform in ["darwin", "linux"] {
     use_platform(c, platform)?
@@ -689,9 +751,13 @@ proc ctrs_darwin_guest_and_signature_refusals(c: xp.Case) -> Result[Unit, Error]
     let diagnostics = kit.lines_of(probe.err)
     xp.expect(diagnostics.len() > 0, "the tar probe printed nothing")?
     let step = trace(c, ["ctrs"], [plan("ctrs_guest", 1, name)])?[0]
-    xp.same_json("diagnostics", step.stderr[0..diagnostics.len()], diagnostics)?
+    var at = 0
+    while at < step.stderr.len() and step.stderr[at] != diagnostics[0] { at += 1 }
+    let after = at + diagnostics.len()
+    xp.expect(after <= step.stderr.len(), "the tar diagnostics were not shown")?
+    xp.same_json("diagnostics", step.stderr[at..after], diagnostics)?
     var shown = recorded(step)?
-    shown = shown.set("stderr", [f"<tar: {name}>"] + step.stderr[diagnostics.len()..step.stderr.len()])
+    shown = shown.set("stderr", step.stderr[0..at] + [f"<tar: {name}>"] + step.stderr[after..step.stderr.len()])
     xp.check(c.fixture, shown)?
     xp.has("details", details(step)?[0], guest_rule)?
     absent(step, ".local/bin/ctrs")?
@@ -819,6 +885,52 @@ proc ffmpeg_darwin_signatures_are_checked(c: xp.Case) -> Result[Unit, Error] {
   xp.expect([each for each in signed[0].commands if each.starts_with("codesign --verify --strict")].len() > 0, "no signature check")
 }
 
+proc player_vendored_releases_install_repeat_and_fail_cleanly(c: xp.Case) -> Result[Unit, Error] {
+  for platform in ["darwin", "linux"] {
+    player_host(c, platform)?
+    let missing_status = if platform == "linux" { 1 } else { 0 }
+    let steps = trace(c, ["player"], [plan("player_vendored_fresh"), plan("player_vendored_noop"), plan("player_vendored_failing_upgrade", 1), plan("player_vendored_upgrade"), plan("player_vendored_noop"), plan("player_vendored_missing_fontconfig", missing_status)])?
+    xp.has(f"{platform} fresh installed", steps[0].stderr.join(separator: "\n"), "✓ Installed")?
+    xp.has(f"{platform} repeat", steps[1].stderr.join(separator: "\n"), "player is current (v1)")?
+    xp.expect(".local/share/ffmpeg/pins/player" not in steps[0].home, f"{platform} fresh created a legacy ffmpeg runtime")?
+    xp.same_json(f"{platform} failed upgrade home", steps[2].home, steps[1].home)?
+    xp.has(f"{platform} upgraded", steps[3].stderr.join(separator: "\n"), "✓ Installed")?
+    xp.has(f"{platform} upgraded repeat", steps[4].stderr.join(separator: "\n"), "player is current (v2)")?
+    if platform == "linux" {
+      xp.same_json("refused upgrade home", steps[5].home, steps[4].home)?
+      let found = details(steps[5])?
+      xp.has("missing fontconfig detail", found[found.len() - 1], "does not bundle librust_fontconfig.so")?
+    } else {
+      xp.expect([each for each in steps[0].commands if each.starts_with("install_name_tool")].len() == 0, "new macOS player should not rewrite its rpath")?
+      xp.expect([each for each in steps[0].commands if each.starts_with("codesign --verify")].len() > 0, "new macOS player should verify its signature")?
+    }
+  }
+  Ok()
+}
+
+proc player_vendored_replaces_legacy_runtime(c: xp.Case) -> Result[Unit, Error] {
+  for platform in ["darwin", "linux"] {
+    player_host(c, platform)?
+    let steps = trace(c, ["player"], [plan("player_fresh"), plan("player_vendored_upgrade"), plan("player_vendored_noop")])?
+    present(steps[0], ".local/share/ffmpeg/pins/player")
+    xp.expect(".local/share/ffmpeg/pins/player" not in steps[1].home, f"{platform} legacy player runtime pin was not removed")?
+    present(steps[1], ".local/share/ffmpeg/current")
+    xp.has(f"{platform} upgraded", steps[1].stderr.join(separator: "\n"), "Installed")?
+    xp.has(f"{platform} repeat", steps[2].stderr.join(separator: "\n"), "player is current (v2)")?
+  }
+  Ok()
+}
+
+proc player_vendored_refuses_missing_fontconfig(c: xp.Case) -> Result[Unit, Error] {
+  player_host(c, "linux")?
+  let steps = trace(c, ["player"], [plan("player_vendored_missing_fontconfig", 1)])?
+  let found = details(steps[0])?
+  xp.has("detail", found[found.len() - 1], "does not bundle librust_fontconfig.so")?
+  let installed = [name for name in steps[0].home.keys() if name.starts_with(".local/share/player/")]
+  xp.same_json("no player residue", installed, [])?
+  Ok()
+}
+
 proc player_installs_steps(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   player_host(c, platform)?
   let steps = compare(c, ["player"], [plan("player_fresh"), plan("noop"), plan("player_newer"), plan("player_retagged"), plan("player_damaged"), plan("player_forgotten", if platform == "darwin" { 1 } else { 0 })])?
@@ -856,7 +968,7 @@ proc player_refusal_rows(darwin: Bool, name: Str) -> List[List[Str]] {
   let declares = "does not declare its FFmpeg runtime"
   let readme = "README must declare exactly one FFmpeg runtime"
   var rows: List[List[Str]] = [["no declaration", if darwin { declares } else { readme }], ["malformed declaration", declares], ["declaration without a plus", declares],
-                               ["declaration without version", declares], ["two pluses", declares], ["dated runtime", "SHA256SUMS is unavailable in 20250101"],
+                               ["declaration without version", declares], ["two pluses", declares], ["dated runtime", declares],
                                ["runtime not published", "runtime archive is not listed in"], ["bad digest", f"{name} checksum mismatch"], ["no checksums", "SHA256SUMS download failed"],
                                ["download", f"{name} download failed"], ["unusable tag", "is not a usable release tag"], ["program fails", "the release does not run: no display"],
                                ["silent program failure", "the release does not run: 4"], ["runtime with a bad library", "libswscale"]]
@@ -900,6 +1012,9 @@ proc player_kept_installs_failed_upgrades_and_hosts(c: xp.Case) -> Result[Unit, 
     }
     let failed = compare(c, ["player"], [plan("player_fresh"), plan("player_failing_upgrade", 1)])?
     xp.has("failed upgrade", details(failed[1])?[details(failed[1])?.len() - 1], "the release does not run")?
+    let host = triple(c)?
+    absent(failed[1], f".local/share/ffmpeg/releases/{b.R2}-{host}-runtime")?
+    xp.same_json("failed upgrade home", failed[1].home, failed[0].home)?
     xp.same_json("pin kept", entry_of(failed[1], ".local/share/ffmpeg/pins/player")?[2], entry_of(failed[0], ".local/share/ffmpeg/pins/player")?[2])?
     let restored = compare(c, ["player"], [plan("player_pinned_before", 1)])?
     xp.same("pin restored", entry_of(restored[0], ".local/share/ffmpeg/pins/player")?[0].require(Str)?, "file")?
@@ -953,24 +1068,6 @@ proc player_has_no_release_for_linux_aarch64(c: xp.Case) -> Result[Unit, Error] 
   rig.script(c, "bin/ldd", "#!/bin/sh\nprintf 'musl libc (aarch64)\\n' >&2\nexit 1\n")?
   let refused = compare(c, ["player"], [plan("player_aarch64", 1)])?
   xp.has("aarch64", details(refused[0])?.join(separator: "\n"), "no Player release for linux/aarch64")
-}
-
-proc player_installs_a_dated_runtime(c: xp.Case) -> Result[Unit, Error] {
-  let dated = "20250101"
-  for platform in ["darwin", "linux"] {
-    player_host(c, platform)?
-    let host = triple(c)?
-    let asset = f"ffmpeg-9.0.2+{dated}-{host}-runtime.tar.gz"
-    let installed = compare(c, ["player"], [plan("player_dated", 0, "installed"), plan("noop")])?
-    present(installed[0], f".local/share/ffmpeg/releases/{dated}-{host}-runtime/bin/ffmpeg")?
-    xp.same("pin digest", entry_of(installed[0], ".local/share/ffmpeg/pins/player")?[2].require(Str)?, b.digest(b.bytes_of(f"{dated}\n")))?
-    for row in [["bad digest", f"{asset} checksum mismatch"], ["unlisted", "runtime archive is not listed in"], ["listed twice", "runtime archive is not listed in"],
-                ["other version", "runtime archive is not listed in"], ["no checksums", "SHA256SUMS is unavailable in"], ["download", f"{asset} download failed"]] {
-      let refused = compare(c, ["player"], [plan("player_dated", 1, row[0])])?
-      xp.has(row[0], details(refused[0])?.join(separator: "\n"), row[1])?
-    }
-  }
-  Ok()
 }
 
 proc build_default(c: xp.Case) -> Result[Unit, Error] {
@@ -1198,15 +1295,26 @@ proc bundle_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       Ok()
     }
     "listed_in" => listed_in(c, arg.require(Int)?)
-    "mold_served" => mold_served(c)
+    "mold_served" => mold_served(c, arg.require(Str) ?? "3.0.0")
+    "mold_corrupted" => mold_served(c, arg.require(Str)?, corrupted: true)
+    "mold_foreign_alias" => {
+      mold_served(c, "3.1.0")?
+      let bin = fp"{c.root}/home/.local/bin"
+      bin.mkdir(parents: true)?
+      fp"{bin}/ld.mold".write("mine\n")
+    }
+    "mold_served_empty_cache" => {
+      fp"{home(c, ".local/share/buildlib")}".remove()?
+      mold_served(c, "3.0.0")
+    }
     else => bctl_acts(c, name, arg)
   }
 }
 
-proc mold_served(c: xp.Case) -> Result[Unit, Error] {
-  let tag = "mold-musl-3.0.0-967cac2"
-  let top = mold_top(c)?
-  let body = mold_body(c)?
+proc mold_served(c: xp.Case, version: Str, corrupted: Bool = false) -> Result[Unit, Error] {
+  let tag = f"mold-musl-{version}-967cac2"
+  let top = mold_top(c, version)?
+  let body = mold_body(c, version)?
   var document = json.read(fp"{c.root}/tools.lock.json")?.require(Map[Any])?
   var tools = document.get("tools")?.require(Map[Any])?
   var assets: Map[Any] = {}
@@ -1219,11 +1327,11 @@ proc mold_served(c: xp.Case) -> Result[Unit, Error] {
   entry = entry.set("repository", "joshuarli/mold")
   entry = entry.set("tag", tag)
   entry = entry.set("product", "mold")
-  entry = entry.set("version", "3.0.0")
+  entry = entry.set("version", version)
   entry = entry.set("assets", assets)
   tools = tools.set("mold", entry)
   json.write(fp"{c.root}/tools.lock.json", document.set("tools", tools))?
-  rig.put(c, f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", body)
+  rig.put(c, f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", if corrupted { bytes.from_text("corrupted") } else { body })
 }
 
 proc bctl_refusal(c: xp.Case, label: Str) -> Result[Unit, Error] {
@@ -1479,6 +1587,28 @@ proc ctrs_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       ctrs_release(c)
     }
     "ctrs_lose_override_image" => fp"{c.root}/guest-elsewhere/Image".unlink()
+    "ctrs_stale_staging" => {
+      ctrs_codesign(c)?
+      ctrs_release(c)?
+      let share = home(c, ".local/share/ctrs")
+      let staging = fp"{share}/.tmpAb12Cd"
+      fp"{staging}/nested".mkdir(parents: true)?
+      let image = fp"{staging}/data.img"
+      image.write("")?
+      image.truncate(1024 * 1024 * 1024 * 1024)?
+      file_at(fp"{staging}/nested/partial", "partial")?
+      file_at(fp"{share}/notes", "keep")?
+      fp"{share}/.tmpABC".mkdir(parents: true)?
+      file_at(fp"{share}/.tmpNotes", "keep")?
+      let bin = home(c, ".local/bin")
+      file_at(fp"{bin}/.ctrs.Ab12Cd.tmp", "partial")?
+      link_at(fp"{bin}/.old-link.Xy12Z9.tmp", fp"{c.root}/partial-target")?
+      file_at(fp"{bin}/.foreign.tmp", "keep")?
+      file_at(fp"{bin}/.foreign.123.top", "keep")?
+      file_at(fp"{bin}/.tmpNotes", "keep")?
+      fp"{bin}/.directory.Stage1.tmp".mkdir(parents: true)?
+      Ok()
+    }
     else => ffmpeg_acts(c, name, arg)
   }
 }
@@ -1827,7 +1957,7 @@ proc bplist(entries: List[Entry]) -> Result[Bytes, Error] {
 
 type Player = {tag: Str = "v1", pin: Str = "9.0.2+" + b.R1, declared: Bool = true, etag: Str = "\"one\"", body: Bytes? = null, extension: Str = "", sums_digest: Str = "", sums: Bool = true,
                status: Int = 0, tags: List[List[Str]]? = null, feed: Bool = true, program: Str? = null, members: List[rig.Member]? = null, readme: Str? = null, plist: Bytes? = null,
-               unranged: Int = 0}
+               unranged: Int = 0, vendored: Bool = false}
 
 proc player_runtime(options: Player) -> List[Entry] {
   let name = [p_str("CFBundleName", "Player")]
@@ -1845,17 +1975,22 @@ proc player_release(c: xp.Case, options: Player = Player()) -> Result[Str, Error
   let script = b.bytes_of(options.program ?? "#!/bin/sh\nprintf 'player %s\\n' \"$*\" >> \"$HOME/../commands.log\"\nexit 0\n")
   let darwin = platform_of(c)? == "darwin"
   var stem = "player-x86_64-linux-musl"
-  var kind = if options.extension == "" { "tar.gz" } else { options.extension }
+  var kind = if options.extension == "" { if options.vendored { "tar.xz" } else { "tar.gz" } } else { options.extension }
   var packed = b.bytes_of("")
   if darwin {
     stem = "Player-aarch64-apple-darwin"
-    kind = if options.extension == "" { "zip" } else { options.extension }
+    kind = if options.extension == "" { if options.vendored { "tar.xz" } else { "zip" } } else { options.extension }
     let info = options.plist ?? xml_plist(player_runtime(options))
     let content = options.members ?? [rig.file("Player.app/Contents/MacOS/player", script, 0o755), rig.file("Player.app/Contents/Info.plist", info, 0o644)]
     packed = b.archived(c, content, if kind == "zip" { "zip" } else { "tar.xz" })?
   } else {
     let text = options.readme ?? (if options.declared { f"FFmpeg runtime: {options.pin}\n" } else { "" })
-    let content = options.members ?? [rig.file("player", script, 0o755), rig.file("README", b.bytes_of(text), 0o644)]
+    let content = options.members ?? (if options.vendored {
+      [rig.file("README", b.bytes_of(text), 0o644), rig.file("bin/player", script, 0o755),
+       rig.file("lib/librust_fontconfig.so.5.0.2", b.bytes_of("lib"), 0o644), rig.file("licenses/FFmpeg-COPYING.LGPLv2.1", b.bytes_of("lgpl"), 0o644)]
+    } else {
+      [rig.file("player", script, 0o755), rig.file("README", b.bytes_of(text), 0o644)]
+    })
     if kind == "tar.xz" { packed = b.archived(c, content, "tar.xz")? } else { packed = rig.packed(c, [{...each, mode: 0o644} for each in content], .Gzip)? }
   }
   packed = options.body ?? packed
@@ -1974,6 +2109,23 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   let second = f"{b.R2}"
   match name {
     "player_fresh" => served_player(c)
+    "player_vendored_fresh" => served_player(c, Player(pin: f"9.1+vendored-{b.SHA}", vendored: true))
+    "player_vendored_noop" => Ok()
+    "player_vendored_failing_upgrade" => {
+      let _ = player_release(c, Player(tag: "v2", pin: f"9.1+vendored-{b.OTHER}", vendored: true, tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\"", program: "#!/bin/sh\nexit 5\n"))?
+      Ok()
+    }
+    "player_vendored_upgrade" => {
+      let _ = player_release(c, Player(tag: "v2", pin: f"9.1+vendored-{b.OTHER}", vendored: true, tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\""))?
+      Ok()
+    }
+    "player_vendored_missing_fontconfig" => {
+      if darwin { return Ok() }
+      let text = f"FFmpeg runtime: 9.1+vendored-{b.SHA}\n"
+      served_player(c, Player(tag: "v3", pin: f"9.1+vendored-{b.SHA}", vendored: true, tags: [["v3", "2026-03-03T00:00:00Z"], ["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"three\"",
+        members: [rig.file("README", b.bytes_of(text), 0o644), rig.file("bin/player", b.bytes_of("#!/bin/sh\nexit 0\n"), 0o755),
+                  rig.file("lib/libavformat.so.63", b.bytes_of("lib"), 0o644), rig.file("licenses/FFmpeg-COPYING.LGPLv2.1", b.bytes_of("lgpl"), 0o644)]))
+    }
     "pin_player_held" => {
       let _ = b.ffmpeg_with(c, b.runtime(platform_name_of(c)?, b.R1, "9.0.2"), b.Ffmpeg())?
       let _ = player_release(c, Player(tag: "v1"))?
@@ -2013,7 +2165,7 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       }
     }
     "player_failing_upgrade" => {
-      let _ = b.ffmpeg_release(c, b.Ffmpeg(tag: b.R2, tags: both_tags(b.R2)))?
+      let _ = b.ffmpeg_release(c, b.Ffmpeg(tag: b.R2, feed: false))?
       let _ = player_release(c, Player(tag: "v2", pin: f"9.0.2+{b.R2}", tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\"", program: "#!/bin/sh\nexit 5\n"))?
       Ok()
     }
@@ -2052,7 +2204,6 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       file_at(fp"{home_dir}/.local/state/dl/player", "old\n")
     }
     "player_linux_layout" => player_linux_layout_act(c, kit.str_of(arg)?)
-    "player_dated" => player_dated(c, kit.str_of(arg)?)
     else => unknown_act(c, name, arg)
   }
 }
@@ -2080,30 +2231,6 @@ proc setgid_members() -> Result[List[rig.Member], Error] {
   Ok(members.push(rig.file("share/doc/note", b.bytes_of("note"), 0o644)))
 }
 
-proc player_dated(c: xp.Case, label: Str) -> Result[Unit, Error] {
-  let dated = "20250101"
-  let host = triple(c)?
-  let platform = platform_name_of(c)?
-  var options = b.Ffmpeg(tag: dated, feed: false)
-  match label {
-    "bad digest" => { options = b.Ffmpeg(tag: dated, feed: false, sums_digest: b.ONES) }
-    "unlisted" => { options = b.Ffmpeg(tag: dated, feed: false, listed: false) }
-    "listed twice" => {
-      var more: Map[Str] = {}
-      more = more.set(f"ffmpeg-9.0.2+{dated}-other-{host}-runtime.tar.gz", b.ZEROS)
-      options = b.Ffmpeg(tag: dated, feed: false, extra_sums: more)
-    }
-    "other version" => { options = b.Ffmpeg(tag: dated, feed: false, version: "9.0.1") }
-    "no checksums" => { options = b.Ffmpeg(tag: dated, feed: false, sums: false) }
-    "download" => { options = b.Ffmpeg(tag: dated, feed: false, status: 500) }
-    else => {}
-  }
-  let _ = b.ffmpeg_release(c)?
-  let _ = b.ffmpeg_release(c, options)?
-  let _ = player_release(c, Player(pin: f"9.0.2+{dated}"))?
-  Ok()
-}
-
 proc unknown_act(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   xp.fail(f"unknown action {name}")
 }
@@ -2128,6 +2255,10 @@ proc cases() -> Result[List[Str], Error] {
     "bundle_archive_shapes_match_python",
     "only_the_five_newest_releases_are_searched_like_python",
     "mold_installs_its_locked_tar_xz_release_like_python",
+    "mold_claims_missing_cache_parents_for_uninstall",
+    "mold_on_macos_links_ld64_mold",
+    "mold_upgrades_and_keeps_the_install_it_cannot_replace",
+    "mold_refuses_an_alias_it_does_not_own",
     "bctl_installs_repeats_replaces_and_prunes_like_python",
     "bctl_keeps_a_release_a_running_process_uses_like_python",
     "bctl_refusals_and_kept_installs_match_python",
@@ -2135,6 +2266,7 @@ proc cases() -> Result[List[Str], Error] {
     "bctl_without_gh_is_unchecked_like_python",
     "a_corrupted_fixture_fails_the_replay",
     "ctrs_installs_repeats_and_replaces_like_python",
+    "stale_ctrs_and_launcher_staging_is_reclaimed",
     "ctrs_installs_tar_xz_like_python",
     "ctrs_pin_and_release_refusals_match_python",
     "ctrs_darwin_guest_and_signature_refusals_match_python",
@@ -2152,7 +2284,9 @@ proc cases() -> Result[List[Str], Error] {
     "player_binary_plists_and_layout_conflicts_match_python",
     "player_linux_layout_conflicts_match_python",
     "player_has_no_release_for_linux_aarch64_like_python",
-    "player_installs_a_dated_runtime_like_python"
+    "player_vendored_releases_install_repeat_and_fail_cleanly",
+    "player_vendored_replaces_legacy_runtime",
+    "player_vendored_refuses_missing_fontconfig"
   ] { found = found.push(f"{CLASS}.test_{name}") }
   Ok(found)
 }
@@ -2173,6 +2307,10 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "bundle_archive_shapes_match_python" => bundle_archive_shapes(c)
     "only_the_five_newest_releases_are_searched_like_python" => only_the_five_newest_releases_are_searched(c)
     "mold_installs_its_locked_tar_xz_release_like_python" => mold_installs_its_locked_tar_xz_release(c)
+    "mold_claims_missing_cache_parents_for_uninstall" => mold_claims_missing_cache_parents_for_uninstall(c)
+    "mold_on_macos_links_ld64_mold" => mold_on_macos_links_ld64_mold(c)
+    "mold_upgrades_and_keeps_the_install_it_cannot_replace" => mold_upgrades_and_keeps_the_install_it_cannot_replace(c)
+    "mold_refuses_an_alias_it_does_not_own" => mold_refuses_an_alias_it_does_not_own(c)
     "bctl_installs_repeats_replaces_and_prunes_like_python" => bctl_installs_repeats_replaces_and_prunes(c)
     "bctl_keeps_a_release_a_running_process_uses_like_python" => bctl_keeps_a_release_a_running_process_uses(c)
     "bctl_refusals_and_kept_installs_match_python" => bctl_refusals_and_kept_installs(c)
@@ -2180,6 +2318,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "bctl_without_gh_is_unchecked_like_python" => bctl_without_gh_is_unchecked(c)
     "a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     "ctrs_installs_repeats_and_replaces_like_python" => ctrs_installs_repeats_and_replaces(c)
+    "stale_ctrs_and_launcher_staging_is_reclaimed" => stale_ctrs_and_launcher_staging_is_reclaimed(c)
     "ctrs_installs_tar_xz_like_python" => ctrs_installs_tar_xz(c)
     "ctrs_pin_and_release_refusals_match_python" => ctrs_pin_and_release_refusals(c)
     "ctrs_darwin_guest_and_signature_refusals_match_python" => ctrs_darwin_guest_and_signature_refusals(c)
@@ -2197,7 +2336,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "player_binary_plists_and_layout_conflicts_match_python" => player_binary_plists_and_layout_conflicts(c)
     "player_linux_layout_conflicts_match_python" => player_linux_layout_conflicts(c)
     "player_has_no_release_for_linux_aarch64_like_python" => player_has_no_release_for_linux_aarch64(c)
-    "player_installs_a_dated_runtime_like_python" => player_installs_a_dated_runtime(c)
+    "player_vendored_releases_install_repeat_and_fail_cleanly" => player_vendored_releases_install_repeat_and_fail_cleanly(c)
+    "player_vendored_replaces_legacy_runtime" => player_vendored_replaces_legacy_runtime(c)
+    "player_vendored_refuses_missing_fontconfig" => player_vendored_refuses_missing_fontconfig(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

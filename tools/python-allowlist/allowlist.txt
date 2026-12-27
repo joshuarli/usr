@@ -1,16 +1,4 @@
+# Each path is a first-party Python file or Python-shebang script that usr still carries; a line that starts with # is a comment.
+# install-files.py is vendored upstream code (the skill is installed-by: instabox) and runs inside an instabox sandbox,
+# where Python 3 is the documented runtime and XSH is not installed. It stays as vendored; do not port it.
 dotfiles/base/.agents/skills/instabox-basic-setup/scripts/install-files.py
-dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
-src/test_wol.py
-src/wol.py
-tools/hook-fastpath/harness.py
-tools/hook-fastpath/replay.py
-tools/hook-fastpath/shell.py
-tools/hook-fastpath/test_replay.py
-tools/hook-fastpath/test_shell.py
-tools/mail/mail.py
-tools/mail/test_mail.py
-tools/mdtool/src/mdtool.py
-tools/sync/test_xsh_acquire.py
-tools/sync/xsh_prepared.py
-tools/usr-hook/notices.py
-tools/usr-hook/test_notices.py

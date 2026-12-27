@@ -1,0 +1,100 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2",
+    "store_root": "/home/me/.local/state/xfx",
+    "provenance": "xfx",
+    "workspace": {
+      "cwd": null,
+      "worktree": null
+    },
+    "lineage": {
+      "parent_id": null,
+      "relation": null,
+      "resumed_from": null
+    },
+    "producer": {
+      "harness": "xfx",
+      "version": "unknown"
+    },
+    "created_at": null,
+    "updated_at": null
+  },
+  "entries": [
+    {
+      "turn_id": null,
+      "status": null,
+      "role": "system",
+      "kind": "system",
+      "text": "System prompt",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": null,
+      "committed": true,
+      "origin": "system",
+      "tool": null,
+      "call_id": null
+    }
+  ],
+  "usage": [
+    {
+      "request_id": "req-unknown",
+      "model": null,
+      "effort": null,
+      "purpose": "primary",
+      "turn_id": null,
+      "timestamp": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "reasoning_tokens": null,
+      "cache_read_tokens": null,
+      "cache_write_tokens": null,
+      "cache_epoch": null,
+      "status": "completed",
+      "unknown": [
+        "model",
+        "effort",
+        "input_tokens",
+        "output_tokens",
+        "reasoning_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens"
+      ]
+    }
+  ],
+  "tool_calls": [
+    {
+      "call_id": "call-pending",
+      "tool": "shell",
+      "turn_id": null,
+      "arguments_digest": null,
+      "arguments_text": null,
+      "result_digest": null,
+      "result_text": null,
+      "result_status": null,
+      "duration_ms": null,
+      "permission": {
+        "decision": "ask",
+        "resolution": null,
+        "outcome": "pending",
+        "guard": "shell",
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    }
+  ],
+  "skills": [],
+  "lifecycle": [
+    {
+      "kind": "retry",
+      "turn_id": null,
+      "timestamp": null,
+      "class": null,
+      "detail": "provider disconnected"
+    }
+  ],
+  "xd": [],
+  "xd_error": null
+}

@@ -1,9 +1,10 @@
 ##! Advisory, read-only login probes for the installed harness CLIs.
 
 use sync_inventory
+use sync_net
 use sync_report
 
-const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi"]
+const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi", "xfx"]
 const MAX_JSON_BYTES = 1000000
 
 type Answer = {current: Bool, detail: Str}
@@ -192,9 +193,55 @@ proc fx(home: Path) -> Answer {
   answer(false, "could not check — fx status --json")
 }
 
-type Request = {name: Str, home: Path}
+proc xfx_subscription(home: Path) -> Answer {
+  let result = if let found = launch(home, fp"{home}/.local/bin/xfx", ["subscription", "status", "--json"], 6s) { found } else {
+    return answer(false, "could not check — xfx subscription status --json")
+  }
+  return answer(false, "could not check — xfx subscription status --json") when result.code != 0
+  let data = if let found = object_of(result.stdout) { found } else {
+    return answer(false, "could not check — xfx subscription status --json")
+  }
+  let configured = if let found = bool_field(data, "configured") { found } else {
+    return answer(false, "could not check — xfx subscription status --json")
+  }
+  return answer(true, "signed in — subscription configured") when configured
+  answer(false, "not signed in — xfx subscription login")
+}
+
+proc xfx(home: Path) -> Answer {
+  let result = if let found = launch(home, fp"{home}/.local/bin/xfx", ["status", "--json"], 6s) { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  return answer(false, "could not check — xfx status --json") when result.code != 0
+  let data = if let found = object_of(result.stdout) { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  let valid = if let found = bool_field(data, "valid") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  let present = if let found = bool_field(data, "present") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  let connection = if let found = bool_field(data, "connection_ok") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  let provider = if let found = text_field(data, "provider") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  return answer(false, "not configured — configure providers in ~/.fx/settings.json") when !present
+  return answer(false, "configuration invalid — xfx status reports connection_ok false; run xfx doctor") when !valid and !connection
+  return answer(false, "configuration invalid — run xfx doctor") when !valid
+  return xfx_subscription(home) when provider == "subscription"
+  answer(true, "configured — valid XFX profile")
+}
+
+type Request = {name: Str, home: Path, portable: Bool}
 
 proc probe(request: Request) -> sync_report.TaskLine {
+  # Even standalone auth list in OpenCode 2.6.7 starts a server and writes its database.
+  if request.portable and request.name == "opencode" {
+    return sync_report.TaskLine(name: "auth:opencode", state: "skipped", detail: "optional login — check with opencode auth list --standalone")
+  }
   let home = request.home
   let found = match request.name {
     "agy" => agy(home)
@@ -204,6 +251,7 @@ proc probe(request: Request) -> sync_report.TaskLine {
     "fx" => fx(home)
     "muse" => muse(home)
     "opencode" => opencode(home)
+    "xfx" => xfx(home)
     else => pi(home)
   }
   sync_report.TaskLine(name: f"auth:{request.name}", state: if found.current { "current" } else { "login" }, detail: found.detail)
@@ -212,9 +260,11 @@ proc probe(request: Request) -> sync_report.TaskLine {
 ## One advisory line per enabled, installed harness, probed in parallel; probes never fail the run.
 export proc login_lines(home: Path, switches: Map[Bool]) -> Result[List[sync_report.TaskLine], Error] {
   var pending: List[Request] = []
+  let portable = sync_net.portable()?
   for name in HARNESSES {
+    continue when portable and name not in sync_inventory.PORTABLE_TOOLS
     if sync_inventory.tool_enabled(name, switches)? and sync_inventory.runnable(fp"{home}/.local/bin/{name}") {
-      pending = pending.push(Request(name: name, home: home))
+      pending = pending.push(Request(name: name, home: home, portable: portable))
     }
   }
   return Ok([]) when pending.len() == 0

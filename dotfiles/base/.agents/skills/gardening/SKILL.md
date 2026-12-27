@@ -23,6 +23,8 @@ Gardening clears the brush around the real work so a paused or future campaign c
 
 ## Garden mode
 
+For an issue sweep, pair open issues with local tickets by ID. Inspect unmatched issues separately. Check the original report, comments and linked PRs against the current default branch. Age sets review order only. A local fix can leave an upstream submission or release gate open. For mirrored tickets, change the backlog first and reconcile the mirror after the change lands. For independent issues, record the evidence and close only when authorized.
+
 - **Low-hanging fruit comes first:** already-green mechanical PRs; deterministic lint/policy/tool-pin fixes; P4 then P3 tickets; straightforward P2 tickets with no design decision; then proactive small chores. A P2 is eligible only when its fix is obvious from the ticket and existing tests or policy already encode the design. Backlog health is fruit.
 - **Slightly risky means reversible and narrow.** When the owner permits it, include mechanical behavior-preserving refactors, small simplifications, dependency or runner updates with decisive CI, and deletion of demonstrated dead code; never difficult architecture, protocol or contract changes, force-pushes, destructive cleanup, releases, credential changes, production mutation, or weakened tests.
 - **Reject false fruit.** Skip items with unresolved owner decisions, missing facts, tricky migration ordering, uncertain performance semantics, broad blast radius, or no narrow check. Manufacture no churn, speculative abstractions, formatting sweeps, or cosmetic rewrites.

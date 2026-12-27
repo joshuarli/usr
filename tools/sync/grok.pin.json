@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "version": "2.0.25",
+  "feed": "https://x.ai/cli/unified",
+  "codesign_team": "5Y6N3AJ54S",
+  "targets": {
+    "aarch64-apple-darwin": "56a61d1d2a0636ef581fa187f9e1eaf13d707576035c8bfb06453c6737428ad6",
+    "x86_64-apple-darwin": "f446db804e8bf2384a7cdb6d72dbd1c0974f1cdb677ecaf03e68e9eba9c20bc9",
+    "x86_64-unknown-linux-musl": "beab55874d800d0c12946f349f2508e83c64cf4773c03f377611dafcf30e6f6f",
+    "aarch64-unknown-linux-musl": "c44083e5302bb9eae96ab6d2a8b6509d26e871dec356832dd3e60c4cbf7f4f0e"
+  }
+}

@@ -1,0 +1,3 @@
+merged = true
+afterHours = 24
+keep = "uncommittedChanges"

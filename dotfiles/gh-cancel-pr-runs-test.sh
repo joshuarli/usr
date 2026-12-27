@@ -32,7 +32,20 @@ case "$1 $2" in
         printf '%s\n' commit-sha
         ;;
     "run list")
-        exit "${GH_RUN_LIST_STATUS:-0}"
+        [ "${GH_RUN_LIST_STATUS:-0}" -eq 0 ] || exit "$GH_RUN_LIST_STATUS"
+        # gh lists 20 runs unless it is given a limit.
+        limit=20
+        while [ "$#" -gt 0 ]; do
+            [ "$1" != --limit ] || limit=$2
+            shift
+        done
+        n=0
+        while [ "$n" -lt "${GH_RUNS:-0}" ] && [ "$n" -lt "$limit" ]; do
+            n=$((n + 1))
+            printf '%s\n' "$n"
+        done
+        ;;
+    "run cancel")
         ;;
     *)
         exit 64
@@ -90,5 +103,13 @@ output=$(PATH="$mock_bin:$PATH" GH_RUN_LIST_STATUS=0 \
     --repo owner/name 2>&1)
 [ "$output" = 'no active runs found for commit-sha' ] || {
     printf 'unexpected output for an empty successful list:\n%s\n' "$output" >&2
+    exit 1
+}
+
+output=$(PATH="$mock_bin:$PATH" GH_RUNS=25 \
+    sh "$repo_root/dotfiles/base/.local/bin/gh-cancel-pr-runs" \
+    --repo owner/name 2>&1)
+[ "$(printf '%s\n' "$output" | grep -c '^cancelling run ')" -eq 25 ] || {
+    printf 'not all 25 active runs were cancelled:\n%s\n' "$output" >&2
     exit 1
 }

@@ -276,6 +276,14 @@ proc merged_lane_is_removed_with_its_branch(rig: Rig) -> Result[Unit, Error] {
   listed(rig, branches(rig)?, "merged", false)
 }
 
+proc lane_of_a_repository_with_an_accented_name_is_removed(rig: Rig) -> Result[Unit, Error] {
+  let accented = Rig(root: rig.root, repo: fp"{rig.root}/dépôt", vars: rig.vars, search: rig.search)
+  let _ = git(rig, source, ["clone", "-q", rig.repo.display(), accented.repo.display()])?
+  let checkout = lane(accented, "merged")?
+  ok(retire(accented, checkout)?)?
+  absent(checkout, "lane")
+}
+
 proc cherry_picked_lane_is_removed_but_branch_kept(rig: Rig) -> Result[Unit, Error] {
   let checkout = lane(rig, "squashed")?
   commit(rig, checkout, "feature", "x\n")?
@@ -369,6 +377,35 @@ proc another_detached_checkout_cannot_anchor_detached_lane_history(rig: Rig) -> 
   present(checkout, "lane")
 }
 
+proc rebased_detached_lane(rig: Rig, name: Str) -> Result[Path, Error] {
+  let branch = lane(rig, name)?
+  commit(rig, branch, "feature", "x\n")?
+  let old_head = git(rig, branch, ["rev-parse", "HEAD"])?
+  let checkout = fp"{rig.repo}/.work/wt/review-{name}"
+  let _ = gitr(rig, ["worktree", "add", "-q", "--detach", checkout.display(), old_head])?
+  commit(rig, rig.repo, "other", "y\n")?
+  let _ = git(rig, branch, ["rebase", "main"])?
+  xsh_test.expect(git(rig, branch, ["rev-parse", "HEAD"])? != old_head, "the rebase did not rewrite the lane commit")?
+  Ok(checkout)
+}
+
+proc detached_lane_orphaned_by_rebase_retires(rig: Rig) -> Result[Unit, Error] {
+  let checkout = rebased_detached_lane(rig, "rebased")?
+  let rewritten = gitr(rig, ["rev-parse", "rebased"])?
+  let result = retire_from(rig, checkout, rewritten, rig.repo, ["--discard-ignored"])?
+  ok(result)?
+  absent(checkout, "detached lane")?
+  xsh_test.has("stdout", result.out, "patch-equivalent")?
+  listed(rig, branches(rig)?, "rebased", true)
+}
+
+proc unintegrated_rebased_detached_lane_is_kept(rig: Rig) -> Result[Unit, Error] {
+  let checkout = rebased_detached_lane(rig, "detached-open")?
+  let result = retire_from(rig, checkout, "main", rig.repo)?
+  kept(result, "not integrated")?
+  present(checkout, "detached lane")
+}
+
 proc primary_checkout_cannot_be_retired(rig: Rig) -> Result[Unit, Error] {
   kept(retire(rig, rig.repo)?, "primary checkout")?
   present(rig.repo, "primary checkout")
@@ -395,6 +432,44 @@ proc ignored_files_need_explicit_discard(rig: Rig) -> Result[Unit, Error] {
   kept(retire(rig, checkout)?, "build/")?
   present(checkout, "lane")?
   xsh_test.same_int("discard", retire(rig, checkout, ["--discard-ignored"])?.code, 0)?
+  absent(checkout, "lane")
+}
+
+proc disposable_scratch_needs_no_discard(rig: Rig) -> Result[Unit, Error] {
+  let checkout = lane(rig, "scratch")?
+  fp"{rig.repo}/.git/info/exclude".write(".work/\n")?
+  fp"{checkout}/.work/wt/inner".mkdir(parents: true)?
+  fp"{checkout}/.work/notes".write("x")?
+  kept(retire(rig, checkout)?, "--discard-ignored: .work/")?
+  fp"{checkout}/.work/wt/inner".remove()?
+  let retired = retire(rig, checkout)?
+  xsh_test.same_int(retired.err, retired.code, 0)?
+  absent(checkout, "lane")
+}
+
+proc tagged_cache_needs_no_discard(rig: Rig) -> Result[Unit, Error] {
+  let signature = "Signature: 8a477f597d28d172789f06886806bc55"
+  let checkout = lane(rig, "cached")?
+  let tag = fp"{checkout}/build/CACHEDIR.TAG"
+  fp"{checkout}/build".mkdir()?
+  fp"{checkout}/build/out.bin".write("x")?
+  tag.write("not a cache\n")?
+  kept(retire(rig, checkout)?, "--discard-ignored: build/")?
+  tag.write(f"# {signature}\n")?
+  kept(retire(rig, checkout)?, "--discard-ignored: build/")?
+  tag.write(f"{signature}\n# created by cargo\n")?
+  fp"{rig.repo}/.git/info/exclude".write("*.key\n.work/\n")?
+  fp"{checkout}/local.key".write("secret")?
+  let mixed = retire(rig, checkout)?
+  kept(mixed, "--discard-ignored: local.key")?
+  xsh_test.lacks("tagged cache", mixed.err, "build/")?
+  fp"{checkout}/local.key".remove()?
+  fp"{checkout}/.work/wt/inner".mkdir(parents: true)?
+  fp"{checkout}/.work/CACHEDIR.TAG".write(f"{signature}\n")?
+  kept(retire(rig, checkout)?, "--discard-ignored: .work/")?
+  fp"{checkout}/.work/wt/inner".remove()?
+  let retired = retire(rig, checkout)?
+  xsh_test.same_int(retired.err, retired.code, 0)?
   absent(checkout, "lane")
 }
 
@@ -546,7 +621,7 @@ proc native_parent_keeps_lease_without_inspecting(rig: Rig) -> Result[Unit, Erro
   let bindir = fp"{rig.root}/bin"
   bindir.mkdir()?
   let sentinel = fp"{rig.root}/bridge-called"
-  xsh_test.write_exec(fp"{bindir}/pi-subagent-bridge",
+  xsh_test.write_exec(fp"{bindir}/subagent-bridge",
                       "#!/bin/sh\ntouch \"$BRIDGE_SENTINEL\"\nrm -rf \"$BRIDGE_LEASE\"\necho '{\"execution_state\":\"succeeded\"}'\n")?
   let vars: Map[Str] = {PATH: f"{bindir}:{rig.search}", BRIDGE_SENTINEL: sentinel.display(), BRIDGE_LEASE: lease.display()}
   for marker in ["USR_NATIVE_PARENT=unknown-harness", "USR_DEVIN_NATIVE=1", "DEVIN_SESSION_ID=session", "AI_AGENT=devin_0.0.428_agent"] {
@@ -596,7 +671,7 @@ proc terminal_lease_settles_while_running_lease_blocks(rig: Rig) -> Result[Unit,
              "      if [ -f \"$d/owner.json\" ] && grep -q \"$sid\" \"$d/owner.json\" 2>/dev/null; then\n        rm -rf \"$d\"\n      fi\n    done\n" +
              "    echo '{\"id\":\"" + term_sid + "\",\"execution_state\":\"succeeded\"}'\n    exit 0\n  else\n" +
              "    echo '{\"id\":\"" + run_sid + "\",\"execution_state\":\"running\"}'\n    exit 0\n  fi\nfi\necho unknown >&2\nexit 1\n"
-  xsh_test.write_exec(fp"{bindir}/pi-subagent-bridge", stub)?
+  xsh_test.write_exec(fp"{bindir}/subagent-bridge", stub)?
   let vars: Map[Str] = {PATH: f"{bindir}:{rig.search}"}
   let settled = invoke(rig, [term_lane.display(), "--into", "main"], source, vars: vars)?
   ok(settled)?
@@ -628,6 +703,7 @@ proc symlink_alias_is_refused(rig: Rig) -> Result[Unit, Error] {
   let alias = fp"{rig.repo}/.work/wt/alias"
   let _ = cmd(["ln", "-s", checkout.display(), alias.display()])?
   kept(retire(rig, alias)?, "canonical lane worktree path")?
+  kept(retire(rig, fp"{rig.repo}/.work/wt/mistyped")?, f"no worktree at {rig.repo}/.work/wt/mistyped")?
   present(checkout, "lane")
 }
 
@@ -827,6 +903,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "integration-head-dry-run-reports-would-remove" => integration_head_dry_run_reports_would_remove(rig)
     "explicit-integration-sha-retires-and-deletes-branch-from-older-main" => explicit_integration_sha_retires_and_deletes_branch_from_older_main(rig)
     "merged-lane-is-removed-with-its-branch" => merged_lane_is_removed_with_its_branch(rig)
+    "lane-of-a-repository-with-an-accented-name-is-removed" => lane_of_a_repository_with_an_accented_name_is_removed(rig)
     "cherry-picked-lane-is-removed-but-branch-kept" => cherry_picked_lane_is_removed_but_branch_kept(rig)
     "multi-commit-squash-retires-only-checkout" => multi_commit_squash_retires_only_checkout(rig)
     "reverted-or-overwritten-patch-does-not-integrate-lane" => reverted_or_overwritten_patch_does_not_integrate_lane(rig)
@@ -835,10 +912,14 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "own-branch-or-unique-sha-cannot-be-the-integration-target" => own_branch_or_unique_sha_cannot_be_the_integration_target(rig)
     "detached-integration-checkout-survives-with-lane-branch" => detached_integration_checkout_survives_with_lane_branch(rig)
     "another-detached-checkout-cannot-anchor-detached-lane-history" => another_detached_checkout_cannot_anchor_detached_lane_history(rig)
+    "detached-lane-orphaned-by-rebase-retires" => detached_lane_orphaned_by_rebase_retires(rig)
+    "unintegrated-rebased-detached-lane-is-kept" => unintegrated_rebased_detached_lane_is_kept(rig)
     "primary-checkout-cannot-be-retired" => primary_checkout_cannot_be_retired(rig)
     "unintegrated-lane-is-kept" => unintegrated_lane_is_kept(rig)
     "dirty-lane-is-kept" => dirty_lane_is_kept(rig)
     "ignored-files-need-explicit-discard" => ignored_files_need_explicit_discard(rig)
+    "disposable-scratch-needs-no-discard" => disposable_scratch_needs_no_discard(rig)
+    "tagged-cache-needs-no-discard" => tagged_cache_needs_no_discard(rig)
     "locked-lane-is-kept" => locked_lane_is_kept(rig)
     "active-or-unknown-bridge-lease-keeps-lane" => active_or_unknown_bridge_lease_keeps_lane(rig)
     "linked-submodule-lane-retires-and-dry-run-reports-submodule" => linked_submodule_lane_retires_and_dry_run_reports_submodule(rig)
@@ -871,11 +952,14 @@ let cases = if args.len() > 0 { args } else {[
   "creation-establishes-exclude-after-missing-newline-and-negation", "creation-refuses-symlinked-managed-directories",
   "integration-head-retires-lane-and-deletes-its-branch", "integration-head-dry-run-reports-would-remove",
   "explicit-integration-sha-retires-and-deletes-branch-from-older-main", "merged-lane-is-removed-with-its-branch",
+  "lane-of-a-repository-with-an-accented-name-is-removed",
   "cherry-picked-lane-is-removed-but-branch-kept", "multi-commit-squash-retires-only-checkout",
   "reverted-or-overwritten-patch-does-not-integrate-lane", "net-empty-lane-requires-ancestry",
   "cannot-retire-the-current-checkout-into-head", "own-branch-or-unique-sha-cannot-be-the-integration-target",
   "detached-integration-checkout-survives-with-lane-branch", "another-detached-checkout-cannot-anchor-detached-lane-history",
+  "detached-lane-orphaned-by-rebase-retires", "unintegrated-rebased-detached-lane-is-kept",
   "primary-checkout-cannot-be-retired", "unintegrated-lane-is-kept", "dirty-lane-is-kept", "ignored-files-need-explicit-discard",
+  "disposable-scratch-needs-no-discard", "tagged-cache-needs-no-discard",
   "locked-lane-is-kept", "active-or-unknown-bridge-lease-keeps-lane", "linked-submodule-lane-retires-and-dry-run-reports-submodule",
   "unpopulated-submodule-lane-retires", "dirty-submodule-keeps-both", "detached-submodule-without-surviving-ref-keeps-both",
   "standalone-submodule-keeps-both", "native-parent-keeps-lease-without-inspecting",

@@ -4,8 +4,8 @@ let source = p".".resolve()?
 const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
-const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode"]
-const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
+const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel", "xfx", "xfx-subscription"]
+const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS", "USAGE_ROOT", "XFX_STATE_HOME", "FX_HOME", "XD_STATE_HOME", "XDG_STATE_HOME", "XFX_XD_DIR"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
 const IDLE = "#!/bin/sh\nexit 0\n"
@@ -14,6 +14,8 @@ url=""
 for last in "$@"; do url=$last; done
 { printf 'URL %s\n' "$url"; cat; printf 'END\n'; } >> "$UD_LOG"
 case "$url" in
+  https://openrouter.ai/api/v1/key) f=openrouter-key ;;
+  https://openrouter.ai/api/v1/credits) f=openrouter-credits ;;
   *) f=$(printf '%s' "$url" | sed 's|^https://||; s|/.*$||') ;;
 esac
 status=200
@@ -101,6 +103,24 @@ proc run_with(rig: Rig, argv: List[Str], overlay: Map[Str]) -> Result[xsh_test.R
 
 proc run_usage(rig: Rig, argv: List[Str]) -> Result[xsh_test.Run, Error] {
   run_with(rig, argv, base_overlay(rig))
+}
+
+proc fixture_root(rig: Rig, policy: Str) -> Result[Path, Error] {
+  let root = fp"{rig.root}/fixture-root"
+  fp"{root}/dotfiles/base/.local/bin".mkdir(parents: true)?
+  fp"{root}/tools/policy".mkdir(parents: true)?
+  fp"{root}/{LAUNCHER}".write(fp"{source}/{LAUNCHER}".read_text()?)?
+  let _ = sh_in(rig.root, f"ln -s '{source}/bootstrap' '{root}/bootstrap'")?
+  let _ = sh_in(rig.root, f"ln -s '{source}/tools/usage' '{root}/tools/usage'")?
+  let _ = sh_in(rig.root, f"ln -s '{source}/tools/session' '{root}/tools/session'")?
+  let _ = sh_in(rig.root, f"ln -s '{source}/tools/xfx-telemetry' '{root}/tools/xfx-telemetry'")?
+  fp"{root}/tools/policy/policy.generated.json".write(policy)?
+  Ok(root)
+}
+
+proc run_root_usage(rig: Rig, root: Path, argv: List[Str]) -> Result[xsh_test.Run, Error] {
+  let overlay = base_overlay(rig)
+  xsh_test.exec(["sh", f"{root}/{LAUNCHER}"] + argv, rig.root, overlay: overlay, drop: unset_names(overlay), limit: 120s)
 }
 
 pure unset_names(overlay: Map[Str]) -> List[Str] {
@@ -246,15 +266,15 @@ proc documented_examples_parse(rig: Rig) -> Result[Unit, Error] {
     xsh_test.expect(result.code == 0 or result.code == 1, f"{line}: exit {result.code}, {result.err}")?
     xsh_test.lacks(line, result.err, "Options:")?
   }
-  xsh_test.expect(seen >= 8, f"examples seen: {seen}")
+  xsh_test.same_int("examples seen", seen, NAMES.len() + 2)
 }
 
 proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, Error] {
-  for argv in [["nonsense"], ["claude", "codex"], ["--bogus"]] {
+  for argv in [["nonsense"], ["claude", "codex"], ["routing", "codex"], ["--bogus"]] {
     let label = argv.join(separator: " ")
     let result = run_usage(rig, argv)?
     xsh_test.same_int(f"{label} exit", result.code, 2)?
-    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode]")?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|xfx-subscription|routing]")?
     xsh_test.same(f"{label} stdout", result.out, "")?
   }
   let named = run_usage(rig, ["claude"])?
@@ -262,7 +282,7 @@ proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, 
   xsh_test.same("named", named.err, "usage: claude is not installed\n")?
   let none = run_usage(rig, [])?
   xsh_test.same_int("none exit", none.code, 1)?
-  xsh_test.same("none", none.err, "usage: no supported subscription-usage CLI is installed\n")
+  xsh_test.same("none", none.err, "usage: no supported usage CLI or gateway credentials found\n")
 }
 
 proc a_transient_server_gap_retries_and_recovers(rig: Rig) -> Result[Unit, Error] {
@@ -486,6 +506,383 @@ proc fan_out_forwards_the_terminal_color(rig: Rig) -> Result[Unit, Error] {
   xsh_test.lacks("no color with NO_COLOR", plain.text, escape_character() + "[")
 }
 
+proc openrouter_spend_and_credits(rig: Rig) -> Result[Unit, Error] {
+  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":12.5,\"usage_daily\":0.25,\"usage_weekly\":2,\"usage_monthly\":5,\"limit\":10,\"limit_remaining\":5,\"limit_reset\":\"monthly\",\"effective_budget\":{\"scope\":\"workspace\",\"limit_usd\":8,\"remaining_usd\":0,\"reset_interval\":\"weekly\",\"resets_at\":\"2200-01-01T00:00:00.000Z\"},\"byok_usage\":1,\"byok_usage_daily\":0.1,\"byok_usage_weekly\":0.2,\"byok_usage_monthly\":1,\"free_model_daily_requests\":{\"limit\":1000,\"remaining\":998}}}")?
+  fixture(rig, "openrouter-credits.json", "{\"data\":{\"total_credits\":100,\"total_usage\":60}}")?
+  var overlay = base_overlay(rig)
+  overlay["OPENROUTER_API_KEY"] = "router-fixture"
+  overlay["OPENROUTER_MANAGEMENT_API_KEY"] = "management-fixture"
+  let result = run_with(rig, ["openrouter"], overlay)?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("daily", result.out, "today: USD 0.2500")?
+  xsh_test.has("monthly cap", result.out, "key cap (monthly): USD 10.0000; remaining: USD 5.0000")?
+  xsh_test.has("account", result.out, "account credits remaining: USD 40.0000")?
+  xsh_test.has("effective budget", result.out, "effective budget (workspace, weekly): USD 0.0000 remaining of USD 8.0000")?
+  xsh_test.has("external spend", result.out, "external BYOK spend (separate)")?
+  xsh_test.has("free counter", result.out, "998 / 1000")?
+  xsh_test.has("separate credential", result.out, "separate management credential")?
+  xsh_test.has("credential", rig.log.read_text()?, "Bearer management-fixture")?
+  xsh_test.lacks("secret", result.out + result.err, "fixture")?
+  fixture(rig, "openrouter-credits.status", "403")?
+  let partial = run_with(rig, ["openrouter"], overlay)?
+  xsh_test.same_int("partial exit", partial.code, 0)?
+  xsh_test.has("partial spend", partial.out, "today: USD 0.2500")?
+  xsh_test.has("partial balance", partial.out, "account credits: unavailable")?
+  fixture(rig, "openrouter-key.status", "429")?
+  let failed = run_with(rig, ["openrouter"], overlay)?
+  xsh_test.same_int("rate limited exit", failed.code, 1)?
+  xsh_test.has("rate limited", failed.err, "rate-limited")
+}
+
+proc vercel_credits_and_token_pass(rig: Rig) -> Result[Unit, Error] {
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"95.50\",\"total_used\":\"4.50\",\"token_pass\":{\"remaining\":\"12.34\",\"resets_at\":\"2200-01-01T00:00:00.000Z\",\"window\":{\"limit\":\"4.00\",\"used\":\"1.25\",\"resets_at\":\"2200-01-01T00:00:00.000Z\"}}}")?
+  var overlay = base_overlay(rig)
+  overlay["VERCEL_TOKEN_PASS_API_KEY"] = "pass-fixture"
+  overlay["AI_GATEWAY_API_KEY"] = "ordinary-fixture"
+  let result = run_with(rig, [], overlay)?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("credits", result.out, "team credits remaining: USD 95.5000")?
+  xsh_test.has("pass", result.out, "Token Pass remaining: USD 12.3400")?
+  xsh_test.has("window", result.out, "Token Pass 5h window: USD 1.2500 / USD 4.0000")?
+  xsh_test.has("percentage", result.out, "% used")?
+  xsh_test.has("credential", rig.log.read_text()?, "Bearer pass-fixture")?
+  xsh_test.lacks("secret", result.out + result.err, "pass-fixture")?
+  xsh_test.lacks("ordinary key not used", rig.log.read_text()?, "ordinary-fixture")?
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"0\",\"token_pass\":{\"remaining\":\"0\",\"window\":{\"limit\":\"4\",\"used\":\"0\",\"started_at\":null,\"resets_at\":null}},\"total_used\":\"4.50\"}")?
+  let idle = run_with(rig, ["vercel"], overlay)?
+  xsh_test.same_int("inactive window", idle.code, 0)?
+  xsh_test.has("inactive window", idle.out, "5h window inactive; starts on first eligible request")?
+  xsh_test.has("zero allowance", idle.out, "Token Pass remaining: USD 0.0000")?
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"0\",\"total_used\":\"4.50\",\"token_pass\":null}")?
+  let normal = run_with(rig, ["vercel"], overlay)?
+  xsh_test.same_int("ordinary credits", normal.code, 0)?
+  xsh_test.lacks("no pass", normal.out, "Token Pass")?
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"unexpected\":true}")?
+  let invalid = run_with(rig, ["vercel"], overlay)?
+  xsh_test.same_int("invalid response exit", invalid.code, 1)?
+  xsh_test.has("invalid response", invalid.err, "no recognized credit information")
+}
+
+proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "vault", "#!/bin/sh\ncase \"$1 $2\" in\n  'get OPENROUTER_API_KEY') echo call >> \"$UD_FIX/router-vault-calls\"; printf '%s' router-vault-fixture ;;\n  *) exit 1 ;;\nesac\n")?
+  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":0,\"limit\":null}}")?
+  fixture(rig, "openrouter-credits.status", "403")?
+  let result = run_usage(rig, [])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("router", result.out, "OpenRouter")?
+  xsh_test.has("vault token", rig.log.read_text()?, "Bearer router-vault-fixture")?
+  xsh_test.lacks("unconfigured", result.out + result.err, "Vercel AI Gateway")?
+  xsh_test.same("vault read once", fp"{rig.fix}/router-vault-calls".read_text()?, "call\n")?
+  stub(rig, "vault", IDLE)?
+  let missing = run_usage(rig, [])?
+  xsh_test.same_int("all skipped exit", missing.code, 1)?
+  xsh_test.has("all skipped", missing.err, "no supported usage CLI or gateway credentials found")?
+  let explicit = run_usage(rig, ["openrouter"])?
+  xsh_test.same_int("explicit missing exit", explicit.code, 1)?
+  xsh_test.has("explicit missing", explicit.err, "unlock its vault entry")
+}
+
+const ROUTING_POLICY = r"""{"schema_version":1,"harnesses":{"subagent-bridge":true},"tiers":["scout","worker","expert"],"rootRoutes":{"scout":[{"executor":"xfx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"fx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"low"}],"worker":[],"expert":[{"executor":"codex","model":"gpt-6.1-terra","effort":"high"}]}}"""
+
+proc routing_prints_policy_order(rig: Rig) -> Result[Unit, Error] {
+  let root = fixture_root(rig, ROUTING_POLICY)?
+  let result = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stdout", result.out, "Subagent Bridge\n  scout  xfx opencode-go/deepseek-v4.1-flash (low) -> fx opencode-go/deepseek-v4.1-flash (low) -> pi opencode-go/deepseek-v4.1-flash (low)\n  worker disabled\n  expert codex gpt-6.1-terra (high)\n")?
+  xsh_test.same("stderr", result.err, "")?
+  let committed = run_usage(rig, ["routing"])?
+  xsh_test.same_int(f"committed policy exit ({committed.err})", committed.code, 0)?
+  xsh_test.has("committed policy routing", committed.out, "Subagent Bridge\n")?
+  xsh_test.lacks("xfx routes stay off in the committed policy", committed.out, "xfx ")?
+  let help = run_root_usage(rig, root, ["routing", "-h"])?
+  xsh_test.same_int(f"routing help exit ({help.err})", help.code, 0)?
+  xsh_test.has("routing help", help.out, "usage routing")?
+  let plain = run_root_usage(rig, root, [])?
+  xsh_test.same_int("no providers exit", plain.code, 1)?
+  xsh_test.same("plain routing", plain.out, result.out)?
+  xsh_test.has("no providers stderr", plain.err, "no supported usage CLI or gateway credentials found")?
+  Ok()
+}
+
+proc default_usage_prints_routing_before_providers(rig: Rig) -> Result[Unit, Error] {
+  let root = fixture_root(rig, ROUTING_POLICY)?
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.last.json", allowance(26))?
+  let result = run_root_usage(rig, root, [])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("routing", result.out, "Subagent Bridge\n")?
+  xsh_test.has("muse", result.out, "Muse Code")?
+  xsh_test.has("routing first", result.out.split("Muse Code")[0], "  expert codex gpt-6.1-terra (high)")?
+  xsh_test.same("stderr", result.err, "")?
+}
+
+proc routing_rejects_broken_policy(rig: Rig) -> Result[Unit, Error] {
+  let root = fixture_root(rig, "{")?
+  let broken = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("broken exit", broken.code, 1)?
+  xsh_test.has("broken message", broken.err, "invalid JSON")?
+  xsh_test.same("broken stdout", broken.out, "")?
+  let policy = fp"{root}/tools/policy/policy.generated.json"
+  policy.remove()?
+  let missing = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("missing exit", missing.code, 1)?
+  xsh_test.has("missing message", missing.err, "cannot read")?
+  policy.write("{\"tiers\":[\"scout\"],\"rootRoutes\":{\"scout\":[{\"executor\":\"fx\",\"model\":\"m\",\"effort\":\"low\"}]}}")?
+  let incomplete = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("incomplete exit", incomplete.code, 1)?
+  xsh_test.has("incomplete message", incomplete.err, "rootRoutes.scout[0] is missing provider")?
+  policy.write("{\"tiers\":[\"scout\"],\"rootRoutes\":{\"scout\":[{\"executor\":\"bogus\",\"model\":\"m\",\"effort\":\"low\"}]}}")?
+  let unknown = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("unknown executor exit", unknown.code, 1)?
+  xsh_test.has("unknown executor message", unknown.err, "rootRoutes.scout[0] has unknown executor bogus")?
+  Ok()
+}
+
+const XFX_PARENT = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+const XFX_RESUMED = "b1b2c3d4e5f60718293a4b5c6d7e8f91"
+const XFX_UNKNOWN_SESSION = "c1b2c3d4e5f60718293a4b5c6d7e8f92"
+
+const XFX_STUB = r"""#!/bin/sh
+printf 'args=%s home=%s\n' "$*" "$HOME" >> "$UD_FIX/xfx.log"
+if [ "$1" = "subscription" ]; then
+  if [ -f "$UD_FIX/subscription.fail" ]; then cat "$UD_FIX/subscription.fail" >&2; exit 1; fi
+  if [ -f "$UD_FIX/subscription.json" ]; then cat "$UD_FIX/subscription.json"; else printf '%s' '{"account":null,"configured":false,"entitlement":{"cached":false,"expired":true,"expires_at":null,"fetched_at":null,"model_count":null},"host_id":null,"limits":{"known":false,"last_event":null},"plan_usage":false}'; fi
+  exit 0
+fi
+id=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --session) shift; id="$1" ;;
+  esac
+  shift
+done
+file="$UD_FIX/sessions/$id.json"
+if [ ! -f "$file" ]; then printf 'session not found: %s\n' "$id" >&2; exit 1; fi
+cat "$file"
+"""
+
+const XFX_PROMPT_ENTRY = r"""{"turn_id":1,"status":null,"role":"user","kind":"message","text":"PROMPT-MARKER-DO-NOT-PRINT token=ghp_abcdefghijklmnop","text_digest":null,"truncated":false,"timestamp":null,"committed":true,"origin":"model","tool":null,"call_id":null}"""
+
+const XFX_UNKNOWN_ROW = r"""{"request_id":"req-unknown","model":null,"effort":null,"purpose":"primary","turn_id":null,"timestamp":null,"input_tokens":null,"output_tokens":null,"reasoning_tokens":null,"cache_read_tokens":null,"cache_write_tokens":null,"cache_epoch":null,"status":"completed","unknown":["model","effort","input_tokens","output_tokens","reasoning_tokens","cache_read_tokens","cache_write_tokens"]}"""
+
+proc xfx_session(rig: Rig, id: Str, document: Str) -> Result[Unit, Error] {
+  fp"{rig.fix}/sessions".mkdir(parents: true)?
+  fp"{rig.fix}/sessions/{id}.json".write(document)?
+  fp"{rig.home}/.local/state/xfx/sessions/v2/{id}".mkdir(parents: true)?
+  Ok()
+}
+
+proc xfx_usage_row(request_id: Str?, purpose: Str, status: Str, input: Str, output: Str, reasoning: Str, cache_read: Str, cache_write: Str, unknown: List[Str]) -> Str {
+  let id_text = if request_id == null { "null" } else { "\"" + (request_id ?? "") + "\"" }
+  let unknown_text = ["\"" + name + "\"" for name in unknown].join(separator: ",")
+  let head = "{\"request_id\":" + id_text + ",\"model\":\"plan-model\",\"effort\":\"high\",\"purpose\":\"" + purpose + "\",\"turn_id\":1,\"timestamp\":null,"
+  let tokens = "\"input_tokens\":" + input + ",\"output_tokens\":" + output + ",\"reasoning_tokens\":" + reasoning + ",\"cache_read_tokens\":" + cache_read + ",\"cache_write_tokens\":" + cache_write + ",\"cache_epoch\":\"epoch-1\",\"status\":\"" + status + "\",\"unknown\":[" + unknown_text + "]}"
+  head + tokens
+}
+
+proc xfx_document(id: Str, resumed: Str, entries: Str, usage: List[Str]) -> Str {
+  r"""{"schema":"session.observe/v1","version":1,"session":{"id":"@ID@","store_root":"/state/xfx","provenance":"xfx","workspace":{"cwd":"/repo","worktree":null},"lineage":{"parent_id":null,"relation":null,"resumed_from":@RESUMED@},"producer":{"harness":"xfx","version":"0.0.21"},"created_at":null,"updated_at":null},"entries":@ENTRIES@,"usage":@USAGE@,"tool_calls":[],"skills":[],"lifecycle":[],"xd":[],"xd_error":null}"""
+    .replace("@ID@", with: id)
+    .replace("@RESUMED@", with: resumed)
+    .replace("@ENTRIES@", with: entries)
+    .replace("@USAGE@", with: "[" + usage.join(separator: ",") + "]")
+}
+
+proc xfx_reports_inclusive_receipt_totals(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let primary1 = xfx_usage_row("req-primary-1", "primary", "completed", "100", "20", "5", "800", "100", [])
+  let aux1 = xfx_usage_row("req-aux-1", "auxiliary", "completed", "40", "4", "0", "0", "0", [])
+  let compact1 = xfx_usage_row("req-compact-1", "compaction", "completed", "500", "60", "null", "200", "300", ["reasoning_tokens"])
+  let abort1 = xfx_usage_row("req-abort-1", "aborted", "aborted", "50", "0", "null", "400", "0", ["reasoning_tokens"])
+  let interrupt1 = xfx_usage_row("req-interrupt-1", "interrupted", "interrupted", "60", "null", "3", "null", "null", ["output_tokens", "cache_read_tokens", "cache_write_tokens"])
+  let parent_doc = xfx_document(XFX_PARENT, "null", "[" + XFX_PROMPT_ENTRY + "]", [primary1, aux1, compact1, abort1, interrupt1])
+  let primary2 = xfx_usage_row("req-primary-2", "primary", "completed", "10", "2", "1", "0", "0", [])
+  let noid = xfx_usage_row(null, "primary", "completed", "7", "null", "null", "null", "null", ["output_tokens", "reasoning_tokens", "cache_read_tokens", "cache_write_tokens"])
+  let resumed_doc = xfx_document(XFX_RESUMED, "\"" + XFX_PARENT + "\"", "[]", [primary1, aux1, primary2, noid])
+  let unknown_doc = xfx_document(XFX_UNKNOWN_SESSION, "null", "[]", [XFX_UNKNOWN_ROW])
+  xfx_session(rig, XFX_PARENT, parent_doc)?
+  xfx_session(rig, XFX_RESUMED, resumed_doc)?
+  xfx_session(rig, XFX_UNKNOWN_SESSION, unknown_doc)?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  let expected = "XFX\n  sessions: 3\n  requests: 8 (primary 4, auxiliary 1, compaction 1, aborted 1, interrupted 1)\n  statuses: completed 6, aborted 1, interrupted 1, failed 0\n  input_tokens: 767 (1 unknown)\n  output_tokens: 86 (3 unknown)\n  reasoning_tokens: 9 (4 unknown)\n  cache_read_tokens: 1400 (3 unknown)\n  cache_write_tokens: 400 (3 unknown)\n  duplicate requests collapsed: 2\n  requests without request_id: 1\n"
+  xsh_test.same("output", result.out, expected)?
+  xsh_test.lacks("prompt marker", result.out + result.err, "PROMPT-MARKER-DO-NOT-PRINT")?
+  xsh_test.lacks("credential", result.out + result.err, "ghp_abcdefghijklmnop")?
+  let plain = run_usage(rig, [])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  xsh_test.has("plain routing", plain.out, "Subagent Bridge\n")?
+  xsh_test.has("plain xfx", plain.out, "XFX\n  sessions: 3\n")?
+  xsh_test.same("plain stderr", plain.err, "")
+}
+
+proc xfx_unknown_totals_stay_unknown(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  xfx_session(rig, XFX_UNKNOWN_SESSION, xfx_document(XFX_UNKNOWN_SESSION, "null", "[]", [XFX_UNKNOWN_ROW]))?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("requests", result.out, "  requests: 1 (primary 1, auxiliary 0, compaction 0, aborted 0, interrupted 0)\n")?
+  xsh_test.has("input", result.out, "  input_tokens: unknown (1)\n")?
+  xsh_test.has("output", result.out, "  output_tokens: unknown (1)\n")?
+  xsh_test.has("reasoning", result.out, "  reasoning_tokens: unknown (1)\n")?
+  xsh_test.has("cache read", result.out, "  cache_read_tokens: unknown (1)\n")?
+  xsh_test.has("cache write", result.out, "  cache_write_tokens: unknown (1)\n")?
+  xsh_test.lacks("no inferred zero", result.out, "_tokens: 0\n")
+}
+
+proc xfx_conflicting_duplicate_request_is_refused(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let first = xfx_usage_row("req-conflict", "primary", "completed", "10", "2", "1", "0", "0", [])
+  let second = xfx_usage_row("req-conflict", "primary", "completed", "20", "2", "1", "0", "0", [])
+  xfx_session(rig, XFX_PARENT, xfx_document(XFX_PARENT, "null", "[]", [first]))?
+  xfx_session(rig, XFX_RESUMED, xfx_document(XFX_RESUMED, "null", "[]", [second]))?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int("exit", result.code, 1)?
+  xsh_test.same("stdout", result.out, "")?
+  xsh_test.has("prefix", result.err, "XFX: ")?
+  xsh_test.has("conflict", result.err, "conflicting duplicate request_id req-conflict")
+}
+
+proc xfx_without_session_store_reports_zero_sessions(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  xsh_test.has("zero sessions", result.out, "  sessions: 0\n")?
+  xsh_test.has("no requests", result.out, "  requests: 0 (primary 0, auxiliary 0, compaction 0, aborted 0, interrupted 0)\n")?
+  xsh_test.has("no inferred tokens", result.out, "  input_tokens: -\n")?
+  xsh_test.lacks("no inferred zero", result.out, "  input_tokens: 0\n")?
+  let plain = run_usage(rig, [])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  xsh_test.has("plain xfx", plain.out, "XFX\n  sessions: 0\n")?
+  xsh_test.same("plain stderr", plain.err, "")
+}
+
+proc xfx_subscription_without_sign_in_reports_unknown(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"account\":{\"subject\":\"CANARY-SUBJECT\",\"email\":\"CANARY-EMAIL\",\"client_id\":\"CANARY-CLIENT\",\"issuer\":\"CANARY-ISSUER\"},\"configured\":false,\"entitlement\":{\"cached\":false,\"expired\":true,\"expires_at\":null,\"fetched_at\":null,\"model_count\":null},\"host_id\":\"CANARY-HOST\",\"limits\":{\"known\":false,\"last_event\":null},\"plan_usage\":false,\"tokens\":{\"access_token\":\"CANARY-ACCESS-TOKEN\",\"refresh_token\":\"CANARY-REFRESH-TOKEN\"}}")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  xsh_test.same("output", result.out, "XFX subscription (plan limits)\n  configured: no\n  plan usage: no\n  entitlement: uncached\n  limits: unknown\n")?
+  xsh_test.lacks("no zero fill", result.out, "0")?
+  xsh_test.lacks("no currency", result.out, "USD")?
+  xsh_test.lacks("no dollar", result.out, "$")?
+  for canary in ["CANARY-SUBJECT", "CANARY-EMAIL", "CANARY-CLIENT", "CANARY-ISSUER", "CANARY-HOST", "CANARY-ACCESS-TOKEN", "CANARY-REFRESH-TOKEN"] {
+    xsh_test.lacks(f"no {canary}", result.out + result.err, canary)?
+  }
+  let log = fp"{rig.fix}/xfx.log".read_text()?
+  xsh_test.has("stub invocation", log, "args=subscription status --json home=" + rig.home.display() + "\n")?
+  Ok()
+}
+
+proc xfx_subscription_reports_plan_limits_and_event(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"account\":{\"subject\":\"CANARY-SUBJECT\",\"email\":\"CANARY-EMAIL\",\"client_id\":\"CANARY-CLIENT\",\"issuer\":\"CANARY-ISSUER\"},\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":false,\"expires_at\":7258118400000,\"fetched_at\":1,\"model_count\":7},\"expires_at\":7258118400000,\"expired\":false,\"host_id\":\"CANARY-HOST\",\"limits\":{\"known\":true,\"last_event\":{\"code\":\"subscription_sharing_usage_limit_exceeded\",\"kind\":\"plan_limit\",\"status\":429,\"timestamp\":7258118400000}},\"plan_usage\":true,\"scopes\":[\"CANARY-SCOPE\"],\"tokens\":{\"access_token\":\"CANARY-ACCESS-TOKEN\",\"refresh_token\":\"CANARY-REFRESH-TOKEN\"}}")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  let expected = "XFX subscription (plan limits)\n  configured: yes\n  plan usage: yes\n  entitlement: cached (fresh)\n  limits: known\n  last plan-limit event: subscription_sharing_usage_limit_exceeded (plan_limit)\n"
+  xsh_test.same("output", result.out, expected)?
+  xsh_test.lacks("no model internals", result.out, "models")?
+  xsh_test.lacks("no currency", result.out, "USD")?
+  xsh_test.lacks("no dollar", result.out, "$")?
+  for canary in ["CANARY-SUBJECT", "CANARY-EMAIL", "CANARY-CLIENT", "CANARY-ISSUER", "CANARY-HOST", "CANARY-SCOPE", "CANARY-ACCESS-TOKEN", "CANARY-REFRESH-TOKEN"] {
+    xsh_test.lacks(f"no {canary}", result.out + result.err, canary)?
+  }
+  Ok()
+}
+
+proc xfx_subscription_unknown_limits_stay_unknown(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":true,\"model_count\":null},\"limits\":{\"known\":false,\"last_event\":null},\"plan_usage\":false}")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  xsh_test.same("output", result.out, "XFX subscription (plan limits)\n  configured: yes\n  plan usage: no\n  entitlement: cached (expired)\n  limits: unknown\n")?
+  xsh_test.lacks("no zero fill", result.out, "0")?
+  xsh_test.lacks("no known", result.out, "limits: known")?
+  fixture(rig, "subscription.json", "{\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":false},\"limits\":{\"known\":false,\"last_event\":{\"code\":\"subscription_sharing_usage_limit_exceeded\",\"kind\":\"plan_limit\",\"status\":429,\"timestamp\":1}},\"plan_usage\":true}")?
+  let event = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int(f"event exit ({event.err})", event.code, 0)?
+  xsh_test.has("limits remain unknown", event.out, "  limits: unknown\n  last plan-limit event: subscription_sharing_usage_limit_exceeded (plan_limit)\n")?
+  xsh_test.lacks("still no zero fill", event.out, "limits: 0")?
+  Ok()
+}
+
+proc xfx_subscription_rejects_malformed_status(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let cases = [
+    ["{", "invalid JSON"],
+    ["[]", "invalid response"],
+    ["{\"configured\":true,\"account\":{\"email\":\"CANARY-MALFORMED\"},\"tokens\":{\"access_token\":\"CANARY-MALFORMED-TOKEN\"}}", "plan_usage"],
+    ["{\"configured\":true,\"plan_usage\":false,\"entitlement\":{\"cached\":false,\"expired\":true},\"limits\":[]}", "missing limits"],
+    ["{\"configured\":true,\"plan_usage\":false,\"entitlement\":{\"cached\":false,\"expired\":true},\"limits\":{\"known\":false,\"last_event\":{\"code\":\"bad code\",\"kind\":\"plan_limit\"}}}", "invalid limits.last_event code"],
+  ]
+  for item in cases {
+    fixture(rig, "subscription.json", item[0])?
+    let result = run_usage(rig, ["xfx-subscription"])?
+    xsh_test.same_int(f"{item[1]} exit", result.code, 1)?
+    xsh_test.same("stdout", result.out, "")?
+    xsh_test.has(f"{item[1]} message", result.err, item[1])?
+    xsh_test.lacks("no canary", result.out + result.err, "CANARY-MALFORMED")?
+  }
+  Ok()
+}
+
+proc xfx_subscription_failure_stderr_is_not_echoed(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.fail", "xfx: subscription status failed: CANARY-FAIL account CANARY-FAIL-TOKEN\n")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int("failure exit", result.code, 1)?
+  xsh_test.same("failure stdout", result.out, "")?
+  xsh_test.has("failure message", result.err, "XFX subscription status exited with status 1")?
+  xsh_test.lacks("no canary", result.out + result.err, "CANARY-FAIL")?
+  Ok()
+}
+
+proc xfx_subscription_is_skipped_when_xfx_is_missing(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.last.json", allowance(26))?
+  let plain = run_usage(rig, [])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  xsh_test.has("muse", plain.out, "Muse Code\n")?
+  xsh_test.lacks("no skipped subscription", plain.out, "XFX subscription")?
+  let selected = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int("selected exit", selected.code, 1)?
+  xsh_test.same("selected stdout", selected.out, "")?
+  xsh_test.same("selected stderr", selected.err, "usage: xfx is not installed\n")?
+  Ok()
+}
+
+proc xfx_subscription_stays_separate_from_api_billing(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.json", "{\"configured\":true,\"entitlement\":{\"cached\":true,\"expired\":false},\"limits\":{\"known\":false,\"last_event\":null},\"plan_usage\":true}")?
+  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":12.5,\"limit\":10,\"limit_remaining\":5}}")?
+  fixture(rig, "openrouter-credits.json", "{\"data\":{\"total_credits\":100,\"total_usage\":60}}")?
+  var overlay = base_overlay(rig)
+  overlay["OPENROUTER_API_KEY"] = "router-fixture"
+  let result = run_with(rig, [], overlay)?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  let expected_sub = "XFX subscription (plan limits)\n  configured: yes\n  plan usage: yes\n  entitlement: cached (fresh)\n  limits: unknown\n"
+  xsh_test.has("subscription section", result.out, expected_sub)?
+  xsh_test.has("api billing section", result.out, "OpenRouter\n")?
+  xsh_test.has("api credits", result.out, "account credits remaining: USD 40.0000")?
+  xsh_test.has("token accounting section", result.out, "XFX\n  sessions: 0\n")?
+  xsh_test.same_int("one billing total", result.out.split("USD 40.0000").len() - 1, 1)?
+  for line in result.out.split("\n") {
+    xsh_test.expect(!("USD" in line and ("plan" in line or "limits" in line or "XFX subscription" in line)), f"mixed line: {line}")?
+    xsh_test.expect(!("sessions:" in line and "limits" in line), f"mixed line: {line}")?
+  }
+  let readme = fp"{source}/tools/usage/README.md".read_text()?
+  xsh_test.has("readme separation", readme, "not summed")?
+  xsh_test.has("readme subscription", readme, "XFX subscription")?
+  xsh_test.has("readme unknown", readme, "unknown, not zero")?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -515,6 +912,23 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "the-keychain-service-follows-the-config-directory" => the_keychain_service_follows_the_config_directory(rig)
     "opencode-prefers-the-active-account" => opencode_prefers_the_active_account(rig)
     "fan-out-forwards-the-terminal-color" => fan_out_forwards_the_terminal_color(rig)
+    "openrouter-spend-and-credits" => openrouter_spend_and_credits(rig)
+    "vercel-credits-and-token-pass" => vercel_credits_and_token_pass(rig)
+    "gateway-vault-fallback" => gateway_vault_fallback(rig)
+    "routing-prints-policy-order" => routing_prints_policy_order(rig)
+    "default-usage-prints-routing-before-providers" => default_usage_prints_routing_before_providers(rig)
+    "routing-rejects-broken-policy" => routing_rejects_broken_policy(rig)
+    "xfx-reports-inclusive-receipt-totals" => xfx_reports_inclusive_receipt_totals(rig)
+    "xfx-unknown-totals-stay-unknown" => xfx_unknown_totals_stay_unknown(rig)
+    "xfx-conflicting-duplicate-request-is-refused" => xfx_conflicting_duplicate_request_is_refused(rig)
+    "xfx-without-session-store-reports-zero-sessions" => xfx_without_session_store_reports_zero_sessions(rig)
+    "xfx-subscription-without-sign-in-reports-unknown" => xfx_subscription_without_sign_in_reports_unknown(rig)
+    "xfx-subscription-reports-plan-limits-and-event" => xfx_subscription_reports_plan_limits_and_event(rig)
+    "xfx-subscription-unknown-limits-stay-unknown" => xfx_subscription_unknown_limits_stay_unknown(rig)
+    "xfx-subscription-rejects-malformed-status" => xfx_subscription_rejects_malformed_status(rig)
+    "xfx-subscription-failure-stderr-is-not-echoed" => xfx_subscription_failure_stderr_is_not_echoed(rig)
+    "xfx-subscription-is-skipped-when-xfx-is-missing" => xfx_subscription_is_skipped_when_xfx_is_missing(rig)
+    "xfx-subscription-stays-separate-from-api-billing" => xfx_subscription_stays_separate_from_api_billing(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -544,6 +958,23 @@ let cases = if args.len() > 0 { args } else {[
   "the-keychain-service-follows-the-config-directory",
   "opencode-prefers-the-active-account",
   "fan-out-forwards-the-terminal-color",
+  "openrouter-spend-and-credits",
+  "vercel-credits-and-token-pass",
+  "gateway-vault-fallback",
+  "routing-prints-policy-order",
+  "default-usage-prints-routing-before-providers",
+  "routing-rejects-broken-policy",
+  "xfx-reports-inclusive-receipt-totals",
+  "xfx-unknown-totals-stay-unknown",
+  "xfx-conflicting-duplicate-request-is-refused",
+  "xfx-without-session-store-reports-zero-sessions",
+  "xfx-subscription-without-sign-in-reports-unknown",
+  "xfx-subscription-reports-plan-limits-and-event",
+  "xfx-subscription-unknown-limits-stay-unknown",
+  "xfx-subscription-rejects-malformed-status",
+  "xfx-subscription-failure-stderr-is-not-echoed",
+  "xfx-subscription-is-skipped-when-xfx-is-missing",
+  "xfx-subscription-stays-separate-from-api-billing",
 ]}
 var failures = 0
 for name in cases {

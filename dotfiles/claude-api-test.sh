@@ -37,8 +37,12 @@ cat >"$bin/claude" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@" >"$CLAUDE_API_ARGS"
 printf '%s\n' called >>"$CLAUDE_API_CALLS"
-printf '%s\n' '{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":1000000,"output_tokens":0},"content":[{"type":"tool_use","name":"Bash","input":{"command":"echo hi"}}]}}'
-[ "${FIXTURE_CASE-}" != no-usage ] || printf '%s\n' '{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Bash","input":{}}]}}'
+printf '%s\n' '{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-6","usage":{"input_tokens":1000000,"output_tokens":0},"content":[{"type":"tool_use","name":"Bash","input":{"command":"echo hi"}}]}}'
+[ "${FIXTURE_CASE-}" != no-usage ] || printf '%s\n' '{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-6","content":[{"type":"tool_use","name":"Bash","input":{}}]}}'
+if [ "${FIXTURE_CASE-}" = pricing ]; then
+	printf '%s\n' '{"type":"assistant","message":{"id":"m2","model":"claude-opus-5-6","usage":{"input_tokens":1000000,"output_tokens":1000000,"cache_read_input_tokens":1000000,"cache_creation":{"ephemeral_5m_input_tokens":1000000,"ephemeral_1h_input_tokens":1000000}},"content":[{"type":"tool_use","name":"Bash","input":{}}]}}'
+	printf '%s\n' '{"type":"assistant","message":{"id":"m3","model":"claude-sonnet-5-6","usage":{"input_tokens":1000000,"output_tokens":1000000,"cache_read_input_tokens":1000000,"cache_creation":{"ephemeral_5m_input_tokens":1000000,"ephemeral_1h_input_tokens":1000000}},"content":[{"type":"tool_use","name":"Bash","input":{}}]}}'
+fi
 printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"result":"completed","num_turns":1,"duration_ms":0,"total_cost_usd":0}'
 case ${FIXTURE_CASE-} in
 provider|provider-summary) exit 42 ;;
@@ -94,7 +98,7 @@ grep -q 'only the first /skill-name' "$output" || fail "help omitted the print-m
 grep -q 'later /skill-name tokens' "$output" || fail "help omitted how later skill tokens are handled"
 # shellcheck disable=SC2016 # $EDITOR is literal help text
 grep -Fq 'opens $EDITOR' "$output" || fail "help omitted editor composition"
-grep -Fq 'Defaults: unlimited budget, claude-opus-5-5, medium effort.' "$output" || fail "help omitted the defaults"
+grep -Fq 'Defaults: unlimited budget, claude-opus-5-6, medium effort.' "$output" || fail "help omitted the defaults"
 
 : >"$calls"
 mkdir -p "$repo/.work/logs"
@@ -128,7 +132,7 @@ cat >"$expected" <<'EOF'
 /skill1 /skill2 inspect src/
 --dangerously-skip-permissions
 --model
-claude-opus-5-5
+claude-opus-5-6
 --effort
 medium
 --output-format
@@ -161,7 +165,7 @@ Review the cache from the editor
 and check /skill1
 --dangerously-skip-permissions
 --model
-claude-opus-5-5
+claude-opus-5-6
 --effort
 medium
 --output-format
@@ -240,6 +244,13 @@ export FIXTURE_CASE
 run inspect
 observed=$(grep -c 'Bash.*~[$]4' "$output")
 [ "$observed" -eq 2 ] || fail "usage-free assistant event reset the estimate"
+FIXTURE_CASE=pricing
+export FIXTURE_CASE
+run inspect
+# shellcheck disable=SC2016 # prices are literal output
+grep -Fq '~$41.2' "$output" || fail "Opus 5.6 token category pricing was wrong"
+# shellcheck disable=SC2016 # prices are literal output
+grep -Fq '~$59.8' "$output" || fail "Sonnet 5.6 token category pricing was wrong"
 unset FIXTURE_CASE
 
 printf '%s\n' 'claude-api tests passed'

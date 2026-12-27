@@ -11,21 +11,8 @@ case "$module" in
     test_*) ;;
     *) printf '%s\n' "$usage" >&2; exit 2 ;;
 esac
-if [ -f "$repo/tools/sync/$module.xsh" ]; then
-    kind=xsh
-elif [ -f "$repo/tools/sync/$module.py" ]; then
-    kind=python
-else
-    echo "update: no tools/sync/$module.xsh or $module.py; $usage" >&2
-    exit 2
-fi
-run_module() {
-    if [ "$kind" = xsh ]; then
-        sh "tools/sync/run-xsh.sh" "$module" "$@"
-    else
-        sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
-    fi
-}
+[ -f "$repo/tools/sync/$module.xsh" ] || { echo "update: no tools/sync/$module.xsh; $usage" >&2; exit 2; }
+run_module() { sh tools/sync/run-xsh.sh "$module" "$@"; }
 : "${TMPDIR:?update: set TMPDIR to a scratch directory, such as $repo/.work/tmp}"
 staging=$(mktemp -d "$TMPDIR/update.XXXXXX")
 pending=

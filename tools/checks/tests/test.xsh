@@ -5,9 +5,10 @@ use check_registry as reg
 use xsh_test
 
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
-const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
+const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
-                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"]
+                      "xsh-tools-pi", "xsh-tools-release", "xsh-tools-xfx", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "shell-guard", "mail", "wol", "su-exec", "policy-claim",
+                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
@@ -209,6 +210,14 @@ proc instruction_text_selects_every_test_that_pins_it() -> Result[Unit, Error] {
   ])
 }
 
+proc skill_edits_skip_the_fixture_machinery_checks() -> Result[Unit, Error] {
+  let edited = ids_of(planned(["dotfiles/base/.agents/skills/do/SKILL.md"], linux_host)?)
+  xsh_test.expect("skills-campaign" in edited, "a skill edit does not check the skill contents")?
+  xsh_test.expect("skills-fixtures" not in edited, "a skill edit runs the fixture machinery checks")?
+  selects([Pin(path: "dotfiles/skill_fixtures.xsh", ids: ["skills-campaign", "skills-fixtures"]),
+           Pin(path: ".agents/skills/verify-usr/scripts/links-journey.sh", ids: ["skills-fixtures"])])
+}
+
 proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, Error] {
   var pins = [
     Pin(path: "tools/checks/checks.xsh", ids: ["sync-checks"]),
@@ -217,21 +226,18 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
     Pin(path: "dotfiles/base/.copilot/agents/usr-scout.agent.md", ids: ["policy-generated", "orchestrate"]),
     Pin(path: "dotfiles/base/.gemini/config/agents/usr-scout.md", ids: ["policy-generated"]),
     Pin(path: "tools/policy/policy.generated.json", ids: ["orchestrate"]),
-    Pin(path: "tools/pi-subagent-bridge/src/capabilities.ts", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
-    Pin(path: "docs/subagents.html", ids: ["policy-visualization"]),
-    Pin(path: "tools/policy/subagent-visualization.ts", ids: ["policy-visualization", "policy-visualization-test"]),
+    Pin(path: "tools/policy/capabilities.xsh", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
   ]
   for location in ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
                    "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md",
-                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
+                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
     pins = pins.push(Pin(path: location, ids: ["decide", "skills-campaign", "policy-generated", "orchestrate", "instructions"]))
   }
   selects(pins)
 }
 
 proc policy_source_changes_select_behavioral_policy_checks() -> Result[Unit, Error] {
-  selects([Pin(path: "tools/pi-subagent-bridge/src/policy.ts", ids: ["policy-generated", "policy-generator"]),
-           Pin(path: "tools/pi-subagent-bridge/src/tier-policy.ts", ids: ["policy-generated", "policy-generator"])])
+  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge-pi-sdk", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "pi-profile", "pi-provider-switches-sdk"])])
 }
 
 proc rename_contributes_old_and_new_paths() -> Result[Unit, Error] {
@@ -292,6 +298,11 @@ proc todo_parity_covers_xsh_tool_and_runtime() -> Result[Unit, Error] {
   Ok()
 }
 
+proc backlog_changes_run_todo_check() -> Result[Unit, Error] {
+  let check = one(planned(["TODO.md"], linux_host)?, "backlog")?
+  xsh_test.same("TODO.md", check.argv.join(separator: " "), "sh dotfiles/base/.local/bin/todo check")
+}
+
 proc platform_and_command_requirements_mark_checks_unrunnable() -> Result[Unit, Error] {
   let there = one(planned(["dotfiles/sbx-test.xsh"], linux_host)?, "sbx-live")?
   xsh_test.same("on Linux", there.skip ?? "", "requires darwin")?
@@ -301,22 +312,24 @@ proc platform_and_command_requirements_mark_checks_unrunnable() -> Result[Unit, 
 
 proc xsh_executor_and_runtime_changes_select_every_xsh_suite() -> Result[Unit, Error] {
   let everything = [@PER_PUSH_XSH, @SLOW_XSH]
+  let sync_xsh = [id for id in everything if id.starts_with("xsh-")]
   for location in ["tools/sync/sync_host.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
-                   "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh"] {
+                   "tools/sync/test_runtime_driver.xsh"] {
+    let expected = if location == "bootstrap/xsh-runtime.lock" or location == "bootstrap/xsh-run" { everything } else { sync_xsh }
     let result = planned([location], linux_host)?
-    subset(location, everything, ids_of(result))?
+    subset(location, expected, ids_of(result))?
     xsh_test.expect(result.unmapped.is_empty(), f"{location} is unmapped")?
-    let skipped = [item.check.id for item in result.checks if item.skip != null and item.check.id in everything]
+    let skipped = [item.check.id for item in result.checks if item.skip != null and item.check.id in expected]
     same_set(f"{location}: skipped", skipped, SLOW_XSH)?
   }
-  let fixture = ids_of(planned(["tools/sync/test_xsh_acquire.py"], linux_host)?)
-  xsh_test.expect("xsh-acquire" in fixture, "a Python XSH test module did not select its own check")?
-  xsh_test.expect(!("xsh-json-text" in fixture), "a Python XSH test module selected every XSH suite")
+  let fixture = ids_of(planned(["tools/sync/test_xsh_acquire.xsh"], linux_host)?)
+  xsh_test.expect("xsh-acquire" in fixture, "the acquisition test module did not select its own check")?
+  xsh_test.expect("xsh-json-text" in fixture, "the acquisition test module did not select the shared XSH suites")
 }
 
 proc each_xsh_test_module_selects_its_own_check() -> Result[Unit, Error] {
   for pair in [Pair(path: "test_json_text.xsh", id: "xsh-json-text"), Pair(path: "test_xsh_host.xsh", id: "xsh-host"), Pair(path: "test_xsh_tools_pi.xsh", id: "xsh-tools-pi"),
-               Pair(path: "test_links.xsh", id: "xsh-links"), Pair(path: "test_integration.xsh", id: "xsh-integration"), Pair(path: "test_xsh_acquire.py", id: "xsh-acquire"),
+               Pair(path: "test_links.xsh", id: "xsh-links"), Pair(path: "test_integration.xsh", id: "xsh-integration"), Pair(path: "test_xsh_acquire.xsh", id: "xsh-acquire"),
                Pair(path: "test_xsh_concurrency.xsh", id: "xsh-concurrency"), Pair(path: "test_xsh_bridges.xsh", id: "xsh-bridges")] {
     xsh_test.expect(pair.id in ids_of(planned([f"tools/sync/{pair.path}"], linux_host)?), f"{pair.path} did not select {pair.id}")?
   }
@@ -513,20 +526,76 @@ proc make_test_runs_the_suite_and_nothing_else() -> Result[Unit, Error] {
   xsh_test.expect(recipe == ["@sh sync check"], f"the test recipe was {listed(recipe)}")
 }
 
-proc pull_request_ci_runs_the_checks_for_the_changed_files() -> Result[Unit, Error] {
+proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Error] {
   let workflow = fp"{source}/.github/workflows/ci.yml".read_text()?
   let from = workflow.find("\n  ubuntu:") ?? -1
   let to = workflow.find("\n  macos:") ?? -1
   xsh_test.expect(from >= 0 and to > from, "ci.yml has no ubuntu job before the macos job")?
   let ubuntu = workflow[from..to]
-  let begin = ubuntu.find("- name: Run checks for the files this pull request changes") ?? -1
-  xsh_test.expect(begin >= 0, "the pull request checks step is missing")?
-  let rest = ubuntu[begin..ubuntu.byte_len()]
-  let next = rest[1..rest.byte_len()].find("\n      - name:") ?? -1
-  let step = if next >= 0 { rest[0..next + 1] } else { rest }
-  xsh_test.expect("if: github.event_name == 'pull_request'" in step, "the step does not run only on pull requests")?
-  xsh_test.expect("sh sync check --changed --base HEAD^1" in step, "the step does not check the changed files against HEAD^1")?
-  xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")
+  let begin = ubuntu.find("- name: Run the suite and the checks for the changed files") ?? -1
+  xsh_test.expect(begin >= 0, "the step that runs the checks is missing")?
+  let step = ubuntu[begin..ubuntu.byte_len()].split("\n\n")[0]
+  xsh_test.expect(!("if:" in step), "the step does not run on every shard and event")?
+  xsh_test.expect("sh sync check --full --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the suite and the changed files against HEAD^1")?
+  xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
+  xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
+  let listed_shards = ubuntu.split("shard: [")[1].split("]")[0].split(", ")
+  xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
+}
+
+proc the_pi_workflow_runs_every_shard_on_each_host() -> Result[Unit, Error] {
+  let workflow = fp"{source}/.github/workflows/pi-offline-verify.yml".read_text()?
+  xsh_test.expect("sh sync check --shard \"$SHARD\"" in workflow and r"SHARD: ${{ matrix.shard }}" in workflow, "the suite does not run the matrix shard")?
+  let rows = [line.trim() for line in workflow.lines() if line.trim().starts_with("- { os:")]
+  xsh_test.same("matrix", rows.join(separator: "\n"), [
+    "- { os: ubuntu-26.04, shard: 1/1 }",
+    "- { os: xcode-27, shard: 1/2 }",
+    "- { os: xcode-27, shard: 2/2 }",
+  ].join(separator: "\n"))
+}
+
+proc every_check_runs_in_exactly_one_shard() -> Result[Unit, Error] {
+  let suite = each_lookup(reg.SUITE)?
+  let planned_checks = driver.plan(changes_of(["bootstrap/xsh-run", "a/one.sh", "b/two.sh"]), linux_host, head_of, registry)?.checks
+  let whole = driver.with_suite(suite, planned_checks)
+  let wanted = [check.argv.join(separator: " ") for check in whole] |> sort() |> collect()
+  var unique: Map[Bool] = {}
+  for command in wanted { unique = unique.set(command, true) }
+  xsh_test.same_int("distinct commands", unique.len(), wanted.len())?
+  for command in [check.argv.join(separator: " ") for check in suite] + [item.argv.join(separator: " ") for item in planned_checks if item.skip == null] {
+    xsh_test.expect(command in unique, f"{command} is not run")?
+  }
+  for count in [1, 2, 4, 7] {
+    var found: List[Str] = []
+    for index in range(count) {
+      found = found + [check.argv.join(separator: " ") for check in driver.in_shard(whole, driver.shard_of(f"{index + 1}/{count}")?)]
+    }
+    xsh_test.expect((found |> sort() |> collect()) == wanted, f"{count} shards do not run every check once")?
+  }
+  Ok()
+}
+
+proc shards_balance_recorded_costs_and_start_the_costliest_first() -> Result[Unit, Error] {
+  let suite = each_lookup(reg.SUITE)?
+  var costs: List[Int] = []
+  for index in range(3) {
+    let mine = [reg.cost(check.id) for check in driver.in_shard(suite, driver.shard_of(f"{index + 1}/3")?)]
+    for at in range(mine.len() - 1) { xsh_test.expect(mine[at] >= mine[at + 1], "a cheaper check starts first")? }
+    var sum = 0
+    for value in mine { sum += value }
+    costs = costs.push(sum)
+  }
+  let ordered = costs |> sort() |> collect()
+  xsh_test.expect(ordered[2] - ordered[0] <= ordered[0] / 10, f"unbalanced shards: {json.encode(costs)?}")?
+  for id in reg.costed() { let _ = lookup(id)? }
+  Ok()
+}
+
+proc a_shard_is_a_position_within_a_count() -> Result[Unit, Error] {
+  for bad in ["", "0/2", "3/2", "1", "1/0", "a/b", "1/2/3", "-1/2", "01/2"] {
+    xsh_test.expect(driver.shard_of(bad) is Err(_), f"--shard {bad} was accepted")?
+  }
+  Ok()
 }
 
 proc a_dsh_launcher_change_selects_the_dsh_check() -> Result[Unit, Error] {
@@ -546,7 +615,7 @@ proc registry_ids_are_unique_and_suite_entries_exist() -> Result[Unit, Error] {
     xsh_in_suite = xsh_in_suite.push(id) when item.xsh
   }
   same_set("xsh checks in the suite", xsh_in_suite, PER_PUSH_XSH)?
-  same_set("slow checks", [item.id for item in registry if item.slow], SLOW_XSH)
+  same_set("slow checks", [item.id for item in registry if item.slow], ["bridge-fx", @SLOW_XSH])
 }
 
 proc suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest() -> Result[Unit, Error] {
@@ -554,7 +623,14 @@ proc suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest() -> Result[Un
   let offline_host = driver.Host(platform: .Linux, commands: ALL_COMMANDS, xsh_unavailable: offline, has_actions_lock: no_lock)
   let ran = suite_of("suite-skip", [skipped, fake("fake", "true")], offline_host, 2)?
   xsh_test.same_int("exit code", ran.code, 0)?
-  xsh_test.same("output", ran.out, "skipped fake-xsh: requires the pinned XSH runtime: no network\n")
+  xsh_test.same("output", ran.out, "skipped fake-xsh: requires the pinned XSH runtime: no network\n")?
+  let wanting = reg.Check(id: "fake-needs", areas: [reg.Area(label: "fake")], argv: ["sh", "-c", "exit 3"], covers: [], needs: ["shellcheck"])
+  let bare_host = driver.Host(platform: .Linux, commands: ["node"], xsh_unavailable: available, has_actions_lock: no_lock)
+  let bare = suite_of("suite-skip-needs", [wanting, fake("fake", "true")], bare_host, 2)?
+  xsh_test.same_int("exit code without the command", bare.code, 0)?
+  xsh_test.same("output without the command", bare.out, "skipped fake-needs: requires shellcheck on PATH\n")?
+  let equipped = suite_of("suite-run-needs", [wanting], linux_host, 1)?
+  xsh_test.same_int("exit code with the command", equipped.code, 1)
 }
 
 proc suite_runs_every_check_after_a_failure_and_summarises_durations() -> Result[Unit, Error] {
@@ -628,12 +704,12 @@ proc docs_render_is_deterministic_and_check_detects_drift() -> Result[Unit, Erro
   let root = fresh("checks-docs")?
   let doc = fp"{root}/docs/development.md"
   doc.parent().mkdir(parents: true)?
-  doc.write("intro\n\n<!-- checks:begin -->\nstale\n<!-- checks:end -->\n\noutro\n")?
+  doc.write("intro — café\n\n<!-- checks:begin -->\nstale\n<!-- checks:end -->\n\noutro\n")?
   xsh_test.same_int("stale check", driver.docs(root, registry, true, quiet)?, 1)?
   xsh_test.expect("stale" in doc.read_text()?, "the check rewrote the file")?
   xsh_test.same_int("rewrite", driver.docs(root, registry, false, quiet)?, 0)?
   let first = doc.read_text()?
-  xsh_test.expect(first.starts_with("intro\n") and first.ends_with("\noutro\n"), "the prose around the table changed")?
+  xsh_test.expect(first.starts_with("intro — café\n\n<!-- checks:begin -->\n") and first.ends_with("\noutro\n"), "the prose around the table changed")?
   xsh_test.same_int("current check", driver.docs(root, registry, true, quiet)?, 0)?
   xsh_test.same("idempotent", driver.render_doc(first, registry)?, first)
 }
@@ -660,9 +736,31 @@ proc a_stale_docs_check_names_the_command_that_fixes_it() -> Result[Unit, Error]
 }
 
 proc the_command_line_rejects_what_it_does_not_define() -> Result[Unit, Error] {
-  for words in [["--bogus"], ["--json"], ["--base", "HEAD"], ["--plan", "--changed"], ["--base"], ["docs", "extra"], ["docs", "--check", "--check"]] {
+  for words in [["--bogus"], ["--json"], ["--base", "HEAD"], ["--plan", "--changed"], ["--base"], ["--full", "--json"], ["--full", "--changed"], ["--shard"], ["--shard", "3/2"], ["--changed", "--shard", "1/2"], ["docs", "extra"], ["docs", "--check", "--check"],
+                ["--only"], ["--only", ""], ["--only", "nope"], ["--only", "shellcheck"], ["--only", "xfx-adoption", "--json"], ["--plan", "--only", "xfx-adoption"], ["--only", "xfx-adoption", "--shard", "1/2"], ["--changed", "--only", "xfx-adoption"],
+                ["--full", "--only", "xfx-adoption"], ["--only", "xfx-adoption", "--base", "HEAD"]] {
     xsh_test.expect(driver.drive(words, source, quiet) is Err(_), f"{listed(words)} was accepted")?
   }
+  Ok()
+}
+
+proc only_runs_the_named_checks() -> Result[Unit, Error] {
+  let directory = fresh("checks-only")?
+  let recorded = driver.Sink(out: capture_out, err: capture_err)
+  let once = env ({CHECKS_TEST_DIR: directory.display()}) { driver.drive(["--only", "policy-generated,policy-generated"], source, recorded)? }?
+  xsh_test.same_int("a repeated id exits 0", once, 0)?
+  let out_text = contents(fp"{directory}/out")?
+  let headings = [line for line in out_text.lines() if line == "== policy-generated"]
+  xsh_test.expect(headings.len() <= 1, f"policy-generated ran {headings.len()} times")?
+  let err_text = contents(fp"{directory}/err")?
+  let summaries = [before_duration(line.trim()) for line in summary_of(err_text)]
+  xsh_test.same("a repeated id runs once", summaries.join(separator: ","), "policy-generated: exit 0")?
+  let directory2 = fresh("checks-only-two")?
+  let both = env ({CHECKS_TEST_DIR: directory2.display()}) { driver.drive(["--only", "policy-generated,policy-pins"], source, recorded)? }?
+  xsh_test.same_int("two checks exit 0", both, 0)?
+  let err_both = contents(fp"{directory2}/err")?
+  let both_summaries = [before_duration(line.trim()) for line in summary_of(err_both)]
+  xsh_test.same("two checks run in order", both_summaries.join(separator: ","), "policy-generated: exit 0,policy-pins: exit 0")?
   Ok()
 }
 
@@ -775,6 +873,49 @@ proc changed_reuses_a_pass_on_the_same_tree_and_reruns_failures() -> Result[Unit
   xsh_test.same("runs after an edit", contents(log)?.fields().join(separator: " "), "ok bad bad ok bad")
 }
 
+proc changed_does_not_cache_a_pass_after_an_edit_during_the_check() -> Result[Unit, Error] {
+  let root = repository("checks-run-mid-check-edit")?
+  let directory = fresh("checks-mid-check-edit-sink")?
+  let once = fp"{fresh("checks-mid-check-edit-gate")?}/once"
+  let selected = [reg.Check(id: "edited", areas: [], argv: ["sh", "-c",
+    r"""if test ! -e "$1"; then touch "$1"; printf 'good\n' > a.txt; fi; test "$(cat a.txt)" = good""", "check", once.display()], covers: ["a.txt"])]
+  let value = fp"{root}/a.txt"
+  value.write("bad\n")?
+  let before = driver.fingerprint(root)?
+  xsh_test.same_int("first run", changed_run(root, selected, 1, false, directory)?, 0)?
+  xsh_test.same("changed while running", value.read_text()?, "good\n")?
+  value.write("bad\n")?
+  xsh_test.same("restored original tree", driver.fingerprint(root)?, before)?
+  xsh_test.same_int("restored bad input must rerun and fail", changed_run(root, selected, 1, false, directory)?, 1)?
+  xsh_test.expect(!fp"{root}/.git/sync-check-passes".exists()?, "a changed or failing check published a cache marker")?
+  xsh_test.expect("not caching edited: checkout changed during the check" in contents(fp"{directory}/err")?, "the changed tree was not reported")
+}
+
+proc changed_does_not_cache_when_the_post_check_fingerprint_fails() -> Result[Unit, Error] {
+  let root = repository("checks-run-post-fingerprint-error")?
+  let directory = fresh("checks-post-fingerprint-error-sink")?
+  let support = fresh("checks-post-fingerprint-error-bin")?
+  let stop = fp"{support}/stop"
+  let real_git = process.which("git")?.display()
+  fp"{support}/git".write(r"""#!/bin/sh
+if test -f "$CHECKS_FINGERPRINT_STOP" && test "$3" = status; then
+    printf '%s\n' 'fixture fingerprint failure' >&2
+    exit 42
+fi
+exec "$CHECKS_REAL_GIT" "$@"
+""", mode: 0o755)?
+  fp"{root}/a.txt".write("two\n")?
+  let selected = [reg.Check(id: "ok", areas: [], argv: ["sh", "-c", "touch \"$CHECKS_FINGERPRINT_STOP\""], covers: ["a.txt"])]
+  let search = support.display() + ":" + (env.get("PATH") ?? "")
+  let code = env ({PATH: search, CHECKS_FINGERPRINT_STOP: stop.display(), CHECKS_REAL_GIT: real_git}) {
+    changed_run(root, selected, 1, false, directory)?
+  }?
+  xsh_test.same_int("the passing command retains its exit status", code, 0)?
+  xsh_test.expect("ok: exit 0" in contents(fp"{directory}/out")?, "the passing command was not reported")?
+  xsh_test.expect(!fp"{root}/.git/sync-check-passes".exists()?, "the failed post-check fingerprint published a cache marker")?
+  xsh_test.expect("not caching ok: cannot fingerprint checkout after the check" in contents(fp"{directory}/err")?, "the fingerprint failure was not reported")
+}
+
 proc changed_runs_independent_checks_at_the_same_time() -> Result[Unit, Error] {
   let root = repository("checks-run-meet")?
   let directory = fresh("checks-meet-sink")?
@@ -787,6 +928,17 @@ proc changed_runs_independent_checks_at_the_same_time() -> Result[Unit, Error] {
 
 pure meet_forever(place: Str, mine: Str, other: Str) -> Str {
   "touch " + place + "/" + mine + "; i=0; while [ ! -e " + place + "/" + other + " ]; do i=$(expr $i + 1); [ $i -gt 100 ] && exit 1; sleep 0.1; done"
+}
+
+proc changed_starts_the_costliest_check_first() -> Result[Unit, Error] {
+  let root = repository("checks-run-costly-first")?
+  let directory = fresh("checks-costly-first-sink")?
+  let log = fp"{fresh("checks-costly-first-log")?}/log"
+  let selected = [covering_a("cheapone", "echo cheap >> " + log.display()), covering_a("swarm", "echo swarm >> " + log.display())]
+  fp"{root}/a.txt".write("two\n")?
+  xsh_test.same_int("exit code", changed_run(root, selected, 1, false, directory)?, 0)?
+  xsh_test.same("start order", contents(log)?.fields().join(separator: " "), "swarm cheap")?
+  xsh_test.same("output", contents(fp"{directory}/out")?, "cheapone: exit 0\nswarm: exit 0\n")
 }
 
 proc changed_reports_progress_on_stderr_as_checks_finish() -> Result[Unit, Error] {
@@ -881,57 +1033,6 @@ proc the_plan_json_has_the_documented_shape() -> Result[Unit, Error] {
   xsh_test.same("doctor fields", keys, "argv,cwd,id,runnable,skip_reason,why")
 }
 
-type Member = {name: Str, text: Str}
-
-proc le(value: Int, width: Int) -> Result[Bytes, Error] {
-  Ok(bytes.pack_le(value, width)?)
-}
-
-proc stored_zip(members: List[Member]) -> Result[Bytes, Error] {
-  var body: List[Bytes] = []
-  var directory: List[Bytes] = []
-  var offset = 0
-  for member in members {
-    let name = bytes.from_text(member.name)
-    let data = bytes.from_text(member.text)
-    let crc = hash.crc32(data)
-    let local = bytes.concat([le(67324752, 4)?, le(20, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(33, 2)?, le(crc, 4)?, le(data.len(), 4)?, le(data.len(), 4)?,
-                              le(name.len(), 2)?, le(0, 2)?, name, data])
-    directory = directory.push(bytes.concat([le(33639248, 4)?, le(20, 2)?, le(20, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(33, 2)?, le(crc, 4)?, le(data.len(), 4)?,
-                                             le(data.len(), 4)?, le(name.len(), 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(0, 4)?, le(offset, 4)?, name]))
-    body = body.push(local)
-    offset += local.len()
-  }
-  let central = bytes.concat(directory)
-  Ok(bytes.concat([bytes.concat(body), central, le(101010256, 4)?, le(0, 2)?, le(0, 2)?, le(members.len(), 2)?, le(members.len(), 2)?, le(central.len(), 4)?,
-                   le(offset, 4)?, le(0, 2)?]))
-}
-
-proc wheel_with(name: Str, version: Str) -> Result[Path, Error] {
-  let wheel = fp"{fresh(f"wheel-{name}")?}/{name}.whl"
-  wheel.write(stored_zip([Member(name: "buildlib/__init__.py", text: ""), Member(name: "buildlib/dag.py", text: f"VERSION = {version}\n")])?)?
-  Ok(wheel)
-}
-
-proc an_unpacked_wheel_is_selected_reused_and_replaced() -> Result[Unit, Error] {
-  let root = fresh("checks-wheel-root")?
-  let old = wheel_with("old", "1")?
-  let first = driver.unpack_wheel(old, root)?
-  let link = fp"{root}/.work/buildlib"
-  xsh_test.same("linked module", fp"{link}/buildlib/dag.py".read_text()?, "VERSION = 1\n")?
-  let marker = fp"{first}/buildlib/marker"
-  marker.write("kept")?
-  xsh_test.same("reused path", driver.unpack_wheel(old, root)?.display(), first.display())?
-  xsh_test.same("reused marker", marker.read_text()?, "kept")?
-  let second = driver.unpack_wheel(wheel_with("new", "2")?, root)?
-  xsh_test.expect(second.display() != first.display(), "a different wheel reused the unpacked copy")?
-  xsh_test.same("replaced link", fp"{link}/buildlib/dag.py".read_text()?, "VERSION = 2\n")?
-  xsh_test.same("kept copy", fp"{first}/buildlib/dag.py".read_text()?, "VERSION = 1\n")?
-  let kept = [name.display() for name in fp"{root}/.work/buildlib-wheels".glob("*")?] |> sort() |> collect()
-  let expected = [first.display(), second.display()] |> sort() |> collect()
-  xsh_test.same("stored copies", kept.join(separator: ","), expected.join(separator: ","))
-}
-
 proc the_runtime_probe_honors_the_link_overrides() -> Result[Unit, Error] {
   let modules = fresh("checks-runtime-modules")?
   fp"{modules}/install.xsh".write("")?
@@ -960,6 +1061,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "the-actions-lock-probe-runs-gh-actions-lock-version" => the_actions_lock_probe_runs_gh_actions_lock_version()
     "doctor-change-selects-the-replay-with-a-reason" => doctor_change_selects_the_replay_with_a_reason()
     "instruction-text-selects-every-test-that-pins-it" => instruction_text_selects_every_test_that_pins_it()
+    "skill-edits-skip-the-fixture-machinery-checks" => skill_edits_skip_the_fixture_machinery_checks()
     "native-agent-and-adapter-changes-select-their-validators" => native_agent_and_adapter_changes_select_their_validators()
     "policy-source-changes-select-behavioral-policy-checks" => policy_source_changes_select_behavioral_policy_checks()
     "rename-contributes-old-and-new-paths" => rename_contributes_old_and_new_paths()
@@ -969,6 +1071,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "lint-alone-does-not-cover-a-python-file" => lint_alone_does_not_cover_a_python_file()
     "python-sources-and-tests-select-their-behavior-suites" => python_sources_and_tests_select_their_behavior_suites()
     "todo-parity-covers-xsh-tool-and-runtime" => todo_parity_covers_xsh_tool_and_runtime()
+    "backlog-changes-run-todo-check" => backlog_changes_run_todo_check()
     "platform-and-command-requirements-mark-checks-unrunnable" => platform_and_command_requirements_mark_checks_unrunnable()
     "xsh-executor-and-runtime-changes-select-every-xsh-suite" => xsh_executor_and_runtime_changes_select_every_xsh_suite()
     "each-xsh-test-module-selects-its-own-check" => each_xsh_test_module_selects_its_own_check()
@@ -982,7 +1085,11 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "python-linters-run-at-the-versions-in-the-pin-file" => python_linters_run_at_the_versions_in_the_pin_file()
     "lint-script-runs-ruff-at-the-pinned-version" => lint_script_runs_ruff_at_the_pinned_version()
     "make-test-runs-the-suite-and-nothing-else" => make_test_runs_the_suite_and_nothing_else()
-    "pull-request-ci-runs-the-checks-for-the-changed-files" => pull_request_ci_runs_the_checks_for_the_changed_files()
+    "ci-runs-the-suite-and-the-checks-for-the-changed-files" => ci_runs_the_suite_and_the_checks_for_the_changed_files()
+    "the-pi-workflow-runs-every-shard-on-each-host" => the_pi_workflow_runs_every_shard_on_each_host()
+    "every-check-runs-in-exactly-one-shard" => every_check_runs_in_exactly_one_shard()
+    "shards-balance-recorded-costs-and-start-the-costliest-first" => shards_balance_recorded_costs_and_start_the_costliest_first()
+    "a-shard-is-a-position-within-a-count" => a_shard_is_a_position_within_a_count()
     "a-dsh-launcher-change-selects-the-dsh-check" => a_dsh_launcher_change_selects_the_dsh_check()
     "registry-ids-are-unique-and-suite-entries-exist" => registry_ids_are_unique_and_suite_entries_exist()
     "suite-skips-xsh-checks-without-the-runtime-and-runs-the-rest" => suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest()
@@ -997,19 +1104,22 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "repository-docs-are-current" => repository_docs_are_current()
     "a-stale-docs-check-names-the-command-that-fixes-it" => a_stale_docs_check_names_the_command_that_fixes_it()
     "the-command-line-rejects-what-it-does-not-define" => the_command_line_rejects_what_it_does_not_define()
+    "only-runs-the-named-checks" => only_runs_the_named_checks()
     "the-docs-command-checks-the-repository-table" => the_docs_command_checks_the_repository_table()
     "results-record-exit-code-head-and-tree-fingerprint" => results_record_exit_code_head_and_tree_fingerprint()
     "changed-reads-staged-unstaged-untracked-and-base-commits" => changed_reads_staged_unstaged_untracked_and_base_commits()
     "changed-from-several-bases-keeps-paths-that-differ-from-all" => changed_from_several_bases_keeps_paths_that_differ_from_all()
     "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures" => changed_reuses_a_pass_on_the_same_tree_and_reruns_failures()
+    "changed-does-not-cache-a-pass-after-an-edit-during-the-check" => changed_does_not_cache_a_pass_after_an_edit_during_the_check()
+    "changed-does-not-cache-when-the-post-check-fingerprint-fails" => changed_does_not_cache_when_the_post_check_fingerprint_fails()
     "changed-runs-independent-checks-at-the-same-time" => changed_runs_independent_checks_at_the_same_time()
+    "changed-starts-the-costliest-check-first" => changed_starts_the_costliest_check_first()
     "changed-reports-progress-on-stderr-as-checks-finish" => changed_reports_progress_on_stderr_as_checks_finish()
     "a-cancelled-staged-change-is-planned-and-reported" => a_cancelled_staged_change_is_planned_and_reported()
     "a-staged-rename-and-a-cancelled-unstaged-edit-are-selected" => a_staged_rename_and_a_cancelled_unstaged_edit_are_selected()
     "the-fingerprint-tracks-untracked-bytes-but-not-ignored-bytes" => the_fingerprint_tracks_untracked_bytes_but_not_ignored_bytes()
     "the-fingerprint-tracks-the-index-when-the-worktree-is-restored" => the_fingerprint_tracks_the_index_when_the_worktree_is_restored()
     "the-plan-json-has-the-documented-shape" => the_plan_json_has_the_documented_shape()
-    "an-unpacked-wheel-is-selected-reused-and-replaced" => an_unpacked_wheel_is_selected_reused_and_replaced()
     "the-runtime-probe-honors-the-link-overrides" => the_runtime_probe_honors_the_link_overrides()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -1022,7 +1132,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "the-actions-lock-probe-runs-gh-actions-lock-version",
          "doctor-change-selects-the-replay-with-a-reason",
          "instruction-text-selects-every-test-that-pins-it",
-         "native-agent-and-adapter-changes-select-their-validators",
+         "skill-edits-skip-the-fixture-machinery-checks", "native-agent-and-adapter-changes-select-their-validators",
          "policy-source-changes-select-behavioral-policy-checks",
          "rename-contributes-old-and-new-paths",
          "deletion-selects-area-checks-but-not-per-file-checks",
@@ -1030,7 +1140,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "unmapped-paths-are-reported",
          "lint-alone-does-not-cover-a-python-file",
          "python-sources-and-tests-select-their-behavior-suites",
-         "todo-parity-covers-xsh-tool-and-runtime",
+         "todo-parity-covers-xsh-tool-and-runtime", "backlog-changes-run-todo-check",
          "platform-and-command-requirements-mark-checks-unrunnable",
          "xsh-executor-and-runtime-changes-select-every-xsh-suite",
          "each-xsh-test-module-selects-its-own-check",
@@ -1044,7 +1154,11 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "python-linters-run-at-the-versions-in-the-pin-file",
          "lint-script-runs-ruff-at-the-pinned-version",
          "make-test-runs-the-suite-and-nothing-else",
-         "pull-request-ci-runs-the-checks-for-the-changed-files",
+         "ci-runs-the-suite-and-the-checks-for-the-changed-files",
+         "the-pi-workflow-runs-every-shard-on-each-host",
+         "every-check-runs-in-exactly-one-shard",
+         "shards-balance-recorded-costs-and-start-the-costliest-first",
+         "a-shard-is-a-position-within-a-count",
          "a-dsh-launcher-change-selects-the-dsh-check",
          "registry-ids-are-unique-and-suite-entries-exist",
          "suite-skips-xsh-checks-without-the-runtime-and-runs-the-rest",
@@ -1059,19 +1173,22 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "repository-docs-are-current",
          "a-stale-docs-check-names-the-command-that-fixes-it",
          "the-command-line-rejects-what-it-does-not-define",
+         "only-runs-the-named-checks",
          "the-docs-command-checks-the-repository-table",
          "results-record-exit-code-head-and-tree-fingerprint",
          "changed-reads-staged-unstaged-untracked-and-base-commits",
          "changed-from-several-bases-keeps-paths-that-differ-from-all",
          "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures",
+         "changed-does-not-cache-a-pass-after-an-edit-during-the-check",
+         "changed-does-not-cache-when-the-post-check-fingerprint-fails",
          "changed-runs-independent-checks-at-the-same-time",
+         "changed-starts-the-costliest-check-first",
          "changed-reports-progress-on-stderr-as-checks-finish",
          "a-cancelled-staged-change-is-planned-and-reported",
          "a-staged-rename-and-a-cancelled-unstaged-edit-are-selected",
          "the-fingerprint-tracks-untracked-bytes-but-not-ignored-bytes",
          "the-fingerprint-tracks-the-index-when-the-worktree-is-restored",
          "the-plan-json-has-the-documented-shape",
-         "an-unpacked-wheel-is-selected-reused-and-replaced",
          "the-runtime-probe-honors-the-link-overrides"]
 
 let wanted = if args.len() > 0 { args } else { CASES }

@@ -1,0 +1,30 @@
+#!/bin/sh
+# The system find. This used to hand common forms to fd, but fd says nothing about a folder it can't read, matches some
+# names differently, and was three times slower than GNU find on a tree of 113,000 files.
+set -eu
+
+# Sets $tool to the first executable called $1 on PATH. It passes over scripts: this one, a copy of it, or an older
+# version, which would run this one again without end.
+resolve_tool() {
+    _rt_rest="${PATH:-/usr/bin:/bin}:"
+    while [ -n "$_rt_rest" ]; do
+        _rt_dir=${_rt_rest%%:*}
+        _rt_rest=${_rt_rest#*:}
+        tool="${_rt_dir:-.}/$1"
+        if [ -x "$tool" ] && [ ! -d "$tool" ]; then
+            _rt_line=
+            { IFS= read -r _rt_line < "$tool"; } 2>/dev/null || :
+            case "$_rt_line" in
+                '#!'*) ;;
+                *) return 0 ;;
+            esac
+        fi
+    done
+    return 1
+}
+
+resolve_tool find || {
+    printf '%s\n' 'find: no system find found' >&2
+    exit 127
+}
+exec "$tool" "$@"

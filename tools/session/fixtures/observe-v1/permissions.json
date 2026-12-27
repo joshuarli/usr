@@ -1,0 +1,304 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "e5f60718293a4b5c6d7e8f90a1b2c3d4",
+    "store_root": "/home/me/.local/state/xfx",
+    "provenance": "xfx",
+    "workspace": {
+      "cwd": "/repo",
+      "worktree": null
+    },
+    "lineage": {
+      "parent_id": null,
+      "relation": null,
+      "resumed_from": null
+    },
+    "producer": {
+      "harness": "xfx",
+      "version": "0.0.21"
+    },
+    "created_at": 1798290000000,
+    "updated_at": 1798290120000
+  },
+  "entries": [
+    {
+      "turn_id": 1,
+      "status": null,
+      "role": "user",
+      "kind": "message",
+      "text": "Run commands",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290001000,
+      "committed": true,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"command\":\"ls\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290002000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-allow"
+    },
+    {
+      "turn_id": 1,
+      "status": "success",
+      "role": "tool",
+      "kind": "tool_result",
+      "text": "ok",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290003000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-allow"
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"path\":\".env\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290004000,
+      "committed": true,
+      "origin": "model",
+      "tool": "read",
+      "call_id": "call-deny"
+    },
+    {
+      "turn_id": 1,
+      "status": "error",
+      "role": "tool",
+      "kind": "tool_result",
+      "text": "denied",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290005000,
+      "committed": true,
+      "origin": "model",
+      "tool": "read",
+      "call_id": "call-deny"
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"command\":\"git status\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290006000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-ask-allow"
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"command\":\"git push\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290007000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-ask-pending"
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"command\":\"rm -rf /\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290008000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-guard"
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"command\":\"shutdown\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798290009000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-stop"
+    }
+  ],
+  "usage": [
+    {
+      "request_id": "req-perm",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": 1798290002000,
+      "input_tokens": 90,
+      "output_tokens": 15,
+      "reasoning_tokens": 0,
+      "cache_read_tokens": 300,
+      "cache_write_tokens": 50,
+      "cache_epoch": "epoch-p",
+      "status": "completed",
+      "unknown": []
+    }
+  ],
+  "tool_calls": [
+    {
+      "call_id": "call-allow",
+      "tool": "shell",
+      "turn_id": 1,
+      "arguments_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "arguments_text": "{\"command\":\"ls\"}",
+      "result_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "result_text": "ok",
+      "result_status": "success",
+      "duration_ms": 10,
+      "permission": {
+        "decision": "allow",
+        "resolution": null,
+        "outcome": "allowed",
+        "guard": "shell",
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    },
+    {
+      "call_id": "call-deny",
+      "tool": "read",
+      "turn_id": 1,
+      "arguments_digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "arguments_text": "{\"path\":\".env\"}",
+      "result_digest": null,
+      "result_text": "denied",
+      "result_status": "error",
+      "duration_ms": 1,
+      "permission": {
+        "decision": "deny",
+        "resolution": null,
+        "outcome": "denied",
+        "guard": "read",
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    },
+    {
+      "call_id": "call-ask-allow",
+      "tool": "shell",
+      "turn_id": 1,
+      "arguments_digest": "4444444444444444444444444444444444444444444444444444444444444444",
+      "arguments_text": "{\"command\":\"git status\"}",
+      "result_digest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "result_text": "clean",
+      "result_status": "success",
+      "duration_ms": 20,
+      "permission": {
+        "decision": "ask",
+        "resolution": "allow",
+        "outcome": "allowed",
+        "guard": "shell",
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    },
+    {
+      "call_id": "call-ask-pending",
+      "tool": "shell",
+      "turn_id": 1,
+      "arguments_digest": "6666666666666666666666666666666666666666666666666666666666666666",
+      "arguments_text": "{\"command\":\"git push\"}",
+      "result_digest": null,
+      "result_text": null,
+      "result_status": null,
+      "duration_ms": null,
+      "permission": {
+        "decision": "ask",
+        "resolution": null,
+        "outcome": "pending",
+        "guard": "git",
+        "timeout": true
+      },
+      "committed": true,
+      "result_truncated": false
+    },
+    {
+      "call_id": "call-guard",
+      "tool": "shell",
+      "turn_id": 1,
+      "arguments_digest": "7777777777777777777777777777777777777777777777777777777777777777",
+      "arguments_text": "{\"command\":\"rm -rf /\"}",
+      "result_digest": null,
+      "result_text": "guard rejected",
+      "result_status": "error",
+      "duration_ms": 0,
+      "permission": {
+        "decision": "guard_reject",
+        "resolution": null,
+        "outcome": "denied",
+        "guard": "shell",
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    },
+    {
+      "call_id": "call-stop",
+      "tool": "shell",
+      "turn_id": 1,
+      "arguments_digest": "8888888888888888888888888888888888888888888888888888888888888888",
+      "arguments_text": "{\"command\":\"shutdown\"}",
+      "result_digest": null,
+      "result_text": null,
+      "result_status": null,
+      "duration_ms": null,
+      "permission": {
+        "decision": "stop",
+        "resolution": null,
+        "outcome": "stopped",
+        "guard": null,
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    }
+  ],
+  "skills": [],
+  "lifecycle": [
+    {
+      "kind": "stop",
+      "turn_id": 1,
+      "timestamp": 1798290120000,
+      "class": null,
+      "detail": "permission wait"
+    }
+  ],
+  "xd": [],
+  "xd_error": null
+}

@@ -71,7 +71,7 @@ export proc invoke_in(suite: Suite, dir: Path, argv: List[Str], variables: Map[S
   let script = f"{suite.root}/tools/ci-campaign/src/ci_campaign.xsh"
   let words = [script] + argv
   let modules = f"{suite.root}/tools/sync:{suite.root}/tools/ci-campaign/src"
-  var overlay: Map[Str] = {XSH_MODULE_PATH: modules}
+  var overlay: Map[Str] = {XSH_MODULE_PATH: modules, GH_HOST: "", GITHUB_API_URL: ""}
   for {key: name, value: setting} in variables { overlay = overlay.set(name, setting) }
   cd (dir) {
     env (overlay) {

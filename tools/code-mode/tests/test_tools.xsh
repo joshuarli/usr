@@ -3,8 +3,8 @@
 use rig
 use xsh_test
 
-const TICKET = """{"priority": "P3", "title": "Probe", "area": "x", "where": "a.py", "problem": "p", "recommendation": "r", "fix_with": "f", "effort": "S"}"""
-const TICKET_KEYS = ["priority", "title", "area", "where", "problem", "recommendation", "fix_with", "effort"]
+const TICKET = """{"priority": "P3", "title": "Probe", "area": "x", "where": "a.py", "problem": "p", "recommendation": "r", "acceptance": "c", "fix_with": "f", "effort": "S"}"""
+const TICKET_KEYS = ["priority", "title", "area", "where", "problem", "recommendation", "acceptance", "fix_with", "effort"]
 
 type Rig = {todo: Str, root: Path}
 

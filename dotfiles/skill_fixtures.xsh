@@ -190,8 +190,9 @@ export proc copy_skills(repo: Path, destination: Path, version: Str) -> Result[U
     let listed = git(tree, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."])?
     for name in listed.split("\0") {
       if !name.is_empty() and fp"{tree}/{name}".exists()? {
-        fp"{destination}/{name}".parent().mkdir(parents: true)?
-        let _ = shell(["cp", "-p", fp"{tree}/{name}".display(), fp"{destination}/{name}".display()], tree)?
+        let target = fp"{destination}/{name}"
+        target.parent().mkdir(parents: true)?
+        fp"{tree}/{name}".copy(to: target)?
       }
     }
     Ok()
@@ -204,15 +205,12 @@ export proc copy_skills(repo: Path, destination: Path, version: Str) -> Result[U
     if packed.code != 0 {
       refuse(f"git archive failed ({packed.code}): {packed.err.trim()}")?
     }
-    let extracted = fp"{area}/extracted"
-    extracted.mkdir()?
-    let _ = shell(["tar", "-xf", bundle.display(), "-C", extracted.display()], area)?
-    let odd = shell(["find", extracted.display(), "!", "-path", extracted.display(), "!", "-type", "f", "!", "-type", "d"], area)?
+    destination.mkdir(parents: true)?
+    let _ = shell(["tar", "-xf", bundle.display(), "-C", destination.display(), "--strip-components", "4"], area)?
+    let odd = shell(["find", destination.display(), "!", "-type", "f", "!", "-type", "d"], area)?
     if !odd.trim().is_empty() {
       refuse(f"unsupported baseline skill entry: {odd.trim().lines()[0]}")?
     }
-    destination.mkdir(parents: true)?
-    let _ = shell(["cp", "-R", "-p", fp"{extracted}/dotfiles/base/.agents/skills/.".display(), destination.display()], area)?
     Ok()
   }
 }
@@ -251,7 +249,7 @@ export proc prepare(repo: Path, fixture: Str, version: Str) -> Result[Path, Erro
 }
 
 proc build_workspace(repo: Path, workspace: Path, fixture: Str, version: Str) -> Result[Unit, Error] {
-  let _ = shell(["git", "init", "-q", workspace.display()], repo)?
+  let _ = shell(["git", "init", "-q", "--template=", workspace.display()], repo)?
   for pair in [["user.name", "Fixture Evaluator"], ["user.email", "fixture@example.invalid"], ["core.filemode", "true"],
                ["core.symlinks", "true"], ["core.excludesFile", "/dev/null"]] {
     let _ = git(workspace, ["config", pair[0], pair[1]])?
@@ -265,8 +263,8 @@ proc build_workspace(repo: Path, workspace: Path, fixture: Str, version: Str) ->
   fp"{workspace}/.agents".mkdir()?
   copy_skills(repo, fp"{workspace}/.agents/skills", version)?
   seed_files(workspace, fixture, authority)?
-  let _ = git(workspace, ["add", "--all"])?
-  let _ = git(workspace, ["commit", "-m", "test(fixtures): seed evaluation repository"])?
+  let _ = git(workspace, ["-c", "core.fsync=none", "add", "--all"])?
+  let _ = git(workspace, ["-c", "core.fsync=none", "commit", "-m", "test(fixtures): seed evaluation repository"])?
   Ok()
 }
 

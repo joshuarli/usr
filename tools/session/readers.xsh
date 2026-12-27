@@ -1,10 +1,12 @@
 ##! One reader per harness: find the session by exact ID and normalize its events.
 
 use instant
+use observe
 use transcript
 use view
 
-const FIRST_LINE_LIMIT = 65536
+# Most records fit the first limit; a long paste or tool result needs the second.
+const READ_LIMITS = [65536, 16777216]
 
 type Jsonl = {records: List[Map[Any]], extent: List[transcript.Member]}
 type Part = {kind: Str, data: Any}
@@ -87,16 +89,18 @@ proc read_jsonl(entry: Path) -> Result[Jsonl, Error] {
   Ok(Jsonl(records: records, extent: extent))
 }
 
-proc first_record(entry: Path) -> Map[Any]? {
+proc head_lines(entry: Path, limit: Int) -> List[Bytes] {
   let size = match fs.stat(entry, true) {
     Ok(found) => found.size
-    Err(_) => { return null }
+    Err(_) => { return [] }
   }
-  let head = match bytes.read_at(entry, 0, if size < FIRST_LINE_LIMIT { size } else { FIRST_LINE_LIMIT }) {
-    Ok(data) => data
-    Err(_) => { return null }
+  match bytes.read_at(entry, 0, if size < limit { size } else { limit }) {
+    Ok(data) => data.lines()
+    Err(_) => []
   }
-  let line = if head.lines().is_empty() { head } else { head.lines()[0] }
+}
+
+proc record_of(line: Bytes) -> Map[Any]? {
   match line.utf8() {
     Ok(text) => match json.decode(text) {
       Ok(value) => view.fields(value)
@@ -104,6 +108,28 @@ proc first_record(entry: Path) -> Map[Any]? {
     }
     Err(_) => null
   }
+}
+
+proc first_record(entry: Path) -> Map[Any]? {
+  for limit in READ_LIMITS {
+    let lines = head_lines(entry, limit)
+    if !lines.is_empty() {
+      if let found = record_of(lines[0]) { return found }
+    }
+  }
+  null
+}
+
+# Claude writes records without a directory, such as summaries and file snapshots, before the first message.
+proc first_directory(entry: Path) -> Str? {
+  for limit in READ_LIMITS {
+    for line in head_lines(entry, limit) {
+      if let record = record_of(line) {
+        if let found = nonempty(view.text_member(record, "cwd")) { return found }
+      }
+    }
+  }
+  null
 }
 
 proc read_json(entry: Path) -> Result[Any, Error] {
@@ -150,9 +176,18 @@ proc claude_events(records: List[Map[Any]]) -> Result[List[transcript.Event], Er
     if message == null { continue }
     let role = view.text_member(message, "role") ?? kind ?? ""
     let script = view.is_true(record.get("isVirtual") ?? null)
+    # Claude records text of its own as a user message: hook output, skill bodies, and the summary after a compaction.
+    let kind_of_text: transcript.Kind = if view.is_true(record.get("isCompactSummary") ?? null) {
+      .Summary
+    } else if view.is_true(record.get("isMeta") ?? null) {
+      .System
+    } else {
+      .Message
+    }
+    let speaker = if kind_of_text == transcript.Message { role } else { "system" }
     let content = view.member(message, "content")
     if let text = view.string(content) {
-      events = events + [transcript.event(role, .Message, text, timestamp: timestamp)]
+      events = events + [transcript.event(speaker, kind_of_text, text, timestamp: timestamp)]
       continue
     }
     if !(content is List[Any]) { continue }
@@ -160,7 +195,7 @@ proc claude_events(records: List[Map[Any]]) -> Result[List[transcript.Event], Er
       if view.fields(block) == null { continue }
       let block_type = view.text_member(block, "type") ?? ""
       if block_type in ["text", "input_text", "output_text"] {
-        events = events + [transcript.event(role, .Message, view.text_of(block), timestamp: timestamp)]
+        events = events + [transcript.event(speaker, kind_of_text, view.text_of(block), timestamp: timestamp)]
       } else if block_type == "tool_use" {
         let name = view.text_member(block, "name") ?? "unknown"
         events = events + [transcript.event(role, .ToolCall, transcript.tool_value(view.member(block, "input"))?,
@@ -254,12 +289,13 @@ export proc codex(root: Path, identifier: Str) -> Result[transcript.Transcript, 
   let parent = view.string(meta.get("parent_thread_id") ?? null)
   var events: List[transcript.Event] = []
   for record in read.records {
-    let record_type = view.text_member(record, "type")
-    if record_type != "response_item" and record_type != "event_msg" { continue }
+    let record_type = view.text_member(record, "type") ?? ""
+    if record_type not in ["response_item", "event_msg", "compacted"] { continue }
     let payload = view.fields(record.get("payload") ?? null)
     if payload == null { continue }
-    let timestamp = view.text_member(payload, "timestamp")
-    let kind = view.text_member(payload, "type") ?? ""
+    # Codex writes the time, and the type of a compaction, on the line around the payload.
+    let timestamp = either(view.text_member(payload, "timestamp"), view.string(record.get("timestamp") ?? null))
+    let kind = if record_type == "compacted" { "compacted" } else { view.text_member(payload, "type") ?? "" }
     if kind == "message" {
       events = events + [transcript.event(view.text_member(payload, "role") ?? "assistant", .Message,
                                           view.text_of(view.member(payload, "content")), timestamp: timestamp)]
@@ -295,10 +331,10 @@ proc pi_matches(paths: List[Path], identifier: Str) -> List[Path] {
 
 ## Pi sessions are matched by their session record or file suffix.
 export proc pi(root: Path, identifier: Str) -> Result[transcript.Transcript, Error] {
-  let configured = environment_path("PI_CODING_AGENT_DIR", fp"{root}/.pi/agent")
-  let base = environment_path("PI_CODING_AGENT_SESSION_DIR", fp"{configured}/sessions")
+  let base = pi_store(root)
   var found = pi_matches(matches(base, f"**/*{identifier}*.jsonl")?, identifier)
   if found.is_empty() { found = pi_matches(matches(base, "**/*.jsonl")?, identifier) }
+
   let entry = one(found, "pi", identifier)?
   let read = read_jsonl(entry)?
   var first: Map[Any] = {}
@@ -655,10 +691,189 @@ export proc antigravity(root: Path, identifier: Str) -> Result[transcript.Transc
                        ["workspace not recorded"] + (if parent == null { ["parent session not recorded"] } else { [] })))
 }
 
+enum FxRecordKind: Str { FxCreated = "session_created", FxItem = "item", FxCommittedRecord = "turn_committed", FxUnknownRecord = "other" }
+enum FxItemKind: Str { FxUser = "user", FxSteering = "steering", FxAssistant = "assistant", FxCall = "tool_call", FxResult = "tool_result", FxUnknownItem = "other" }
+enum FxRole: Str { FxRoot = "root", FxChild = "child", FxUnknownRole = "other" }
+enum FxToolStatus: Str { FxSuccess = "success", FxFailure = "failure", FxUnknownStatus = "other" }
+
+proc fx_record_kind(record: Map[Any]) -> FxRecordKind {
+  match view.text_member(record, "kind") ?? "" {
+    "session_created" => .FxCreated
+    "item" => .FxItem
+    "turn_committed" => .FxCommittedRecord
+    else => .FxUnknownRecord
+  }
+}
+
+proc fx_item_kind(record: Map[Any]) -> FxItemKind {
+  match view.text_member(record, "type") ?? "" {
+    "user" => .FxUser
+    "steering" => .FxSteering
+    "assistant" => .FxAssistant
+    "tool_call" => .FxCall
+    "tool_result" => .FxResult
+    else => .FxUnknownItem
+  }
+}
+
+proc fx_role(record: Map[Any]) -> FxRole {
+  match view.text_member(record, "role") ?? "" {
+    "root" => .FxRoot
+    "child" => .FxChild
+    else => .FxUnknownRole
+  }
+}
+
+proc fx_tool_status(data: Any) -> FxToolStatus {
+  match view.text_member(data, "status") ?? "" {
+    "success" => .FxSuccess
+    "failure" => .FxFailure
+    else => .FxUnknownStatus
+  }
+}
+
+proc fx_home(root: Path) -> Path {
+  environment_path("FX_HOME", fp"{root}/.fx")
+}
+
+proc fx_relation(role: FxRole, parent: Str?) -> transcript.Relation {
+  if parent != null {
+    if role == .FxChild { .Subagent } else { .Child }
+  } else if role == .FxChild {
+    .Child
+  } else {
+    .Root
+  }
+}
+
+proc fx_commits(records: List[Map[Any]]) -> Map[Int] {
+  var commits: Map[Int] = {}
+  for record in records {
+    if fx_record_kind(record) != .FxCommittedRecord { continue }
+    if let turn = view.integer(record.get("turn") ?? null) {
+      commits = commits.set(f"{turn}", view.integer(record.get("seq") ?? null) ?? 0)
+    }
+  }
+  commits
+}
+
+proc fx_committed(record: Map[Any], commits: Map[Int]) -> Bool {
+  if let turn = view.integer(record.get("turn") ?? null) {
+    let commit_seq = commits.get(f"{turn}") ?? -1
+    if commit_seq >= 0 {
+      let seq = view.integer(record.get("seq") ?? null) ?? 0
+      return seq <= commit_seq
+    }
+  }
+  false
+}
+
+proc fx_timestamp(record: Map[Any]) -> Str? {
+  if let tick = view.integer(record.get("ts") ?? null) {
+    return match time.format(tick * 1000000, "%Y-%m-%dT%H:%M:%SZ", utc: true) {
+      Ok(text) => text
+      Err(_) => null
+    }
+  }
+  null
+}
+
+proc fx_blob_text(entry: Path, reference: Str?) -> Str? {
+  if let artifact = reference {
+    if artifact.starts_with("result-") and artifact.ends_with(".txt") and artifact.byte_len() > 11 {
+      let hash = artifact.byte_slice(7, artifact.byte_len() - 11)
+      let blob = fp"{entry.dirname()}/blobs/{hash}"
+      if is_file(blob) {
+        match blob.read_bytes() {
+          Ok(raw) => match raw.utf8() {
+            Ok(text) => return text
+            Err(_) => {}
+          }
+          Err(_) => {}
+        }
+      }
+    }
+  }
+  null
+}
+
+proc fx_tool_text(entry: Path, data: Any) -> Str {
+  if let stored = fx_blob_text(entry, view.text_member(data, "artifact_ref")) { return stored }
+  view.text_member(data, "preview") ?? ""
+}
+
+proc fx_events(entry: Path, records: List[Map[Any]], commits: Map[Int]) -> Result[List[transcript.Event], Error] {
+  var events: List[transcript.Event] = []
+  for record in records {
+    if fx_record_kind(record) != .FxItem { continue }
+    if !fx_committed(record, commits) { continue }
+    let data = view.member(record, "data")
+    let timestamp = fx_timestamp(record)
+    match fx_item_kind(record) {
+      FxUser => {
+        let text = view.text_member(data, "text") ?? ""
+        if text != "" { events = events + [transcript.event("user", .Message, text, timestamp: timestamp)] }
+      }
+      FxSteering => {
+        let text = view.text_member(data, "text") ?? ""
+        if text != "" { events = events + [transcript.event("user", .Message, text, timestamp: timestamp)] }
+      }
+      FxAssistant => {
+        let text = view.text_member(data, "text") ?? ""
+        if text != "" { events = events + [transcript.event("assistant", .Message, text, timestamp: timestamp)] }
+      }
+      FxCall => {
+        let name = view.text_member(data, "tool_name") ?? "unknown"
+        events = events + [transcript.event("assistant", .ToolCall, transcript.tool_value(view.member(data, "arguments_json"))?,
+                                            timestamp: timestamp, tool: name, call_id: view.text_member(data, "call_id"))]
+      }
+      FxResult => {
+        let status = match fx_tool_status(data) {
+          FxFailure => "error"
+          FxSuccess => "reported"
+          FxUnknownStatus => "reported"
+        }
+        events = events + [transcript.event("tool", .ToolResult, fx_tool_text(entry, data), timestamp: timestamp,
+                                            call_id: view.text_member(data, "call_id"), status: status)]
+      }
+      FxUnknownItem => {}
+    }
+  }
+  Ok(events)
+}
+
+## FX sessions are read from their v2 log, including only committed turns.
+export proc fx(root: Path, identifier: Str) -> Result[transcript.Transcript, Error] {
+  let entry = fp"{fx_home(root)}/sessions/v2/{identifier}/log.jsonl"
+  return Err(failed(f"no fx session {identifier} was found")) when !is_file(entry)
+  let read = read_jsonl(entry)?
+  var created: Map[Any] = {}
+  var found = false
+  for record in read.records {
+    if fx_record_kind(record) == .FxCreated {
+      created = record
+      found = true
+      break
+    }
+  }
+  return Err(failed(f"fx session log {entry.display()} has no session_created record")) when !found
+  let actual = view.text_member(created, "id")
+  if actual != identifier {
+    return Err(failed(f"fx session log {entry.display()} records {actual ?? "None"}, not {identifier}"))
+  }
+  let workspace = nonempty(view.text_member(created, "workspace"))
+  let parent = nonempty(view.text_member(created, "parent"))
+  let relation = fx_relation(fx_role(created), parent)
+  let commits = fx_commits(read.records)
+  let events = fx_events(entry, read.records, commits)?
+  let extent = read.extent + [transcript.number_extent("committed_turns", commits.len())]
+  var unknowns: List[Str] = parent_note(parent)
+  if commits.is_empty() { unknowns = unknowns + ["no committed turn recorded"] }
+  Ok(transcript.finish(.Fx, identifier, entry.display(), workspace, parent, relation, events, extent, unknowns))
+}
+
 type Latest = {id: Str, workspace: Str?, relation: transcript.Relation, stamp: Int?, mtime_ns: Int}
 type Ranked = {item: Latest, key: Int}
-
-const TAIL_LIMIT = 65536
 
 proc resolved_workspace(value: Str?) -> Str? {
   if let text = value {
@@ -705,12 +920,9 @@ proc tail_lines(entry: Path, limit: Int) -> List[Str] {
     Ok(found) => found
     Err(_) => { return [] }
   }
-  let text = match data.utf8() {
-    Ok(found) => found
-    Err(_) => { return [] }
-  }
-  let lines = text.split("\n")
-  if start > 0 and lines.len() > 0 { lines[1..lines.len()] } else { lines }
+  # The cut can fall inside a character, so drop the partial line before decoding.
+  let lines = data.lines()
+  [line.utf8() ?? "" for line in if start > 0 and lines.len() > 0 { lines[1..lines.len()] } else { lines }]
 }
 
 proc record_stamp(harness: transcript.Harness, record: Map[Any]) -> Str? {
@@ -719,24 +931,28 @@ proc record_stamp(harness: transcript.Harness, record: Map[Any]) -> Str? {
     transcript.Codex => view.string(view.member(record.get("payload") ?? null, "timestamp"))
     transcript.Pi => view.string(record.get("timestamp") ?? null)
     transcript.Antigravity => view.string(record.get("created_at") ?? null)
+    transcript.Xfx => null
+    transcript.Xd => null
     else => null
   }
   nonempty(raw)
 }
 
 proc last_stamp(entry: Path, harness: transcript.Harness) -> Result[Int?, Error] {
-  let lines = tail_lines(entry, TAIL_LIMIT)
-  var index = lines.len()
-  while index > 0 {
-    index -= 1
-    let text = lines[index].trim()
-    if text == "" { continue }
-    let decoded = match json.decode(text) {
-      Ok(value) => value
-      Err(_) => { continue }
-    }
-    if let record = view.fields(decoded) {
-      if let stamp = record_stamp(harness, record) { return Ok(instant.parse_timestamp(stamp)?) }
+  for limit in READ_LIMITS {
+    let lines = tail_lines(entry, limit)
+    var index = lines.len()
+    while index > 0 {
+      index -= 1
+      let text = lines[index].trim()
+      if text == "" { continue }
+      let decoded = match json.decode(text) {
+        Ok(value) => value
+        Err(_) => { continue }
+      }
+      if let record = view.fields(decoded) {
+        if let stamp = record_stamp(harness, record) { return Ok(instant.parse_timestamp(stamp)?) }
+      }
     }
   }
   Ok(null)
@@ -747,11 +963,11 @@ proc claude_latest(root: Path) -> Result[List[Latest], Error] {
   var rows: List[Latest] = []
   for entry in matches(project, "*/*.jsonl")? + matches(project, "*/*/subagents/*.jsonl")? {
     if !is_file(entry) { continue }
-    if let first = first_record(entry) {
+    if let workspace = first_directory(entry) {
       let session = stem(entry)
       let relation: transcript.Relation = if entry.dirname().basename() == "subagents" { .Subagent } else { .Root }
       let stamp = last_stamp(entry, .Claude)?
-      rows = rows + [Latest(id: session, workspace: view.text_member(first, "cwd"), relation: relation,
+      rows = rows + [Latest(id: session, workspace: workspace, relation: relation,
                             stamp: stamp, mtime_ns: file_mtime(entry))]
     }
   }
@@ -779,8 +995,8 @@ proc codex_latest(root: Path) -> Result[List[Latest], Error] {
 }
 
 proc pi_latest(root: Path) -> Result[List[Latest], Error] {
-  let configured = environment_path("PI_CODING_AGENT_DIR", fp"{root}/.pi/agent")
-  let base = environment_path("PI_CODING_AGENT_SESSION_DIR", fp"{configured}/sessions")
+  let base = pi_store(root)
+
   var rows: List[Latest] = []
   for entry in matches(base, "**/*.jsonl")? {
     if !is_file(entry) { continue }
@@ -895,6 +1111,49 @@ proc devin_latest(root: Path) -> Result[List[Latest], Error] {
   Ok(rows)
 }
 
+proc fx_last_stamp(entry: Path) -> Result[Int?, Error] {
+  for limit in READ_LIMITS {
+    let lines = tail_lines(entry, limit)
+    var index = lines.len()
+    while index > 0 {
+      index -= 1
+      let text = lines[index].trim()
+      if text == "" { continue }
+      let decoded = match json.decode(text) {
+        Ok(value) => value
+        Err(_) => { continue }
+      }
+      if let record = view.fields(decoded) {
+        if let tick = view.integer(record.get("ts") ?? null) { return Ok(instant.millis_to_micros(tick)) }
+      }
+    }
+  }
+  Ok(null)
+}
+
+proc fx_latest(root: Path) -> Result[List[Latest], Error] {
+  let base = fp"{fx_home(root)}/sessions/v2"
+  var rows: List[Latest] = []
+  for entry in matches(base, "*/log.jsonl")? {
+    if !is_file(entry) { continue }
+    let identifier = entry.dirname().basename()
+    if identifier == ".tmp" { continue }
+    if let first = first_record(entry) {
+      if fx_record_kind(first) != .FxCreated { continue }
+      let parent = nonempty(view.text_member(first, "parent"))
+      rows = rows + [Latest(id: identifier, workspace: view.text_member(first, "workspace"),
+                            relation: fx_relation(fx_role(first), parent), stamp: fx_last_stamp(entry)?, mtime_ns: file_mtime(entry))]
+    }
+  }
+  Ok(rows)
+}
+
+proc xfx_latest(root: Path) -> Result[List[Latest], Error] {
+  let found = observe.candidates(root)?
+  Ok([Latest(id: item.id, workspace: item.workspace, relation: item.relation, stamp: item.stamp, mtime_ns: item.mtime_ns)
+      for item in found])
+}
+
 proc latest_candidates(harness: transcript.Harness, root: Path) -> Result[List[Latest], Error] {
   match harness {
     transcript.Claude => claude_latest(root)
@@ -903,6 +1162,9 @@ proc latest_candidates(harness: transcript.Harness, root: Path) -> Result[List[L
     transcript.Opencode => opencode_latest(root)
     transcript.Devin => devin_latest(root)
     transcript.Antigravity => Ok([])
+    transcript.Fx => fx_latest(root)
+    transcript.Xfx => xfx_latest(root)
+    transcript.Xd => Ok([])
   }
 }
 
@@ -921,6 +1183,9 @@ proc is_root(item: Latest) -> Bool {
 export proc latest(harness: transcript.Harness, root: Path, directory: Str) -> Result[Str, Error] {
   if harness == .Antigravity {
     return Err(failed("antigravity transcripts do not record a workspace; an exact session ID is required"))
+  }
+  if harness == .Xd {
+    return Err(failed("xd tasks do not record a workspace; an exact task ID is required"))
   }
   let target = normalized_directory(directory)?
   let candidates = latest_candidates(harness, root)?
@@ -956,5 +1221,31 @@ export proc read(harness: transcript.Harness, root: Path, identifier: Str) -> Re
     transcript.Opencode => opencode(root, identifier)
     transcript.Devin => devin(root, identifier)
     transcript.Antigravity => antigravity(root, identifier)
+    transcript.Fx => fx(root, identifier)
+    transcript.Xfx => observe.read(root, identifier)
+    transcript.Xd => Err(failed("xd tasks are read through the task view, not the session reader"))
   }
+}
+
+## The Pi header fields of one session file.
+export type PiHeader = {session: Bool, id: Str?, workspace: Str?, parent: Str?}
+
+## The Pi session store resolved from the home directory and environment overrides.
+export proc pi_store(root: Path) -> Path {
+  let configured = environment_path("PI_CODING_AGENT_DIR", fp"{root}/.pi/agent")
+  environment_path("PI_CODING_AGENT_SESSION_DIR", fp"{configured}/sessions")
+}
+
+## The Pi session header of one transcript file, or the filename suffix when no session record leads it.
+export proc pi_header(entry: Path) -> Result[PiHeader, Error] {
+  let pieces = stem(entry).split("_")
+  let fallback = pieces[pieces.len() - 1]
+  if let record = first_record(entry) {
+    if view.text_member(record, "type") == "session" {
+      let identifier = either(nonempty(view.text_member(record, "id")), fallback)
+      return Ok(PiHeader(session: true, id: identifier, workspace: view.string(record.get("cwd") ?? null),
+                        parent: view.string(record.get("parentSession") ?? null)))
+    }
+  }
+  Ok(PiHeader(session: false, id: fallback, workspace: null, parent: null))
 }

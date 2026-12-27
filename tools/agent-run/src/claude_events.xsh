@@ -20,10 +20,11 @@ export const WAITING_PHRASES = [
 # How much of the end of the final message the waiting phrases are searched in.
 const TAIL_CHARS = 300
 
-## What one turn's stream says: its session and model, and its last result event.
+## What one turn's stream says: its session, model and tools, and its last result event.
 export type StreamView = {
   session_id: Str?,
   model: Str?,
+  tools: List[Str],
   saw_result: Bool,
   result_error: Bool,
   result_subtype: Str?,
@@ -54,6 +55,7 @@ proc opt_bool(table: Map[Any], key: Str) -> Bool {
 export proc parse(text: Str) -> StreamView {
   var session_id: Str? = null
   var model: Str? = null
+  var tools: List[Str] = []
   var saw_result = false
   var result_error = false
   var result_subtype: Str? = null
@@ -74,6 +76,7 @@ export proc parse(text: Str) -> StreamView {
     if kind == "system" and subtype == "init" {
       if let found = events.opt_str(decoded, "session_id") { session_id = found }
       if let found = events.opt_str(decoded, "model") { model = found }
+      if let Ok(listed) = (decoded.get("tools") ?? null).require(List[Str]) { tools += listed }
       turn_open = true
     } else if kind == "result" {
       if let found = events.opt_str(decoded, "session_id") { session_id = found }
@@ -87,12 +90,25 @@ export proc parse(text: Str) -> StreamView {
   StreamView(
     session_id: session_id,
     model: model,
+    tools: tools,
     saw_result: saw_result,
     result_error: result_error,
     result_subtype: result_subtype,
     result_text: result_text,
     turn_open: turn_open,
   )
+}
+
+## What is wrong with the tools of a turn that may use only those of the named MCP servers, or null.
+export pure tools_problem(view: StreamView, servers: List[Str]) -> Str? {
+  if view.session_id == null { return null }
+  let allowed = [f"mcp__{server}__" for server in servers]
+  let others = [tool for tool in view.tools if !(allowed |> any { |prefix| tool.starts_with(prefix) })]
+  if !others.is_empty() { return f"the agent had tools besides those of --only-mcp: {others.join(", ")}" }
+  for prefix in allowed {
+    if !(view.tools |> any { |tool| tool.starts_with(prefix) }) { return f"the agent got no {prefix} tools, so that MCP server did not start" }
+  }
+  null
 }
 
 ## The first waiting phrase in the tail of message, or null.

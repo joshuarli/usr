@@ -28,23 +28,23 @@
       "assets": {
         "aarch64-apple-darwin": {
           "name": "bun-1.4.6-dev.eb788fcf-aarch64-apple-darwin.tar.xz",
-          "sha256": "27da21e2a79827dc8ce3f7301f7004ef48c7807886638cbe030eecec14a0d225",
-          "size": 42786720
+          "sha256": "c8b13e69637a1697f00c52c2a1ff512f2e8192e18839290ad84c73f074477f7d",
+          "size": 42806524
         },
         "aarch64-unknown-linux-musl": {
           "name": "bun-1.4.6-dev.eb788fcf-aarch64-unknown-linux-musl.tar.xz",
-          "sha256": "20a9c263dd7b97c5bfb109320e4e6cad87d6f89aaa1eb1d891cf4cd9cb629432",
-          "size": 47900772
+          "sha256": "515d483d7a5b9420ac2d7304232f3bf074fe047521604d50069a7b1613a23939",
+          "size": 47923088
         },
         "x86_64-unknown-linux-musl": {
           "name": "bun-1.4.6-dev.eb788fcf-x86_64-unknown-linux-musl.tar.xz",
-          "sha256": "a5671e4cd438faecd141367c147c04d32ad02cff20a65ba2a5c0481ceec08ef8",
-          "size": 53570908
+          "sha256": "c88528192a704d8cc5eed16e820cf910982ef48a7cfa112a1c4a655fdf32ce90",
+          "size": 53921652
         }
       },
       "product": "bun",
       "repository": "laputa-systems/bun-build",
-      "tag": "release-a7a40e19efcfec692ea6f23f14633d55c84e92a2",
+      "tag": "release-999027c57083929e49753759a88bef5f75fdae57",
       "version": "1.4.6-dev.eb788fcf"
     },
     "cpython": {
@@ -97,46 +97,46 @@
       "assets": {
         "aarch64-apple-darwin": {
           "name": "git-2.56.0-aarch64-apple-darwin.tar.xz",
-          "sha256": "6680820aa552fef036da99682bfcde9f71729b539b28477265119ea3d210ce26",
-          "size": 3104780
+          "sha256": "05f072a83d87bc36f92b874c7c0c715ce3f60c9f9a6f52e9f74ffb2e8762c20c",
+          "size": 3192276
         },
         "aarch64-unknown-linux-musl": {
           "name": "git-2.56.0-aarch64-unknown-linux-musl.tar.xz",
-          "sha256": "eee3a2cd638cab80d6a9a8ae4c33ec2faf7af78a498f3b88c8b98d54b140900b",
-          "size": 3767444
+          "sha256": "637d15cf3383ceabcf141755b91f1da1806157e5880d29bc13fa3665d51fae6a",
+          "size": 3899376
         },
         "x86_64-unknown-linux-musl": {
           "name": "git-2.56.0-x86_64-unknown-linux-musl.tar.xz",
-          "sha256": "7482a9349ba0c41481113cb7e75fd98999ab20f968ed669a5dc8e4d2caad5ab0",
-          "size": 4289732
+          "sha256": "6030e17c66f54c8a28076234dcb461c1ea939b6fa07c4a3f85cecebf22d4d66e",
+          "size": 4470184
         }
       },
       "product": "git",
       "repository": "laputa-systems/git-build",
-      "tag": "release-3211f58f3c8a4128570080a811b9e1167eeffcfd",
+      "tag": "release-ce37e7876c0f365862c09b57805363e41acd6560",
       "version": "2.56.0"
     },
     "gluon": {
       "assets": {
         "aarch64-apple-darwin": {
           "name": "gluon-aarch64-apple-darwin.tar.xz",
-          "sha256": "573ff7f622ae734ba5e97b817f417e8126b6e72eb22498412e730e40455c8346",
-          "size": 886776
+          "sha256": "c2dc9d110e2d65743c412eb6687d383dccc30276cbd8e4842d82a0a5969ba057",
+          "size": 1147900
         },
         "aarch64-unknown-linux-musl": {
           "name": "gluon-aarch64-unknown-linux-musl.tar.xz",
-          "sha256": "9e7b46da8d40eddbefd53a1c33de7e78aaef706fe0e129a7b649f5b98d164a47",
-          "size": 862804
+          "sha256": "90321d696474a1b3e8ca9931935e1a613bcb814217ea8e8cd82169609b3e5328",
+          "size": 1134784
         },
         "x86_64-unknown-linux-musl": {
           "name": "gluon-x86_64-unknown-linux-musl.tar.xz",
-          "sha256": "f2d7afea4eb9cf2697957d056200e090981c4075a7c03534d00a04720d1728e2",
-          "size": 985284
+          "sha256": "3d7c99be36eaa03cedd2c23065324314b6d45d44cdcd6492d1cb02bed467bca8",
+          "size": 1306972
         }
       },
       "product": "gluon",
       "repository": "laputa-systems/gluon",
-      "tag": "release-12970f7731c65b09e8f691006f87a805c5fdab59",
+      "tag": "release-f3df70fdca7897004890085a3570eee38a1454fb",
       "version": ""
     },
     "jaq": {
@@ -164,21 +164,26 @@
     },
     "mold": {
       "assets": {
+        "aarch64-apple-darwin": {
+          "name": "mold-3.1.0-arm64-macos.tar.xz",
+          "sha256": "012dd6ffd8c2370ad9b91dfa4738f8e9910287582d2c9116637cd0be70b5f8c7",
+          "size": 5724668
+        },
         "aarch64-unknown-linux-musl": {
-          "name": "mold-3.0.0-aarch64-linux-musl.tar.xz",
-          "sha256": "aa5f79f53724025e158e500f01bdabe08b7ecbf61672a7fb34aa8d43f42c80b9",
-          "size": 3176980
+          "name": "mold-3.1.0-aarch64-linux-musl.tar.xz",
+          "sha256": "704e80e8937daf8b94d4a28f07e78b87c5323dbd02592ab8ea8f5b1c33d60db0",
+          "size": 3670148
         },
         "x86_64-unknown-linux-musl": {
-          "name": "mold-3.0.0-x86_64-linux-musl.tar.xz",
-          "sha256": "906086a5a1ee4243685a06d8f3a74eeda870e05eb5e4b0b527e4accd58dfaf57",
-          "size": 3759328
+          "name": "mold-3.1.0-x86_64-linux-musl.tar.xz",
+          "sha256": "031d33c380d1a99b2e399766b36a4186a39267aed4b606dc0235b086a9b97250",
+          "size": 4372604
         }
       },
       "product": "mold",
       "repository": "joshuarli/mold",
-      "tag": "mold-musl-3.0.0-967cac2",
-      "version": "3.0.0"
+      "tag": "mold-musl-3.1.0-5464524",
+      "version": "3.1.0"
     },
     "rg": {
       "assets": {
@@ -207,23 +212,23 @@
       "assets": {
         "aarch64-apple-darwin": {
           "name": "zig-0.17.1-aarch64-apple-darwin.tar.xz",
-          "sha256": "de95c09fc7219f07bd263d99cd4090c29b95c9f141dede6426989949e6a9618d",
-          "size": 51171660
+          "sha256": "2637ff3b770d58a13551b6ce565e450e39b741a6a212b0185ea7c672dd7b6938",
+          "size": 51197064
         },
         "aarch64-unknown-linux-musl": {
           "name": "zig-0.17.1-aarch64-unknown-linux-musl.tar.xz",
-          "sha256": "263b3f16a3625a3dcd676424bfebfe12a6b3ef41dd192a44f520c69cc02b5641",
-          "size": 48072488
+          "sha256": "13053b47187400ea52a0300472000a393602e44b2b8aad257d9ff124bb6a4ee4",
+          "size": 48086468
         },
         "x86_64-unknown-linux-musl": {
           "name": "zig-0.17.1-x86_64-unknown-linux-musl.tar.xz",
-          "sha256": "ad95fc0936d90300fbedd1f58afc65ff58bc1a51b14b15dc5e9354eacf4ad335",
-          "size": 51465500
+          "sha256": "c0bf503fc51bcc59dd7f058062be3ab2a5081fee60f09dc12048eb465b06b9f0",
+          "size": 51570820
         }
       },
       "product": "zig",
       "repository": "laputa-systems/zig-build",
-      "tag": "release-9572e4f3f4438a9abb2a97fb33c78e8488ad1e25",
+      "tag": "release-0e00b494470e81ec3bb130b45e69a24fedb941e1",
       "version": "0.17.1"
     },
     "node": {

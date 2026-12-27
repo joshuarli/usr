@@ -1,0 +1,413 @@
+#!/bin/sh
+set -eu
+
+prog=${0##*/}
+classes='agent bench qualification'
+
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+}
+
+usage() {
+	cat <<EOF
+usage: $prog [--class CLASS] [--name LEAF] [--memory-max SIZE]
+       [--pids-max N] [--wait DURATION] [--ready FILE] -- COMMAND [ARG...]
+
+Run COMMAND inside its own budgeted leaf of the host's experimental cgroup
+tree, through the Niceforge launcher (doas smolrunners-launcher). The command
+keeps this process ID, its terminal and its whole environment, and every
+descendant stays in the leaf. On a host without the tree that declares no
+limits (macOS, Cloud) the command runs directly. A leaf that runs out of memory
+is killed whole, so put builds and tests in one, never an interactive session.
+
+The launcher refuses with exit 75 when the tree's committed budgets have no
+room for SIZE. With --wait the refusal is retried until COMMAND starts or
+DURATION has passed, and then exits 75. Exit 2 is a usage or setup error.
+
+iac's host registry (tools/sync/hosts.json) can declare limits for this host:
+memory_reserved, which leaves may not use, and cpu_lanes, how many leaves its
+CPU sustains. Every leaf there reserves at least one lane's share of the tree's
+memory, so the lanes fill together with it. disk_free_min is a free-space floor:
+below it on the filesystem of the working directory, nothing starts, and that
+refusal is exit 75 like a full budget. Two refusals are final, and --wait
+does not retry them. In both, COMMAND does not start:
+  69  SIZE is more than this host can ever hold.
+  78  This host declares limits that nothing enforces, or they cannot be read.
+
+Options:
+  --class CLASS      One of: $classes (default agent).
+  --name LEAF        Leaf name: letters, digits, '.', '_' and '-'
+                     (default CLASS-PID).
+  --memory-max SIZE  The leaf's memory.max, such as 4G; required.
+  --pids-max N       The leaf's pids.max (default: the launcher's 4096).
+  --wait DURATION    Retry a full budget for this long: a count of s, m or h,
+                     such as 90s or 10m. COMMAND then runs as a child, and a
+                     TERM, INT or HUP to this process sends it TERM; this
+                     process dies by the signal when COMMAND does.
+  --ready FILE       Create FILE inside the leaf just before COMMAND starts.
+  --restore FIFO     Internal: the step inside the leaf, which reads the
+                     environment from FIFO and starts COMMAND.
+  --unrecorded       Internal: write no line for this job. The bridge asks a
+                     second time why a start was refused, which is not a job.
+  -h, --help         Show this help.
+  --version          Print the name and version.
+
+Each job adds one line to ~/.local/state/agent-admit/jobs.tsv (under
+XDG_STATE_HOME when it is set): the UTC end time, class, leaf, requested and
+granted bytes, seconds waited, seconds run, peak bytes, exit status, and the
+bytes read from and written to disk. The status is "refused" when COMMAND did
+not start and "-" without --wait, which leaves nobody to read it. COMMAND
+itself is never recorded. At 1 MiB the file becomes jobs.tsv.1.
+
+With --wait, a job of 30 seconds or more that peaked below a quarter of a
+reservation of 4G or more says so on standard error.
+
+Environment:
+  USR_ADMISSION=off  Emergency opt-out: run COMMAND unbudgeted, with a warning.
+  USR_ADMISSION_TREE The tree (default /sys/fs/cgroup/experimental).
+  USR_ADMISSION_REGISTRY
+                     The host registry (default: this checkout's).
+
+Examples:
+  $prog --class bench --name stuff-build --memory-max 4G -- cargo build --release
+  $prog --class bench --wait 10m --memory-max 6G -- make test
+  $prog --class qualification --memory-max 8G -- python3 test/qualification/run.py selftest
+EOF
+	if [ "${help_requested:-0}" -eq 1 ]; then
+		echo
+		owned_help
+	fi
+}
+
+fail() {
+	printf '%s: %s\n' "$prog" "$1" >&2
+	exit 2
+}
+
+refuse() {
+	printf '%s: %s; %s did not start\n' "$prog" "$2" "$command" >&2
+	exit "$1"
+}
+
+# Prints the bytes in a size such as 448M, or fails when it is not a positive one.
+size() {
+	count=${1%[KkMmGgTt]}
+	case $count in
+	'' | 0* | *[!0-9]* | ???????????????????*) return 1 ;;
+	esac
+	case $1 in
+	*[Kk]) unit=1024 ;;
+	*[Mm]) unit=1048576 ;;
+	*[Gg]) unit=1073741824 ;;
+	*[Tt]) unit=1099511627776 ;;
+	*) unit=1 ;;
+	esac
+	[ "$((count * unit / unit))" -eq "$count" ] || return 1
+	printf '%s\n' "$((count * unit))"
+}
+
+# Prints "MEMORY_RESERVED CPU_LANES DISK_FREE_MIN" as the registry declares them for this host, each null when it does not.
+declared() {
+	node=$(uname -n)
+	awk -v node="${node%%.*}" '
+		function field(name, at) {
+			at = index($0, "\"" name "\":")
+			if (!at) return "null"
+			at = substr($0, at + length(name) + 3)
+			sub(/[,}].*/, "", at)
+			gsub(/"/, "", at)
+			return at
+		}
+		BEGIN { RS = "{"; reserved = lanes = floor = "null" }
+		{ gsub(/[ \t\r\n]/, "") }
+		index($0, "\"kind\":\"usr-hosts\"") { registry = 1 }
+		index($0, "\"name\":\"" node "\"") { reserved = field("memory_reserved"); lanes = field("cpu_lanes"); floor = field("disk_free_min") }
+		END { if (!registry) exit 1; print reserved, lanes, floor }
+	' "$registry" 2>/dev/null
+}
+
+# Whether the filesystem of the working directory has less free space for this user than the host's floor.
+crowded() {
+	[ -n "$floor" ] || return 1
+	free=$(df -Pk . 2>/dev/null | awk 'NR == 2 { for (i = NF; i > 1; i--) if ($i ~ /^[0-9]+%$/) { print $(i - 1); exit } }')
+	case $free in '' | *[!0-9]*) refuse 78 "cannot read the free space of $PWD, which this host's floor of $floor needs" ;; esac
+	[ "$((free * 1024))" -lt "$floor_bytes" ] || return 1
+	printf '%s: the filesystem of %s has %sM free, below this host'"'"'s floor of %s; %s did not start\n' \
+		"$prog" "$PWD" "$((free / 1024))" "$floor" "$command" >&2
+}
+
+await_disk() {
+	pause=1
+	while crowded; do
+		left=$((deadline - $(date +%s)))
+		[ "$left" -gt 0 ] || exit 75
+		if [ "$pause" -gt "$left" ]; then pause=$left; fi
+		sleep "$pause"
+		pause=$((pause * 2))
+		if [ "$pause" -gt 30 ]; then pause=30; fi
+	done
+}
+
+need() {
+	[ "$#" -ge 2 ] || fail "$1 requires a value"
+}
+
+if [ "$#" -eq 0 ]; then
+	help_requested=1
+	usage
+	exit 0
+fi
+class=agent name='' memory='' pids='' ready='' restore='' patience='' unrecorded=''
+while [ "$#" -gt 0 ]; do
+	case $1 in
+	-h | --help) help_requested=1; usage; exit 0 ;;
+	--version) printf '%s\n' 'agent-admit 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }; exit 0 ;;
+	--class) need "$@"; class=$2; shift ;;
+	--name) need "$@"; name=$2; shift ;;
+	--memory-max) need "$@"; memory=$2; shift ;;
+	--pids-max) need "$@"; pids=$2; shift ;;
+	--wait) need "$@"; patience=$2; shift ;;
+	--ready) need "$@"; ready=$2; shift ;;
+	--restore) need "$@"; restore=$2; shift ;;
+	--unrecorded) unrecorded=1 ;;
+	--) shift; break ;;
+	*) usage >&2; exit 2 ;;
+	esac
+	shift
+done
+[ "$#" -gt 0 ] || { usage >&2; exit 2; }
+
+if [ -n "$restore" ]; then
+	environment=$(cat "$restore") || exit 70
+	rm -f "$restore" 2>/dev/null || :
+	eval "$environment"
+	if [ -n "$ready" ]; then : >"$ready" || exit 70; fi
+	exec "$@"
+fi
+
+if [ -n "$patience" ]; then
+	count=${patience%[smh]}
+	case $count in
+	'' | 0* | *[!0-9]* | ???????*) fail "--wait must be a count of s, m or h, such as 10m" ;;
+	esac
+	case $patience in
+	*s) patience=$count ;;
+	*m) patience=$((count * 60)) ;;
+	*h) patience=$((count * 3600)) ;;
+	*) fail "--wait must be a count of s, m or h, such as 10m" ;;
+	esac
+fi
+
+direct() {
+	if [ -n "$ready" ]; then : >"$ready"; fi
+	exec "$@"
+}
+
+if [ "${USR_ADMISSION:-}" = off ]; then
+	printf '%s: USR_ADMISSION=off: %s runs outside the host budget\n' "$prog" "$1" >&2
+	direct "$@"
+fi
+tree=${USR_ADMISSION_TREE:-/sys/fs/cgroup/experimental}
+self=$(realpath "$0")
+registry=${USR_ADMISSION_REGISTRY:-${self%/dotfiles/base/.local/bin/*}/tools/sync/hosts.json}
+command=$1
+asked=$(date +%s)
+deadline=$((asked + ${patience:-0}))
+limits=$(declared) || refuse 78 "cannot read $registry, so whether this host declares admission limits is unknown"
+floor=${limits##* } limits=${limits% *}
+if [ "$floor" = null ]; then
+	floor=''
+else
+	floor_bytes=$(size "$floor") || refuse 78 "the free-disk floor $registry declares for this host ($floor) is not usable"
+fi
+if [ ! -d "$tree" ] && [ "$limits" = 'null null' ]; then
+	await_disk
+	direct "$@"
+fi
+
+case " $classes " in
+*" $class "*) ;;
+*) fail "--class must be one of: $classes" ;;
+esac
+[ -n "$memory" ] || fail "--memory-max is required on a host with a budget"
+request=$(size "$memory") || fail "--memory-max $memory is not a positive byte count with an optional K, M, G or T"
+[ -n "$name" ] || name=$class-$$
+case $name in
+'' | .* | *[!A-Za-z0-9._-]*) fail "--name must be letters, digits, '.', '_' or '-' and not start with '.'" ;;
+esac
+
+cap=''
+if [ -d "$tree" ]; then cap=$(cat "$tree/memory.max" 2>/dev/null) || cap=''; fi
+case $cap in *[!0-9]*) cap='' ;; esac
+case $limits in
+'null null') ;;
+*)
+	lanes=${limits#* }
+	case $lanes in '' | 0* | *[!0-9]* | ?????*) lanes='' ;; esac
+	total=$(awk '$1 == "MemTotal:" { print $2 * 1024 }' /proc/meminfo 2>/dev/null) || total=''
+	if ! reserved=$(size "${limits% *}") || [ -z "$lanes" ] || [ -z "$total" ] || [ "$total" -le "$reserved" ]; then
+		refuse 78 "the admission limits $registry declares for this host ($limits) are not usable"
+	fi
+	limit=$((total - reserved))
+	[ "$request" -le "$limit" ] || refuse 69 "$memory never fits: this host has $limit bytes for work"
+	if [ -z "$cap" ] || [ "$cap" -gt "$limit" ]; then
+		refuse 78 "this host declares admission limits, but $tree does not hold work to $limit bytes"
+	fi
+	;;
+esac
+[ -z "$cap" ] || [ "$request" -le "$cap" ] || refuse 69 "$memory never fits: $tree holds $cap bytes"
+granted=$request
+if [ -n "${limit:-}" ] && [ "$request" -lt "$((cap / lanes))" ]; then memory=$((cap / lanes)) granted=$memory; fi
+await_disk
+began=$(date +%s)
+
+# Appends this job's line, with STATUS as the last field. Losing the line must never change or delay the job.
+record() {
+	[ -z "$unrecorded" ] || return 0
+	(
+		[ -d "$HOME" ] || exit 0
+		ended=$(date +%s) peak=-
+		ran=$((ended - began)) moved=$(printf -- '-\t-')
+		if [ "$1" = refused ]; then
+			ran=0 began=$ended
+		else
+			peak=$(cat "$tree/$class/$name/memory.peak") || peak=-
+			# Device 7 is loop: its bytes reach the disk below it and would count twice.
+			if [ -r "$tree/$class/$name/io.stat" ]; then
+				moved=$(awk '$1 !~ /^7:/ { for (i = 2; i <= NF; i++) { split($i, field, "="); sum[field[1]] += field[2] } }
+					END { printf "%.0f\t%.0f", sum["rbytes"], sum["wbytes"] }' "$tree/$class/$name/io.stat")
+			fi
+		fi
+		log=${XDG_STATE_HOME:-$HOME/.local/state}/agent-admit
+		mkdir -p -m 700 "$log"
+		full() { [ "$(wc -c <"$log/jobs.tsv")" -ge 1048576 ]; }
+		# One job at a time rotates, and looks again first: a second rotation would replace the history with the new file.
+		if full; then
+			exec 9>>"$log/rotate.lock"
+			if { ! command -v flock || flock -n 9; } && full; then mv "$log/jobs.tsv" "$log/jobs.tsv.1"; fi
+		fi
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$class" "$name" \
+			"$request" "$granted" "$((began - asked))" "$ran" "$peak" "$1" "$moved" >>"$log/jobs.tsv"
+	) </dev/null >/dev/null 2>&1 || :
+}
+
+# An unused reservation keeps other jobs waiting, and only the caller can ask for less.
+advise() {
+	[ "$request" -ge 4294967296 ] && [ "$(($(date +%s) - began))" -ge 30 ] || return 0
+	used=$(cat "$tree/$class/$name/memory.peak" 2>/dev/null) || return 0
+	[ "$((used * 4))" -lt "$request" ] || return 0
+	printf '%s: %s peaked at %s MiB of the %s MiB it reserved; reserve less next time\n' \
+		"$prog" "$name" "$((used / 1048576))" "$((request / 1048576))" >&2
+}
+
+# A finished leaf keeps its reservation until it is removed. The launcher holds the tree's lock while it fills a leaf, so a new
+# job of the same name never loses its leaf here. A process that outlives COMMAND keeps the leaf, and the launcher
+# removes it later, as it does every leaf on a host without flock.
+vacate() {
+	flock -n "$tree" sh -c 'grep -qx "populated 0" "$1/cgroup.events" && find "$1" -depth -type d -exec rmdir {} \;' sh "$leaf" >/dev/null 2>&1 || :
+	[ ! -d "$leaf" ]
+}
+release() {
+	leaf=$tree/$class/$name
+	vacate && return
+	( (
+		for _ in 1 2 3 4 5; do
+			sleep 1
+			if vacate; then break; fi
+		done
+	) 3<&- </dev/null >/dev/null 2>&1 & )
+}
+
+# doas resets the environment, so it crosses into the leaf through a private FIFO,
+# never a file on disk. The writer gives up and removes the FIFO when the launcher refuses.
+state=${XDG_RUNTIME_DIR:-$HOME/.cache}/agent-admit
+mkdir -p -m 700 "$state"
+fifo=$state/env.$$
+rm -f "$fifo"
+mkfifo -m 600 "$fifo"
+launcher=$$
+( (
+	export -p >"$fifo" &
+	writer=$!
+	while kill -0 "$writer" && { kill -0 "$launcher" || [ -d "/proc/$launcher" ]; }; do sleep 1; done
+	status=-
+	if kill "$writer"; then status=refused; fi
+	rm -f "$fifo"
+	# Without --wait, COMMAND replaces this process, so only this watcher is left to record it.
+	if [ -z "$patience" ]; then
+		while kill -0 "$launcher" || [ -d "/proc/$launcher" ]; do sleep 1; done
+		record "$status"
+		[ "$status" = refused ] || release
+	fi
+) </dev/null >/dev/null 2>&1 & )
+
+set -- --cgroup "$tree/$class/$name" --memory-max "$memory" ${pids:+--pids-max "$pids"} \
+	-- /usr/bin/env -i /bin/sh "$self" --restore "$fifo" --ready "$ready" -- "$@"
+if [ -n "${USR_ADMISSION_LAUNCHER:-}" ]; then
+	set -- "$USR_ADMISSION_LAUNCHER" "$@"
+else
+	set -- doas -n /usr/local/bin/smolrunners-launcher "$@"
+fi
+[ -n "$patience" ] || exec "$@"
+
+delay=1 child='' stopped='' undelivered=''
+stop() {
+	stopped=$1
+	[ -z "$child" ] || kill "$child" 2>/dev/null || undelivered=1
+}
+trap 'stop TERM' TERM
+trap 'stop INT' INT
+trap 'stop HUP' HUP
+finish() {
+	if [ -p "$fifo" ]; then record refused; else record "$1"; advise; release; fi
+	if [ -n "$stopped" ] && { [ "$1" -gt 128 ] || [ -p "$fifo" ]; }; then
+		printf '%s: stopped by SIG%s\n' "$prog" "$stopped" >&2
+		trap - "$stopped"
+		kill -s "$stopped" $$
+	fi
+	exit "$1"
+}
+exec 3<&0
+# doas runs as root until COMMAND starts, so a signal can fail to reach it at first.
+settle() {
+	[ -z "$stopped" ] || stop "$stopped"
+	status=0
+	wait "$child" || status=$?
+	while kill -0 "$child" 2>/dev/null || [ -d "/proc/$child" ]; do
+		while [ -n "$undelivered" ] && [ -d "/proc/$child" ]; do
+			sleep 1
+			if kill "$child" 2>/dev/null; then undelivered=''; fi
+		done
+		status=0
+		wait "$child" || status=$?
+	done
+	child=''
+}
+while :; do
+	if crowded; then
+		status=75
+	else
+		began=$(date +%s)
+		"$@" <&3 3<&- &
+		child=$!
+		settle
+	fi
+	# The step inside the leaf removes the FIFO before COMMAND starts, so a FIFO that is left means a refusal.
+	if [ "$status" -ne 75 ] || [ ! -p "$fifo" ]; then finish "$status"; fi
+	left=$((deadline - $(date +%s)))
+	if [ -n "$stopped" ] || [ "$left" -le 0 ]; then finish 75; fi
+	if [ "$delay" -gt "$left" ]; then delay=$left; fi
+	sleep "$delay" &
+	child=$!
+	settle
+	if [ -n "$stopped" ]; then finish 75; fi
+	delay=$((delay * 2))
+	if [ "$delay" -gt 30 ]; then delay=30; fi
+done

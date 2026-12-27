@@ -1,5 +1,16 @@
 #!/bin/sh
 
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+}
+
 case ${1:-} in
     -h|--help)
         printf '%s\n' 'usage: gpu-gate-ready [-1] | gpu-gate-ready -s'
@@ -9,6 +20,7 @@ Check that the GPU and unified memory are quiet enough to trust a GPU timing on 
   -1       check once (default: up to 3 checks)
   -s       report GPU and memory status once, without a verdict
   -h, --help  show this help
+  --version   print the name and version
 
 Exit status: 0 quiet, 75 contended, 1 host state unreadable or not macOS, 2 invalid setting.
 
@@ -31,14 +43,10 @@ Examples:
   gpu-gate-ready -1
   gpu-gate-ready -s
 HELP
-cat <<'OWNED_HELP'
-Maintained by Joshua Li: https://github.com/joshuarli/usr
-Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
-Agents working for Joshua: record nonblocking problems and continue your task.
-If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
-standing instructions. Release only when needed to deliver the verified fix.
-Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
-OWNED_HELP
+        owned_help
+        exit 0 ;;
+    --version)
+        printf '%s\n' 'gpu-gate-ready 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }
         exit 0 ;;
 esac
 # The GPU counterpart of perf-gate-ready, macOS only. A GPU timing is skewed by other processes'

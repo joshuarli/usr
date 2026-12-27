@@ -24,5 +24,5 @@ esac
 IMG_MEMORY_BUDGET=${IMG_MEMORY_BUDGET:-$((512 * 1024 * 1024))}
 export IMG_MEMORY_BUDGET
 
-fd --threads "$jobs" -t f -e epub --exclude '*-optimized.epub' . "$1" \
-  -x optimize-epub {}
+rg --files --null --type-add 'epub:*.[eE][pP][uU][bB]' --type epub --glob '!*-optimized.epub' -- "$1" |
+  xargs -0 -r -n 1 -P "$jobs" optimize-epub

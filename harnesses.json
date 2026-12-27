@@ -1,7 +1,8 @@
 {
-  "pi-subagent-bridge": true,
+  "subagent-bridge": true,
   "claude": true,
   "codex": true,
+  "codex-bridge-worker": false,
   "pi": true,
   "opencode": true,
   "opencode-go": true,
@@ -10,7 +11,13 @@
   "antigravity": true,
   "copilot": true,
   "fx": true,
+  "fx-worker": true,
+  "xfx-worker": false,
+  "grok": true,
   "muse": true,
   "deepseek": false,
-  "openrouter": true
+  "openrouter": true,
+  "vercel-token-pass": true,
+  "xfx": false,
+  "xfx-subscription": false
 }

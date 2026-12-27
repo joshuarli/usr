@@ -1,5 +1,5 @@
 //! The client's private state directory: `private_dir`, `locked`, `read_json` and
-//! `atomic` of tools/mail/mail.py. Any surprise is a `Flow::Reference`, which the
+//! `atomic_write` of tools/mail/mail_lib.xsh. Any surprise is a `Flow::Reference`, which the
 //! reference reproduces; whatever this module created beforehand is exactly what
 //! the reference would have created first.
 

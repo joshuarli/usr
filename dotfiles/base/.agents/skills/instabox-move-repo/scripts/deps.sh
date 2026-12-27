@@ -193,11 +193,16 @@ ensure_php() {
 
 # --- one project directory -------------------------------------------------------------------
 
-# has_script NAME: package.json's "scripts" object has NAME. Node is installed by then; without it
+# has_script NAME: package.json's "scripts" object has NAME. npm is installed by then; without it
 # (a dry run on a machine with no node) fall back to a plain text match.
 has_script() {
-  have node || { grep -Eq "\"$1\"[[:space:]]*:" package.json 2>/dev/null; return; }
-  node -e 'const s=(JSON.parse(require("fs").readFileSync("package.json","utf8"))||{}).scripts; process.exit(s && typeof s[process.argv[1]]==="string" ? 0 : 1)' "$1" 2>/dev/null
+  local found=''
+  have npm || { grep -Eq "\"$1\"[[:space:]]*:" package.json 2>/dev/null; return; }
+  found=$(npm pkg get "scripts.$1") || { printf 'npm cannot read the scripts in %s/package.json\n' "$PWD" >&2; return 1; }
+  case $found in
+    '"'*) return 0 ;;
+  esac
+  return 1
 }
 
 node_project() { # label

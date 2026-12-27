@@ -1,12 +1,28 @@
 ##! Read subscription quota usage from agent CLIs.
 
+use observe
+
 const VERSION = "0.1.0"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
 const BAR_WIDTH = 20
 const RPC_DEADLINE = 35s
+const XFX_PURPOSES = ["primary", "auxiliary", "compaction", "aborted", "interrupted"]
+const XFX_STATUSES = ["completed", "aborted", "interrupted", "failed"]
+const XFX_EVENT_NAME = rx"^[A-Za-z0-9_.-]{1,64}$"
 
 type Provider = {name: Str, title: Str, binary: Str}
 type Window = {label: Str, used: Any, reset: Any, scale: Float}
+type XfxTotal = {known_sum: Int?, unknown_rows: Int}
+type XfxAcc = {known: Int, unknown: Int, known_rows: Int}
+type XfxRow = {purpose: Str, status: Str, input_tokens: Int?, output_tokens: Int?,
+                reasoning_tokens: Int?, cache_read_tokens: Int?, cache_write_tokens: Int?}
+type XfxPurposes = {primary: Int, auxiliary: Int, compaction: Int, aborted: Int, interrupted: Int}
+type XfxStatuses = {completed: Int, aborted: Int, interrupted: Int, failed: Int}
+type XfxReport = {sessions: Int, requests: Int, duplicates: Int, without_request_id: Int, purposes: XfxPurposes,
+                  statuses: XfxStatuses, input_tokens: XfxTotal, output_tokens: XfxTotal, reasoning_tokens: XfxTotal,
+                  cache_read_tokens: XfxTotal, cache_write_tokens: XfxTotal}
+type XfxSubscription = {configured: Bool, plan_usage: Bool, entitlement_cached: Bool, entitlement_expired: Bool,
+                        limits_known: Bool, last_code: Str?, last_kind: Str?}
 type Captured = {code: Int, out: Str, err: Str, timed_out: Bool}
 type Response = {code: Int, body: Str}
 type Account = {email: Any, org: Any, token: Str}
@@ -21,6 +37,10 @@ pure providers() -> List[Provider] {
     Provider(name: "dsh", title: "DeepSeek API", binary: "dsh"),
     Provider(name: "agy", title: "Antigravity", binary: "agy"),
     Provider(name: "opencode", title: "OpenCode Go", binary: "opencode"),
+    Provider(name: "openrouter", title: "OpenRouter", binary: "curl"),
+    Provider(name: "vercel", title: "Vercel AI Gateway", binary: "curl"),
+    Provider(name: "xfx", title: "XFX", binary: "xfx"),
+    Provider(name: "xfx-subscription", title: "XFX subscription", binary: "xfx"),
   ]
 }
 
@@ -29,7 +49,7 @@ pure provider_names() -> List[Str] { [item.name for item in providers()] }
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance. The DeepSeek balance is not\na subscription quota. With no provider, query every supported CLI installed\nhere. These reads do not submit a model prompt. Claude Code uses its\nundocumented OAuth usage endpoint and does not refresh credentials. OpenCode\nGo queries its hosted usage endpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -83,6 +103,13 @@ pure list_of(value: Any) -> List[Any]? {
 pure bool_of(value: Any) -> Bool? {
   match value.require(Bool) {
     Ok(flag) => flag
+    Err(_) => null
+  }
+}
+
+pure int_of(value: Any) -> Int? {
+  match value.require(Int) {
+    Ok(whole) => whole
     Err(_) => null
   }
 }
@@ -782,6 +809,90 @@ proc query_dsh() -> Result[Any, Error] {
   Ok(decoded)
 }
 
+proc gateway_vault(name: Str) -> Result[Str, Error] {
+  let result = run_captured("vault", ["get", name], "", 3)?
+  if result.timed_out or result.code != 0 or result.out.trim() == "" {
+    return Err(Failure.Failed(f"vault could not provide {name}"))
+  }
+  Ok(result.out.trim())
+}
+
+pure gateway_names(provider: Str) -> List[Str] {
+  if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"] }
+}
+
+proc gateway_candidate(provider: Str) -> Bool {
+  for name in gateway_names(provider) {
+    if (env.get(name) ?? "") != "" { return true }
+  }
+  process.which("vault") is Ok(_)
+}
+
+proc gateway_key(provider: Str) -> Result[Str, Error] {
+  let names = gateway_names(provider)
+  for name in names {
+    let token = env.get(name) ?? ""
+    if token != "" { return Ok(token) }
+  }
+  let vault_names = if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY"] }
+  if process.which("vault") is Ok(_) {
+    for name in vault_names {
+      match gateway_vault(name) {
+        Ok(token) => { return Ok(token) }
+        Err(_) => {}
+      }
+    }
+  }
+  Err(Failure.Failed(if provider == "openrouter" { "set OPENROUTER_API_KEY or unlock its vault entry" } else { "set AI_GATEWAY_API_KEY (or VERCEL_TOKEN_PASS_API_KEY / VERCEL_OIDC_TOKEN) or unlock the gateway vault entry" }))
+}
+
+proc gateway_json(service: Str, token: Str, url: Str) -> Result[Any, Error] {
+  let response = http_get(service, service + " API key", service + " usage request", token, [], url)?
+  if response.code == 401 or response.code == 403 { return Err(Failure.Failed(f"{service} rejected the credential or denied usage access")) }
+  if response.code == 429 { return Err(Failure.Failed(f"{service} rate-limited the usage request; try again later")) }
+  if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"{service} usage endpoint returned HTTP {response.code}")) }
+  decode_object(response.body, service + " returned invalid usage JSON", service + " returned an invalid usage response")
+}
+
+proc money_number(value: Any) -> Float? {
+  if is_text(value) {
+    return match text_value(value).parse_float() {
+      Ok(number) => number
+      Err(_) => null
+    }
+  }
+  number_of(value)
+}
+
+proc usd(value: Any) -> Str {
+  guard let number = money_number(value) else { return "unknown" }
+  "USD " + number.format(4)
+}
+
+type RouterReport = {key: Any, credits: Any, separate_credential: Bool}
+
+proc query_openrouter(token: Str) -> Result[RouterReport, Error] {
+  let response = gateway_json("OpenRouter", token, "https://openrouter.ai/api/v1/key")?
+  let key = member(response, "data")
+  if !is_object(key) or money_number(member(key, "usage")) == null {
+    return Err(Failure.Failed("OpenRouter returned no recognized key usage"))
+  }
+  let management = env.get("OPENROUTER_MANAGEMENT_API_KEY") ?? ""
+  let credits = match gateway_json("OpenRouter", if management != "" { management } else { token }, "https://openrouter.ai/api/v1/credits") {
+    Ok(report) => member(report, "data")
+    Err(_) => null
+  }
+  Ok(RouterReport(key: key, credits: credits, separate_credential: management != "" and management != token))
+}
+
+proc query_vercel(token: Str) -> Result[Any, Error] {
+  let report = gateway_json("Vercel AI Gateway", token, "https://ai-gateway.vercel.sh/v1/credits")?
+  if money_number(member(report, "balance")) == null and money_number(member(report, "total_used")) == null and !is_object(member(report, "token_pass")) {
+    return Err(Failure.Failed("Vercel AI Gateway returned no recognized credit information"))
+  }
+  Ok(report)
+}
+
 proc agy_groups(result: Any) -> Any {
   if !is_object(result) { return null }
   let command = member(result, "command")
@@ -963,6 +1074,318 @@ proc render_dsh(result: Any) -> List[Str] {
   lines
 }
 
+proc render_openrouter(report: RouterReport) -> List[Str] {
+  let key = report.key
+  var lines = [heading("OpenRouter"), "  current API key (UTC periods, OpenRouter credits)"]
+  for pair in [["usage_daily", "today"], ["usage_weekly", "this week"], ["usage_monthly", "this month"], ["usage", "lifetime"]] {
+    lines = lines.push(f"  {pair[1]}: {usd(member(key, pair[0]))}")
+  }
+  let limit = member(key, "limit")
+  if money_number(limit) != null {
+    let reset = text_of(member(key, "limit_reset")) ?? "lifetime"
+    lines = lines.push(f"  key cap ({reset}): {usd(limit)}; remaining: {usd(member(key, "limit_remaining"))}")
+  } else if has_member(key, "limit") and limit == null {
+    lines = lines.push("  key cap: none (other budgets may apply)")
+  }
+  let effective = member(key, "effective_budget")
+  if money_number(member(effective, "remaining_usd")) != null {
+    let scope = text_of(member(effective, "scope")) ?? "unknown"
+    let reset = text_of(member(effective, "reset_interval")) ?? "lifetime"
+    lines = lines.push(f"  effective budget ({scope}, {reset}): {usd(member(effective, "remaining_usd"))} remaining of {usd(member(effective, "limit_usd"))}")
+    if member(effective, "resets_at") != null {
+      lines = lines.push(f"  effective budget resets in {reset_delay(member(effective, "resets_at"), 1.0)}")
+    }
+  }
+  let byok = money_number(member(key, "byok_usage"))
+  if byok != null and byok > 0.0 {
+    lines = lines.push(f"  external BYOK spend (separate): today {usd(member(key, "byok_usage_daily"))}, week {usd(member(key, "byok_usage_weekly"))}, month {usd(member(key, "byok_usage_monthly"))}, lifetime {usd(byok)}")
+  }
+  let free = member(key, "free_model_daily_requests")
+  if number_of(member(free, "limit")) != null and number_of(member(free, "remaining")) != null {
+    lines = lines.push(f"  free-model requests remaining today (tier counter): {display_text(member(free, "remaining"))} / {display_text(member(free, "limit"))}")
+  }
+  let total = money_number(member(report.credits, "total_credits"))
+  let used = money_number(member(report.credits, "total_usage"))
+  if total != null and used != null {
+    lines = lines.push(f"  account credits remaining: {usd(total - used)}; lifetime spend: {usd(used)}")
+    if report.separate_credential {
+      lines = lines.push("  account credits read using separate management credential")
+    }
+  } else {
+    lines = lines.push("  account credits: unavailable (may require OPENROUTER_MANAGEMENT_API_KEY)")
+  }
+  lines
+}
+
+proc render_vercel(report: Any) -> List[Str] {
+  var lines = [heading("Vercel AI Gateway"), f"  team credits remaining: {usd(member(report, "balance"))}", f"  team lifetime AI Gateway credits used: {usd(member(report, "total_used"))}"]
+  let pass = member(report, "token_pass")
+  if is_object(pass) {
+    lines = lines.push(f"  Token Pass remaining: {usd(member(pass, "remaining"))}; resets in {reset_delay(member(pass, "resets_at"), 1.0)}")
+    let window = member(pass, "window")
+    if is_object(window) {
+      let limit = money_number(member(window, "limit"))
+      let used = money_number(member(window, "used"))
+      lines = lines.push(f"  Token Pass 5h window: {usd(used)} / {usd(limit)}")
+      let reset = member(window, "resets_at")
+      if reset == null and used == 0.0 {
+        lines = lines.push("  5h window inactive; starts on first eligible request")
+      } else if limit != null and limit > 0.0 and used != null {
+        lines = lines.push(window_line("5h", used / limit * 100.0, reset, 1.0))
+      }
+    }
+  }
+  lines
+}
+
+proc xfx_token_acc_add(acc: XfxAcc, value: Int?) -> XfxAcc {
+  if let number = value {
+    return XfxAcc(known: acc.known + number, unknown: acc.unknown, known_rows: acc.known_rows + 1)
+  }
+  XfxAcc(known: acc.known, unknown: acc.unknown + 1, known_rows: acc.known_rows)
+}
+
+proc xfx_token_total(acc: XfxAcc) -> XfxTotal {
+  XfxTotal(known_sum: if acc.known_rows == 0 { null } else { acc.known }, unknown_rows: acc.unknown)
+}
+
+proc xfx_token_text(total: XfxTotal) -> Str {
+  if let sum = total.known_sum {
+    if total.unknown_rows == 0 { return f"{sum}" }
+    return f"{sum} ({total.unknown_rows} unknown)"
+  }
+  if total.unknown_rows == 0 { return "-" }
+  f"unknown ({total.unknown_rows})"
+}
+
+proc xfx_optional_int(raw: Any, field: Str) -> Result[Int?, Error] {
+  if !has_member(raw, field) { return Err(Failure.Failed(f"XFX telemetry request row is missing {field}")) }
+  let value = member(raw, field)
+  if value == null { return Ok(null) }
+  match value.require(Int) {
+    Ok(number) => Ok(number)
+    Err(_) => Err(Failure.Failed(f"XFX telemetry request row has a non-integer {field}"))
+  }
+}
+
+proc parse_xfx_row(raw: Any) -> Result[XfxRow, Error] {
+  if !is_object(raw) { return Err(Failure.Failed("XFX telemetry returned an invalid request row")) }
+  guard let purpose = text_of(member(raw, "purpose")) else {
+    return Err(Failure.Failed("XFX telemetry request row has no purpose"))
+  }
+  if !(purpose in XFX_PURPOSES) { return Err(Failure.Failed(f"XFX telemetry request row has unknown purpose {purpose}")) }
+  guard let status = text_of(member(raw, "status")) else {
+    return Err(Failure.Failed("XFX telemetry request row has no status"))
+  }
+  if !(status in XFX_STATUSES) { return Err(Failure.Failed(f"XFX telemetry request row has unknown status {status}")) }
+  Ok(XfxRow(purpose: purpose, status: status,
+            input_tokens: xfx_optional_int(raw, "input_tokens")?, output_tokens: xfx_optional_int(raw, "output_tokens")?,
+            reasoning_tokens: xfx_optional_int(raw, "reasoning_tokens")?,
+            cache_read_tokens: xfx_optional_int(raw, "cache_read_tokens")?,
+            cache_write_tokens: xfx_optional_int(raw, "cache_write_tokens")?))
+}
+
+proc run_xfx_telemetry(root: Str, document: Map[Any]) -> Result[Any, Error] {
+  let runner = fp"{root}/tools/xfx-telemetry/run.sh"
+  if !(runner.is_file() ?? false) { return Err(Failure.Failed(f"missing XFX telemetry runner: {runner.display()}")) }
+  let payload = json.encode(document)?
+  let result = run_captured("sh", [runner.display(), "--json", "-"], payload, 60)?
+  if result.timed_out { return Err(Failure.Failed("XFX telemetry timed out")) }
+  if result.code != 0 {
+    let detail = result.err.trim()
+    return Err(Failure.Failed(if detail != "" { detail } else { f"XFX telemetry exited with status {result.code}" }))
+  }
+  let decoded = match json.decode(result.out) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("XFX telemetry returned invalid JSON")) }
+  }
+  if text_of(member(decoded, "schema")) != "xfx.telemetry/v1" {
+    return Err(Failure.Failed("XFX telemetry returned an unexpected report"))
+  }
+  Ok(decoded)
+}
+
+proc query_xfx() -> Result[XfxReport, Error] {
+  let root = env.get("USAGE_ROOT") ?? ""
+  if root == "" { return Err(Failure.Failed("usage must be started through its launcher")) }
+  let home = env.get("HOME") ?? ""
+  if home == "" { return Err(Failure.Failed("HOME is not set")) }
+  let documents = match observe.documents(Path(home)) {
+    Ok(found) => found
+    Err(problem) => {
+      if problem.message.starts_with("no XFX session store") {
+        return Ok(XfxReport(sessions: 0, requests: 0, duplicates: 0, without_request_id: 0,
+                            purposes: XfxPurposes(primary: 0, auxiliary: 0, compaction: 0, aborted: 0, interrupted: 0),
+                            statuses: XfxStatuses(completed: 0, aborted: 0, interrupted: 0, failed: 0),
+                            input_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            output_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            reasoning_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            cache_read_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            cache_write_tokens: XfxTotal(known_sum: null, unknown_rows: 0)))
+      }
+      return Err(Failure.Failed(problem.message), cause: problem)
+    }
+  }
+  var seen: Map[Str] = {}
+  var duplicates = 0
+  var without_request_id = 0
+  var requests = 0
+  var completed = 0
+  var aborted_status = 0
+  var interrupted_status = 0
+  var failed_status = 0
+  var primary = 0
+  var auxiliary = 0
+  var compaction = 0
+  var aborted = 0
+  var interrupted = 0
+  var input_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var output_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var reasoning_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var read_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var write_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  for item in documents {
+    let telemetry = run_xfx_telemetry(root, item.document)?
+    if let collapsed = int_of(member(member(telemetry, "duplicates"), "rows_collapsed")) { duplicates += collapsed }
+    for raw in list_of(member(telemetry, "requests")) ?? [] {
+      if !is_object(raw) { return Err(Failure.Failed("XFX telemetry returned an invalid request row")) }
+      let canonical = json.encode(raw)?
+      if let identifier = text_of(member(raw, "request_id")) {
+        if identifier == "" { return Err(Failure.Failed("XFX telemetry returned an empty request_id")) }
+        match seen.get(identifier) {
+          Ok(previous) => {
+            if previous != canonical {
+              return Err(Failure.Failed(f"conflicting duplicate request_id {identifier} in XFX session usage"))
+            }
+            duplicates += 1
+            continue
+          }
+          Err(_) => {}
+        }
+        seen[identifier] = canonical
+      } else {
+        without_request_id += 1
+      }
+      let row = parse_xfx_row(raw)?
+      requests += 1
+      match row.purpose {
+        "primary" => { primary += 1 }
+        "auxiliary" => { auxiliary += 1 }
+        "compaction" => { compaction += 1 }
+        "aborted" => { aborted += 1 }
+        else => { interrupted += 1 }
+      }
+      match row.status {
+        "completed" => { completed += 1 }
+        "aborted" => { aborted_status += 1 }
+        "interrupted" => { interrupted_status += 1 }
+        else => { failed_status += 1 }
+      }
+      input_acc = xfx_token_acc_add(input_acc, row.input_tokens)
+      output_acc = xfx_token_acc_add(output_acc, row.output_tokens)
+      reasoning_acc = xfx_token_acc_add(reasoning_acc, row.reasoning_tokens)
+      read_acc = xfx_token_acc_add(read_acc, row.cache_read_tokens)
+      write_acc = xfx_token_acc_add(write_acc, row.cache_write_tokens)
+    }
+  }
+  Ok(XfxReport(sessions: documents.len(), requests: requests, duplicates: duplicates,
+               without_request_id: without_request_id,
+               purposes: XfxPurposes(primary: primary, auxiliary: auxiliary, compaction: compaction, aborted: aborted,
+                                     interrupted: interrupted),
+               statuses: XfxStatuses(completed: completed, aborted: aborted_status, interrupted: interrupted_status,
+                                     failed: failed_status),
+               input_tokens: xfx_token_total(input_acc), output_tokens: xfx_token_total(output_acc),
+               reasoning_tokens: xfx_token_total(reasoning_acc), cache_read_tokens: xfx_token_total(read_acc),
+               cache_write_tokens: xfx_token_total(write_acc)))
+}
+
+proc render_xfx(report: XfxReport) -> List[Str] {
+  let p = report.purposes
+  let s = report.statuses
+  var lines = [heading("XFX")]
+  lines = lines.push(f"  sessions: {report.sessions}")
+  lines = lines.push(f"  requests: {report.requests} (primary {p.primary}, auxiliary {p.auxiliary}, compaction {p.compaction}, aborted {p.aborted}, interrupted {p.interrupted})")
+  lines = lines.push(f"  statuses: completed {s.completed}, aborted {s.aborted}, interrupted {s.interrupted}, failed {s.failed}")
+  lines = lines.push(f"  input_tokens: {xfx_token_text(report.input_tokens)}")
+  lines = lines.push(f"  output_tokens: {xfx_token_text(report.output_tokens)}")
+  lines = lines.push(f"  reasoning_tokens: {xfx_token_text(report.reasoning_tokens)}")
+  lines = lines.push(f"  cache_read_tokens: {xfx_token_text(report.cache_read_tokens)}")
+  lines = lines.push(f"  cache_write_tokens: {xfx_token_text(report.cache_write_tokens)}")
+  if report.duplicates > 0 { lines = lines.push(f"  duplicate requests collapsed: {report.duplicates}") }
+  if report.without_request_id > 0 { lines = lines.push(f"  requests without request_id: {report.without_request_id}") }
+  lines
+}
+
+proc xfx_required_bool(value: Any, field: Str) -> Result[Bool, Error] {
+  if let flag = bool_of(value) { return Ok(flag) }
+  Err(Failure.Failed(f"XFX subscription status has a missing or non-boolean {field}"))
+}
+
+proc parse_xfx_subscription(text: Str) -> Result[XfxSubscription, Error] {
+  let decoded = match json.decode(text) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("XFX subscription status returned invalid JSON")) }
+  }
+  if !is_object(decoded) { return Err(Failure.Failed("XFX subscription status returned an invalid response")) }
+  let configured = xfx_required_bool(member(decoded, "configured"), "configured")?
+  let plan_usage = xfx_required_bool(member(decoded, "plan_usage"), "plan_usage")?
+  let entitlement = member(decoded, "entitlement")
+  if !is_object(entitlement) { return Err(Failure.Failed("XFX subscription status is missing entitlement")) }
+  let cached = xfx_required_bool(member(entitlement, "cached"), "entitlement.cached")?
+  let expired = xfx_required_bool(member(entitlement, "expired"), "entitlement.expired")?
+  let limits = member(decoded, "limits")
+  if !is_object(limits) { return Err(Failure.Failed("XFX subscription status is missing limits")) }
+  let limits_known = xfx_required_bool(member(limits, "known"), "limits.known")?
+  let raw_event = member(limits, "last_event")
+  var last_code: Str? = null
+  var last_kind: Str? = null
+  if raw_event != null {
+    if !is_object(raw_event) { return Err(Failure.Failed("XFX subscription status has an invalid limits.last_event")) }
+    let code = text_of(member(raw_event, "code")) ?? ""
+    if !XFX_EVENT_NAME.matches(code) { return Err(Failure.Failed("XFX subscription status has an invalid limits.last_event code")) }
+    let kind = text_of(member(raw_event, "kind")) ?? ""
+    if !XFX_EVENT_NAME.matches(kind) { return Err(Failure.Failed("XFX subscription status has an invalid limits.last_event kind")) }
+    last_code = code
+    last_kind = kind
+  }
+  Ok(XfxSubscription(configured: configured, plan_usage: plan_usage, entitlement_cached: cached,
+                      entitlement_expired: expired, limits_known: limits_known, last_code: last_code,
+                      last_kind: last_kind))
+}
+
+proc query_xfx_subscription() -> Result[XfxSubscription, Error] {
+  if (env.get("HOME") ?? "") == "" { return Err(Failure.Failed("HOME is not set")) }
+  let result = match run_captured("xfx", ["subscription", "status", "--json"], "", 20) {
+    Ok(captured) => captured
+    Err(problem) => { return Err(Failure.Failed(f"XFX subscription status cannot run: {problem.message}")) }
+  }
+  if result.timed_out { return Err(Failure.Failed("XFX subscription status timed out after 20 seconds")) }
+  if result.code != 0 {
+    return Err(Failure.Failed(f"XFX subscription status exited with status {result.code}"))
+  }
+  parse_xfx_subscription(result.out)
+}
+
+proc render_xfx_subscription(report: XfxSubscription) -> List[Str] {
+  let configured = if report.configured { "yes" } else { "no" }
+  let plan_usage = if report.plan_usage { "yes" } else { "no" }
+  var entitlement = "uncached"
+  if report.entitlement_cached {
+    entitlement = if report.entitlement_expired { "cached (expired)" } else { "cached (fresh)" }
+  }
+  let limits = if report.limits_known { "known" } else { "unknown" }
+  var lines = [heading("XFX subscription (plan limits)")]
+  lines = lines.push(f"  configured: {configured}")
+  lines = lines.push(f"  plan usage: {plan_usage}")
+  lines = lines.push(f"  entitlement: {entitlement}")
+  lines = lines.push(f"  limits: {limits}")
+  if let code = report.last_code {
+    let kind = report.last_kind ?? "unknown"
+    lines = lines.push(f"  last plan-limit event: {code} ({kind})")
+  }
+  lines
+}
+
 proc agy_bucket_used(bucket: Any) -> Any {
   if !is_object(bucket) { return null }
   var remaining = member(bucket, "remaining_fraction")
@@ -1049,6 +1472,164 @@ pure credit_float(value: Any) -> Float? {
   if number < 0.0 { 0.0 } else { number }
 }
 
+proc policy_field(table: Any, key: Str, context: Str) -> Result[Any, Error] {
+  let object = match table.require(Map[Any]) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed(f"{context} must be an object")) }
+  }
+  match object.get(key) {
+    Ok(value) => Ok(value)
+    Err(_) => Err(Failure.Failed(f"{context} is missing {key}"))
+  }
+}
+
+proc policy_text(table: Any, key: Str, context: Str) -> Result[Str, Error] {
+  let value = policy_field(table, key, context)?
+  match value.require(Str) {
+    Ok(text) => if text == "" { Err(Failure.Failed(f"{context} {key} is empty")) } else { Ok(text) }
+    Err(_) => Err(Failure.Failed(f"{context} {key} must be a string"))
+  }
+}
+
+proc policy_list(table: Any, key: Str, context: Str) -> Result[List[Any], Error] {
+  let value = policy_field(table, key, context)?
+  match value.require(List[Any]) {
+    Ok(items) => Ok(items)
+    Err(_) => Err(Failure.Failed(f"{context} {key} must be a list"))
+  }
+}
+
+enum Executor: Str { Fx = "fx", Pi = "pi", Codex = "codex", Xfx = "xfx" }
+enum Tier: Str { Scout = "scout", Mechanic = "mechanic", Worker = "worker", Expert = "expert" }
+type Route = {executor: Executor, provider: Str, model: Str, effort: Str}
+
+pure executor_name(executor: Executor) -> Str {
+  match executor {
+    Fx => "fx"
+    Pi => "pi"
+    Codex => "codex"
+    Xfx => "xfx"
+  }
+}
+
+pure tier_name(tier: Tier) -> Str {
+  match tier {
+    Scout => "scout"
+    Mechanic => "mechanic"
+    Worker => "worker"
+    Expert => "expert"
+  }
+}
+
+proc parse_executor(value: Str, context: Str) -> Result[Executor, Error] {
+  match value {
+    "fx" => Ok(.Fx)
+    "pi" => Ok(.Pi)
+    "codex" => Ok(.Codex)
+    "xfx" => Ok(.Xfx)
+    else => Err(Failure.Failed(f"{context} has unknown executor {value}"))
+  }
+}
+
+proc parse_tier(value: Str, context: Str) -> Result[Tier, Error] {
+  match value {
+    "scout" => Ok(.Scout)
+    "mechanic" => Ok(.Mechanic)
+    "worker" => Ok(.Worker)
+    "expert" => Ok(.Expert)
+    else => Err(Failure.Failed(f"{context} has unknown tier {value}"))
+  }
+}
+
+proc parse_route(value: Any, context: Str) -> Result[Route, Error] {
+  let executor = parse_executor(policy_text(value, "executor", context)?, context)?
+  let model = policy_text(value, "model", context)?
+  let effort = policy_text(value, "effort", context)?
+  let provider = match executor {
+    Pi => policy_text(value, "providerID", context)?
+    Fx => policy_text(value, "provider", context)?
+    Xfx => policy_text(value, "provider", context)?
+    Codex => ""
+  }
+  Ok(Route(executor: executor, provider: provider, model: model, effort: effort))
+}
+
+pure route_label(route: Route) -> Str {
+  let target = if route.provider != "" { route.provider + "/" + route.model } else { route.model }
+  f"{executor_name(route.executor)} {target} ({route.effort})"
+}
+
+proc routing_lines() -> Result[List[Str], Error] {
+  let root = env.get("USAGE_ROOT") ?? ""
+  if root == "" { return Err(Failure.Failed("usage must be started through its launcher")) }
+  let location = fp"{root}/tools/policy/policy.generated.json"
+  let text = match location.read_text() {
+    Ok(content) => content
+    Err(problem) => { return Err(Failure.Failed(f"cannot read {location.display()}: {problem.message}")) }
+  }
+  let decoded = match json.decode(text) {
+    Ok(value) => value
+    Err(problem) => { return Err(Failure.Failed(f"invalid JSON in {location.display()}: {problem.message}")) }
+  }
+  let policy = match decoded.require(Map[Any]) {
+    Ok(table) => table
+    Err(_) => { return Err(Failure.Failed(f"{location.display()} must be a JSON object")) }
+  }
+  let place = location.display()
+  let raw_tiers = policy_list(policy, "tiers", place)?
+  var tiers: List[Tier] = []
+  for item in raw_tiers {
+    match item.require(Str) {
+      Ok(name) => { tiers = tiers.push(parse_tier(name, f"{place} tiers")?) }
+      Err(_) => { return Err(Failure.Failed(f"{place} tiers must contain strings")) }
+    }
+  }
+  if tiers.len() == 0 { return Err(Failure.Failed(f"{place} has no tiers")) }
+  let routes = match policy_field(policy, "rootRoutes", place)?.require(Map[Any]) {
+    Ok(table) => table
+    Err(_) => { return Err(Failure.Failed(f"{place} rootRoutes must be an object")) }
+  }
+  var width = 0
+  for tier in tiers { width = max_int(width, tier_name(tier).count_chars()) }
+  var lines = [heading("Subagent Bridge")]
+  for tier in tiers {
+    let name = tier_name(tier)
+    let raw = match routes.get(name) {
+      Ok(value) => value
+      Err(_) => { return Err(Failure.Failed(f"{place} rootRoutes is missing {name}")) }
+    }
+    let items = match raw.require(List[Any]) {
+      Ok(found) => found
+      Err(_) => { return Err(Failure.Failed(f"{place} rootRoutes.{name} must be a list")) }
+    }
+    if items.len() == 0 {
+      lines = lines.push(f"  {pad_end(name, width)} disabled")
+      continue
+    }
+    var labels: List[Str] = []
+    var index = 0
+    for item in items {
+      labels = labels.push(route_label(parse_route(item, f"{place} rootRoutes.{name}[{index}]")?))
+      index += 1
+    }
+    lines = lines.push(f"  {pad_end(name, width)} {labels.join(" -> ")}")
+  }
+  Ok(lines)
+}
+
+proc print_routing() -> Int {
+  match routing_lines() {
+    Ok(lines) => match io.write_stdout(lines.join("\n") + "\n") {
+      Ok(_) => 0
+      Err(_) => 1
+    }
+    Err(problem) => {
+      let _ = io.write_stderr(f"usage: {problem.message}\n")
+      1
+    }
+  }
+}
+
 type Outcome = {text: Str, failure: Str}
 type Running = {item: Provider, out: Path, err: Path}
 
@@ -1056,7 +1637,7 @@ proc rendered(lines: List[Str]) -> Outcome { Outcome(text: lines.join("\n") + "\
 
 proc failed(problem: Error) -> Outcome { Outcome(text: "", failure: problem.message) }
 
-proc execute(name: Str) -> Outcome {
+proc execute(name: Str, token: Str) -> Outcome {
   match name {
     "claude" => match query_claude() {
       Ok(report) => rendered(render_claude(report))
@@ -1078,6 +1659,22 @@ proc execute(name: Str) -> Outcome {
       Ok(report) => rendered(render_agy(report))
       Err(problem) => failed(problem)
     }
+    "openrouter" => match query_openrouter(token) {
+      Ok(report) => rendered(render_openrouter(report))
+      Err(problem) => failed(problem)
+    }
+    "vercel" => match query_vercel(token) {
+      Ok(report) => rendered(render_vercel(report))
+      Err(problem) => failed(problem)
+    }
+    "xfx" => match query_xfx() {
+      Ok(report) => rendered(render_xfx(report))
+      Err(problem) => failed(problem)
+    }
+    "xfx-subscription" => match query_xfx_subscription() {
+      Ok(report) => rendered(render_xfx_subscription(report))
+      Err(problem) => failed(problem)
+    }
     else => match query_opencode() {
       Ok(report) => rendered(render_opencode(report))
       Err(problem) => failed(problem)
@@ -1089,8 +1686,23 @@ proc report_failure(item: Provider, message: Str) -> Unit {
   let _ = io.write_stderr(color_for(f"{item.title}: {message}", "1;31", 2) + "\n")
 }
 
+pure is_gateway(item: Provider) -> Bool {
+  item.name == "openrouter" or item.name == "vercel"
+}
+
 proc run_single(item: Provider) -> Int {
-  let outcome = execute(item.name)
+  var token = ""
+  if is_gateway(item) {
+    match gateway_key(item.name) {
+      Ok(value) => { token = value }
+      Err(problem) => {
+        if (env.get("USAGE_AUTO_GATEWAY") ?? "") == "1" { return 3 }
+        report_failure(item, problem.message)
+        return 1
+      }
+    }
+  }
+  let outcome = execute(item.name, token)
   if outcome.failure != "" {
     report_failure(item, outcome.failure)
     return 1
@@ -1108,6 +1720,7 @@ proc fan_out(items: List[Provider]) -> Result[Int, Error] {
   var overlay: Map[Bytes] = {}
   overlay["USAGE_COLOR_OUT"] = bytes.from_text(if stream_color(1) { "1" } else { "0" })
   overlay["USAGE_COLOR_ERR"] = bytes.from_text(if stream_color(2) { "1" } else { "0" })
+  overlay["USAGE_AUTO_GATEWAY"] = bytes.from_text("1")
   var running: List[Running] = []
   var handles: List[ProcessHandle] = []
   for item in items {
@@ -1118,6 +1731,7 @@ proc fan_out(items: List[Provider]) -> Result[Int, Error] {
     handles = handles.push(child)
   }
   var failures = 0
+  var reported = 0
   while handles.len() > 0 {
     let done = process.wait_timeout(handles, 100ms)?
     guard let finished = done else { continue }
@@ -1127,12 +1741,19 @@ proc fan_out(items: List[Provider]) -> Result[Int, Error] {
     let messages = entry.err.read_text()?
     if text != "" { io.write_stdout(text)? }
     if messages != "" { io.write_stderr(messages)? }
-    if code != 0 {
-      failures += 1
-      if messages == "" { report_failure(entry.item, f"exited with status {code}") }
+    if !(is_gateway(entry.item) and code == 3 and text == "" and messages == "") {
+      reported += 1
+      if code != 0 {
+        failures += 1
+        if messages == "" { report_failure(entry.item, f"exited with status {code}") }
+      }
     }
     running = [running[index] for index in range(running.len()) if index != finished.index]
     handles = [handles[index] for index in range(handles.len()) if index != finished.index]
+  }
+  if reported == 0 {
+    io.write_stderr("usage: no supported usage CLI or gateway credentials found\n")?
+    return Ok(1)
   }
   Ok(if failures > 0 { 1 } else { 0 })
 }
@@ -1148,15 +1769,20 @@ proc print_version() -> Int {
 proc run_cli(argv: List[Str]) -> Int {
   if argv == ["--version"] or argv == ["version"] { return print_version() }
   let names = provider_names()
-  if argv == ["-h"] or argv == ["--help"] or (argv.len() == 2 and argv[0] in names and (argv[1] == "-h" or argv[1] == "--help")) {
+  if argv == ["-h"] or argv == ["--help"] or (argv.len() == 2 and (argv[0] in names or argv[0] == "routing") and (argv[1] == "-h" or argv[1] == "--help")) {
     match io.write_stdout(help_text() + "\n\n" + FOOTER + "\n") {
       Ok(_) => { return 0 }
       Err(_) => { return 1 }
     }
   }
+  if argv == ["routing"] { return print_routing() }
   if argv.len() > 1 or (argv.len() == 1 and !(argv[0] in names)) {
     let _ = io.write_stderr(help_text())
     return 2
+  }
+  if argv.len() == 0 {
+    let code = print_routing()
+    if code != 0 { return code }
   }
   var candidates = providers()
   var selected = false
@@ -1166,6 +1792,11 @@ proc run_cli(argv: List[Str]) -> Int {
   }
   var available: List[Provider] = []
   for item in candidates {
+    if is_gateway(item) {
+      if selected { return run_single(item) }
+      if gateway_candidate(item.name) { available = available.push(item) }
+      continue
+    }
     match process.which(item.binary) {
       Ok(_) => { available = available.push(item) }
       Err(_) => {
@@ -1177,10 +1808,10 @@ proc run_cli(argv: List[Str]) -> Int {
     }
   }
   if available.len() == 0 {
-    let _ = io.write_stderr("usage: no supported subscription-usage CLI is installed\n")
+    let _ = io.write_stderr("usage: no supported usage CLI or gateway credentials found\n")
     return 1
   }
-  if available.len() == 1 { return run_single(available[0]) }
+  if available.len() == 1 and !is_gateway(available[0]) { return run_single(available[0]) }
   match fan_out(available) {
     Ok(code) => code
     Err(problem) => {

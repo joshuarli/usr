@@ -1,0 +1,16 @@
+{
+  "description": "Difficult scoped debugging and architectural investigation.",
+  "model": "deepseek-v4.1-flash",
+  "effort": "max",
+  "tools": [
+    "toolbox",
+    "read_file",
+    "shell",
+    "edit_file",
+    "write_file",
+    "grep_files",
+    "glob_files",
+    "subagent"
+  ],
+  "mcp_servers": []
+}

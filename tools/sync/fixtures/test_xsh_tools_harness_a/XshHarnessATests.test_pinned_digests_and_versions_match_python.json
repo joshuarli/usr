@@ -1,6 +1,6 @@
 [
  {
-  "claude": "82bf06bb220afb73889ebbaf7e6a06ac90fd245a5ece66d962d37205513b827d",
+  "claude": "23ad6997c294396990bdfefcfffdbbb15b7b58818f1abae3236f988112afbf27",
   "devin_base": "https://static.devin.ai/cli",
   "mirror_base": "https://mirror.17166969.xyz/current",
   "shim": "#!/bin/sh\nexec \"${HOME}/.opencode/bin/opencode\" \"$@\""

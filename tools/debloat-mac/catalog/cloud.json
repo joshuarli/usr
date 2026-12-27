@@ -1,0 +1,917 @@
+[
+  {
+    "id": "com.apple.AOSPushRelay",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "AOSKit push relay exposing push/notifier Mach services (com.apple.AOSPushRelay.push.*)."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Relays Apple online-services (AOS) push messages to local apps."
+  },
+  {
+    "id": "com.apple.AddressBook.SourceSync",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "AddressBookSourceSync with ScheduledSync and PushNotification Mach services."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs Address Book data sources and push notifications."
+  },
+  {
+    "id": "com.apple.CallHistorySyncHelper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "CallHistorySyncHelper from CallHistory.framework with an aps Mach service."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Syncs call-history data between devices."
+  },
+  {
+    "id": "com.apple.CloudSettingsSyncAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /System/Library/CoreServices/CloudSettingsSyncAgent."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs cloud settings between devices."
+  },
+  {
+    "id": "com.apple.Maps.mapssyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+      "detail": "MapsSync.framework mapssyncd with MapsSync XPC services and com.apple.aps.mapssyncd."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Syncs Maps data between devices."
+  },
+  {
+    "id": "com.apple.Maps.pushdaemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+      "detail": "Plist Label is com.apple.Maps.mapspushd; mapspushd exposes Maps push/icloud and SharedTrip Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Handles push delivery for Maps features such as shared trips and ETA wake-ups."
+  },
+  {
+    "id": "com.apple.SafariBookmarksSyncAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Safari (browser only \u2014 keeping PasswordBreachAgent for Passwords.app) | plist:MachServices",
+      "detail": "SafariBookmarksSyncAgent from the App Cryptex with a Push Mach service."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs Safari bookmarks between devices."
+  },
+  {
+    "id": "com.apple.SecureBackupDaemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs CloudServices.framework helper com.apple.sbd and exposes SecureBackupDaemon Mach services."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.UserPictureSyncAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /System/Library/CoreServices/UserPictureSyncAgent."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs the user's profile picture between devices."
+  },
+  {
+    "id": "com.apple.accountsd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:MachServices",
+      "detail": "accountsd from Accounts.framework with accountmanager and oauthsigner Mach services."
+    },
+    "capabilities": [
+      "authentication",
+      "cloud"
+    ],
+    "purpose": "Manages Apple ID accounts and signs OAuth requests."
+  },
+  {
+    "id": "com.apple.amsaccountsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+      "detail": "AppleMediaServices amsaccountsd with aps.amsaccountsd and amsprivateidentifiers Mach services."
+    },
+    "capabilities": [
+      "authentication",
+      "cloud"
+    ],
+    "purpose": "Manages Apple Media Services account state and private identifiers."
+  },
+  {
+    "id": "com.apple.amsengagementd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:MachServices",
+      "detail": "AppleMediaServicesUI amsengagementd with amsmediacatalogsync and aps.amsengagementd Mach services."
+    },
+    "capabilities": [
+      "telemetry",
+      "cloud"
+    ],
+    "purpose": "Handles Apple Media Services engagement and media-catalog sync."
+  },
+  {
+    "id": "com.apple.amsondevicestoraged",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+      "detail": "OnDeviceStorage amsondevicestoraged with aps.amsondevicestoraged and servicesanalytics XPC services."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Stores Apple Media Services data on-device."
+  },
+  {
+    "id": "com.apple.appplaceholdersyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+      "detail": "Runs /System/Library/CoreServices/appplaceholdersyncd with the appplaceholdersync Mach service."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs app-placeholder state between devices."
+  },
+  {
+    "id": "com.apple.apsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "ApplePushService framework apsd (system daemon) with RunAtLoad and a single com.apple.apsd Mach service."
+    },
+    "capabilities": [
+      "networking",
+      "cloud"
+    ],
+    "purpose": "Receives Apple Push Service (APNs) push notifications for the system."
+  },
+  {
+    "id": "com.apple.backupd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:Program",
+      "detail": "Program is /System/Library/CoreServices/TimeMachine/backupd with backupd XPC Mach services."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Runs Time Machine backups of local data."
+  },
+  {
+    "id": "com.apple.backupd-helper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:ProgramArguments",
+      "detail": "Runs TimeMachine/backupd-helper -launchd with TMCacheDelete and backupd-helper status Mach services."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Supports Time Machine backupd, including cache deletion and status reporting."
+  },
+  {
+    "id": "com.apple.biomesyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:MachServices",
+      "detail": "Runs /usr/libexec/biomesyncd with biome.ContextSync and aps.biomesyncd Mach services."
+    },
+    "capabilities": [
+      "telemetry",
+      "cloud"
+    ],
+    "purpose": "Syncs Biome on-device context data between devices."
+  },
+  {
+    "id": "com.apple.clocksyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Runs /usr/libexec/clocksyncd with timesync.manager and timesync.ptp.manager Mach services."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Synchronizes the system clock over the network."
+  },
+  {
+    "id": "com.apple.cloudd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive | plist:MachServices",
+      "detail": "CloudKitDaemon cloudd (LaunchAgent and --system LaunchDaemon) with com.apple.cloudd Mach services."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Core iCloud/CloudKit daemon that synchronizes data between devices."
+  },
+  {
+    "id": "com.apple.cloudpaird",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: AirPods & Bluetooth Audio | plist:MachServices",
+      "detail": "Plist Label is com.apple.BTServer.cloudpairing; Program is audioaccessoryd exposing BluetoothCloudServices and BTServer.cloudpairing Mach services."
+    },
+    "capabilities": [
+      "hardware",
+      "audio"
+    ],
+    "purpose": "Handles Bluetooth cloud pairing of audio accessories such as AirPods across devices."
+  },
+  {
+    "id": "com.apple.cloudphotod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Photos & Media Analysis | plist:MachServices",
+      "detail": "CloudPhotoLibrary cloudphotod with photos.cloud pushnotification Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "media"
+    ],
+    "purpose": "Syncs iCloud Photos between devices."
+  },
+  {
+    "id": "com.apple.cloudtelemetryd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics | plist:MachServices",
+      "detail": "CloudTelemetry.framework cloudtelemetryd with the com.apple.cloudtelemetryd Mach service."
+    },
+    "capabilities": [
+      "telemetry",
+      "cloud"
+    ],
+    "purpose": "Collects and uploads cloud telemetry."
+  },
+  {
+    "id": "com.apple.cmfsyncagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "Runs CommunicationsFilter.framework CMFSyncAgent with a cmfsyncagent.auth Mach service."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs communications-filtering settings and state."
+  },
+  {
+    "id": "com.apple.colorsync.displayservices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Runs /usr/libexec/colorsync.displayservices with the colorsync.displayservices Mach service."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Provides ColorSync display color-profile services."
+  },
+  {
+    "id": "com.apple.colorsync.useragent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Runs ColorSync.framework colorsync.useragent with the colorsync.useragent Mach service."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Provides per-user ColorSync color-profile services."
+  },
+  {
+    "id": "com.apple.colorsyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Runs /usr/libexec/colorsyncd with the colorsyncd Mach service."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "System ColorSync daemon for color-profile services."
+  },
+  {
+    "id": "com.apple.contacts.postersyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Runs Contacts.framework postersyncd with poster.api and aps.contacts.postersyncd Mach services."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs contact poster data between devices."
+  },
+  {
+    "id": "com.apple.diagnosticspushd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics | plist:MachServices",
+      "detail": "Runs /usr/libexec/diagnosticspushd with the com.apple.aps.diagnostics Mach service."
+    },
+    "capabilities": [
+      "diagnostics",
+      "networking"
+    ],
+    "purpose": "Receives push notifications for diagnostics reporting."
+  },
+  {
+    "id": "com.apple.exchange.exchangesyncd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "ExchangeSync.framework exchangesyncd with an aps push-handler Mach service and KeepAlive on the exchangesync.active flag."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Syncs Exchange mail, calendar and contacts data."
+  },
+  {
+    "id": "com.apple.findmy.findmybeaconingd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Find My | plist:MachServices",
+      "detail": "Runs /usr/libexec/findmybeaconingd with findmy.LocalBeaconing and findmybeaconingd.push Mach services."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Broadcasts and manages Find My local beaconing."
+  },
+  {
+    "id": "com.apple.findmy.findmylocateagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Location Tracking & Find My | plist:MachServices",
+      "detail": "Runs /usr/libexec/findmylocateagent as mobile with Find My location, fence and friendship Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Find My locate agent for locating devices and people."
+  },
+  {
+    "id": "com.apple.findmymac",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Find My | plist:MachServices",
+      "detail": "Plist Label is com.apple.findmymacd; Program is FindMyMac.framework FindMyMacd."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Find My Mac daemon that reports this Mac's location for Find My."
+  },
+  {
+    "id": "com.apple.findmymacmessenger",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Location Tracking & Find My | plist:MachServices",
+      "detail": "FindMyMacMessenger app (LaunchAgent and LaunchDaemon) with the findmymacmessenger Mach service."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Find My Mac messenger for device-to-device Find My messaging."
+  },
+  {
+    "id": "com.apple.iCloudNotificationAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive | plist:MachServices",
+      "detail": "iCloudNotification.framework agent with ind.xpc and ind.aps Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Delivers iCloud push notifications to the user."
+  },
+  {
+    "id": "com.apple.iCloudUserNotifications",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Plist Label is com.apple.iCloudUserNotificationsd; iCloudUserNotificationsd app with the icloudusernotification.agent Mach service."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Presents iCloud-related user notifications."
+  },
+  {
+    "id": "com.apple.icloud.findmydeviced",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Find My | plist:MachServices",
+      "detail": "Runs /usr/libexec/findmydeviced with findmydeviced APS production/development/demo Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Find My device daemon that handles Find My device push traffic."
+  },
+  {
+    "id": "com.apple.icloud.findmydeviced.findmydevice-user-agent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Location Tracking & Find My | plist:MachServices",
+      "detail": "Runs /usr/libexec/findmydevice-user-agent with localfindable and btfindingsession Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "User-side Find My device agent for local findable devices."
+  },
+  {
+    "id": "com.apple.icloud.searchpartyd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System \u2014 Find My | plist:MachServices",
+      "detail": "Runs /usr/libexec/searchpartyd with Search Party beaconmanager, BeaconScanningSession and pairingmanager Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking",
+      "hardware"
+    ],
+    "purpose": "Search Party daemon that scans for and manages AirTag and Find My network beacons."
+  },
+  {
+    "id": "com.apple.icloud.searchpartyuseragent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Location Tracking & Find My | plist:MachServices",
+      "detail": "Runs /usr/libexec/searchpartyuseragent with searchparty beacon and aps Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "User-side Search Party agent for sharing and receiving Find My network location reports."
+  },
+  {
+    "id": "com.apple.icloudmailagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Mail (not using) | plist:MachServices",
+      "detail": "Runs /usr/libexec/icloudmailagent as mobile with aps.icloud.mcc and icloudmailagent.secret.xpc Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Handles iCloud Mail push and account traffic."
+  },
+  {
+    "id": "com.apple.icloudwebd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Runs /usr/libexec/icloudwebd with the icloudwebd Mach service and an iCloud web idswake service."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Handles iCloud web-service traffic for the user."
+  },
+  {
+    "id": "com.apple.itunescloudd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+      "detail": "iTunesCloud.framework itunescloudd with itunescloud library-auth-token and music-subscription-status Mach services."
+    },
+    "capabilities": [
+      "cloud",
+      "media"
+    ],
+    "purpose": "Synchronizes iTunes/Music library and subscription state with iCloud."
+  },
+  {
+    "id": "com.apple.maps.destinationd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+      "detail": "Runs /System/Library/CoreServices/destinationd with maps.destinationd predictions and donations Mach services."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Predicts and donates Maps destinations."
+  },
+  {
+    "id": "com.apple.privatecloudcomputed",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Intelligence & ML | plist:MachServices",
+      "detail": "PrivateCloudCompute.framework privatecloudcomputed with the com.apple.privatecloudcompute Mach service."
+    },
+    "capabilities": [
+      "intelligence",
+      "cloud"
+    ],
+    "purpose": "Runs private cloud compute jobs for Apple Intelligence features."
+  },
+  {
+    "id": "com.apple.protectedcloudstorage.protectedcloudkeysyncing",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive | plist:MachServices",
+      "detail": "ProtectedCloudStorage.framework ProtectedCloudKeySyncing with protectedcloudkeysyncing and pairedsync Mach services."
+    },
+    "capabilities": [
+      "security",
+      "cloud"
+    ],
+    "purpose": "Syncs protected cloud-storage encryption keys between devices."
+  },
+  {
+    "id": "com.apple.security.cloudkeychainproxy3",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords | plist:MachServices",
+      "detail": "Security.framework CloudKeychainProxy with the cloudkeychainproxy3 Mach service."
+    },
+    "capabilities": [
+      "security",
+      "authentication",
+      "cloud"
+    ],
+    "purpose": "Syncs iCloud Keychain items through the Security framework."
+  },
+  {
+    "id": "com.apple.synapse.contentlinkingd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Notes | plist:MachServices",
+      "detail": "Synapse.framework contentlinkingd with link-context, backlink and notes-activation Mach services."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Links content in Notes to related items and services."
+  },
+  {
+    "id": "com.apple.syncdefaultsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:MachServices",
+      "detail": "SyncedDefaults.framework syncdefaultsd with com.apple.kvsd and aps.kvsd Mach services."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Syncs key-value defaults between devices via iCloud."
+  },
+  {
+    "id": "com.apple.syncservices.SyncServer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "SyncServer.app from SyncServices.framework with the syncservices.SyncServer Mach service."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Sync Services server that synchronizes contacts, calendars and bookmarks."
+  },
+  {
+    "id": "com.apple.syncservices.uihandler",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:MachServices",
+      "detail": "syncuid app from SyncServicesUI.framework with the syncservices.uihandler Mach service."
+    },
+    "capabilities": [
+      "cloud"
+    ],
+    "purpose": "Shows Sync Services user-interface prompts."
+  },
+  {
+    "id": "com.apple.webkit.webpushd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:cloud 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:MachServices",
+      "detail": "Runs Cryptex webpushd with webpushd.service and aps.webkit.webpushd.incoming-push Mach services."
+    },
+    "capabilities": [
+      "networking",
+      "cloud"
+    ],
+    "purpose": "Receives Web Push notifications for WebKit pages."
+  }
+]

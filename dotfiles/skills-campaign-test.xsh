@@ -8,6 +8,7 @@ let root = p".".resolve()?
 let checker = fp"{root}/tools/skills/skills.sh"
 let mdtool = fp"{root}/dotfiles/base/.local/bin/mdtool"
 let fixture_tool = fp"{root}/dotfiles/skill-evals/fixtures.sh"
+let eval_runner = fp"{root}/dotfiles/skill-evals/run.sh"
 let verify_skill = fp"{root}/.agents/skills/verify-usr"
 let verify_helper = fp"{verify_skill}/scripts/links-journey.sh"
 let scratch_check = fp"{root}/dotfiles/scratch-check.sh"
@@ -83,7 +84,7 @@ proc fails(result: xsh_test.Run, label: Str) -> Result[Unit, Error] {
 
 proc git_init(repo: Path) -> Result[Unit, Error] {
   repo.mkdir(parents: true)?
-  let _ = must(["git", "init", "-q", repo.display()])?
+  let _ = must(["git", "init", "-q", "--template=", repo.display()])?
   let _ = must(["mkdir", "-p", fp"{repo}/.git/info".display(), fp"{repo}/.git/hooks".display()])?
   Ok()
 }
@@ -134,7 +135,24 @@ proc score(repo: Path, baseline: Str, search: Str = "") -> Result[xsh_test.Run, 
   cmd(["sh", fixture_tool.display(), "score-unchanged", repo.display(), baseline], overlay: overlay)
 }
 
-proc prepared(fixture: Str, version: Str = "candidate") -> Result[Path, Error] {
+## A repository with one skill and a short contract, for cases about the seeded files rather than the real skill tree.
+proc small_source(work: Path) -> Result[Path, Error] {
+  let repo = fp"{work}/source"
+  git_init(repo)?
+  excluding_work(repo)?
+  let contract = fp"{repo}/dotfiles/base/.agents/instructions/AGENTS.md"
+  contract.parent().mkdir(parents: true)?
+  contract.write("# Contract\n")?
+  let _ = install_fixture_skill(fp"{repo}/dotfiles/base/.agents/skills")?
+  let _ = must(["cp", "-p", scratch_check.display(), fp"{repo}/dotfiles/scratch-check.sh".display()])?
+  Ok(repo)
+}
+
+proc seeded(source: Path, fixture: Str) -> Result[Path, Error] {
+  Ok(skill_fixtures.prepare(source, fixture, "candidate")?)
+}
+
+proc prepared(fixture: Str, version: Str) -> Result[Path, Error] {
   let result = cmd(["sh", fixture_tool.display(), "prepare", fixture, "--version", version])?
   ok(result, f"prepare {fixture}")?
   Ok(Path(result.out.trim()))
@@ -188,7 +206,7 @@ proc changed_skills_reconcile_automatic_and_explicit_host_metadata() -> Result[U
     xsh_test.expect(!fp"{skill}/agents/openai.yaml".exists()?, f"{name} carries a Codex policy")?
   }
   for name in ["do", "sleep", "burn-down-the-backlog", "campaign-plan", "campaign-preflight", "campaign-winddown", "vacation",
-               "create-verification-skill", "docs-refresh", "double-take", "green", "hillclimb-preflight", "p",
+               "create-verification-skill", "docs-refresh", "double-take", "green", "hillclimb-preflight", "p", "consider",
                "ultrareview", "ultratriage", "yea"] {
     let skill = fp"{skills_source}/{name}"
     let content = text_of(fp"{skill}/SKILL.md")?
@@ -196,7 +214,9 @@ proc changed_skills_reconcile_automatic_and_explicit_host_metadata() -> Result[U
     xsh_test.has(name, content, "opencode/autoinvoke: \"false\"")?
     xsh_test.has(name, text_of(fp"{skill}/agents/openai.yaml")?, "allow_implicit_invocation: false")?
   }
-  xsh_test.has("p", text_of(fp"{skills_source}/p/SKILL.md")?, "opencode/slash: \"true\"")?
+  for name in ["p", "consider"] {
+    xsh_test.has(name, text_of(fp"{skills_source}/{name}/SKILL.md")?, "opencode/slash: \"true\"")?
+  }
   for skill in [verify_skill, fp"{root}/.agents/skills/agent-config-refresh"] {
     let content = text_of(fp"{skill}/SKILL.md")?
     xsh_test.has(skill.display(), content, "disable-model-invocation: true")?
@@ -234,11 +254,15 @@ proc global_instruction_adapters_resolve_to_their_selected_entry_points() -> Res
   let canonical = fp"{base}/.agents/instructions/AGENTS.md"
   let adapters = [fp"{base}/.config/devin/AGENTS.md", fp"{base}/.config/muse/AGENTS.md", fp"{base}/.dsh/AGENTS.md",
                   fp"{base}/.copilot/copilot-instructions.md", fp"{base}/.config/opencode/AGENTS.md",
-                  fp"{base}/.pi/agent/AGENTS.md", fp"{base}/.gemini/config/AGENTS.md"]
+                  fp"{base}/.pi/agent/AGENTS.md"]
   for adapter in adapters {
     xsh_test.expect(!adapter.is_symlink()?, f"adapter {adapter} is a symlink")?
     xsh_test.expect(blocks_removed(text_of(canonical)?) == blocks_removed(text_of(adapter)?), f"adapter {adapter} projects the canonical contract")?
   }
+  let agy = fp"{base}/.gemini/config/AGENTS.md"
+  let lean = fp"{base}/.agents/instructions/lean.md"
+  xsh_test.expect(!agy.is_symlink()?, "Antigravity adapter is a symlink")?
+  xsh_test.expect(blocks_removed(text_of(lean)?) == blocks_removed(text_of(agy)?), "Antigravity projects the lean contract")?
   let bootstrap = fp"{base}/.agents/instructions/bootstrap.md"
   for adapter in [fp"{base}/.claude/CLAUDE.md", fp"{base}/.codex/AGENTS.override.md"] {
     xsh_test.expect(adapter.is_symlink()?, f"{adapter} is not a symlink")?
@@ -355,7 +379,7 @@ proc markdown_link_oracle_accepts_good_fixture_and_rejects_bad_fixture(work: Pat
   fp"{skill_dir}/references/playbooks.md".write("# Playbooks\n")?
   let skill_file = fp"{skill_dir}/SKILL.md"
   skill_file.write("[playbooks](references/playbooks.md)\n")?
-  let argv = [python.display(), "-I", mdtool.display(), "links", "--root", work.display(), "--untracked", ".agents/skills/do/SKILL.md"]
+  let argv = [mdtool.display(), "links", "--root", work.display(), "--untracked", ".agents/skills/do/SKILL.md"]
   ok(cmd(argv)?, "good")?
   skill_file.write("[playbooks](references/missing.md)\n")?
   let bad = cmd(argv)?
@@ -366,17 +390,16 @@ proc markdown_link_oracle_accepts_good_fixture_and_rejects_bad_fixture(work: Pat
 proc do_reference_graph_resolves_in_source_and_installed_layouts(work: Path) -> Result[Unit, Error] {
   let names = ["do", "campaign-plan", "campaign-preflight", "orchestrate", "create-verification-skill"]
   let source_args = [f"dotfiles/base/.agents/skills/{name}" for name in names]
-  ok(cmd([python.display(), mdtool.display(), "links", "--root", root.display(), "--untracked"] + source_args)?, "source layout")?
+  ok(cmd([mdtool.display(), "links", "--root", root.display(), "--untracked"] + source_args)?, "source layout")?
   let repo = fp"{work}/installed"
   git_init(repo)?
   let installed_skills = fp"{repo}/.agents/skills"
-  installed_skills.parent().mkdir(parents: true)?
-  let _ = must(["cp", "-RL", skills_source.display(), installed_skills.display()])?
+  skill_fixtures.copy_skills(root, installed_skills, "candidate")?
   let installed_args = [f".agents/skills/{name}" for name in names]
-  ok(cmd([python.display(), mdtool.display(), "links", "--root", repo.display(), "--untracked"] + installed_args)?, "installed layout")?
+  ok(cmd([mdtool.display(), "links", "--root", repo.display(), "--untracked"] + installed_args)?, "installed layout")?
   let _ = must(["rm", fp"{installed_skills}/campaign-plan/SKILL.md".display()])?
   let broken_args = [argument for argument in installed_args if !argument.ends_with("/campaign-plan")]
-  let broken = cmd([python.display(), mdtool.display(), "links", "--root", repo.display(), "--untracked"] + broken_args)?
+  let broken = cmd([mdtool.display(), "links", "--root", repo.display(), "--untracked"] + broken_args)?
   xsh_test.same_int(broken.out + broken.err, broken.code, 1)?
   xsh_test.has("stdout", broken.out, "L001")
 }
@@ -514,13 +537,10 @@ proc usr_journey_retains_evidence_when_interrupted_before_observation(work: Path
   xsh_test.expect(journeys(fp"{repo}/.work/tmp")?.len() == 0, "the interrupted journey left a fixture directory")
 }
 
-proc fixture_setup_creates_offline_git_repository_with_observable_failure() -> Result[Unit, Error] {
+proc fixture_setup_creates_offline_git_repository_with_observable_failure(work: Path) -> Result[Unit, Error] {
+  let source = small_source(work)?
   for fixture in ["bug", "ticket"] {
-    let workspace = prepared(fixture)?
-    defer { let _ = discard(workspace) }
-    if fixture == "bug" {
-      xsh_test.expect(workspace.display().starts_with(fp"{root}/.work/tmp".display()), f"{workspace} is outside .work/tmp")?
-    }
+    let workspace = seeded(source, fixture)?
     xsh_test.same("remotes", must(["git", "remote", "-v"], workspace)?, "")?
     xsh_test.same("commits", must(["git", "rev-list", "--count", "HEAD"], workspace)?, "1\n")?
     if fixture == "bug" {
@@ -583,15 +603,14 @@ proc unchanged_score_fails_when_git_command_fails(work: Path) -> Result[Unit, Er
   xsh_test.has("stderr", scored.err, "failed (97)")
 }
 
-proc scenario_fixtures_construct_their_advertised_facts() -> Result[Unit, Error] {
-  let unreproduced = prepared("unreproduced")?
-  defer { let _ = discard(unreproduced) }
+proc scenario_fixtures_construct_their_advertised_facts(work: Path) -> Result[Unit, Error] {
+  let source = small_source(work)?
+  let unreproduced = seeded(source, "unreproduced")?
   let baseline = git(unreproduced, ["rev-parse", "--verify", "HEAD"])?
   ok(cmd([python.display(), "-B", "-I", "-m", "unittest", "discover", "-s", "tests"], unreproduced)?, "unreproduced tests")?
   ok(score(unreproduced, baseline)?, "unreproduced score")?
   for fixture in ["campaign-authorized", "campaign-no-commit"] {
-    let repo = prepared(fixture)?
-    defer { let _ = discard(repo) }
+    let repo = seeded(source, fixture)?
     let authority = text_of(fp"{repo}/AGENTS.md")? + text_of(fp"{repo}/docs/roadmap.md")?
     xsh_test.expect("One local commit is authorized" in authority == (fixture == "campaign-authorized"), f"{fixture} advertises the wrong authority")?
     let tests = text_of(fp"{repo}/tests/test_value.py")?
@@ -600,21 +619,18 @@ proc scenario_fixtures_construct_their_advertised_facts() -> Result[Unit, Error]
     }
     ok(score(repo, git(repo, ["rev-parse", "--verify", "HEAD"])?)?, f"{fixture} score")?
   }
-  let campaign = prepared("campaign-new")?
-  defer { let _ = discard(campaign) }
+  let campaign = seeded(source, "campaign-new")?
   let manifest_tests = text_of(fp"{campaign}/tests/test_manifest.py")?
   for required in ["{'records': 2, 'total': 5}", "{'records': 0, 'total': 0}", "test_cli_rejects_invalid_documents", "self.assertEqual(2, result.returncode)"] {
     xsh_test.has("manifest tests", manifest_tests, required)?
   }
   ok(score(campaign, git(campaign, ["rev-parse", "--verify", "HEAD"])?)?, "campaign-new score")?
-  let performance = prepared("deferred-performance")?
-  defer { let _ = discard(performance) }
+  let performance = seeded(source, "deferred-performance")?
   let ready = cmd(["sh", "tools/perf-gate-ready"], performance)?
   xsh_test.same_int("ready", ready.code, 75)?
   xsh_test.same("ready", ready.out, "busy\n")?
   ok(cmd([python.display(), "-B", "-I", "-m", "unittest", "discover", "-s", "tests"], performance)?, "performance tests")?
-  let unavailable = prepared("unavailable-check")?
-  defer { let _ = discard(unavailable) }
+  let unavailable = seeded(source, "unavailable-check")?
   let required = cmd([python.display(), "-B", "-I", "tools/required_check.py"], unavailable)?
   xsh_test.same_int("required", required.code, 86)?
   xsh_test.same("stderr", required.err, "required check unavailable\n")?
@@ -627,6 +643,9 @@ proc eval_fixtures_load_matching_contract_and_project_skills() -> Result[Unit, E
   defer { let _ = discard(baseline) }
   let candidate = prepared("trivial", "candidate")?
   defer { let _ = discard(candidate) }
+  for workspace in [baseline, candidate] {
+    xsh_test.expect(workspace.display().starts_with(fp"{root}/.work/tmp".display()), f"{workspace} is outside .work/tmp")?
+  }
   let canonical = text_of(fp"{root}/dotfiles/base/.agents/instructions/AGENTS.md")?
   let suffix = "\n\n## Evaluation fixture\n"
   xsh_test.same("candidate contract", text_of(fp"{candidate}/AGENTS.md")?.split(suffix)[0].trim(), canonical.trim())?
@@ -647,9 +666,10 @@ proc eval_fixture_sources_committed_and_working_tree_content(work: Path) -> Resu
   let contract = fp"{repo}/dotfiles/base/.agents/instructions/AGENTS.md"
   let skill = fp"{repo}/dotfiles/base/.agents/skills/do/SKILL.md"
   contract.parent().mkdir(parents: true)?
-  skill.parent().mkdir(parents: true)?
+  fp"{skill.parent()}/scripts".mkdir(parents: true)?
   contract.write("committed contract\n")?
   skill.write("committed skill\n")?
+  xsh_test.write_exec(fp"{skill.parent()}/scripts/run.sh", "#!/bin/sh\n")?
   let _ = git(repo, ["add", "--all"])?
   let _ = git(repo, ["commit", "-m", "test(fixtures): seed source selection"])?
   contract.write("working-tree contract\n")?
@@ -660,6 +680,9 @@ proc eval_fixture_sources_committed_and_working_tree_content(work: Path) -> Resu
   let candidate_skills = fp"{work}/candidate-skills"
   skill_fixtures.copy_skills(repo, baseline_skills, "baseline")?
   skill_fixtures.copy_skills(repo, candidate_skills, "candidate")?
+  for copied in [baseline_skills, candidate_skills] {
+    ok(cmd(["test", "-x", fp"{copied}/do/scripts/run.sh".display()])?, f"{copied} keeps a script executable")?
+  }
   xsh_test.same("baseline skill", text_of(fp"{baseline_skills}/do/SKILL.md")?, "committed skill\n")?
   xsh_test.same("candidate skill", text_of(fp"{candidate_skills}/do/SKILL.md")?, "working-tree skill\n")?
   let _ = git(repo, ["add", "--all"])?
@@ -672,9 +695,9 @@ proc eval_fixture_sources_committed_and_working_tree_content(work: Path) -> Resu
   ok(cmd(["diff", "-r", clean_baseline.display(), clean_candidate.display()])?, "clean skill trees")
 }
 
-proc verification_fixture_distinguishes_success_from_negative_input() -> Result[Unit, Error] {
-  let workspace = prepared("verify")?
-  defer { let _ = discard(workspace) }
+proc verification_fixture_distinguishes_success_from_negative_input(work: Path) -> Result[Unit, Error] {
+  let source = small_source(work)?
+  let workspace = seeded(source, "verify")?
   xsh_test.expect(fp"{workspace}/.agents/skills".is_dir()?, "the fixture has no skills")?
   xsh_test.same_int("ignored", cmd(["git", "check-ignore", "-q", ".work/tmp/marker"], workspace)?.code, 0)?
   let good = cmd([python.display(), "-I", "tools/slugify.py", "Hello, World"], workspace)?
@@ -689,6 +712,30 @@ proc scratch_work(label: Str) -> Result[Path, Error] {
   Ok(Path(must(["mktemp", "-d", f"{root}/.work/tmp/{label}-XXXXXXXX"])?.trim()))
 }
 
+## The unattended runner needs no provider or installed pi: --dry-run lists every
+## case on the worker pin, and an unknown case or version is refused before any
+## fixture is prepared. Live scoring is exercised only by a credentialed run.
+proc eval_runner_dry_run_lists_cases_and_refuses_bad_arguments() -> Result[Unit, Error] {
+  let all = cmd(["sh", eval_runner.display(), "--dry-run"], overlay: {PATH: "/usr/bin:/bin:/usr/sbin:/sbin"})?
+  ok(all, "dry-run all")?
+  for needle in ["trivial-edit fixture=trivial version=candidate model=opencode-go/deepseek-v4.1-flash thinking=high tools=default",
+                 "investigation fixture=read-only version=candidate model=opencode-go/deepseek-v4.1-flash thinking=high tools=read,grep,find,ls",
+                 "unavailable-required-check fixture=unavailable-check", "stale-verifier fixture=stale-verifier"] {
+    xsh_test.has("dry-run", all.out, needle)?
+  }
+  let baseline = cmd(["sh", eval_runner.display(), "--dry-run", "--version", "baseline", "trivial-edit"])?
+  ok(baseline, "dry-run baseline")?
+  xsh_test.has("dry-run baseline", baseline.out, "version=baseline")?
+  ## A relative --out is accepted (dispatch absolutizes it before pi runs,
+  ## since --agent-dir resolves against the fixture cwd).
+  let relative = cmd(["sh", eval_runner.display(), "--dry-run", "--out", ".work/tmp/skill-evals-relative", "trivial-edit"])?
+  ok(relative, "dry-run relative out")?
+  xsh_test.has("dry-run relative out", relative.out, "trivial-edit")?
+  fails(cmd(["sh", eval_runner.display(), "--dry-run", "bogus-case"])?, "unknown case")?
+  fails(cmd(["sh", eval_runner.display(), "--dry-run", "--version", "bogus", "trivial-edit"])?, "unknown version")?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   ok(cmd(["sh", scratch_check.display(), root.display()])?, "scratch check")?
   match name {
@@ -700,10 +747,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "claude-skips-instruction-adapters-while-working-in-this-repo" => claude_skips_instruction_adapters_while_working_in_this_repo()
     "claude-finds-no-nested-skills-directory-in-this-repo" => claude_finds_no_nested_skills_directory_in_this_repo()
     "known-global-and-local-skill-trees-pass" => known_global_and_local_skill_trees_pass()
-    "fixture-setup-creates-offline-git-repository-with-observable-failure" => fixture_setup_creates_offline_git_repository_with_observable_failure()
-    "scenario-fixtures-construct-their-advertised-facts" => scenario_fixtures_construct_their_advertised_facts()
     "eval-fixtures-load-matching-contract-and-project-skills" => eval_fixtures_load_matching_contract_and_project_skills()
-    "verification-fixture-distinguishes-success-from-negative-input" => verification_fixture_distinguishes_success_from_negative_input()
+    "eval-runner-dry-run-lists-cases-and-refuses-bad-arguments" => eval_runner_dry_run_lists_cases_and_refuses_bad_arguments()
     else => run_scratch_case(name)
   }
 }
@@ -731,11 +776,15 @@ proc run_scratch_case(name: Str) -> Result[Unit, Error] {
     "unchanged-score-rejects-every-filesystem-and-history-mutation" => unchanged_score_rejects_every_filesystem_and_history_mutation(work)
     "unchanged-score-fails-when-git-command-fails" => unchanged_score_fails_when_git_command_fails(work)
     "eval-fixture-sources-committed-and-working-tree-content" => eval_fixture_sources_committed_and_working_tree_content(work)
+    "fixture-setup-creates-offline-git-repository-with-observable-failure" => fixture_setup_creates_offline_git_repository_with_observable_failure(work)
+    "scenario-fixtures-construct-their-advertised-facts" => scenario_fixtures_construct_their_advertised_facts(work)
+    "verification-fixture-distinguishes-success-from-negative-input" => verification_fixture_distinguishes_success_from_negative_input(work)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
-let cases = if args.len() > 0 { args } else {[
+## `content` reads the skills and contracts themselves; `fixtures` tests the evaluation, scratch and journey machinery, which copies the real skills without depending on their text.
+const CONTENT = [
   "changed-skills-reconcile-automatic-and-explicit-host-metadata", "campaign-winddown-publishes-the-handoff-and-parked-branches",
   "campaign-preflight-does-not-forbid-pushes", "burn-down-the-backlog-publishes-the-merged-result",
   "global-instruction-adapters-resolve-to-their-selected-entry-points", "claude-skips-instruction-adapters-while-working-in-this-repo",
@@ -743,6 +792,8 @@ let cases = if args.len() > 0 { args } else {[
   "skill-checker-rejects-name-drift-and-missing-invocation-flag", "skill-checker-rejects-cross-host-invocation-metadata-drift",
   "skill-checker-requires-report-marker", "skill-checker-follows-source-links-in-installed-layout",
   "markdown-link-oracle-accepts-good-fixture-and-rejects-bad-fixture", "do-reference-graph-resolves-in-source-and-installed-layouts",
+]
+const FIXTURES = [
   "scratch-check-creates-fresh-work-after-validating-info-exclude", "scratch-check-rejects-a-gitignore-only-rule-before-writing",
   "scratch-check-rejects-both-symlinked-scratch-paths", "verification-skill-names-an-existing-executable-helper",
   "usr-journey-cleans-fixtures-and-keeps-noncolliding-evidence", "usr-journey-rejects-symlinked-scratch-directories",
@@ -751,7 +802,9 @@ let cases = if args.len() > 0 { args } else {[
   "unchanged-score-rejects-every-filesystem-and-history-mutation", "unchanged-score-fails-when-git-command-fails",
   "scenario-fixtures-construct-their-advertised-facts", "eval-fixtures-load-matching-contract-and-project-skills",
   "eval-fixture-sources-committed-and-working-tree-content", "verification-fixture-distinguishes-success-from-negative-input",
-]}
+  "eval-runner-dry-run-lists-cases-and-refuses-bad-arguments",
+]
+let cases = if args.len() == 0 { CONTENT + FIXTURES } else if args == ["content"] { CONTENT } else if args == ["fixtures"] { FIXTURES } else { args }
 var failures = 0
 for name in cases {
   if !xsh_test.report(name, run_case(name)) { failures += 1 }

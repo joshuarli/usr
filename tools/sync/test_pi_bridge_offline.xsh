@@ -64,7 +64,7 @@ proc node_version(node: Path?) -> Result[Str, Error] {
 }
 
 proc bridge_link() -> Result[Path, Error] {
-  Ok(fp"{xp.repository()?}/tools/pi-subagent-bridge/node_modules")
+  Ok(fp"{xp.repository()?}/tools/subagent-bridge/node_modules")
 }
 
 proc fields_of(value: Any) -> Result[Map[Any], Error] {
@@ -144,11 +144,11 @@ proc journey(node: Path?, link: Path) -> Result[Unit, Error] {
   for tool in ["node", "npm", "npx"] { sync_locked.link_symlink(fp"{bindir}/{tool}", fp"{current}/bin/{tool}".display())? }
   let config = fp"{home}/.offline-opencode/opencode/opencode.json"
   var owned: Map[Any] = {}
-  owned = owned.set("type", "local").set("command", ["node", "--experimental-strip-types", fp"{root}/tools/pi-subagent-bridge/src/server.ts".display()])
+  owned = owned.set("type", "local").set("command", ["node", "--experimental-strip-types", fp"{root}/tools/subagent-bridge/src/server.ts".display()])
   var other: Map[Any] = {}
   other = other.set("type", "local").set("command", ["node", "other.js"])
   var listed: Map[Any] = {}
-  listed = listed.set("pi-subagent-bridge", owned).set("unrelated", other)
+  listed = listed.set("subagent-bridge", owned).set("unrelated", other)
   var mcp: Map[Any] = {}
   mcp = mcp.set("servers", listed)
   var document: Map[Any] = {}
@@ -199,8 +199,8 @@ proc journey(node: Path?, link: Path) -> Result[Unit, Error] {
   xp.expect(xp.has_file(fp"{home}/.pi/agent/mcp.json"), "no Pi MCP config")?
   xp.expect(xp.has_file(fp"{home}/.claude.json"), "no Claude config")?
   let opencode = servers_of(member(json.read(config)?, "mcp")?, "servers")?
-  xp.expect("pi-subagent-bridge" not in opencode, "OpenCode still registers the bridge")?
-  xp.expect("usr-opencode-worker" not in opencode, "OpenCode registers the worker")?
+  xp.expect("subagent-bridge" not in opencode, "OpenCode still registers the bridge")?
+  xp.expect("pi-subagent-bridge" not in opencode, "OpenCode registers the worker")?
   xp.same_json("the unrelated OpenCode server", member(opencode, "unrelated")?, other)?
   let claude = json.read(fp"{home}/.claude.json")?
   var claude_mail: Map[Any] = {}
@@ -211,7 +211,7 @@ proc journey(node: Path?, link: Path) -> Result[Unit, Error] {
   direct = direct.set("command", "agent-mail").set("args", ["mcp"]).set("exposure", "direct")
   xp.same_json("the Pi mail server", member(servers_of(pi_mail, "mcpServers")?, "agent-mail")?, direct)?
   for each in [claude, pi_mail] {
-    xp.expect("pi-subagent-bridge" in servers_of(each, "mcpServers")? == bridged, "the bridge registration does not follow its switch")?
+    xp.expect("subagent-bridge" in servers_of(each, "mcpServers")? == bridged, "the bridge registration does not follow its switch")?
   }
   xp.expect(!xp.has_entry(fp"{home}/.pi/agent/intercom"), "retired Pi intercom state exists")?
   xp.expect(!xp.has_entry(fp"{home}/.local/share/agent-intercom"), "retired intercom data exists")?

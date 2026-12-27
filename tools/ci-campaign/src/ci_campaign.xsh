@@ -9,6 +9,22 @@ proc terminal_width() -> Int {
   total - 2
 }
 
+const RECORD_WRITERS = ["init", "add-experiment", "set-branch", "propose", "record-run", "decide", "register-confirmation", "combine", "resolve-combination"]
+
+# These commands read the record, change it and replace the file. Two at the same moment would each keep only their own change,
+# so each holds a lock on the record's directory meanwhile. The file itself can't hold it: its replacement is another file.
+proc run_command(command: Str, opts: cmdline.Opts) -> Result[Int, Error] {
+  if command not in RECORD_WRITERS { return dispatch(command, opts) }
+  let parent = path.absolute(fp"{cmdline.text(opts, "record") ?? ""}")?.parent()
+  if command == "init" { parent.mkdir(parents: true)? }
+  # A record in a missing directory gets the command's own message.
+  if !(parent.is_dir() ?? false) { return dispatch(command, opts) }
+  let held = fs.lock(parent.resolve()?)?
+  let ran = dispatch(command, opts)
+  fs.unlock(held)?
+  ran
+}
+
 proc dispatch(command: Str, opts: cmdline.Opts) -> Result[Int, Error] {
   match command {
     "init" => commands.init(opts)
@@ -25,6 +41,7 @@ proc dispatch(command: Str, opts: cmdline.Opts) -> Result[Int, Error] {
     "compare" => commands.compare(opts)
     "collect" => collect.collect(opts)
     "fetch" => collect.fetch(opts)
+    "inspect" => collect.inspect(opts)
     "version" => {
       io.write_stdout(cmdline.version_text(unix.isatty(1)))?
       Ok(0)
@@ -48,7 +65,7 @@ proc execute(argv: List[Str]) -> Result[Int, Error] {
       io.write_stdout(cmdline.version_text(unix.isatty(1)))?
       Ok(0)
     }
-    cmdline.Dispatch => dispatch(parsed.command, parsed.opts)
+    cmdline.Dispatch => run_command(parsed.command, parsed.opts)
   }
 }
 
@@ -77,7 +94,7 @@ defer {
   signals.close()?
   if caught != "" {
     process.set_signal_action(caught, "default")?
-    unix.exec(process.command_argv("/bin/sh", ["sh", "-c", "kill -s \"$0\" \"$1\"", caught, f"{process.current_pid()?}"]))?
+    unix.exec(process.command_argv("/bin/kill", ["kill", "-s", caught, f"{process.current_pid()?}"]))?
   }
 }
 on SIGINT [io, fs, error] {

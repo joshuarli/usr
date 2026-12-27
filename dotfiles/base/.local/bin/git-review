@@ -1,18 +1,22 @@
 #!/bin/sh
 # Walk through branch commits one by one, oldest first.
 # Uses merge-base to find where the branch diverges from the default remote branch.
+# A local main often lags behind, so it only serves a repository that has no origin.
 
 set -eu
 
 if [ $# -gt 0 ]; then
     base=$1
-elif git rev-parse --verify main >/dev/null 2>&1; then
-    base=main
-elif git rev-parse --verify master >/dev/null 2>&1; then
-    base=master
 else
-    echo "Could not find main or master branch. Specify a base branch." >&2
-    exit 1
+    base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD || :)
+    for candidate in ${base:+"$base"} origin/main origin/master main master; do
+        base=
+        ! git rev-parse -q --verify "$candidate^{commit}" >/dev/null 2>&1 || { base=$candidate; break; }
+    done
+    if [ -z "$base" ]; then
+        echo "Could not find a main or master branch. Specify a base branch." >&2
+        exit 1
+    fi
 fi
 
 merge_base=$(git merge-base "$base" HEAD)
@@ -62,8 +66,9 @@ i=1
 while [ "$i" -ge 1 ] && [ "$i" -le "$total" ]; do
     sha=$(echo "$commits" | sed -n "${i}p")
     echo "--- commit $i/$total ---"
-    git show "$sha"
-    printf '\n[j/Enter/\xe2\x86\x92] next  [k/\xe2\x86\x90] prev  [0-9] jump  [q] quit: '
+    # Quitting the pager before the end of a long commit ends git with SIGPIPE.
+    git show "$sha" || [ "$?" -eq 141 ]
+    printf '\n[j/Enter/\342\206\222] next  [k/\342\206\220] prev  [0-9] jump  [q] quit: '
     input=$(read_key)
     echo
     case "$input" in

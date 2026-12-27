@@ -110,24 +110,20 @@
       }
     },
     "fx": {
-      "repository": "vercel-labs/fx",
-      "tag": "v0.0.20",
+      "repository": "laputa-systems/fx",
+      "tag": "release-aa4dc93ca90a0a2f4bb76766d0b90a59eeccb978",
       "assets": {
         "aarch64-apple-darwin": {
-          "name": "fx-macos-aarch64.tar.gz",
-          "sha256": "b0a2a869349ddbbefd6d1002e2a80f14ee89ab9e9d4c310a400fbd6a23260b65"
-        },
-        "x86_64-apple-darwin": {
-          "name": "fx-macos-x86_64.tar.gz",
-          "sha256": "d79075bcc168e15dcb79463dd4b067e1202809f927507f36f980a57962f76ec6"
+          "name": "fx-0.0.21-aarch64-apple-darwin.tar.xz",
+          "sha256": "b41242dd708e785174c8b6e65e04e3dc7bd7a49f816b9a5a36ecb7a056dd3536"
         },
         "aarch64-unknown-linux-musl": {
-          "name": "fx-linux-aarch64.tar.gz",
-          "sha256": "cbe0e41a57e031d841f333a83ca18acc3dd0a33943ecbe91a428420a6adb72c8"
+          "name": "fx-0.0.21-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "1ab07f82f8e9db5dc0479dd31396e1e946239735d6d452a6ee3b7fd7e70c9a15"
         },
         "x86_64-unknown-linux-musl": {
-          "name": "fx-linux-x86_64.tar.gz",
-          "sha256": "20bd61ac3d0558344d540f114d05088fc9f9f4cfeacfed394e785c9ac5af684a"
+          "name": "fx-0.0.21-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "d90c3b60e3798bce25ab11442bb3698d00139594be04988a84629b0e0ef91875"
         }
       }
     },
@@ -157,15 +153,15 @@
     },
     "player": {
       "repository": "joshuarli/play",
-      "tag": "v0.43.3",
+      "tag": "v0.43.5",
       "assets": {
         "aarch64-apple-darwin": {
           "name": "Player-aarch64-apple-darwin.tar.xz",
-          "sha256": "a1905239727744b74a4208e6afb86a4f59e982404ef7ba65c8c62aab015f46fe"
+          "sha256": "0d17e1087d10b7de822170fa1e4d0144ce00e3e9a59210a6f400be8478ade0ac"
         },
         "x86_64-unknown-linux-musl": {
           "name": "player-x86_64-linux-musl.tar.xz",
-          "sha256": "0cef8c8227b34648b2e25e11a0aa9a8fad9505e6fb65fb9f6fff2ff7e66f1eba"
+          "sha256": "67dbe08d08e010d9ba37861feb297c494df129cf09cfe3a53c42316e8f1b7b57"
         }
       }
     }

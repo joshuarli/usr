@@ -9,7 +9,7 @@ const GOOD = "763130a37209202f9ea312c661d1c320927fa7"
 const HOSTED = "7631308eb6fe0ae800d240902bed23fba515b8a79cf665177d6a78fe2cc6f98f3c8e36513a95e19725b81b44a0601b8dc67224"
 const SCHEMA = "CREATE TABLE cookies (host_key TEXT, path TEXT, is_secure INTEGER, expires_utc INTEGER, name TEXT, value TEXT, encrypted_value BLOB);"
 const HEADER = "# Netscape HTTP Cookie File\n"
-const SAFARI_SIMPLE_OUTPUT = "# Netscape HTTP Cookie File\nexample.com\tTRUE\t/\tFALSE\t0\tsession\tsecret\n"
+const SAFARI_SIMPLE_OUTPUT = "# Netscape HTTP Cookie File\nexample.com\tFALSE\t/\tFALSE\t0\tsession\tsecret\n"
 
 type Rig = {root: Path, home: Path, out: Path, stubs: Path}
 
@@ -106,7 +106,7 @@ proc helium_includes_each_requested_hostname_and_subdomains(rig: Rig) -> Result[
   security_stub(rig, "exit 1")?
   let result = run_tool(rig, ["Helium", "example.com", "other.test", "EXAMPLE.com"])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.same("output", exported(rig, "cookies.txt")?, HEADER + "accounts.example.com\tTRUE\t/\tTRUE\t0\tsession\t2\nexample.com\tTRUE\t/\tFALSE\t0\troot\t1\nother.test\tTRUE\t/\tFALSE\t0\tignored\t3\n")?
+  xsh_test.same("output", exported(rig, "cookies.txt")?, HEADER + "accounts.example.com\tFALSE\t/\tTRUE\t0\tsession\t2\nexample.com\tFALSE\t/\tFALSE\t0\troot\t1\nother.test\tFALSE\t/\tFALSE\t0\tignored\t3\n")?
   xsh_test.same("mode", mode_of(rig, "cookies.txt")?, "600")
 }
 
@@ -114,14 +114,14 @@ proc helium_converts_the_expiry_to_unix_time(rig: Rig) -> Result[Unit, Error] {
   helium_db(rig, "Default", "INSERT INTO cookies VALUES ('example.com', '/a', 1, 13300000000000000, 'dated', 'x', x''), ('example.com', '/b', 0, 0, 'forever', 'y', x'');")?
   let result = run_tool(rig, ["helium", "example.com"])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tTRUE\t/a\tTRUE\t1655526400\tdated\tx\nexample.com\tTRUE\t/b\tFALSE\t0\tforever\ty\n")
+  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tFALSE\t/a\tTRUE\t1655526400\tdated\tx\nexample.com\tFALSE\t/b\tFALSE\t0\tforever\ty\n")
 }
 
 proc a_v10_value_is_decrypted(rig: Rig) -> Result[Unit, Error] {
   helium_db(rig, "Default", f"INSERT INTO cookies VALUES ('example.com', '/', 0, 0, 'enc', '', x'{GOOD}');")?
   let result = run_tool(rig, ["helium", "example.com"])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tTRUE\t/\tFALSE\t0\tenc\tsecret-cookie\n")
+  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tFALSE\t/\tFALSE\t0\tenc\tsecret-cookie\n")
 }
 
 proc the_current_host_hash_is_stripped(rig: Rig) -> Result[Unit, Error] {
@@ -129,7 +129,7 @@ proc the_current_host_hash_is_stripped(rig: Rig) -> Result[Unit, Error] {
   let result = run_tool(rig, ["helium", "semianalysis.com"])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
   let text = exported(rig, "cookies-semianalysis.com.txt")?
-  xsh_test.has("stripped", text, "newsletter.semianalysis.com\tTRUE\t/\tFALSE\t0\thosted\tsecret-cookie\n")?
+  xsh_test.has("stripped", text, "newsletter.semianalysis.com\tFALSE\t/\tFALSE\t0\thosted\tsecret-cookie\n")?
   xsh_test.lacks("foreign host hash is not stripped", text, "foreign\tsecret-cookie")?
   xsh_test.has("foreign warning", result.err, "Warning: skipping undecryptable Helium cookie foreign for other.semianalysis.com\n")
 }
@@ -139,7 +139,7 @@ proc undecryptable_values_are_skipped_with_a_warning(rig: Rig) -> Result[Unit, E
   helium_db(rig, "Default", f"INSERT INTO cookies VALUES ('example.com', '/', 0, 0, 'good', '', x'{GOOD}'), ('example.com', '/', 0, 0, 'unsupported', '', x'763230{GOOD[6..]}'), ('example.com', '/', 0, 0, 'truncated', '', x'{truncated}'), ('example.com', '/', 0, 0, 'bare', '', x'7631'), ('example.com', '/', 0, 0, 'wrongkey', '', x'7631305fbb806e79f3776dfb604ca7ae450fe1270260f95ffd734bcf8e5ea5225978da373605f2ee4199d21edb37585dfe0bc7');")?
   let result = run_tool(rig, ["helium", "example.com"])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tTRUE\t/\tFALSE\t0\tgood\tsecret-cookie\n")?
+  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tFALSE\t/\tFALSE\t0\tgood\tsecret-cookie\n")?
   for name in ["unsupported", "truncated", "bare", "wrongkey"] {
     xsh_test.has(name, result.err, f"Warning: skipping undecryptable Helium cookie {name} for example.com\n")?
   }
@@ -171,11 +171,11 @@ proc local_state_selects_the_profile(rig: Rig) -> Result[Unit, Error] {
   fp"{helium_dir(rig)}/Local State".write("{\"profile\": {\"last_used\": \"Profile 1\"}}")?
   let chosen = run_tool(rig, ["helium", "example.com"])?
   xsh_test.same_int(f"exit ({chosen.err})", chosen.code, 0)?
-  xsh_test.same("profile 1", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tTRUE\t/\tFALSE\t0\tsecond\t2\n")?
+  xsh_test.same("profile 1", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tFALSE\t/\tFALSE\t0\tsecond\t2\n")?
   fp"{helium_dir(rig)}/Local State".write("{not json")?
   let fallback = run_tool(rig, ["helium", "example.com"])?
   xsh_test.same_int("fallback exit", fallback.code, 0)?
-  xsh_test.same("default", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tTRUE\t/\tFALSE\t0\tdefault\t1\n")?
+  xsh_test.same("default", exported(rig, "cookies-example.com.txt")?, HEADER + "example.com\tFALSE\t/\tFALSE\t0\tdefault\t1\n")?
   fp"{helium_dir(rig)}/Local State".write("{\"profile\": {\"last_used\": \"Profile 9\"}}")?
   let missing = run_tool(rig, ["helium", "example.com"])?
   xsh_test.same_int("missing exit", missing.code, 1)?
@@ -196,7 +196,7 @@ proc the_safari_parser_reads_every_page_and_decodes_lossily(rig: Rig) -> Result[
   let _ = safari_file(rig, FULL)?
   let result = run_tool(rig, ["safari", "example.com"])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + ".accounts.example.com\tTRUE\t/\tTRUE\t1678307200\tsess\tabc\nExample.COM\tTRUE\t/p\tTRUE\t978307100\tb\tcafé bad\u{FFFD}\u{FFFD} end \u{FFFD}\nexample.com\tTRUE\t/\tFALSE\t1978307200\ta\ttail\u{FFFD}\nwww.example.com\tTRUE\t/\tFALSE\t978307205\tz\t\n")
+  xsh_test.same("output", exported(rig, "cookies-example.com.txt")?, HEADER + ".accounts.example.com\tTRUE\t/\tTRUE\t1678307200\tsess\tabc\nExample.COM\tFALSE\t/p\tTRUE\t978307100\tb\tcafé bad\u{FFFD}\u{FFFD} end \u{FFFD}\nexample.com\tFALSE\t/\tFALSE\t1978307200\ta\ttail\u{FFFD}\nwww.example.com\tFALSE\t/\tFALSE\t978307205\tz\t\n")
 }
 
 proc malformed_safari_files_yield_no_cookies(rig: Rig) -> Result[Unit, Error] {

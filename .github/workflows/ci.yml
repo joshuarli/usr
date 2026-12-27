@@ -2,23 +2,51 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
-  cancel-in-progress: true
+  group: "${{ github.workflow }}-${{ github.head_ref || (github.event_name == 'push' && github.ref) || github.run_id }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
     shell: bash -euo pipefail {0}
 
 jobs:
-  ubuntu:
-    name: Ubuntu
+  changes:
+    name: Changed paths
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      groups: ${{ steps.filter.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: filter
+        uses: laputa-systems/buildlib/ci-filter@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
+        with:
+          mode: changes
+          table: .github/ci-changed-paths.txt
+
+  ubuntu:
+    name: Ubuntu ${{ matrix.shard }}
+    if: github.event_name != 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
     steps:
@@ -40,7 +68,7 @@ jobs:
             test -e "$loader"
           fi
 
-      - uses: laputa-systems/buildlib/setup@v0.15.0
+      - uses: laputa-systems/buildlib/setup@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
         with:
           tools: node
           lock: tools/sync/tools.lock.json
@@ -57,38 +85,20 @@ jobs:
         run: printf '%s\n' "$GITHUB_WORKSPACE/.work/ci-home/.local/bin" >> "$GITHUB_PATH"
 
       - name: Verify workflow dependency lockfile
+        if: matrix.shard == 1
         run: gh actions-lock --verify --fail-on-warning
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Run repository tests
-        env:
-          GIT_AUTHOR_NAME: CI
-          GIT_AUTHOR_EMAIL: ci@example.invalid
-          GIT_COMMITTER_NAME: CI
-          GIT_COMMITTER_EMAIL: ci@example.invalid
-          HOME: ${{ github.workspace }}/.work/ci-home
-          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
-          TMPDIR: ${{ github.workspace }}/.work/tmp
-        run: make test
-
       - name: Run repository lint
+        if: matrix.shard == 1
         env:
           HOME: ${{ github.workspace }}/.work/ci-home
           XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
           TMPDIR: ${{ github.workspace }}/.work/tmp
         run: make lint
 
-      - name: Install the bridge development tooling
-        if: github.event_name == 'pull_request'
-        env:
-          HOME: ${{ github.workspace }}/.work/ci-home
-          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
-          TMPDIR: ${{ github.workspace }}/.work/tmp
-        run: sh tools/pi-subagent-bridge/dev-install.sh
-
-      - name: Run checks for the files this pull request changes
-        if: github.event_name == 'pull_request'
+      - name: Run the suite and the checks for the changed files
         env:
           GIT_AUTHOR_NAME: CI
           GIT_AUTHOR_EMAIL: ci@example.invalid
@@ -99,11 +109,38 @@ jobs:
           TMPDIR: ${{ github.workspace }}/.work/tmp
           RUSTUP_HOME: /home/runner/.rustup
           CARGO_HOME: /home/runner/.cargo
-        run: sh sync check --changed --base HEAD^1
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: sh sync check --full --base HEAD^1 --shard "$SHARD"
+
+  bridge-native:
+    name: Bridge without JavaScript (${{ matrix.platform }})
+    if: github.event_name != 'push'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux/amd64, os: ubuntu-26.04 }
+          - { platform: linux/arm64, os: ubuntu-26.04-arm }
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the bridge's suites on Alpine without a JavaScript runtime
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          IMAGE: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+        run: docker run --rm --init --platform "$PLATFORM" -v "$PWD:/checkout:ro" "$IMAGE" sh /checkout/tools/subagent-bridge/test/alpine.sh
 
   macos:
     name: macOS
-    runs-on: xcode-27
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).macos) }}
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && 'smol-macos-arm64-xcode27' || 'xcode-27' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -116,7 +153,10 @@ jobs:
         run: |
           brew=/opt/homebrew/bin/brew
           [[ -x "$brew" ]] || brew=/usr/local/bin/brew
-          [[ -x "$brew" ]]
+          if [[ ! -x "$brew" ]]; then
+            echo "brew not present on this runner; nothing to remove"
+            exit 0
+          fi
           while IFS= read -r package; do
             if "$brew" list --formula --versions "$package" >/dev/null 2>&1; then
               "$brew" uninstall --force --ignore-dependencies --formula "$package"
@@ -130,9 +170,9 @@ jobs:
 
       - name: Resolve pnpm release metadata
         id: pnpm
-        uses: actions/github-script@v9.0.0
-        with:
-          script: return await (await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pnpm-release.mts`)).pnpmRelease({ github });
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: sh tools/sync/github-release.sh pnpm --github-output "$GITHUB_OUTPUT"
 
       - name: Run sync with a fresh home
         env:
@@ -142,3 +182,6 @@ jobs:
           printf '/.work/\n' >> .git/info/exclude
           mkdir -p .work/tmp .work/ci-home
           HOME="$GITHUB_WORKSPACE/.work/ci-home" XDG_CONFIG_HOME="$GITHUB_WORKSPACE/.work/ci-home/.config" TMPDIR="$GITHUB_WORKSPACE/.work/tmp" SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:python3,tool:zzz,kache" sh sync
+
+      - name: Compare the search wrappers with the macOS grep and find
+        run: PATH="$GITHUB_WORKSPACE/.work/ci-home/.local/bin:$PATH" sh dotfiles/grep-find-shims-test.sh

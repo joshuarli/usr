@@ -1,0 +1,3873 @@
+[
+  {
+    "id": "com.apple.AAAFoundation",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AAAFoundation, CFBundleExecutable=AAAFoundation, CFBundleShortVersionString=1.0 for AAAFoundation.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AAAFoundationSwift",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AAAFoundationSwift, CFBundleExecutable=AAAFoundationSwift, CFBundleShortVersionString=1.0 for AAAFoundationSwift.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AAAFoundationUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AAAFoundationUI, CFBundleExecutable=AAAFoundationUI, CFBundleShortVersionString=1.0 for AAAFoundationUI.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AACCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AACCore, CFBundleExecutable=AACCore, CFBundleShortVersionString=1.0 for AACCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "AAC audio codec support for encoding and decoding AAC audio.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ACIAdapter",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ACIAdapter, CFBundleExecutable=ACIAdapter, CFBundleShortVersionString=1.0 for ACIAdapter.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ACSEFoundation",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ACSEFoundation, CFBundleExecutable=ACSEFoundation, CFBundleShortVersionString=1.0 for ACSEFoundation.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AFKUser",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AFKUser, CFBundleExecutable=AFKUser for AFKUser.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AGXCompilerCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AGXCompilerCore, CFBundleExecutable=AGXCompilerCore, CFBundleShortVersionString=362.5.1 for AGXCompilerCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "kernel"
+    ],
+    "purpose": "Compiler support for Apple GPU (AGX) shaders and kernels.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AGXGPURawCounter",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AGXGPURawCounter, CFBundleExecutable=AGXGPURawCounter, CFBundleShortVersionString=362.5.1 for AGXGPURawCounter.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Raw performance-counter support for Apple GPUs.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ALDataTypes",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ALDataTypes, CFBundleExecutable=ALDataTypes.dylib, CFBundleShortVersionString=1.0 for ALDataTypes.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ALSKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ALSKit, CFBundleExecutable=ALSKit, CFBundleShortVersionString=1.0 for ALSKit.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ALUtil",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ALUtil, CFBundleExecutable=ALUtil.dylib, CFBundleShortVersionString=1.0 for ALUtil.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AMSUIViewServiceMacHelper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AMSUIViewServiceMacHelper, CFBundleExecutable=AMSUIViewServiceMacHelper, CFBundleShortVersionString=1.0 for AMSUIViewServiceMacHelper.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "desktop"
+    ],
+    "purpose": "Helper for Apple Media Services UI view services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ANEClientSignals",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ANEClientSignals, CFBundleExecutable=ANEClientSignals, CFBundleShortVersionString=1.0 for ANEClientSignals.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "intelligence"
+    ],
+    "purpose": "Client-side signals for the Apple Neural Engine.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ANECompiler",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ANECompiler, CFBundleExecutable=ANECompiler, CFBundleShortVersionString=10.205.4 for ANECompiler.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "intelligence"
+    ],
+    "purpose": "Compiler for Apple Neural Engine models.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ANEServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ANEServices, CFBundleExecutable=ANEServices, CFBundleShortVersionString=10.102 for ANEServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "intelligence"
+    ],
+    "purpose": "Services interface for the Apple Neural Engine.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ANSTKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ANSTKit, CFBundleExecutable=ANSTKit, CFBundleShortVersionString=45 for ANSTKit.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AONSense",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AONSense, CFBundleExecutable=AONSense.dylib, CFBundleShortVersionString=1.0 for AONSense.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AOSAccounts",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AOSAccounts, CFBundleExecutable=AOSAccounts, CFBundleShortVersionString=1.3.1 for AOSAccounts.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "cloud",
+      "authentication"
+    ],
+    "purpose": "Apple Online Services account support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AOSAccountsLite",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AOSAccountsLite, CFBundleExecutable=AOSAccountsLite, CFBundleShortVersionString=1.0 for AOSAccountsLite.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "cloud",
+      "authentication"
+    ],
+    "purpose": "Lightweight Apple Online Services account support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AOSKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AOSKit, CFBundleExecutable=AOSKit, CFBundleShortVersionString=1.07 for AOSKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Apple Online Services (AOS) push and account support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AOSUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AOSUI, CFBundleExecutable=AOSUI, CFBundleShortVersionString=1.2 for AOSUI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "cloud",
+      "desktop"
+    ],
+    "purpose": "User interface for Apple Online Services account flows.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.APFS",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.APFS, CFBundleExecutable=APFS, CFBundleShortVersionString=3288.41.1 for APFS.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "APFS filesystem support library.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ARKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ARKit, CFBundleExecutable=ARKit, CFBundleShortVersionString=1.0 for ARKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "hardware",
+      "media"
+    ],
+    "purpose": "Augmented reality (AR) framework for sessions and scene tracking.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ARKitCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ARKitCore, CFBundleExecutable=ARKitCore, CFBundleShortVersionString=781.0.5.0.3 for ARKitCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "media"
+    ],
+    "purpose": "Core AR (augmented reality) session and scene support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ARKitDaemon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ARKitDaemon, CFBundleExecutable=ARKitDaemon, CFBundleShortVersionString=781.0.5.0.3 for ARKitDaemon.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "media"
+    ],
+    "purpose": "Daemon support for ARKit sessions.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ARKitFoundation",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ARKitFoundation, CFBundleExecutable=ARKitFoundation, CFBundleShortVersionString=781.0.5.0.3 for ARKitFoundation.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "media"
+    ],
+    "purpose": "Foundation support for ARKit.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ARKitNetworking",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ARKitNetworking, CFBundleExecutable=ARKitNetworking, CFBundleShortVersionString=781.0.5.0.3 for ARKitNetworking.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "media",
+      "networking"
+    ],
+    "purpose": "Networking support for ARKit.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ASEProcessing",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ASEProcessing, CFBundleExecutable=ASEProcessing, CFBundleShortVersionString=1.59.0 for ASEProcessing.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ASMExclaveSupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ASMExclaveSupport, CFBundleExecutable=ASMExclaveSupport, CFBundleShortVersionString=1.0 for ASMExclaveSupport.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "security",
+      "hardware"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ASOctaneSupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ASOctaneSupport, CFBundleExecutable=ASOctaneSupport, CFBundleShortVersionString=1.0 for ASOctaneSupport.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ASRKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ASRKit, CFBundleExecutable=ASRKit, CFBundleShortVersionString=1.0 for ASRKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio",
+      "intelligence"
+    ],
+    "purpose": "Apple speech recognition (ASR) framework support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AUSettings",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AUSettings, CFBundleExecutable=AUSettings, CFBundleShortVersionString=1.0 for AUSettings.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio",
+      "desktop"
+    ],
+    "purpose": "Settings support for Audio Units.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AVConference",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AVConference, CFBundleExecutable=AVConference, CFBundleShortVersionString=3.0 for AVConference.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "Video conferencing support (AVConference).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AVFCapture",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AVFCapture, CFBundleExecutable=AVFCapture, CFBundleShortVersionString=1.0 for AVFCapture.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "audio",
+      "hardware"
+    ],
+    "purpose": "Capture support for AVFoundation.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AVFCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AVFCore, CFBundleExecutable=AVFCore, CFBundleShortVersionString=1.0 for AVFCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "audio"
+    ],
+    "purpose": "Core support for AVFoundation.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AVKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AVKit, CFBundleExecutable=AVKit, CFBundleShortVersionString=1.1 for AVKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "media",
+      "desktop"
+    ],
+    "purpose": "Media playback user-interface framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AVKitCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AVKitCore, CFBundleExecutable=AVKitCore, CFBundleShortVersionString=1.0 for AVKitCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "desktop"
+    ],
+    "purpose": "Core support for AVKit media playback UI.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AVKitMacHelper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AVKitMacHelper, CFBundleExecutable=AVKitMacHelper, CFBundleShortVersionString=1.0 for AVKitMacHelper.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "desktop"
+    ],
+    "purpose": "Mac helper for AVKit media playback UI.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AVRouting",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AVRouting, CFBundleExecutable=AVRouting, CFBundleShortVersionString=1.0 for AVRouting.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "audio",
+      "networking"
+    ],
+    "purpose": "Audio/video routing support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AXRuntime",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AXRuntime, CFBundleExecutable=AXRuntime, CFBundleShortVersionString=1.0.0 for AXRuntime.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Runtime support for accessibility services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AboutSettingsFramework",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AboutSettingsFramework, CFBundleExecutable=AboutSettings, CFBundleShortVersionString=1.0 for AboutSettings.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "About This Mac settings support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.Accelerate",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Accelerate, CFBundleExecutable=Accelerate, CFBundleShortVersionString=1.11 for Accelerate.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "kernel"
+    ],
+    "purpose": "Optimized math and signal-processing routines (vecLib, BLAS).",
+    "necessity": "essential",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.Accessibility",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Accessibility, CFBundleExecutable=Accessibility, CFBundleShortVersionString=1.0 for Accessibility.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "Accessibility API for assistive technologies.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessibilityBundles",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessibilityBundles, CFBundleExecutable=AccessibilityBundles, CFBundleShortVersionString=1.0 for AccessibilityBundles.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Accessibility bundle support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessibilityPerformance",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessibilityPerformance, CFBundleExecutable=AccessibilityPerformance, CFBundleShortVersionString=1.0 for AccessibilityPerformance.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "diagnostics"
+    ],
+    "purpose": "Accessibility performance support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessibilitySharedSupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessibilitySharedSupport, CFBundleExecutable=AccessibilitySharedSupport, CFBundleShortVersionString=1.0 for AccessibilitySharedSupport.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Shared support for accessibility features.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessibilitySharedUISupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessibilitySharedUISupport, CFBundleExecutable=AccessibilitySharedUISupport, CFBundleShortVersionString=1.0 for AccessibilitySharedUISupport.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "Shared UI support for accessibility features.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessibilitySupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessibilitySupport, CFBundleExecutable=AccessibilitySupport, CFBundleShortVersionString=2.0 for AccessibilitySupport.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Support library for accessibility features.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessibilityUtilities",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessibilityUtilities, CFBundleExecutable=AccessibilityUtilities, CFBundleShortVersionString=1.0.0 for AccessibilityUtilities.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Utilities for accessibility features.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessoryAccess",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessoryAccess, CFBundleExecutable=AccessoryAccess, CFBundleShortVersionString=1.0 for AccessoryAccess.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Access support for accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessoryDaemonSupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessoryDaemonSupport, CFBundleExecutable=AccessoryDaemonSupport, CFBundleShortVersionString=1.0 for AccessoryDaemonSupport.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Daemon support for accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessoryNowPlaying",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessoryNowPlaying, CFBundleExecutable=AccessoryNowPlaying, CFBundleShortVersionString=1.0 for AccessoryNowPlaying.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "hardware"
+    ],
+    "purpose": "Now Playing support for accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessorySensorManagerDarwin-Private",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessorySensorManagerDarwin-Private, CFBundleExecutable=AccessorySensorManagerDarwin_Private, CFBundleShortVersionString=1.0 for AccessorySensorManagerDarwin_Private.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Darwin private support for accessory sensor management.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessorySensorManagerDefines-Private",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessorySensorManagerDefines-Private, CFBundleExecutable=AccessorySensorManagerDefines_Private, CFBundleShortVersionString=1.0 for AccessorySensorManagerDefines_Private.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Private definitions for accessory sensor management.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessorySensorManagerServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessorySensorManagerServices, CFBundleExecutable=AccessorySensorManagerServices, CFBundleShortVersionString=1.0 for AccessorySensorManagerServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Services for accessory sensor management.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessoryServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessoryServices, CFBundleExecutable=AccessoryServices, CFBundleShortVersionString=1.0 for AccessoryServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Services for external accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessorySetupKitCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessorySetupKitCore, CFBundleExecutable=AccessorySetupKitCore, CFBundleShortVersionString=1.0 for AccessorySetupKitCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Core setup support for accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessoryTypes",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessoryTypes, CFBundleExecutable=AccessoryTypes, CFBundleShortVersionString=1.0 for AccessoryTypes.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Types for accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccessoryXPCServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccessoryXPCServices, CFBundleExecutable=AccessoryXPCServices, CFBundleShortVersionString=1.0 for AccessoryXPCServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "XPC services for accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccountPolicy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccountPolicy, CFBundleExecutable=AccountPolicy, CFBundleShortVersionString=1.0 for AccountPolicy.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "authentication",
+      "security"
+    ],
+    "purpose": "Account policy evaluation support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccountSuggestions",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccountSuggestions, CFBundleExecutable=AccountSuggestions, CFBundleShortVersionString=1.0 for AccountSuggestions.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.Accounts",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Accounts, CFBundleExecutable=Accounts, CFBundleShortVersionString=113 for Accounts.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "authentication",
+      "cloud",
+      "desktop"
+    ],
+    "purpose": "Account management API (iCloud, mail, social accounts).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AccountsUISettings",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AccountsUISettings, CFBundleExecutable=AccountsUISettings, CFBundleShortVersionString=1.0 for AccountsUISettings.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Settings user interface for account management.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AcousticMaterials",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AcousticMaterials, CFBundleExecutable=AcousticMaterials, CFBundleShortVersionString=1.0 for AcousticMaterials.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Acoustic material models for spatial audio.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ActionKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ActionKit, CFBundleExecutable=ActionKit, CFBundleShortVersionString=1.0 for ActionKit.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ActionKitUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ActionKitUI, CFBundleExecutable=ActionKitUI, CFBundleShortVersionString=1.0 for ActionKitUI.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ActivityKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ActivityKit, CFBundleExecutable=ActivityKit, CFBundleShortVersionString=1.0 for ActivityKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop",
+      "intelligence"
+    ],
+    "purpose": "Live Activities and background activity support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AdID",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AdID, CFBundleExecutable=AdID, CFBundleShortVersionString=1.0 for AdID.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Advertising identifier support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AdPlatforms.AdCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AdPlatforms.AdCore, CFBundleExecutable=AdCore, CFBundleShortVersionString=1.0 for AdCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry",
+      "networking"
+    ],
+    "purpose": "Core advertising support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AdPlatforms.AdPlatforms",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AdPlatforms.AdPlatforms, CFBundleExecutable=AdPlatforms, CFBundleShortVersionString=1.0 for AdPlatforms.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry",
+      "networking"
+    ],
+    "purpose": "Advertising platforms support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AdPlatforms.AdPlatformsInternal",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AdPlatforms.AdPlatformsInternal, CFBundleExecutable=AdPlatformsInternal, CFBundleShortVersionString=1.0 for AdPlatformsInternal.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry",
+      "networking"
+    ],
+    "purpose": "Internal advertising platforms support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AdSupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AdSupport, CFBundleExecutable=AdSupport, CFBundleShortVersionString=1.0 for AdSupport.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Advertising identifier (IDFA) support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AdaptiveMesh",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AdaptiveMesh, CFBundleExecutable=AdaptiveMesh, CFBundleShortVersionString=1.0 for AdaptiveMesh.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AdaptiveVoiceShortcuts",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AdaptiveVoiceShortcuts, CFBundleExecutable=AdaptiveVoiceShortcuts, CFBundleShortVersionString=1.0 for AdaptiveVoiceShortcuts.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio",
+      "intelligence"
+    ],
+    "purpose": "Adaptive voice shortcut support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AddressBook.core",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AddressBook.core, CFBundleExecutable=AddressBookCore, CFBundleShortVersionString=1.0 for AddressBookCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Core Address Book data support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AddressBook.framework",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AddressBook.framework, CFBundleExecutable=AddressBook, CFBundleShortVersionString=14.0 for AddressBook.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Contact/address-book data and UI support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgentCanvasFoundation",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgentCanvasFoundation, CFBundleExecutable=AgentCanvasFoundation, CFBundleShortVersionString=1.0 for AgentCanvasFoundation.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgentCanvasKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgentCanvasKit, CFBundleExecutable=AgentCanvasKit, CFBundleShortVersionString=1.0 for AgentCanvasKit.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgentCanvasModel",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgentCanvasModel, CFBundleExecutable=AgentCanvasModel, CFBundleShortVersionString=1.0 for AgentCanvasModel.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgentCanvasPersistence",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgentCanvasPersistence, CFBundleExecutable=AgentCanvasPersistence, CFBundleShortVersionString=1.0 for AgentCanvasPersistence.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence",
+      "filesystem"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgentCanvasUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgentCanvasUI, CFBundleExecutable=AgentCanvasUI, CFBundleShortVersionString=1.0 for AgentCanvasUI.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgentCanvasUICore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgentCanvasUICore, CFBundleExecutable=AgentCanvasUICore, CFBundleShortVersionString=1.0 for AgentCanvasUICore.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgentCanvasUIFoundation",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgentCanvasUIFoundation, CFBundleExecutable=AgentCanvasUIFoundation, CFBundleShortVersionString=1.0 for AgentCanvasUIFoundation.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgenticFeedbackCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgenticFeedbackCore, CFBundleExecutable=AgenticFeedbackCore, CFBundleShortVersionString=1.0 for AgenticFeedbackCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Core agentic feedback support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgenticFeedbackGrading",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgenticFeedbackGrading, CFBundleExecutable=AgenticFeedbackGrading, CFBundleShortVersionString=1.0 for AgenticFeedbackGrading.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Grading support for agentic feedback.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AgenticFeedbackUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AgenticFeedbackUI, CFBundleExecutable=AgenticFeedbackUI, CFBundleShortVersionString=1.0 for AgenticFeedbackUI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": "User interface for agentic feedback.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AggregateDictionary",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AggregateDictionary, CFBundleExecutable=AggregateDictionary, CFBundleShortVersionString=1.0 for AggregateDictionary.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "Aggregate dictionary support for telemetry aggregation.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AggregateDictionaryHistory",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AggregateDictionaryHistory, CFBundleExecutable=AggregateDictionaryHistory, CFBundleShortVersionString=1.0 for AggregateDictionaryHistory.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry"
+    ],
+    "purpose": "History support for aggregate dictionaries.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AirPlayReceiver",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AirPlayReceiver, CFBundleExecutable=AirPlayReceiver, CFBundleShortVersionString=2.0 for AirPlayReceiver.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "AirPlay receiving support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AirPlayReceiverKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AirPlayReceiverKit, CFBundleExecutable=AirPlayReceiverKit, CFBundleShortVersionString=1.0 for AirPlayReceiverKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "Kit for AirPlay receiving.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AirPlayRoutePrediction",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AirPlayRoutePrediction, CFBundleExecutable=AirPlayRoutePrediction, CFBundleShortVersionString=1.0 for AirPlayRoutePrediction.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "AirPlay route prediction support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AirPlaySenderKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AirPlaySenderKit, CFBundleExecutable=AirPlaySenderKit, CFBundleShortVersionString=1.0 for AirPlaySenderKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "Kit for AirPlay sending.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AirPlaySupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AirPlaySupport, CFBundleExecutable=AirPlaySupport, CFBundleShortVersionString=2.0 for AirPlaySupport.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "Support library for AirPlay.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AirTrafficHost",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AirTrafficHost, CFBundleExecutable=AirTrafficHost, CFBundleShortVersionString=4026.200.21 for AirTrafficHost.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "networking",
+      "filesystem"
+    ],
+    "purpose": "Host for Air Traffic managed downloads and asset transfer.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AlchemistBase",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AlchemistBase, CFBundleExecutable=AlchemistBase, CFBundleShortVersionString=1.0 for AlchemistBase.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Base support for Alchemist on-device generative ML.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AlchemistService",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AlchemistService, CFBundleExecutable=AlchemistService, CFBundleShortVersionString=1.0 for AlchemistService.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Service support for Alchemist on-device generative ML.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AlgorithmsInternal",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AlgorithmsInternal, CFBundleExecutable=AlgorithmsInternal, CFBundleShortVersionString=1.2 for AlgorithmsInternal.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AliroReader",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AliroReader, CFBundleExecutable=AliroReader, CFBundleShortVersionString=1.0 for AliroReader.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AlwaysOnExclavesDaemon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AlwaysOnExclavesDaemon, CFBundleExecutable=AlwaysOnExclavesDaemon, CFBundleShortVersionString=1.0 for AlwaysOnExclavesDaemon.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "security",
+      "hardware"
+    ],
+    "purpose": "Daemon for always-on secure exclaves.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.AlwaysOnExclavesServices",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AlwaysOnExclavesServices, CFBundleExecutable=AlwaysOnExclavesServices, CFBundleShortVersionString=1.0 for AlwaysOnExclavesServices.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "security",
+      "hardware"
+    ],
+    "purpose": "Services for always-on secure exclaves.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.AmbientDisplay",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AmbientDisplay, CFBundleExecutable=AmbientDisplay, CFBundleShortVersionString=151 for AmbientDisplay.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop",
+      "hardware"
+    ],
+    "purpose": "Ambient display support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AppIntents",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AppIntents, CFBundleExecutable=AppIntents, CFBundleShortVersionString=1.0 for AppIntents.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "intelligence",
+      "desktop"
+    ],
+    "purpose": "App Intents framework for Siri and Shortcuts.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AppKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AppKit, CFBundleExecutable=AppKit, CFBundleShortVersionString=6.9 for AppKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop",
+      "input"
+    ],
+    "purpose": "Primary macOS user-interface framework.",
+    "necessity": "essential",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AppTrackingTransparency",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AppTrackingTransparency, CFBundleExecutable=AppTrackingTransparency, CFBundleShortVersionString=1.0 for AppTrackingTransparency.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "security",
+      "telemetry"
+    ],
+    "purpose": "App Tracking Transparency consent framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AppleScriptKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AppleScriptKit, CFBundleExecutable=AppleScriptKit, CFBundleShortVersionString=1.5.3 for AppleScriptKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "AppleScript framework for scripting applications.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AppleScriptObjC",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AppleScriptObjC, CFBundleExecutable=AppleScriptObjC, CFBundleShortVersionString=1.4 for AppleScriptObjC.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Objective-C support for AppleScript.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ApplicationServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ApplicationServices, CFBundleExecutable=ApplicationServices, CFBundleShortVersionString=48 for ApplicationServices.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Legacy umbrella framework for Application Services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AudioAccessoryKit.AudioAccessoryKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AudioAccessoryKit.AudioAccessoryKit, CFBundleExecutable=AudioAccessoryKit, CFBundleShortVersionString=1.0 for AudioAccessoryKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio",
+      "hardware"
+    ],
+    "purpose": "Kit for audio accessories.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AudioVideoBridging",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AudioVideoBridging, CFBundleExecutable=AudioVideoBridging, CFBundleShortVersionString=1510.1 for AudioVideoBridging.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "audio",
+      "media"
+    ],
+    "purpose": "Bridging audio and video between processes/devices.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AuthenticationServices",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AuthenticationServices, CFBundleExecutable=AuthenticationServices, CFBundleShortVersionString=12.0 for AuthenticationServices.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "authentication",
+      "security"
+    ],
+    "purpose": "Authentication services including passkeys, credential update and sign-in support.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.AutomaticAssessmentConfiguration",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AutomaticAssessmentConfiguration, CFBundleExecutable=AutomaticAssessmentConfiguration, CFBundleShortVersionString=1.0 for AutomaticAssessmentConfiguration.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.AutomatorFramework",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.AutomatorFramework, CFBundleExecutable=Automator, CFBundleShortVersionString=2.10 for Automator.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Automator workflow framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.BackgroundTasks",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.BackgroundTasks, CFBundleExecutable=BackgroundTasks, CFBundleShortVersionString=1.0 for BackgroundTasks.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Background task scheduling support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.BrowserEngineCore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.BrowserEngineCore, CFBundleExecutable=BrowserEngineCore, CFBundleShortVersionString=1.0 for BrowserEngineCore.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "networking",
+      "desktop"
+    ],
+    "purpose": "Core engine support for the WebKit browser engine.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.BrowserEngineKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.BrowserEngineKit, CFBundleExecutable=BrowserEngineKit, CFBundleShortVersionString=1.0 for BrowserEngineKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "networking",
+      "desktop"
+    ],
+    "purpose": "Kit for the WebKit browser engine.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CFNetwork",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CFNetwork, CFBundleExecutable=CFNetwork, CFBundleShortVersionString=1.0 for CFNetwork.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Network session, connection and proxy support (CFNetwork).",
+    "necessity": "essential",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CalendarStore",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CalendarStore, CFBundleExecutable=CalendarStore, CFBundleShortVersionString=8.0 for CalendarStore.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Calendar event store support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CallKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CallKit, CFBundleExecutable=CallKit, CFBundleShortVersionString=1.0 for CallKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "audio",
+      "networking"
+    ],
+    "purpose": "Call UI and telephony support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CarKey",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CarKey, CFBundleExecutable=CarKey, CFBundleShortVersionString=1.0 for CarKey.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "authentication",
+      "security",
+      "hardware"
+    ],
+    "purpose": "Digital car-key credential support for secure-element car keys.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.Carbon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Carbon, CFBundleExecutable=Carbon, CFBundleShortVersionString=160 for Carbon.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Legacy Carbon application-services framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.Charts",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Charts, CFBundleExecutable=Charts, CFBundleShortVersionString=1.0 for Charts.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Charting support for Swift Charts.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.Cinematic",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Cinematic, CFBundleExecutable=Cinematic for Cinematic.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": "Cinematic video support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ClassKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ClassKit, CFBundleExecutable=ClassKit, CFBundleShortVersionString=1.2 for ClassKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Classroom / school activity support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ClassKitUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ClassKitUI, CFBundleExecutable=ClassKitUI, CFBundleShortVersionString=1.2 for ClassKitUI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "User interface for ClassKit.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.Cocoa",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Cocoa, CFBundleExecutable=Cocoa, CFBundleShortVersionString=6.11 for Cocoa.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Umbrella framework combining Foundation and AppKit.",
+    "necessity": "essential",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.Collaboration",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.Collaboration, CFBundleExecutable=Collaboration, CFBundleShortVersionString=84 for Collaboration.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop",
+      "cloud"
+    ],
+    "purpose": "Collaboration document-sharing support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ColorSync",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ColorSync, CFBundleExecutable=ColorSync, CFBundleShortVersionString=4.13.0 for ColorSync.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "media",
+      "hardware"
+    ],
+    "purpose": "Color management (ColorSync) framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CompositorServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CompositorServices, CFBundleExecutable=CompositorServices for CompositorServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Compositor services support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ComputeGraph",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ComputeGraph, CFBundleExecutable=ComputeGraph for ComputeGraph.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence",
+      "hardware"
+    ],
+    "purpose": "Compute graph support for on-device ML.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ContactsUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ContactsUI, CFBundleExecutable=ContactsUI, CFBundleShortVersionString=14.0 for ContactsUI.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Contacts user-interface framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CoreAI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CoreAI, CFBundleExecutable=CoreAI, CFBundleShortVersionString=1.0 for CoreAI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence",
+      "hardware"
+    ],
+    "purpose": "Core AI support for on-device models.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CoreBluetooth",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CoreBluetooth, CFBundleExecutable=CoreBluetooth for CoreBluetooth.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "hardware",
+      "networking"
+    ],
+    "purpose": "Bluetooth Low Energy (BLE) framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CoreData",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CoreData, CFBundleExecutable=CoreData, CFBundleShortVersionString=120 for CoreData.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "filesystem"
+    ],
+    "purpose": "Persistence framework (Core Data).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.CoreDisplay",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.CoreDisplay, CFBundleExecutable=CoreDisplay, CFBundleShortVersionString=291.4 for CoreDisplay.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware",
+      "desktop"
+    ],
+    "purpose": "Display support framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.GenerativeFunctions.AgentSessionKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.GenerativeFunctions.AgentSessionKit, CFBundleExecutable=AgentSessionKit, CFBundleShortVersionString=1.0 for AgentSessionKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Agent session support for generative functions.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.GenerativeFunctions.AgentSessionKitRuntime",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.GenerativeFunctions.AgentSessionKitRuntime, CFBundleExecutable=AgentSessionKitRuntime, CFBundleShortVersionString=1.0 for AgentSessionKitRuntime.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Runtime for agent sessions of generative functions.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AXAggregateStatisticsServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AXAggregateStatisticsServices, CFBundleExecutable=AXAggregateStatisticsServices, CFBundleShortVersionString=1.0 for AXAggregateStatisticsServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Aggregate accessibility statistics services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AXAssetLoader",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AXAssetLoader, CFBundleExecutable=AXAssetLoader, CFBundleShortVersionString=1.0 for AXAssetLoader.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Accessibility asset loading services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AXCoreUtilities",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AXCoreUtilities, CFBundleExecutable=AXCoreUtilities, CFBundleShortVersionString=1.0 for AXCoreUtilities.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Core accessibility utilities.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AXImageExplorerServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AXImageExplorerServices, CFBundleExecutable=AXImageExplorerServices, CFBundleShortVersionString=1.0 for AXImageExplorerServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "media"
+    ],
+    "purpose": "Accessibility image-explorer services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AXMediaUtilities",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AXMediaUtilities, CFBundleExecutable=AXMediaUtilities, CFBundleShortVersionString=1.0 for AXMediaUtilities.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "media"
+    ],
+    "purpose": "Accessibility media utilities.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityAudit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityAudit, CFBundleExecutable=AccessibilityAudit, CFBundleShortVersionString=1.0 for AccessibilityAudit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "diagnostics"
+    ],
+    "purpose": "Accessibility auditing support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityPlatformTranslation",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityPlatformTranslation, CFBundleExecutable=AccessibilityPlatformTranslation, CFBundleShortVersionString=1.0 for AccessibilityPlatformTranslation.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Platform translation support for accessibility.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityReaderData",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityReaderData, CFBundleExecutable=AccessibilityReaderData, CFBundleShortVersionString=1.0 for AccessibilityReaderData.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Accessibility reader data support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityReaderServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityReaderServices, CFBundleExecutable=AccessibilityReaderServices, CFBundleShortVersionString=1.0 for AccessibilityReaderServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Accessibility reader services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityReadingUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityReadingUI, CFBundleExecutable=AccessibilityReadingUI, CFBundleShortVersionString=1.0 for AccessibilityReadingUI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "User interface for accessibility reading features.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilitySettingsUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilitySettingsUI, CFBundleExecutable=AccessibilitySettingsUI, CFBundleShortVersionString=1.0 for AccessibilitySettingsUI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "Settings user interface for accessibility.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityUI",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityUI, CFBundleExecutable=AccessibilityUI, CFBundleShortVersionString=1.0 for AccessibilityUI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "User interface support for accessibility features.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityUIService",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityUIService, CFBundleExecutable=AccessibilityUIService, CFBundleShortVersionString=1.0 for AccessibilityUIService.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "Accessibility UI service.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accessibility.AccessibilityUIShared",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AccessibilityUIShared, CFBundleExecutable=AccessibilityUIShared, CFBundleShortVersionString=1.0 for AccessibilityUIShared.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input",
+      "desktop"
+    ],
+    "purpose": "Shared accessibility UI support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.accounts.AccountsDaemon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accounts.AccountsDaemon, CFBundleExecutable=AccountsDaemon, CFBundleShortVersionString=113 for AccountsDaemon.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "authentication",
+      "security",
+      "cloud"
+    ],
+    "purpose": "Accounts daemon support for account management.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.addressbook.AddressBookAutocomplete",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.addressbook.AddressBookAutocomplete, CFBundleExecutable=AddressBookAutocomplete, CFBundleShortVersionString=14.0 for AddressBookAutocomplete.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Autocomplete support for Address Book.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.agl",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.agl, CFBundleExecutable=AGL, CFBundleShortVersionString=3.3.9 for AGL.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "hardware",
+      "kernel"
+    ],
+    "purpose": "Legacy OpenGL (AGL) support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.aiml.InstrumentationStreams",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.aiml.InstrumentationStreams, CFBundleExecutable=AIMLInstrumentationStreams, CFBundleShortVersionString=1.0 for AIMLInstrumentationStreams.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence",
+      "telemetry"
+    ],
+    "purpose": "Instrumentation streams for Apple Intelligence / ML pipelines.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.airplaysender",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.airplaysender, CFBundleExecutable=AirPlaySender, CFBundleShortVersionString=1.0 for AirPlaySender.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "AirPlay sending support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.airship.CentauriHelperFramework",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.airship.CentauriHelperFramework, CFBundleExecutable=AirshipCentauriHelper, CFBundleShortVersionString=1.0 for AirshipCentauriHelper.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.airship.UserspaceFramework",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.airship.UserspaceFramework, CFBundleExecutable=Airship, CFBundleShortVersionString=1.0 for Airship.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.amp.desktopui",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.amp.desktopui, CFBundleExecutable=AMPDesktopUI, CFBundleShortVersionString=1.7.2 for AMPDesktopUI.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.amp.devices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.amp.devices, CFBundleExecutable=AMPDevices, CFBundleShortVersionString=1.7.2 for AMPDevices.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "media",
+      "hardware"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.amp.library",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.amp.library, CFBundleExecutable=AMPLibrary, CFBundleShortVersionString=1.7.2 for AMPLibrary.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.amp.sharing",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.amp.sharing, CFBundleExecutable=AMPSharing, CFBundleShortVersionString=1.7.2 for AMPSharing.framework; function inferred from the framework name only. Purpose not verified from the plist."
+    },
+    "capabilities": [
+      "media"
+    ],
+    "purpose": null,
+    "necessity": "unknown",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ap.APConfigurationSystem",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ap.APConfigurationSystem, CFBundleExecutable=APConfigurationSystem, CFBundleShortVersionString=1.0 for APConfigurationSystem.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "security",
+      "authentication",
+      "networking"
+    ],
+    "purpose": "Configuration system for Apple Pay credentials.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.ap.APFoundation",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ap.APFoundation, CFBundleExecutable=APFoundation, CFBundleShortVersionString=1.0 for APFoundation.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "security",
+      "authentication"
+    ],
+    "purpose": "Foundation support for Apple Pay credential handling.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.ap.AdPlatformsCommon",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ap.AdPlatformsCommon, CFBundleExecutable=AdPlatformsCommon, CFBundleShortVersionString=1.0 for AdPlatformsCommon.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry",
+      "networking"
+    ],
+    "purpose": "Common support for advertising platforms.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ap.AdServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ap.AdServices, CFBundleExecutable=AdServices, CFBundleShortVersionString=1.0 for AdServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "telemetry",
+      "networking"
+    ],
+    "purpose": "Advertising services support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.appintents.AppIntentsTypeSupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.appintents.AppIntentsTypeSupport, CFBundleExecutable=AppIntentsTypeSupport, CFBundleShortVersionString=1.0 for AppIntentsTypeSupport.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Type support for App Intents.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.aptransport",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.aptransport, CFBundleExecutable=APTransport, CFBundleShortVersionString=1.0 for APTransport.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "security",
+      "authentication",
+      "networking"
+    ],
+    "purpose": "Transport for Apple Pay credential operations.",
+    "necessity": "essential",
+    "control": "protected"
+  },
+  {
+    "id": "com.apple.audio.AVFAudio",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.audio.AVFAudio, CFBundleExecutable=AVFAudio, CFBundleShortVersionString=1.0 for AVFAudio.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "audio",
+      "media"
+    ],
+    "purpose": "Audio support for AVFoundation (AVFAudio).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.audio.CoreAudio",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.audio.CoreAudio, CFBundleExecutable=CoreAudio, CFBundleShortVersionString=5.0 for CoreAudio.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "audio",
+      "hardware"
+    ],
+    "purpose": "Core audio engine and device support.",
+    "necessity": "essential",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.audio.CoreAudioKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.audio.CoreAudioKit, CFBundleExecutable=CoreAudioKit, CFBundleShortVersionString=1.6.6 for CoreAudioKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Core Audio kit support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.audio.CoreAudioTypes",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.audio.CoreAudioTypes, CFBundleExecutable=CoreAudioTypes, CFBundleShortVersionString=1.0 for CoreAudioTypes.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Core Audio type definitions.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.audio.toolbox.AudioToolbox",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.audio.toolbox.AudioToolbox, CFBundleExecutable=AudioToolbox, CFBundleShortVersionString=1.14 for AudioToolbox.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Audio playback, recording and rendering toolbox.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.audio.units.AudioUnit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.audio.units.AudioUnit, CFBundleExecutable=AudioUnit, CFBundleShortVersionString=1.14 for AudioUnit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "audio"
+    ],
+    "purpose": "Audio Unit plug-in framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.avfoundation",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.avfoundation, CFBundleExecutable=AVFoundation, CFBundleShortVersionString=2.0 for AVFoundation.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "media",
+      "audio"
+    ],
+    "purpose": "Multimedia playback, capture and editing framework.",
+    "necessity": "essential",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.avfoundationcf",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.avfoundationcf, CFBundleExecutable=AVFoundationCF, CFBundleShortVersionString=2.0 for AVFoundationCF.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "media",
+      "audio"
+    ],
+    "purpose": "Core Foundation bindings for AVFoundation.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.cloudkit.CloudKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.cloudkit.CloudKit, CFBundleExecutable=CloudKit, CFBundleShortVersionString=2720.17.5 for CloudKit.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "iCloud storage and sync framework (CloudKit).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.combine",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.combine, CFBundleExecutable=Combine, CFBundleShortVersionString=1.0 for Combine.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Declarative reactive programming framework (Combine).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.contacts",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.contacts, CFBundleExecutable=Contacts, CFBundleShortVersionString=1.0 for Contacts.framework (Versions/*/Resources/Info.plist)."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Contacts data framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.contacts.ContactProvider",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.contacts.ContactProvider, CFBundleExecutable=ContactProvider, CFBundleShortVersionString=1.0 for ContactProvider.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Contact provider support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.email.AccountsUISupport",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.email.AccountsUISupport, CFBundleExecutable=AccountsUISupport for AccountsUISupport.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "UI support for account management in Mail.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.email.AccountsUISupportShared",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.email.AccountsUISupportShared, CFBundleExecutable=AccountsUISupportShared for AccountsUISupportShared.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Shared UI support for account management in Mail.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.framework.Admin",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.framework.Admin, CFBundleExecutable=Admin, CFBundleShortVersionString=13.0 for Admin.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "Administration support library.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.framework.accountsui",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.framework.accountsui, CFBundleExecutable=AccountsUI, CFBundleShortVersionString=1.0 for AccountsUI.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "User interface for account management.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.icloud.messages.apps.businessframework",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.icloud.messages.apps.businessframework, CFBundleExecutable=BusinessChat, CFBundleShortVersionString=1.0 for BusinessChat.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "networking",
+      "desktop"
+    ],
+    "purpose": "Business Chat messaging framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.internal.ActivityUIServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.internal.ActivityUIServices, CFBundleExecutable=ActivityUIServices, CFBundleShortVersionString=1.0 for ActivityUIServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "User interface services for Activity.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.ist.ds.appleconnect.external",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.ist.ds.appleconnect.external, CFBundleExecutable=ACDEClient, CFBundleShortVersionString=2.0.4 for ACDEClient.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "networking",
+      "desktop"
+    ],
+    "purpose": "Client for Apple Connect external device enrollment.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.location.CLLogEntry",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.location.CLLogEntry, CFBundleExecutable=CLLogEntry, CFBundleShortVersionString=1.0 for CLLogEntry.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "hardware"
+    ],
+    "purpose": "Core Location log-entry support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.mobileasset.BackgroundAssets",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.mobileasset.BackgroundAssets, CFBundleExecutable=BackgroundAssets, CFBundleShortVersionString=1.0 for BackgroundAssets.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "networking",
+      "filesystem"
+    ],
+    "purpose": "Background asset download support.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.mobiletimer.AlarmAppIntents",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.mobiletimer.AlarmAppIntents, CFBundleExecutable=AlarmAppIntents, CFBundleShortVersionString=1.0 for AlarmAppIntents.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop",
+      "intelligence"
+    ],
+    "purpose": "App Intents for Alarms.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.proactive.ActionPredictionHeuristics",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.proactive.ActionPredictionHeuristics, CFBundleExecutable=ActionPredictionHeuristics, CFBundleShortVersionString=1.0 for ActionPredictionHeuristics.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Heuristics for predicting user actions.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.proactive.ActionPredictionHeuristicsInternal",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.proactive.ActionPredictionHeuristicsInternal, CFBundleExecutable=ActionPredictionHeuristicsInternal, CFBundleShortVersionString=1.0 for ActionPredictionHeuristicsInternal.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence"
+    ],
+    "purpose": "Internal heuristics for predicting user actions.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.siri.AIMLExperimentationAnalytics",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.siri.AIMLExperimentationAnalytics, CFBundleExecutable=AIMLExperimentationAnalytics, CFBundleShortVersionString=1.0 for AIMLExperimentationAnalytics.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence",
+      "telemetry"
+    ],
+    "purpose": "Experimentation analytics for Apple Intelligence / ML models.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.siri.AlarmUIFramework",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.siri.AlarmUIFramework, CFBundleExecutable=AlarmUIFramework, CFBundleShortVersionString=1.0 for AlarmUIFramework.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "desktop"
+    ],
+    "purpose": "User interface framework for Alarms (Siri).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.siri.asrbridge",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.siri.asrbridge, CFBundleExecutable=ASRBridge, CFBundleShortVersionString=1.0 for ASRBridge.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "audio",
+      "intelligence"
+    ],
+    "purpose": "Bridge for Apple speech recognition (ASR).",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.tdg.algorithms.AltruisticBodyPoseKit",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.tdg.algorithms.AltruisticBodyPoseKit, CFBundleExecutable=AltruisticBodyPoseKit, CFBundleShortVersionString=5.8 for AltruisticBodyPoseKit.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "intelligence",
+      "hardware"
+    ],
+    "purpose": "Body-pose estimation support for on-device vision.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.vectornumerics.AccelerateGPU",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.vectornumerics.AccelerateGPU, CFBundleExecutable=AccelerateGPU, CFBundleShortVersionString=1.0 for AccelerateGPU.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "kernel",
+      "hardware"
+    ],
+    "purpose": "GPU acceleration support for the Accelerate framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "com.apple.vectornumerics.AccelerateOpt",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.vectornumerics.AccelerateOpt, CFBundleExecutable=AccelerateOpt, CFBundleShortVersionString=1.0 for AccelerateOpt.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "kernel"
+    ],
+    "purpose": "Optimized routines support for the Accelerate framework.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "framework:AXGuestPassServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AXAssetLoader, CFBundleExecutable=AXGuestPassServices, CFBundleShortVersionString=1.0 for AXGuestPassServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Accessibility guest-pass services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  },
+  {
+    "id": "framework:AXMotionCuesServices",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:frameworks 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:CFBundleIdentifier",
+      "detail": "Plist CFBundleIdentifier=com.apple.accessibility.AXAssetLoader, CFBundleExecutable=AXMotionCuesServices, CFBundleShortVersionString=1.0 for AXMotionCuesServices.framework; function inferred from the framework name only."
+    },
+    "capabilities": [
+      "input"
+    ],
+    "purpose": "Accessibility motion-cue services.",
+    "necessity": "shared",
+    "control": "unavailable"
+  }
+]

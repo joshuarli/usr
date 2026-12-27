@@ -1,9 +1,14 @@
 ##! The usr-hook release pin: its SHA256SUMS parsing, pin rendering and drift check against the release commit.
 ##! sync_usr_hook owns reading and validating the pin; this module writes it and compares the working tree with the pinned commit.
 
+use sync_fetch
+
 const REPOSITORY = "joshuarli/usr"
 const TRIPLES = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const TIMEOUT = 30s
+const BODY_LIMIT = 16777216
+const WAIT_INTERVAL = 20s
+const WAIT_ATTEMPTS = 45
 const TAG = "^usr-hook-release-([0-9a-f]{40})$"
 const INPUTS = "tools/sync/usr-hook-release-inputs.txt"
 
@@ -81,9 +86,13 @@ export proc drifted_paths(root: Path, tag: Str, inputs: List[Str]) -> Result[Lis
 }
 
 proc fetch_text(url: Str) -> Result[Str, Error] {
-  let answer = net.request({url: url, timeout: TIMEOUT, headers: [{name: "User-Agent", value: "usr-hook-release"}]})?
-  return Err(ReleaseError.Invalid(f"{url}: HTTP status {answer.status}")) when answer.status < 200 or answer.status >= 300
-  Ok(answer.body.utf8()?)
+  match sync_fetch.get(url, BODY_LIMIT, timeout: TIMEOUT, github_token: false) {
+    Ok(answer) => Ok(answer.body.utf8()?),
+    Err(failure) => {
+      if sync_fetch.forge_refusal(failure) { return Err(failure) }
+      Err(ReleaseError.Invalid(f"{url}: {failure.message}"))
+    }
+  }
 }
 
 ## The size of each asset of a published release, keyed by asset name.
@@ -99,4 +108,35 @@ export proc release_sizes(tag: Str) -> Result[Map[Int], Error] {
 ## The SHA256SUMS text of a published release.
 export proc release_sums(tag: Str) -> Result[Str, Error] {
   fetch_text(release_url(tag, "SHA256SUMS"))
+}
+
+## The SHA256SUMS text of a release, waiting up to 15 minutes while it is not yet published.
+export proc await_sums(tag: Str) -> Result[Str, Error] {
+  let url = release_url(tag, "SHA256SUMS")
+  for attempt in range(WAIT_ATTEMPTS) {
+    match sync_fetch.get(url, BODY_LIMIT, timeout: TIMEOUT, github_token: false) {
+      Ok(answer) => return Ok(answer.body.utf8()?),
+      Err(failure) => {
+        if sync_fetch.forge_refusal(failure) { return Err(failure) }
+        let missing = failure is sync_fetch.FetchError.Status and failure.message == "HTTP status 404"
+        return Err(ReleaseError.Invalid(f"{url}: {failure.message}")) when !missing
+        if attempt == 0 {
+          eprint f"waiting for the usr-hook-release workflow to publish {tag} ..."
+        }
+        time.sleep(WAIT_INTERVAL)?
+      }
+    }
+  }
+  Err(ReleaseError.Invalid(f"{tag} was not published within 15 minutes; check the usr-hook-release run on its pull request"))
+}
+
+## The release tag of HEAD when its hook sources differ from the pinned release, or null when they match it.
+export proc head_release(root: Path, pinned: Str?, inputs: List[Str]) -> Result[Str?, Error] {
+  if let tag = pinned {
+    if let changed = drifted_paths(root, tag, inputs)? {
+      return Ok(null) when changed.is_empty()
+    }
+  }
+  let head = run.text git -C $root rev-parse HEAD
+  Ok(f"usr-hook-release-{head.trim()}")
 }

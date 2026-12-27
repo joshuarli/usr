@@ -1,0 +1,20 @@
+[
+ {
+  "declared": [
+   "meson",
+   "ninja",
+   "gluon-build"
+  ],
+  "listing": [
+   "gluon",
+   "meson",
+   "ninja",
+   "gluon-build"
+  ],
+  "missing": [
+   "missing: gluon (~/.local/bin/meson)",
+   "missing: gluon (~/.local/bin/ninja)",
+   "missing: gluon (~/.local/bin/gluon-build)"
+  ]
+ }
+]

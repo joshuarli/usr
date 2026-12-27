@@ -1,0 +1,1002 @@
+[
+ {
+  "id": "com.apple.AMPArtworkAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+   "detail": "Runs AMPLibrary.framework's AMPArtworkAgent with MachService com.apple.amp.artworkd; listed in lean.xsh Apple Apps section."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Provides artwork/covers for Music and media libraries.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AMPDeviceDiscoveryAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+   "detail": "Runs AMPDevices.framework AMPDeviceDiscoveryAgent; MachServices include com.apple.amp.devicediscoveryd."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Discovers media-capable devices for AirPlay-style playback.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AMPDevicesAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+   "detail": "Runs AMPDevices.framework AMPDevicesAgent exposing com.apple.amp.devicesd and com.apple.amp.library.devicecontents."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Tracks and serves information about media devices and their library contents.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AMPLibraryAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+   "detail": "Runs AMPLibrary.framework AMPLibraryAgent exposing com.apple.amp.library and com.apple.amp.library.sharing."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Maintains the Music/media library database and its sharing.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AMPSystemPlayerAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+   "detail": "Runs AMPSystemPlayerAgent from iTunesLibrary.framework with MachServices com.apple.amp.SystemPlayer and MPMusicPlayerControllerInternal."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "System-wide media playback control for Music and other players.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AirPlayUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS AirDrop & AirPlay",
+   "detail": "Runs AirPlayUIAgent.app with KeepAlive and RunAtLoad; lean.xsh preserves it as AirPlay UI."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Shows AirPlay receiver/output UI.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AirPlayXPCHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS AirDrop & AirPlay",
+   "detail": "Daemon /usr/libexec/AirPlayXPCHelper exposing coremedia endpoint, routing and volume XPC services; lean.xsh preserves it."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Handles AirPlay XPC endpoint discovery, routing and playback sessions.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.CloudPhotosConfiguration",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/CloudPhotoServices.framework/Versions/A/XPCServices/com.apple.CloudPhotosConfiguration.xpc (CFBundleIdentifier=com.apple.CloudPhotosConfiguration, CFBundleExecutable=com.apple.CloudPhotosConfiguration, XPCService.ServiceType=User)."
+  },
+  "capabilities": [
+   "cloud",
+   "desktop",
+   "hardware",
+   "media",
+   "networking"
+  ],
+  "purpose": "Configures Cloud Photos.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.MediaAnalysisBlastDoorService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier | MediaAnalysisBlastDoorSupport.framework XPCServices",
+   "detail": "XPC blast-door service for MediaAnalysis (sandboxed boundary). Per SLICES security floor, never optional/suppressible; kept unknown."
+  },
+  "capabilities": [
+   "media",
+   "security"
+  ],
+  "purpose": "Sandboxed blast-door service for apple traffic.",
+  "necessity": "shared",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.MediaLibraryBrowser",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle Frameworks/AppKit.framework/Versions/C/XPCServices/MediaLibraryBrowser.xpc (CFBundleIdentifier=com.apple.MediaLibraryBrowser, CFBundleExecutable=MediaLibraryBrowser, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Browses the media library.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.MediaLibraryService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle Frameworks/MediaLibrary.framework/Versions/A/XPCServices/com.apple.MediaLibraryService.xpc (CFBundleIdentifier=com.apple.MediaLibraryService, CFBundleExecutable=com.apple.MediaLibraryService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Media library service.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.MediaPlayer.RemotePlayerService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle Frameworks/MediaPlayer.framework/Versions/A/XPCServices/RemotePlayerService.xpc (CFBundleIdentifier=com.apple.MediaPlayer.RemotePlayerService, CFBundleExecutable=RemotePlayerService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Remote player service for Media Player.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Music.MPMusicPlayerApplicationControllerInternal",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle Frameworks/iTunesLibrary.framework/Versions/A/XPCServices/AMPAppSysPlayerService.xpc (CFBundleIdentifier=com.apple.Music.MPMusicPlayerApplicationControllerInternal, CFBundleExecutable=AMPAppSysPlayerService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "audio",
+   "desktop",
+   "input",
+   "media"
+  ],
+  "purpose": "Controls the Music app player.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Photos.CPLDiagnose",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/CloudPhotoLibrary.framework/Versions/A/XPCServices/com.apple.Photos.CPLDiagnose.xpc (CFBundleIdentifier=com.apple.Photos.CPLDiagnose, CFBundleExecutable=com.apple.Photos.CPLDiagnose, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "cloud",
+   "desktop",
+   "hardware",
+   "media",
+   "networking"
+  ],
+  "purpose": "Diagnoses Cloud Photo Library state.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Photos.Migration",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/PhotoLibraryServicesCore.framework/Versions/A/XPCServices/com.apple.Photos.Migration.xpc (CFBundleIdentifier=com.apple.Photos.Migration, CFBundleExecutable=com.apple.Photos.Migration, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "hardware",
+   "media"
+  ],
+  "purpose": "Migrates Photos libraries.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Photos.Migration.Reader",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/PhotoLibraryServicesCore.framework/Versions/A/XPCServices/com.apple.Photos.Migration.Reader.xpc (CFBundleIdentifier=com.apple.Photos.Migration.Reader, CFBundleExecutable=com.apple.Photos.Migration.Reader, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "hardware",
+   "media"
+  ],
+  "purpose": "Reads Photos libraries during migration.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.PhotosViewService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle Frameworks/PhotosUI.framework/Versions/A/XPCServices/PhotosViewService.xpc (CFBundleIdentifier=com.apple.PhotosViewService, CFBundleExecutable=PhotosViewService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Photos view service.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.desktopui",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "Plist CFBundleIdentifier=com.apple.amp.desktopui, CFBundleExecutable=AMPDesktopUI, CFBundleShortVersionString=1.7.2 for AMPDesktopUI.framework; function inferred from the framework name only. Purpose not verified from the plist."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.devices",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "Plist CFBundleIdentifier=com.apple.amp.devices, CFBundleExecutable=AMPDevices, CFBundleShortVersionString=1.7.2 for AMPDevices.framework; function inferred from the framework name only. Purpose not verified from the plist."
+  },
+  "capabilities": [
+   "media",
+   "hardware"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.devicesui",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/AMPDevices.framework/Versions/A/XPCServices/com.apple.amp.devicesui.xpc (CFBundleIdentifier=com.apple.amp.devicesui, CFBundleExecutable=com.apple.amp.devicesui, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "hardware",
+   "media"
+  ],
+  "purpose": "Apple Music device UI service.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.library",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "Plist CFBundleIdentifier=com.apple.amp.library, CFBundleExecutable=AMPLibrary, CFBundleShortVersionString=1.7.2 for AMPLibrary.framework; function inferred from the framework name only. Purpose not verified from the plist."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.mediasharingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Apple Apps",
+   "detail": "Runs AMPSharing.framework mediasharingd with MachService com.apple.amp.mediasharingd; RunAtLoad true. | also: DISABLE_SECTIONS lists it under Apple Apps; plist runs AMPSharing.framework's mediasharingd --launchd with RunAtLoad true."
+  },
+  "capabilities": [
+   "media",
+   "networking"
+  ],
+  "purpose": "Shares media libraries with other devices.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.sharing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "Plist CFBundleIdentifier=com.apple.amp.sharing, CFBundleExecutable=AMPSharing, CFBundleShortVersionString=1.7.2 for AMPSharing.framework; function inferred from the framework name only. Purpose not verified from the plist."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cloudphotod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Photos & Media Analysis | plist:MachServices",
+   "detail": "CloudPhotoLibrary cloudphotod with photos.cloud pushnotification Mach services."
+  },
+  "capabilities": [
+   "cloud",
+   "media"
+  ],
+  "purpose": "Syncs iCloud Photos between devices.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.fairplayd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon CoreFP.framework fairplayd (user _fpsd) exposing com.apple.fairplayd, com.apple.arcade.fpsd and com.apple.fpsd."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "FairPlay DRM daemon serving content-protection services.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.fairplaydeviceidentityd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/fairplaydeviceidentityd (user _fpsd) exposing com.apple.fairplaydeviceidentityd."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Provides the device identity used by FairPlay content protection.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.iTunesCloud.SharedListeningConnectionService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/iTunesCloud.framework/Versions/A/XPCServices/SharedListeningConnectionService.xpc (CFBundleIdentifier=com.apple.iTunesCloud.SharedListeningConnectionService, CFBundleExecutable=SharedListeningConnectionService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "cloud",
+   "desktop",
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Shared-listening connection service for iTunes Cloud.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.itunescloudd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:MachServices",
+   "detail": "iTunesCloud.framework itunescloudd with itunescloud library-auth-token and music-subscription-status Mach services. | also: Runs iTunesCloud.framework itunescloudd exposing itunescloud music-subscription-status and library-auth-token services; lean.xsh lists it."
+  },
+  "capabilities": [
+   "cloud",
+   "media"
+  ],
+  "purpose": "Synchronizes iTunes/Music library and subscription state with iCloud.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediaanalysisd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Photos & Media Analysis",
+   "detail": "Runs MediaAnalysis.framework mediaanalysisd exposing photos, analysis and videosession services; lean.xsh lists it."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Analyses media (Photos) for classification, faces and search features.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediaanalysisd-access",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/MediaAnalysisAccess.framework/Versions/A/XPCServices/mediaanalysisd-access.xpc (CFBundleIdentifier=com.apple.mediaanalysisd-access, CFBundleExecutable=mediaanalysisd-access, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Access service for mediaanalysisd.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediacontinuityd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Runs /usr/libexec/mediacontinuityd exposing com.apple.mediacontinuitykit.coex."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Coordinates media continuity (handoff/coexistence) between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediamlxpc",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/MediaMLServices.framework/Versions/A/XPCServices/mediamlxpc.xpc (CFBundleIdentifier=com.apple.mediamlxpc, CFBundleExecutable=mediamlxpc, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "hardware",
+   "media"
+  ],
+  "purpose": "Media ML XPC service.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediaremoteagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Runs MediaRemote.framework mediaremoteagent with KeepAlive on crash; no MachServices in plist."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Per-user MediaRemote agent for remote media control.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediaremoted",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon MediaRemote.framework mediaremoted exposing mediacontrol.xpc and aps.mediaremoted."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "System MediaRemote daemon handling remote media-control requests.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediastream.mstreamd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS Photos & Media Analysis",
+   "detail": "Runs MediaStream.framework mstreamd exposing mediastream.sharing and sharing push services; lean.xsh lists it."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Streams media content between devices (MediaStream sharing).",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.musicd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon MusicKit.framework musicd exposing com.apple.musicd."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "MusicKit daemon serving music playback and library services.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.photoanalysisd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Photos & Media Analysis | plist:ProgramArguments",
+   "detail": "Agent plist runs photoanalysisd from PhotoAnalysis.framework; listed in lean.xsh Photos & Media Analysis."
+  },
+  "capabilities": [
+   "intelligence",
+   "media"
+  ],
+  "purpose": "Analyzes Photos content for faces, scenes and search.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.photolibraryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Photos | plist:ProgramArguments",
+   "detail": "Agent plist runs photolibraryd from PhotoLibraryServices.framework exporting com.apple.photos.service; lean.xsh Verify: Photos PRESERVE (local library). KeepAlive(Crashed=true) on host plist. Disabling would break local Photos library access."
+  },
+  "capabilities": [
+   "media",
+   "filesystem"
+  ],
+  "purpose": "Photos library daemon serving the local photo library.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.photos.ImageConversionService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/MediaConversionService.framework/Versions/A/XPCServices/com.apple.photos.ImageConversionService.xpc (CFBundleIdentifier=com.apple.photos.ImageConversionService, CFBundleExecutable=com.apple.photos.ImageConversionService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Converts Photos images.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.photos.VideoConversionService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/MediaConversionService.framework/Versions/A/XPCServices/com.apple.photos.VideoConversionService.xpc (CFBundleIdentifier=com.apple.photos.VideoConversionService, CFBundleExecutable=com.apple.photos.VideoConversionService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Converts Photos videos.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.podcasts.PodcastContentService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/PodcastServices.framework/XPCServices/PodcastContentService.xpc (CFBundleIdentifier=com.apple.podcasts.PodcastContentService, CFBundleExecutable=PodcastContentService, XPCService.ServiceType=User)."
+  },
+  "capabilities": [
+   "audio",
+   "media"
+  ],
+  "purpose": "Podcast content service.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.tvremoted",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Runs /usr/libexec/tvremoted exposing com.apple.tvremotecore.xpc."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Apple TV remote-control service.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.videosubscriptionsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "LaunchAgent /usr/libexec/videosubscriptionsd exposing VideoSubscriberAccount.videosubscriptionsd; lean.xsh lists it in Apple Apps. | also: Runs /usr/libexec/videosubscriptionsd exposing com.apple.VideoSubscriberAccount.videosubscriptionsd; lean.xsh lists it."
+  },
+  "capabilities": [
+   "networking",
+   "media",
+   "cloud"
+  ],
+  "purpose": "Video subscription account service.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.watchlistd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:media 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps | plist:ProgramArguments",
+   "detail": "Agent plist runs watchlistd from WatchListKit.framework exporting com.apple.watchlistd and APS watchlistd services; listed in lean.xsh Apple Apps."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Watchlist (Apple TV) daemon managing watchlists and subscriptions.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ }
+]

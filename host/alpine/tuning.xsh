@@ -36,23 +36,33 @@ pure keeps_tsc(word: Str) -> Bool {
   "nowatchdog" in flags or "reliable" in flags
 }
 
-## Lists the required flags for the processor.
-export pure required_options(processor: Cpu) -> List[Str] {
-  if stable_tsc(processor) { ["tsc=nowatchdog"] } else { [] }
+const TSC = "tsc=nowatchdog"
+# Alpine's initramfs mounts the root with exactly these flags, and with "ro" when there are none.
+const DISCARD = "rootflags=ro,discard"
+
+pure discards(word: Str) -> Bool {
+  word.starts_with("rootflags=") and "discard" in word.byte_slice(10).split(",")
+}
+
+## Lists the required flags for the processor and for a root disk that takes discards.
+export pure required_options(processor: Cpu, root_discard: Bool) -> List[Str] {
+  (if stable_tsc(processor) { [TSC] } else { [] }) + (if root_discard { [DISCARD] } else { [] })
 }
 
 pure satisfied(words: List[Str], option: Str) -> Bool {
-  if option != "tsc=nowatchdog" { return option in words }
   for word in words {
-    if keeps_tsc(word) { return true }
+    if word == option or (option == TSC and keeps_tsc(word)) or (option == DISCARD and discards(word)) { return true }
   }
   false
 }
 
-pure conflicts(words: List[Str], processor: Cpu) -> List[Str] {
-  if !stable_tsc(processor) { return [] }
+pure conflicts(words: List[Str], required: List[Str]) -> List[Str] {
   var found: List[Str] = []
   for word in words {
+    if DISCARD in required and word.starts_with("rootflags=") and !discards(word) {
+      found += [f"{word} is set without discard; merge discard into it"]
+    }
+    if TSC not in required { continue }
     if word == "notsc" {
       found += ["notsc disables the TSC"]
     } else if word.starts_with("clocksource=") and word != "clocksource=tsc" {
@@ -65,13 +75,13 @@ pure conflicts(words: List[Str], processor: Cpu) -> List[Str] {
 }
 
 ## Lists required flags that the defaults do not currently provide.
-export pure missing(options: Options, processor: Cpu) -> List[Str] {
-  [option for option in required_options(processor) if !satisfied(options.words, option)]
+export pure missing(options: Options, required: List[Str]) -> List[Str] {
+  [option for option in required if !satisfied(options.words, option)]
 }
 
 ## Appends the missing flags while keeping all unrelated defaults.
-export pure with_required(options: Options, processor: Cpu) -> Str {
-  let words = (options.words + missing(options, processor)).join(" ")
+export pure with_required(options: Options, required: List[Str]) -> Str {
+  let words = (options.words + missing(options, required)).join(" ")
   var output = ""
   for i in range(options.lines.len()) {
     let line = if i == options.index { f"{options.key}=\"{words}\"" } else { options.lines[i] }
@@ -80,8 +90,8 @@ export pure with_required(options: Options, processor: Cpu) -> Str {
   output
 }
 
-## Refuses ambiguous assignments and conflicts with the processor policy.
-export pure parse_options(text: Str, key: Str, processor: Cpu) -> Result[Options, OptionsError] {
+## Refuses ambiguous assignments and conflicts with the required flags.
+export pure parse_options(text: Str, key: Str, required: List[Str]) -> Result[Options, OptionsError] {
   let lines = text.lines()
   let prefix = f"{key}="
   let hits = [i for i in range(lines.len()) if lines[i].starts_with(prefix)]
@@ -94,20 +104,20 @@ export pure parse_options(text: Str, key: Str, processor: Cpu) -> Result[Options
     return Err(OptionsError.Unsafe(f"{key} must be a double-quoted string"))
   }
   let words = value.byte_slice(1, length: size - 2).fields()
-  let problems = conflicts(words, processor)
+  let problems = conflicts(words, required)
   if !problems.is_empty() { return Err(OptionsError.Unsafe(problems.join("; "))) }
   Ok(Options(lines: lines, index: index, key: key, words: words))
 }
 
 ## Lists required flags absent from the running command line.
-export pure cmdline_missing(cmdline: Str, processor: Cpu) -> List[Str] {
+export pure cmdline_missing(cmdline: Str, required: List[Str]) -> List[Str] {
   let words = cmdline.fields()
-  [option for option in required_options(processor) if !satisfied(words, option)]
+  [option for option in required if !satisfied(words, option)]
 }
 
 ## Lists missing kernel flags and installed microcode absent from the boot menu.
-export pure boot_config_stale(generated: Str, processor: Cpu, microcode: List[Str]) -> List[Str] {
-  var lacking = cmdline_missing(generated, processor)
+export pure boot_config_stale(generated: Str, required: List[Str], microcode: List[Str]) -> List[Str] {
+  var lacking = cmdline_missing(generated, required)
   let words = generated.fields()
   for image in microcode {
     if [word for word in words if word == image or word.ends_with(f"/{image}")].is_empty() {
@@ -115,6 +125,16 @@ export pure boot_config_stale(generated: Str, processor: Cpu, microcode: List[St
     }
   }
   lacking
+}
+
+## The device number of the filesystem mounted at /, as /sys/dev/block names it, or "" when mountinfo has none.
+export pure root_device(mountinfo: Str) -> Str {
+  var found = ""
+  for line in mountinfo.lines() {
+    let fields = line.fields()
+    if fields.len() > 4 and fields[4] == "/" { found = fields[2] }
+  }
+  found
 }
 
 ## Reads sysctl assignments and normalizes whitespace. Later assignments win.

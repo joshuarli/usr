@@ -35,42 +35,69 @@ expect 'a real zsh receives the arguments unchanged' 0 'real-zsh [-c] [-l] [echo
 expect 'a command is refused when no zsh exists' 127 '' "$scratch/empty" -c 'echo ran'
 expect 'a login command is refused when no zsh exists' 127 '' "$scratch/empty" -lc 'echo ran'
 
-# Agent contexts get zsh SH_WORD_SPLIT on every invocation, including plain tool calls.
+# Agent contexts run -c commands under zsh's sh emulation and other invocations with SH_WORD_SPLIT.
 agent_env () {
     env -u AGENT -u AI_AGENT -u CLAUDE_CODE_SESSION_ID -u OPENCODE_SESSION_ID -u CODEX_THREAD_ID "$@"
 }
-for marker in AGENT AI_AGENT CLAUDECODE CLAUDE_CODE_SESSION_ID OPENCODE_SESSION_ID CODEX_THREAD_ID; do
-    out=$(agent_env "$marker=1" XDG_CONFIG_HOME="$scratch/config" PATH="$scratch/withzsh" "$shim" -c 'echo hi' 2>/dev/null)
-    if [ "$out" = "real-zsh [-o] [SH_WORD_SPLIT] [-c] [echo hi]" ]; then
-        printf 'ok: %s enables SH_WORD_SPLIT\n' "$marker"
-    else
-        printf 'FAIL: %s (got %s)\n' "$marker" "$out"
-        nfailed=$((nfailed + 1))
-    fi
-done
-
-wrapper='source /Users/josh/.claude/shell-snapshots/snapshot-zsh-test.sh 2>/dev/null || true && \builtin setopt NO_EXTENDED_GLOB 2>/dev/null || true && eval "echo hi"'
-out=$(agent_env CLAUDECODE=1 XDG_CONFIG_HOME="$scratch/config" PATH="$scratch/withzsh" "$shim" -c "$wrapper" 2>/dev/null)
-if [ "$out" = "real-zsh [-o] [SH_WORD_SPLIT] [-c] [$wrapper]" ]; then
-    printf 'ok: claude wrapper shape keeps SH_WORD_SPLIT\n'
+out=$(agent_env CLAUDECODE=1 XDG_CONFIG_HOME="$scratch/config" PATH="$scratch/withzsh" "$shim" script.sh arg 2>/dev/null)
+if [ "$out" = "real-zsh [-o] [SH_WORD_SPLIT] [script.sh] [arg]" ]; then
+    printf 'ok: a script operand keeps SH_WORD_SPLIT\n'
 else
-    printf 'FAIL: claude wrapper shape (got %s)\n' "$out"
+    printf 'FAIL: script operand (got %s)\n' "$out"
     nfailed=$((nfailed + 1))
 fi
 
 if [ -x /bin/zsh ]; then
     mkdir -p "$scratch/realzsh"
     ln -sf /bin/zsh "$scratch/realzsh/zsh"
+    # agent_case <description> <wanted stdout> <marker> <shim args...>
+    agent_case () {
+        description=$1 wanted=$2 marker=$3
+        shift 3
+        out=$(agent_env "$marker=1" XDG_CONFIG_HOME="$scratch/config" PATH="$scratch/realzsh:/usr/bin:/bin:/usr/sbin:/sbin" "$shim" "$@" 2>&1)
+        if [ "$out" = "$wanted" ]; then
+            printf 'ok: %s\n' "$description"
+        else
+            printf 'FAIL: %s (wanted %s, got %s)\n' "$description" "$wanted" "$out"
+            nfailed=$((nfailed + 1))
+        fi
+    }
     # shellcheck disable=SC2016 # the expansions belong to the inner zsh, not this test shell
-    out=$(agent_env CLAUDECODE=1 XDG_CONFIG_HOME="$scratch/config" PATH="$scratch/realzsh:/usr/bin:/bin" \
-        "$shim" -c 'x="a b c"; for i in $x; do printf "[%s]" "$i"; done' 2>/dev/null)
-    if [ "$out" = '[a][b][c]' ]; then
-        printf 'ok: real zsh word-splits through the shim\n'
+    {
+        for marker in AGENT AI_AGENT CLAUDECODE CLAUDE_CODE_SESSION_ID OPENCODE_SESSION_ID CODEX_THREAD_ID; do
+            agent_case "$marker leaves \$b:t alone" 'ref/x:tighten.md' "$marker" -c 'b=ref/x; echo $b:tighten.md'
+        done
+        agent_case 'words split' '[a][b][c]' CLAUDECODE -c 'x="a b c"; for i in $x; do printf "[%s]" "$i"; done'
+        agent_case 'an unmatched glob stays literal' 'nm:*.zzqq' CLAUDECODE -c 'echo nm:*.zzqq'
+        agent_case 'path is an ordinary variable' 'ok' CODEX_THREAD_ID -lc 'path=/nonexistent; command -v ls >/dev/null && echo ok'
+        agent_case 'the name and arguments reach the command' 'n [a b] [c]' CLAUDECODE -c 'printf "%s" "$0"; printf " [%s]" "$@"' n 'a b' c
+        agent_case 'the wrapper variables are gone' 'unset' CLAUDECODE -c 'echo "${__usr_agent_cmd-unset}"'
+        agent_case 'pipefail carries over' '1' CLAUDECODE -o pipefail -c 'false | true; echo $?'
+        agent_case 'errexit carries over' '' CLAUDECODE -ec 'false; echo ran'
+        wrapper='source "$1" 2>/dev/null || true && \builtin setopt NO_EXTENDED_GLOB 2>/dev/null || true && eval '"'"'b=ref/x; echo $b:t'"'"
+    }
+    status=$(agent_env CLAUDECODE=1 XDG_CONFIG_HOME="$scratch/config" PATH="$scratch/realzsh:/usr/bin:/bin:/usr/sbin:/sbin" "$shim" -c 'exit 7' >/dev/null 2>&1; echo $?)
+    if [ "$status" = 7 ]; then
+        printf 'ok: the exit status is the command status\n'
     else
-        printf 'FAIL: real zsh word splitting (got %s)\n' "$out"
+        printf 'FAIL: exit status (got %s)\n' "$status"
         nfailed=$((nfailed + 1))
     fi
+    printf 'f () { :; }\nsetopt extendedglob\n' > "$scratch/snapshot.sh"
+    agent_case 'the claude snapshot wrapper runs emulated' 'ref/x:t' CLAUDECODE -c "$wrapper" zsh "$scratch/snapshot.sh"
 fi
+
+# A missing shared config under a privileged HOME is not a warning: root
+# has no user config, and doas keeps HOME=/root.
+for shell in "${PWD}/darwin/.local/bin/zsh" "${PWD}/base/.local/bin/bash"; do
+    err=$(env -u XDG_CONFIG_HOME PATH="$scratch/withzsh:/usr/bin:/bin" HOME=/root "$shell" -c 'printf x' 2>&1 >/dev/null)
+    if [ -z "$err" ]; then
+        printf 'ok: %s stays quiet under HOME=/root\n' "${shell##*/}"
+    else
+        printf 'FAIL: %s warned under HOME=/root: %s\n' "${shell##*/}" "$err"
+        nfailed=$((nfailed + 1))
+    fi
+done
 
 # The shared config must not move user directories ahead of a caller's PATH.
 mkdir -p "$scratch/home/.local/bin" "$scratch/first"

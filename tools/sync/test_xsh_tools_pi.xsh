@@ -218,7 +218,7 @@ proc pi_reader(location: Path) -> Result[Bytes?, Error] {
     let root = location.display().split("/root/home/")[0] + "/root"
     let owner = json.decode(found.utf8()?)?.require(Map[Any])?
     let config = json.decode(fp"{root}/home/{BRIDGE_CONFIG.get(name)?}".read_text()?)?.require(Map[Any])?
-    let entry = config.get("mcpServers")?.require(Map[Any])?.get("pi-subagent-bridge")?
+    let entry = config.get("mcpServers")?.require(Map[Any])?.get("subagent-bridge")?
     let fingerprint = bytes.from_text(json.encode(entry)?).sha256().hex()
     let judged = owner.set("fingerprint", if owner.get("fingerprint")?.require(Str)? == fingerprint { "current" } else { "stale" })
     let text = sync_json_text.render_flat(sync_json_text.tokens(json.encode(judged)?)?, true)? + "\n"
@@ -683,6 +683,7 @@ proc install_repeat_and_heal(c: xp.Case) -> Result[Unit, Error] {
     owns(found, "D\t<root>/home/.local/share/pi-runtime")?
     owns(found, "F\t<root>/home/.local/bin/pi")?
     owns(found, "F\t<root>/home/.local/state/dl/pi")?
+    owns(found, "F\t<root>/home/.local/share/pi-runtime.install.lock")?
   }
   owns(installed, "D\t<root>/home/.cache/usr/pi-releases")
 }
@@ -727,7 +728,8 @@ proc receipt_and_launcher_bytes(c: xp.Case) -> Result[Unit, Error] {
   xp.same_json("receipt pin", receipt.get("pin")?, json.decode(part(c, "pin")?)?)?
   xp.expect(launcher.starts_with("#!/bin/sh\n# Bundled in usr;"), "the launcher does not start with the bundled header")?
   xp.has("launcher", launcher, "export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_PROGRAM_STATUS=1\n")?
-  xp.has("launcher", launcher, " \"$@\"\nfi\nexec node ")
+  xp.has("launcher", launcher, "\nesac\nexec node ")?
+  xp.expect("pi-devin-local" not in launcher, "Devin must not load in Pi")
 }
 
 proc uninstall_removes_every_managed_path(c: xp.Case) -> Result[Unit, Error] {
@@ -757,6 +759,8 @@ proc uninstall_removes_every_managed_path(c: xp.Case) -> Result[Unit, Error] {
   }
   xp.expect(["D", cache.display()] in recorded, "the cache is not recorded as owned")?
   xp.expect(["D", payload.display()] in recorded, "the python payload is not recorded as owned")?
+  let install_lock = kit.home_at(c, ".local/share/pi-runtime.install.lock")
+  xp.expect(["F", install_lock.display()] in recorded, "the Pi install lock is not recorded as owned")?
   xp.verify(kit.env_of(c)?, c.root)?
   let doctor = xp.exec(["/bin/sh", fp"{c.root}/sync".display(), "doctor"], kit.env_of(c)?, c.root, limit: 300s)?
   xp.has("doctor", doctor.out, "ok: uninstall would remove every recorded path (0 drifted, 0 unverified)")?
@@ -766,6 +770,7 @@ proc uninstall_removes_every_managed_path(c: xp.Case) -> Result[Unit, Error] {
     if pair[0] != "E" and xp.kind_at(Path(pair[1])) != "" { left = left.push(pair[1]) }
   }
   xp.same_json("paths left after uninstall", left, [])?
+  xp.expect(!xp.has_entry(install_lock), "uninstall left the Pi install lock")?
   xp.same("ownership record", xp.kind_at(owned), "")
 }
 
@@ -1124,7 +1129,7 @@ proc download_failure_leaves_the_existing_installation_alone(c: xp.Case) -> Resu
 proc desktop_bridge(c: xp.Case) -> Result[Unit, Error] {
   let rows: List[List[Any]] = [
     ["every switch on", opts("opencode_go", "false"), ["applied", "applied"], ["current", "current"]],
-    ["bridge disabled", opts("pi_subagent_bridge", "false").set("opencode_go", "false"), ["current", "current"], ["current", "current"]],
+    ["bridge disabled", opts("subagent_bridge", "false").set("opencode_go", "false"), ["current", "current"], ["current", "current"]],
     ["no pi", opts("pi", "false").set("opencode_go", "false"), ["applied", ""], ["current", ""]],
   ]
   for row in rows {

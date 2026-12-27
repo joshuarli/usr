@@ -23,6 +23,7 @@ positional arguments:
 
 options:
   -h, --help    show this help message and exit
+  --version     print the name and version
 
 Examples:
   cpu-slot run --cpus 4 -- lake build

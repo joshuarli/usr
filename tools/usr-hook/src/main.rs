@@ -1,7 +1,7 @@
 //! usr-hook: native fast path for usr's per-tool-call agent hooks.
 //!
 //! `usr-hook COMPONENT [ARG...]` reads the hook event on stdin and either answers
-//! it natively or runs the Python reference hook with the identical stdin bytes.
+//! it natively or runs the reference hook with the identical stdin bytes.
 
 mod disk;
 mod fallback;

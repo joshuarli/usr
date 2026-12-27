@@ -3,7 +3,8 @@
 use sync_json_text
 
 const STATUSES = ["verified", "manual", "unverified", "unsupported"]
-const FEATURE_SWITCHES = ["pi-subagent-bridge", "devin-free"]
+## The switches in harnesses.json that turn on a feature rather than a harness.
+export const FEATURE_SWITCHES = ["subagent-bridge", "devin-free", "fx-worker", "xfx-worker", "codex-bridge-worker", "vercel-token-pass", "xfx-subscription"]
 
 ## An inventory the doctor refuses to read.
 export error CapabilityError = Invalid
