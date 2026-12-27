@@ -799,7 +799,7 @@ export proc render_doc(text: Str, registry: List[reg.Check]) -> Result[Str, Erro
   if start < 0 or stop < start or text.split(BEGIN).len() != 2 or text.split(END).len() != 2 {
     return Err(CheckError.Docs(f"{DOC} needs exactly one {BEGIN} ... {END} region"))
   }
-  Ok(text[0..start] + render_table(registry) + text[stop + END.byte_len()..text.byte_len()])
+  Ok(text.byte_slice(0, start) + render_table(registry) + text.byte_slice(stop + END.byte_len()))
 }
 
 ## Rewrites the checks table in docs/development.md under root, or with check_only reports it stale. Returns 1 when it is stale and check_only is set.
