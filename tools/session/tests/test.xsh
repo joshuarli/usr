@@ -588,6 +588,14 @@ proc latest_reads_past_records_without_a_directory_and_long_lines() -> Result[Un
     expect(found.code == 0, f"case {index}: {found.code} {found.err}")?
     expect(view.text_member(view.member(json.decode(found.out)?, "session"), "id") == "new", f"case {index}: latest id")?
   }
+  let codex = fresh("latest-long-meta")?
+  jsonl(fp"{codex}/.codex/sessions/2026/02/01/rollout-long.jsonl", [
+    f"""{{"timestamp": "2026-02-01T00:00:00Z", "type": "session_meta", "payload": {{"id": "long", "timestamp": "2026-02-01T00:00:00Z", "cwd": "{dir}", "base_instructions": {{"text": "{long}"}}}}}}"""
+  ])?
+  for name in ["latest", "long"] {
+    let found = tool(codex, ["inspect", "codex", name, "--json"] + (if name == "latest" { ["--dir", dir] } else { [] }))?
+    expect(found.code == 0, f"codex {name}: {found.code} {found.err}")?
+  }
   # The tail that is read first starts inside a character for one of these two lengths.
   for pad in ["", "x"] {
     let home = fresh(f"latest-cut{pad}")?
