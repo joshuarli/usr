@@ -14,4 +14,8 @@ assert [f"{row.line}:{row.col} {row.target}" for row in scan.unused] == ["6:1 un
 assert [row.target for row in scan.targets] == [
   "new.md", "nested/seen.md", "seen.md", "old.md", "new.md", "nested/seen.md", "unused.md", "seen.md", "multi.md",
 ]
+
+# A target may hold balanced parentheses, as in the file names a Mac gives to copies.
+let nested = refs.scan("index.md", "![a](shot(1).png) ([b](app/(shop)/page.md)) [c](<d (2).md>) ([e](f.md 'x'))")
+assert [row.target for row in nested.targets] == ["shot(1).png", "app/(shop)/page.md", "d (2).md", "f.md"]
 print "mdtool Markdown reference scan passed"
