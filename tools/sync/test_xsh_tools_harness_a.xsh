@@ -330,7 +330,15 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   let ran = rig.tools_run(c, [], 0)?
   xp.has("report", ran.out, "skipped")?
   xp.has("report", ran.out, "opencode")?
-  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")?
+  rig.unserve(c, "https://api.github.com/repos/openai/codex/releases/tags/rust-v" + CODEX_VERSION)?
+  let binary = f".codex/packages/standalone/releases/{CODEX_VERSION}-{codex_target(.Darwin)}/bin/codex"
+  rig.write(c, binary, f"#!/bin/sh\necho codex-cli {CODEX_VERSION}\n")?
+  let kept = rig.tools_run(c, ["codex"], 0)?
+  xp.has("offline", kept.err, "keeping installed codex")?
+  rig.write(c, binary, "#!/bin/sh\nexit 1\n")?
+  let broken = rig.tools_run(c, ["codex"], 1)?
+  xp.has("broken", broken.err + broken.out, "could not resolve the latest GitHub release")
 }
 
 proc codex_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {

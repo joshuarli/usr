@@ -501,9 +501,10 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   let upstream = launcher_target in [fp"{root}/current/bin/codex".display(), fp"{root}/current/codex".display()]
   let legacy = codex_legacy(site)
   let previous = sync_locked.state_text(site, "codex")
-  var have = ""
-  if installed(site, "codex") {
-    if direct or upstream or legacy { have = installed_version(site, launcher, "codex-cli ")? }
+  let present = installed(site, "codex")
+  let reported = if present and (direct or upstream or legacy) { installed_version(site, launcher, "codex-cli ")? } else { "" }
+  var have = reported
+  if present {
     if have == "" and direct and previous == f"codex-{slot}" {
       have = slot[0..slot.count_chars() - target.count_chars() - 1]
     }
@@ -516,7 +517,12 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   if is_link(releases) or (kind_of(releases) != "" and !is_dir(releases)) {
     return Err(sync_locked.skip(site, "codex", f"{releases} is not a directory"))
   }
-  let release = latest_release(site, "codex")?
+  let release = if let found = github_release("codex") { found } else {
+    let reason = "could not resolve the latest GitHub release"
+    return Err(sync_locked.skip(site, "codex", reason)) when reported == ""
+    sync_locked.warn(site, f"Warning: keeping installed codex ({reason}; will retry next run)")
+    return Ok(sync_locked.UNCHANGED)
+  }
   if current_version(have, release.version) {
     sync_locked.current(site, f"codex is current ({have})")
     let record = f"codex-{have}-{target}"
