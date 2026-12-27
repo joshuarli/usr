@@ -17,7 +17,7 @@ export enum Execution { Process(process_table.Run), PiSession(Str), Transition(B
 export type Scope = {base_revision: Str, writable_paths: List[Str], stop_on: Str}
 ## The routes a session was admitted with. An fx-fallback plan starts on FX and ends with every Pi route, a codex-last plan starts on Pi and may
 ## end on a terminal route, a pi-only plan never leaves Pi, and a leaf plan has one process route.
-export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, xfx: Target?, subscription: Target?, terminal: Target?}
+export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, xfx: Target?, xfxGateway: Target?, xfxOpenRouter: Target?, subscription: Target?, terminal: Target?}
 ## The owner process that manages a session.
 export type Owner = {id: Str, generation: Int}
 ## A decoded session record.
@@ -36,7 +36,7 @@ const LINE_BREAKING = rx"[\x00-\x1F\x7F-\x9F\x{2028}\x{2029}]"
 const PATTERN = rx"[*?\[\]\\\x00]"
 const EFFORTS = ["off", "low", "medium", "high", "xhigh", "max"]
 const FX_WORKER_PROVIDERS = ["opencode-go", "gateway"]
-const XFX_WORKER_PROVIDERS = ["opencode-go", "subscription"]
+const XFX_WORKER_PROVIDERS = ["opencode-go", "gateway", "openrouter", "subscription"]
 const LIFECYCLE = "Invalid persisted worker lifecycle; manual reconciliation required"
 const SCOPE_FIELDS = ["base_revision", "writable_paths", "acceptance_proof", "attempt_limit", "stop_on"]
 const EXPECTATIONS: Map[Str] = {
@@ -158,27 +158,36 @@ export pure plan_of(value: Any) -> Result[Plan, Error] {
       let target = target_of(records.field(plan, "target"))?
       return Err(invalid("A leaf plan requires a subprocess runtime")) when target.executor == Pi
       let on_fx = target.executor == Fx
-      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, xfx: null, subscription: null, terminal: null))
+      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, xfx: null,
+              xfxGateway: null, xfxOpenRouter: null, subscription: null, terminal: null))
     }
     "fx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
       Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
-              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, xfx: null, subscription: null, terminal: null))
+              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, xfx: null, xfxGateway: null, xfxOpenRouter: null,
+              subscription: null, terminal: null))
     }
     "xfx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
-      Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: fx_target(records.field(plan, "fxGateway"))?,
-              xfx: xfx_target(records.field(plan, "xfx"))?, subscription: if "subscription" in plan { xfx_target(plan["subscription"])? } else { null },
-              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, terminal: null))
+      Ok(Plan(kind:, fx: if "fx" in plan { fx_target(plan["fx"])? } else { null },
+              gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
+              xfx: xfx_target(records.field(plan, "xfx"))?,
+              xfxGateway: if "xfxGateway" in plan { xfx_target(plan["xfxGateway"])? } else { null },
+              xfxOpenRouter: if "xfxOpenRouter" in plan { xfx_target(plan["xfxOpenRouter"])? } else { null },
+              subscription: if "subscription" in plan { xfx_target(plan["subscription"])? } else { null },
+              codex: if "codex" in plan { codex_target(plan["codex"])? } else { null }, pi: pi_targets(records.field(plan, "pi"))?, terminal: null))
     }
     "codex-last" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
       Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: codex_target(records.field(plan, "codex"))?,
               fx: if "fx" in plan { fx_worker_target(plan["fx"])? } else { null }, gateway: if "fxGateway" in plan { fx_worker_target(plan["fxGateway"])? } else { null },
               xfx: if "xfx" in plan { xfx_target(plan["xfx"])? } else { null },
+              xfxGateway: if "xfxGateway" in plan { xfx_target(plan["xfxGateway"])? } else { null },
+              xfxOpenRouter: if "xfxOpenRouter" in plan { xfx_target(plan["xfxOpenRouter"])? } else { null },
               subscription: if "subscription" in plan { xfx_target(plan["subscription"])? } else { null }, terminal: terminal_of(plan)?))
     }
-    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, xfx: null, subscription: null, terminal: terminal_of(plan)?))
+    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, xfx: null, xfxGateway: null, xfxOpenRouter: null,
+                         subscription: null, terminal: terminal_of(plan)?))
     else => Err(invalid("Invalid persisted worker plan"))
   }
 }
@@ -189,7 +198,7 @@ pure terminal_of(plan: Map[Any]) -> Result[Target?, Error] {
 
 pure destinations(plan: Plan) -> List[Target] {
   var found = plan.pi
-  for target in [plan.codex, plan.fx, plan.gateway, plan.xfx, plan.subscription, plan.terminal] {
+  for target in [plan.codex, plan.fx, plan.gateway, plan.xfx, plan.xfxGateway, plan.xfxOpenRouter, plan.subscription, plan.terminal] {
     if target != null { found += [target] }
   }
   found

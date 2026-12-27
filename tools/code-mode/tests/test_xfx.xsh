@@ -1,14 +1,21 @@
-##! Tests for the XFX Code Mode fixture and checks: MCP protocol negotiation, artifact verification, the seven deterministic checks passing and failing independently, and the four-arm replay on the pinned artifact when XFX_REAL_ARTIFACT is set.
+##! Tests for the XFX Code Mode fixture and checks: MCP protocol negotiation, artifact verification, the typed-policy toolbox switch, the seven deterministic checks passing and failing independently, and the four-arm replay on the pinned artifact when XFX_REAL_ARTIFACT is set.
 
+use fx_harness
+use policy_data as data
 use rig
 use xsh_test
 use xfx_harness
+use xfx_profiles
 
 const CHECK_IDS = ["hook-sees-toolbox", "session-observation", "shell-mcp-filter", "toolbox-bounded-result",
   "toolbox-discovery", "toolbox-permissions", "xsh-cli-composition"]
-const CASES = ["mcp-fixture-protocols", "artifact-rejects-wrong-archive", "xfx-bench-options"]
-const REAL_CASES = ["xfx-checks-pass-and-fail", "xfx-bench-four-arm"]
+const CASES = ["mcp-fixture-protocols", "artifact-rejects-wrong-archive", "xfx-bench-options", "toolbox-policy-toggle"]
+const REAL_CASES = ["xfx-checks-pass-and-fail", "xfx-bench-four-arm", "xfx-toolbox-policy-toggle"]
 const BENCH_ARMS = ["pi-conventional", "pi-hybrid", "xfx-conventional", "xfx-shell-composed"]
+const XFX_ALL_PROFILES = ["expert", "gateway", "interactive", "mechanic", "openrouter", "scout", "subscription", "worker"]
+const XFX_WRITER_PROFILES = ["mechanic", "worker", "expert", "gateway", "openrouter", "subscription"]
+const XFX_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell"]
+const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
 
 proc host_triple() -> Result[Str, Error] {
   let kernel = (run.text uname -s).trim()
@@ -306,13 +313,163 @@ proc test_xfx_bench_four_arm(root: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+proc xfx_pins() -> Result[data.Pins, Error] {
+  let switches = [data.SwitchState(id: id, on: true) for id in data.SWITCHES]
+  Ok(data.policy_for(switches).pins)
+}
+
+proc rendered_settings(pins: data.Pins, name: Str) -> Result[Map[Any], Error] {
+  Ok(json.decode(xfx_profiles.settings(pins, name)?)?.require(Map[Any])?)
+}
+
+proc without_toolbox(document: Map[Any]) -> Result[Map[Any], Error] {
+  var tools: List[Any] = []
+  for tool in string_list(get_any(document, "tools")) {
+    if tool != "toolbox" {
+      tools = tools.push(tool)
+    }
+  }
+  let denied = json.set(document, ["permission", "toolbox"], "deny")?.require(Map[Any])?
+  Ok(json.set(denied, ["tools"], tools)?.require(Map[Any])?)
+}
+
+proc test_toolbox_policy_toggle(root: Str) -> Result[Unit, Error] {
+  let pins = xfx_pins()?
+  let interactive = rendered_settings(pins, "interactive")?
+  let interactive_tools = string_list(get_any(interactive, "tools"))
+  xsh_test.same("interactive tools", interactive_tools.join(","), XFX_INTERACTIVE_TOOLS.join(","))?
+  xsh_test.expect("toolbox" in interactive_tools, "interactive profile omits toolbox")?
+  xsh_test.same("interactive toolbox permission", text_of(get_any(as_map(get_any(interactive, "permission")), "toolbox")), "allow")?
+  xsh_test.expect(bool_of(get_any(interactive, "interactive")), "interactive flag")?
+  for name in XFX_WRITER_PROFILES {
+    let document = rendered_settings(pins, name)?
+    let tools = string_list(get_any(document, "tools"))
+    xsh_test.same(name + " tools", tools.join(","), XFX_WRITER_TOOLS.join(","))?
+    xsh_test.expect(!("toolbox" in tools), name + " lists toolbox")?
+    xsh_test.same(name + " toolbox permission", text_of(get_any(as_map(get_any(document, "permission")), "toolbox")), "deny")?
+  }
+  let scout = rendered_settings(pins, "scout")?
+  let scout_tools = string_list(get_any(scout, "tools"))
+  xsh_test.same("scout tools", scout_tools.join(","), "read_file")?
+  xsh_test.expect(!("toolbox" in scout_tools) and !("subagent" in scout_tools), "scout lists toolbox or subagent")?
+  let scout_permission = as_map(get_any(scout, "permission"))
+  xsh_test.same("scout toolbox permission", text_of(get_any(scout_permission, "toolbox")), "deny")?
+  xsh_test.same("scout subagent permission", text_of(get_any(scout_permission, "subagent")), "deny")?
+  let generated = json.decode(fp"{root}/tools/policy/policy.generated.json".read_text()?)?.require(Map[Any])?
+  let generated_profiles = as_map(get_any(as_map(get_any(generated, "xfx")), "profiles"))
+  for name in XFX_ALL_PROFILES {
+    let rendered = xfx_profiles.settings(pins, name)?
+    let document = json.decode(rendered)?.require(Map[Any])?
+    let tools = string_list(get_any(document, "tools"))
+    xsh_test.same(name + " checked-in settings", fp"{root}/dotfiles/base/.fx/profiles/{name}/settings.json".read_text()?, rendered)?
+    let projected = string_list(get_any(as_map(get_any(generated_profiles, name)), "tools"))
+    xsh_test.same(name + " generated tools", projected.join(","), tools.join(","))?
+  }
+  Ok(())
+}
+
+proc offered_tool_names(body: Map[Any]) -> List[Str] {
+  var names: List[Str] = []
+  for tool in as_list(get_any(body, "tools")) {
+    let entry = as_map(tool)
+    match get_any(entry, "function").require(Map[Any]) {
+      Ok(function_map) => {
+        let name = get_any(function_map, "name")
+        if name is Str {
+          names = names.push(text_of(name))
+        } else {
+          names = names.push(text_of(get_any(entry, "name")))
+        }
+      }
+      Err(_) => { names = names.push(text_of(get_any(entry, "name"))) }
+    }
+  }
+  names |> sort()
+}
+
+proc next_done(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let _ = ctx
+  Ok(fx_harness.text_step("DONE"))
+}
+
+proc exit_code_zero(outcome: xfx_harness.Outcome) -> Bool {
+  if let exit = outcome.exit {
+    return exit.code == 0
+  }
+  false
+}
+
+proc xfx_status(binary: Str, home: Path, base: Path) -> Result[Map[Any], Error] {
+  let ran = xsh_test.exec([binary, "status", "--json"], base, overlay: {FX_HOME: home.display()}, limit: 30s)?
+  xsh_test.same_int("xfx status --json: " + ran.err, ran.code, 0)?
+  Ok(json.decode(ran.out.trim())?.require(Map[Any])?)
+}
+
+proc test_xfx_toolbox_policy_toggle(root: Str) -> Result[Unit, Error] {
+  let _ = root
+  let artifact_path = env.get("XFX_REAL_ARTIFACT") ?? ""
+  xsh_test.expect(artifact_path != "", "XFX_REAL_ARTIFACT is not set")?
+  let pins = xfx_pins()?
+  let interactive = rendered_settings(pins, "interactive")?
+  let toggled = without_toolbox(interactive)?
+  let worker = rendered_settings(pins, "worker")?
+  let scout = rendered_settings(pins, "scout")?
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let base = scratch.host_path()?
+  let artifact = xfx_harness.extract_artifact(artifact_path, base / "xfx-artifact")?
+  let profiles = [
+    {label: "interactive", document: interactive, has_toolbox: true},
+    {label: "interactive-off", document: toggled, has_toolbox: false},
+    {label: "worker", document: worker, has_toolbox: false},
+    {label: "scout", document: scout, has_toolbox: false},
+  ]
+  for item in profiles {
+    let home = base / f"home-{item.label}"
+    home.mkdir(parents: true)?
+    (home / "settings.json").write(json.encode(item.document, pretty: true)? + "\n")?
+    let status = xfx_status(artifact.binary, home, base)?
+    let status_tools = string_list(get_any(status, "tools"))
+    let permission = as_map(get_any(status, "permission"))
+    xsh_test.expect(bool_of(get_any(status, "present")), item.label + " status present")?
+    xsh_test.expect(bool_of(get_any(status, "valid")), item.label + " status valid")?
+    xsh_test.expect(bool_of(get_any(status, "tools_valid")), item.label + " status tools_valid")?
+    xsh_test.expect(bool_of(get_any(status, "permission_ok")), item.label + " status permission_ok")?
+    xsh_test.same(item.label + " status tools", status_tools.join(","), string_list(get_any(item.document, "tools")).join(","))?
+    xsh_test.expect(("toolbox" in status_tools) == item.has_toolbox, item.label + " status toolbox presence")?
+    xsh_test.same(item.label + " status toolbox permission", text_of(get_any(permission, "toolbox")),
+      if item.has_toolbox { "allow" } else { "deny" })?
+  }
+  fx_harness.listen_signals()?
+  let harness = xfx_harness.create_harness(artifact.binary, base)?
+  defer { let _ = xfx_harness.close_harness(harness) }
+  for item in [
+    {label: "interactive", document: interactive, has_toolbox: true},
+    {label: "interactive-off", document: toggled, has_toolbox: false},
+  ] {
+    let extra: Map[Any] = {tools: get_any(item.document, "tools"), permission: get_any(item.document, "permission")}
+    let outcome = xfx_harness.run_session(harness, prompt: "Reply DONE.", next: next_done, settings: extra,
+      use_mcp: false, timeout_ms: 30000)?
+    xsh_test.expect(exit_code_zero(outcome), item.label + " session failed: " + outcome.stderr.trim())?
+    xsh_test.expect(outcome.providerErrors.len() == 0, item.label + " provider errors")?
+    xsh_test.same_int(item.label + " requests", outcome.requests.len(), 1)?
+    let offered = offered_tool_names(as_map(outcome.requests[0]))
+    xsh_test.same(item.label + " offered tools", offered.join(","),
+      (string_list(get_any(item.document, "tools")) |> sort()).join(","))?
+    xsh_test.expect(("toolbox" in offered) == item.has_toolbox, item.label + " offered toolbox")?
+  }
+  Ok(())
+}
+
 proc run_case(name: Str, root: Str) -> Result[Unit, Error] {
   match name {
     "mcp-fixture-protocols" => test_mcp_fixture_protocols(root)
     "artifact-rejects-wrong-archive" => test_artifact_rejects_wrong_archive(root)
     "xfx-bench-options" => test_xfx_bench_options(root)
+    "toolbox-policy-toggle" => test_toolbox_policy_toggle(root)
     "xfx-checks-pass-and-fail" => test_xfx_checks_pass_and_fail(root)
     "xfx-bench-four-arm" => test_xfx_bench_four_arm(root)
+    "xfx-toolbox-policy-toggle" => test_xfx_toolbox_policy_toggle(root)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }

@@ -16,7 +16,7 @@ const FIELDS: Map[Field] = {
              note: "For start (required): root of an EXISTING clean, separate git worktree under <repo>/.work/wt/<name>; for other commands: the repository primary checkout or the session's own worktree, by default the bridge process's cwd. Parent creates and owns it; relative paths resolve against the process cwd."),
   title: Field(label: "TITLE", limit: 100, help: "Short task title (required).", note: "Short scoped task name"),
   tier: Field(label: "TIER", limit: 8, note: null,
-              help: "Routing tier: scout, mechanic, worker or expert. Expert admits its pinned Pi Max routes in order and never substitutes another model (required)."),
+              help: "Routing tier: scout, mechanic, worker or expert. Expert admits its pinned Max routes in order, with opt-in XFX routes first when enabled, and never substitutes another model (required)."),
   scope: Field(label: "SCOPE_JSON_FILE", limit: 0, help: "Path to scope JSON file (required).", note: null),
   brief: Field(label: "BRIEF_FILE", limit: 32000, help: "Path to task brief text file (required).", note: "One bounded outcome and only the context needed"),
   session_id: Field(label: "SESSION_ID", limit: 64, help: "Worker session ID (required).", note: "usrw_ session ID returned by worker_start; never guess another session."),

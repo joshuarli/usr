@@ -217,7 +217,7 @@ proc cost_counts_each_call_once_and_weights_it() -> Result[Unit, Error] {
   expect("session1 tree" in shown.out and "session1   agent Port the parser" in shown.out and "58%" in shown.out, shown.out)?
   let empty = tool(home, ["cost", "claude", "--since", "2027-01-01T00:00:00Z"])?
   expect(empty.code == 0 and empty.out == "no model calls in this window\n", "empty window: " + empty.out + empty.err)?
-  for refused in [["cost", "claude"], ["cost", "codex", "--since", "2026-12-20T16:54:58Z"], ["cost", "claude", "--since", "yesterday"],
+  for refused in [["cost", "claude"], ["cost", "opencode", "--since", "2026-12-20T16:54:58Z"], ["cost", "claude", "--since", "yesterday"],
                   ["cost", "claude", "--since", "2026-12-20T16:54:58Z", "--match", "x"],
                   [@window, "--since", "2026-12-20T16:54:58Z"], [@window, "--json", "--json"]] {
     expect(tool(home, refused)?.code == 2, refused.join(separator: " "))?
@@ -1213,6 +1213,83 @@ proc pi_scan_and_cost_keep_audit_coverage() -> Result[Unit, Error] {
   Ok()
 }
 
+proc codex_cost_counts_each_token_count_once() -> Result[Unit, Error] {
+  let home = fresh("codex-cost")?
+  let repo = fresh("codex-cost-repo")?
+  let dir = repo.display()
+  let first = fp"{home}/.codex/sessions/2026/12/20/rollout-2026-12-20T17-00-00-codex-a.jsonl"
+  jsonl(first, [
+    f"""{{"timestamp":"2026-12-20T16:55:00Z","ordinal":0,"type":"session_meta","payload":{{"id":"codex-a","session_id":"codex-a","cwd":"{dir}"}}}}""",
+    r"""{"timestamp":"2026-12-20T16:54:57Z","ordinal":1,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":9,"output_tokens":1}}}}""",
+    r"""{"timestamp":"2026-12-20T17:00:00Z","ordinal":2,"type":"turn_context","payload":{"model":"gpt-6.1-terra"}}""",
+    r"""{"timestamp":"2026-12-20T17:00:01Z","ordinal":3,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":100,"cached_input_tokens":40,"cache_write_input_tokens":10,"output_tokens":20,"reasoning_output_tokens":5}}}}""",
+    r"""{"timestamp":"2026-12-20T17:01:00Z","ordinal":4,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":300,"cached_input_tokens":200,"cache_write_input_tokens":0,"output_tokens":30,"reasoning_output_tokens":7}}}}""",
+    r"""{"timestamp":"2026-12-20T17:02:00Z","ordinal":5,"type":"turn_context","payload":{"model":"gpt-6-luna"}}""",
+    r"""{"timestamp":"2026-12-20T17:02:01Z","ordinal":6,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":10,"output_tokens":5}}}}""",
+    r"""{"timestamp":"2026-12-20T17:03:00Z","ordinal":7,"type":"event_msg","payload":{"type":"token_count","info":null}}""",
+    r"""{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":999,"output_tokens":99}}}}""",
+    r"""{"timestamp":"2026-12-20T18:00:00Z","ordinal":9,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":7,"output_tokens":7}}}}"""
+  ])?
+  let copy = fp"{home}/.codex/archived_sessions/rollout-2026-12-20T17-00-00-codex-a.jsonl"
+  jsonl(copy, [
+    f"""{{"timestamp":"2026-12-20T16:55:00Z","ordinal":0,"type":"session_meta","payload":{{"id":"codex-a","session_id":"codex-a","cwd":"{dir}"}}}}""",
+    r"""{"timestamp":"2026-12-20T17:00:00Z","ordinal":2,"type":"turn_context","payload":{"model":"gpt-6.1-terra"}}""",
+    r"""{"timestamp":"2026-12-20T17:00:01Z","ordinal":3,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":100,"cached_input_tokens":40,"cache_write_input_tokens":10,"output_tokens":20,"reasoning_output_tokens":5}}}}"""
+  ])?
+  let archived = fp"{home}/.codex/archived_sessions/rollout-2026-11-01-codex-b.jsonl"
+  jsonl(archived, [
+    f"""{{"timestamp":"2026-12-20T17:05:00Z","ordinal":0,"type":"session_meta","payload":{{"session_id":"codex-b","cwd":"{dir}"}}}}""",
+    r"""{"timestamp":"2026-12-20T17:05:01Z","ordinal":1,"type":"turn_context","payload":{"model":"gpt-6.1-terra"}}""",
+    r"""{"timestamp":"2026-12-20T17:06:00Z","ordinal":2,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":1000,"cached_input_tokens":900,"cache_write_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":10}}}}"""
+  ])?
+  let window = ["cost", "codex", "--since", "2026-12-20T16:54:58Z", "--until", "2026-12-20T18:00:00Z"]
+  let exact = tool(home, [@window, "--json"])?
+  expect(exact.code == 0, f"cost codex: {exact.code} {exact.err}")?
+  let report = json.decode(exact.out)?
+  expect(view.text_member(report, "harness") == "codex", "cost codex harness")?
+  expect(view.integer(view.member(report, "duplicates_skipped")) == 1, "codex duplicates: " + exact.out)?
+  expect(view.integer(view.member(report, "unknown_timestamp_calls")) == 1, "codex unknown timestamps: " + exact.out)?
+  expect(view.integer(view.member(report, "missing_usage_calls")) == 1, "codex missing usage: " + exact.out)?
+  let models = view.elements(view.member(report, "models"))
+  expect([view.text_member(item, "model") ?? "" for item in models] == ["gpt-6-luna", "gpt-6.1-terra"], "codex models: " + exact.out)?
+  let luna = view.member(models[0], "totals")
+  expect(view.integer(view.member(luna, "calls")) == 2, "luna calls: " + exact.out)?
+  expect(view.integer(view.member(luna, "input_tokens")) == 50 and view.integer(view.member(luna, "output_tokens")) == 5 and
+         view.integer(view.member(luna, "reasoning_tokens")) == null and view.integer(view.member(luna, "cache_read_tokens")) == 10 and
+         view.integer(view.member(luna, "cache_write_tokens")) == null, "luna tokens: " + exact.out)?
+  let luna_unknowns = view.member(luna, "unknown")
+  expect(view.integer(view.member(luna_unknowns, "input_tokens")) == 1 and view.integer(view.member(luna_unknowns, "output_tokens")) == 1 and
+         view.integer(view.member(luna_unknowns, "reasoning_tokens")) == 2 and view.integer(view.member(luna_unknowns, "cache_read_tokens")) == 1 and
+         view.integer(view.member(luna_unknowns, "cache_write_tokens")) == 2, "luna unknown counts: " + exact.out)?
+  let terra = view.member(models[1], "totals")
+  expect(view.integer(view.member(terra, "calls")) == 3, "terra calls: " + exact.out)?
+  expect(view.integer(view.member(terra, "input_tokens")) == 1400 and view.integer(view.member(terra, "output_tokens")) == 150 and
+         view.integer(view.member(terra, "reasoning_tokens")) == 22 and view.integer(view.member(terra, "cache_read_tokens")) == 1140 and
+         view.integer(view.member(terra, "cache_write_tokens")) == 10, "terra tokens: " + exact.out)?
+  let terra_unknowns = view.member(terra, "unknown")
+  for name in ["input_tokens", "output_tokens", "reasoning_tokens", "cache_read_tokens", "cache_write_tokens"] {
+    expect(view.integer(view.member(terra_unknowns, name)) == 0, "terra unknown " + name + ": " + exact.out)?
+  }
+  let terra_sessions = view.elements(view.member(models[1], "sessions"))
+  expect(terra_sessions.len() == 2 and view.text_member(terra_sessions[0], "session") == "codex-a" and
+         view.text_member(terra_sessions[0], "workspace") == dir and view.text_member(terra_sessions[1], "session") == "codex-b",
+         "codex sessions: " + exact.out)?
+  let shown = tool(home, window)?
+  expect(shown.code == 0 and "gpt-6.1-terra: calls 3" in shown.out and "gpt-6-luna: calls 2" in shown.out and
+         "session codex-b " + dir in shown.out and "1 duplicate token_count events skipped" in shown.out and
+         "1 model requests have no recorded timestamp and are outside the window" in shown.out and
+         "1 codex token_count events record no usage object; their token fields stay unknown" in shown.out,
+         f"cost codex text: {shown.out} {shown.err}")?
+  let empty = tool(home, ["cost", "codex", "--since", "2027-01-01T00:00:00Z"])?
+  expect(empty.code == 0 and empty.out == "no model requests in this window\n", f"empty codex cost: {empty.out} {empty.err}")?
+  let missing_home = fresh("codex-cost-missing")?
+  let missing = tool(missing_home, ["cost", "codex", "--since", "2026-12-20T16:54:58Z"])?
+  expect(missing.code == 1 and "no session store" in missing.err, f"cost codex missing: {missing.code} {missing.err}")?
+  let help = tool(home, ["cost", "--help"])?
+  expect(help.code == 0 and "{claude,codex,pi,xfx}" in help.out, f"cost help: {help.code} {help.err}")?
+  Ok()
+}
+
 proc xd_fakes(home: Path, source_dir: Path) -> Result[Map[Str], Error] {
   source_dir.mkdir(true)?
   let env_words = fixture_bin(home, "xd.xsh", fp"{fixtures}/xd-fixture-cli.sh".read_text()?, source_dir)?
@@ -1624,6 +1701,41 @@ proc fx_evidence_stays_readable_after_xfx_adoption_and_removal() -> Result[Unit,
   Ok()
 }
 
+proc codex_history_stays_readable_read_only() -> Result[Unit, Error] {
+  let home = fresh("codex-audit")?
+  let repo = fresh("codex-audit-repo")?
+  let dir = repo.display()
+  let log = fp"{home}/.codex/sessions/2026/12/20/rollout-2026-12-20T17-00-00-codex-audit.jsonl"
+  jsonl(log, [
+    f"""{{"timestamp":"2026-12-20T17:00:00Z","ordinal":0,"type":"session_meta","payload":{{"id":"codex-audit","session_id":"codex-audit","cwd":"{dir}","parent_thread_id":null}}}}""",
+    r"""{"timestamp":"2026-12-20T17:00:01Z","ordinal":1,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Fix it. token=ghp_abcdefghijklmnop"}]}}""",
+    r"""{"timestamp":"2026-12-20T17:00:02Z","ordinal":2,"type":"response_item","payload":{"type":"function_call","name":"exec","call_id":"c1","arguments":"{\"cmd\":\"ls\"}"}}""",
+    r"""{"timestamp":"2026-12-20T17:00:03Z","ordinal":3,"type":"response_item","payload":{"type":"function_call_output","call_id":"c1","output":"ok"}}""",
+    r"""{"timestamp":"2026-12-20T17:00:04Z","ordinal":4,"type":"turn_context","payload":{"model":"gpt-6.1-terra"}}""",
+    r"""{"timestamp":"2026-12-20T17:00:05Z","ordinal":5,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":12,"cached_input_tokens":4,"cache_write_input_tokens":0,"output_tokens":3,"reasoning_output_tokens":1}}}}"""
+  ])?
+  let before = log.read_text()?
+  let found = inspect(home, "codex", "codex-audit")?
+  expect(view.text_member(view.member(found, "session"), "workspace") == dir, "codex audit workspace")?
+  let latest = tool(home, ["inspect", "codex", "latest", "--dir", dir, "--json"])?
+  expect(latest.code == 0 and view.text_member(view.member(json.decode(latest.out)?, "session"), "id") == "codex-audit",
+         f"codex audit latest: {latest.code} {latest.err}")?
+  let draft = tool(home, ["handoff", "codex", "codex-audit"])?
+  expect(draft.code == 0 and "# Session handoff: codex codex-audit" in draft.out and
+         "- Workspace: `" + dir + "`" in draft.out and "token=[redacted]" in draft.out and
+         !("ghp_abcdefghijklmnop" in draft.out) and "- `exec`: " in draft.out and "- reported: ok" in draft.out,
+         f"codex handoff: {draft.code} {draft.err} {draft.out}")?
+  let window = ["--since", "2026-12-20T16:54:58Z", "--until", "2026-12-20T18:00:00Z"]
+  let scanned = tool(home, ["scan", "codex", @window, ".type"])?
+  expect(scanned.code == 0 and scanned.out == "session_meta\nresponse_item\nresponse_item\nresponse_item\nturn_context\nevent_msg\n",
+         f"codex scan: {scanned.code} {scanned.out} {scanned.err}")?
+  expect("read 1 transcripts" in scanned.err, "codex scan count: " + scanned.err)?
+  let cost = tool(home, ["cost", "codex", @window])?
+  expect(cost.code == 0 and "gpt-6.1-terra: calls 1" in cost.out, f"codex audit cost: {cost.code} {cost.out} {cost.err}")?
+  expect(log.read_text()? == before, "legacy Codex history changed")?
+  Ok()
+}
+
 proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   match outcome {
     Ok(_) => {
@@ -1674,6 +1786,8 @@ let results = [
   report("fx evidence stays readable after adoption and removal", fx_evidence_stays_readable_after_xfx_adoption_and_removal()),
   report("pi exact latest and handoff fixture", pi_exact_latest_and_handoff_fixture()),
   report("pi scan and cost keep audit coverage", pi_scan_and_cost_keep_audit_coverage()),
+  report("codex cost counts each token_count event once", codex_cost_counts_each_token_count_once()),
+  report("codex history stays readable read-only", codex_history_stays_readable_read_only()),
   report("xd backup restore preserves state and classifies doubt", xd_backup_restore_preserves_state_and_classifies_doubt()),
   report("xd unresolved effects stay in cost and resolve audited", xd_unresolved_effects_stay_in_cost_and_resolve_audited())
 ]

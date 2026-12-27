@@ -103,8 +103,11 @@ emitter wrote the session directory mtime in seconds; the same applies to
 `xfx-worker` is an opt-in bridge route, off by default: `harnesses.json` keeps
 `xfx: false` and `xfx-worker: false`. With `subagent-bridge`, `xfx`,
 `opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`,
-`mechanic` and `worker`; `expert` stays Pi-only. With the switches off, the
-incumbent FX/Pi ladder is unchanged.
+`mechanic`, `worker` and `expert`; expert admits the XFX OpenCode Go, gateway
+and OpenRouter routes at `max` ahead of its Pi OpenCode Go, Token Pass and
+terminal OpenRouter Max routes, never the subscription route, and with any of
+`xfx`, `opencode-go` or `xfx-worker` off it keeps its Pi-only plan. With the switches off, the
+incumbent FX/Pi ladder is unchanged. With the extra switches on, the XFX ladder adds the dedicated-key `gateway` route (after `vercel-token-pass`), the dedicated-key `openrouter` route (after `openrouter`, with the producer's strict ZDR and spend gates), and on `scout`, `mechanic` and `worker` the opt-in `subscription` broker in that order before FX; admission pins the single `deepseek/deepseek-v4.1-flash-1214` checkpoint with the tier effort (expert and worker `max`), reads the tier's generated profile (`dotfiles/base/.fx/profiles/expert/settings.json` for expert) and records `xfxGateway`/`xfxOpenRouter` in the immutable admission plan, and materializes each dedicated key as one token in a mode-0600 file inside a mode-0700 directory outside the worker `FX_HOME` (settings `providers[provider].auth.path` names that absolute path, the key is never in records, env or logs, teardown removes the file and directory, and a missing or malformed key fails closed before launch; the worker's same-uid shell tool can still read that path, which is not a filesystem sandbox).
 
 The opt-in subscription route adds the XFX `subscription` provider behind the
 `xfx-subscription` switch, which `harnesses.json` also keeps `false`; direct
@@ -162,7 +165,7 @@ non-stream requests and other models, rejects upstream responses that are not
 event streams, and relays a non-200 upstream status so the worker fails.
 Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
 prompts answered by the supervisor; scouts get `read_file` only and deny shell
-and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files.
+and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files. XFX interactive context composition (`composition.context.compose`) is called only by the TUI anchored at the OS `$HOME`, never by `xfx ask` or `xfx acp`, so this scoped instructions copy is not read by `xfx acp` today. XFX emits primary-only usage rows (unsettled rows become `aborted` or `interrupted`; it emits no `auxiliary` or `compaction` rows), so the sum of `xfx observe --json` usage rows is complete for an XFX session; the bridge receipt's usage for XFX comes from the ACP prompt response, and the FX-only `model_call` auxiliary accounting in `fx_acp_supervisor.xsh` finds no `model_call` rows in an XFX log and stays inert until it retires at G7.
 
 Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
 session, provider/model/effort, pin and saved settings; resume normalizes the
@@ -308,11 +311,13 @@ effect states; they do not read XFX `effect-*.json` files directly.
 
 ## Retention and refusal rules
 
-`cleanup-sessions` keeps historical FX, Pi and Codex coverage and adds XFX
+`cleanup-sessions` keeps historical FX and Pi coverage and adds XFX
 coverage limited to the canonical `$XFX_STATE_HOME/sessions/v2/<id>/`
 directories. It never follows a symlinked state root, `sessions` directory,
 store root or session entry; a symlinked entry is neither measured nor removed.
-It never touches `~/.fx`, `~/.pi` or `~/.codex` through the XFX path.
+It never touches `~/.fx`, `~/.pi` or `~/.codex` through the XFX path. `~/.codex`
+is not a cleanup harness at all: its history, archived sessions, config and
+credentials are preserved read-only.
 
 An expired canonical XFX session is retained (counted per harness in JSON and
 text) when any of these hold:
@@ -335,9 +340,10 @@ temporary staging and other directories (`.tmp`, `notes`, symlinks) are never
 removed.
 
 XD stores themselves are not deleted by age: finished tasks are pruned with
-`xd.xsh prune`, and unresolved effects stay until `resolve`. Historical FX,
-Pi and Codex stores keep their existing `cleanup-sessions` age rules; they are
-separate from the canonical XFX store and from its refusal checks.
+`xd.xsh prune`, and unresolved effects stay until `resolve`. Historical FX and
+Pi stores keep their existing `cleanup-sessions` age rules; `~/.codex` history
+and credentials are preserved read-only; they are separate from the canonical
+XFX store and from its refusal checks.
 
 ## Historical readers
 

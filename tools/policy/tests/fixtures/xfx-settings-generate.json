@@ -1,7 +1,43 @@
 {
   "endpoint": "http://127.0.0.1:4100/v1",
-  "generator": "opencode-go profiles: xfx settings generate, xfx 22e8b129ae455dc25d4f588118ae6aea2f7a4fa5; gateway, openrouter and subscription profiles: typed policy route projection",
+  "generator": "opencode-go profiles: xfx settings generate, xfx d88a92e; gateway, openrouter and subscription profiles: typed policy route projection",
   "profiles": {
+    "expert": {
+      "effort": "max",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
     "gateway": {
       "effort": "max",
       "interactive": false,

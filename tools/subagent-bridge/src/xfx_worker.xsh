@@ -13,7 +13,7 @@ use xsh_program
 ## Refused: XFX may not run this work in this tree.
 export error XfxError = Refused(message: Str)
 ## One XFX turn. RESUME is the token `xfx_run.xsh` gave for the session to continue. A read-only worker gets no shell.
-export type Request = {directory: Path, logs: Path, prompt: Str, target: session_record.Target, read_only: Bool, resume: Str?, planned: admission.Planned?}
+export type Request = {directory: Path, logs: Path, prompt: Str, target: session_record.Target, tier: Str, read_only: Bool, resume: Str?, planned: admission.Planned?}
 
 type SubscriptionCheck = {account: Str, host_id: Str, entitlement: Str}
 type Grant = {cwd: Str, home: Str, port: Int, settings: Map[Any], environment: Map[Str], subscription: SubscriptionCheck?}
@@ -28,7 +28,10 @@ const PROBE_LIMIT = 5s
 const STATUS_TIMEOUT = 10s
 const PORT_WAIT_MS = 20000
 const PROVIDER = "opencode-go"
+const GATEWAY = "gateway"
+const OPENROUTER = "openrouter"
 const SUBSCRIPTION = "subscription"
+const KEY_TOKEN = rx"^[A-Za-z0-9._~+/=-]{8,4096}$"
 
 const NATIVE_ID = rx"^[a-zA-Z0-9_-]{1,128}$"
 const DIGEST = rx"^[0-9a-f]{64}$"
@@ -122,9 +125,51 @@ proc installed_runtime() -> Result[Str, Error] {
   Ok(printed)
 }
 
-proc subscription_enabled() -> Result[Bool, Error] {
+proc route_switch(provider: Str) -> Result[Bool, Error] {
   let switches = data.parse_switches((checkout()? / "harnesses.json").read_text()?)?
-  Ok(data.on(switches, .XfxSubscription))
+  if provider == GATEWAY { Ok(data.on(switches, .VercelTokenPass)) } else if provider == OPENROUTER { Ok(data.on(switches, .OpenRouter)) } else if provider == SUBSCRIPTION { Ok(data.on(switches, .XfxSubscription)) } else { Ok(true) }
+}
+
+proc subscription_enabled() -> Result[Bool, Error] {
+  route_switch(SUBSCRIPTION)
+}
+
+pure pinned_tier(provider: Str, target: session_record.Target, tier: Str) -> Bool {
+  let pins = if provider == GATEWAY { data.pins().xfxWorker.gatewayTiers } else { data.pins().xfxWorker.openRouterTiers }
+  guard let pin = pins.get(tier) else { return false }
+  f"{pin.provider}" == provider and pin.model == target.model and f"{pin.effort}" == target.effort and pin.runtimeVersion == (target.runtime ?? "")
+}
+
+pure pinned_any(provider: Str, target: session_record.Target) -> Bool {
+  let pins = if provider == GATEWAY { data.pins().xfxWorker.gatewayTiers } else { data.pins().xfxWorker.openRouterTiers }
+  for {key: name, value: pin} in pins {
+    if f"{pin.provider}" == provider and pin.model == target.model and f"{pin.effort}" == target.effort and pin.runtimeVersion == (target.runtime ?? "") {
+      return true
+    }
+  }
+  false
+}
+
+proc raw_key(provider: Str) -> Str? {
+  if provider == GATEWAY { access.token_pass_key() } else if provider == OPENROUTER { access.openrouter_key() } else { null }
+}
+
+proc route_key(provider: Str) -> Result[Str, Error] {
+  let raw = raw_key(provider)
+  if raw == null {
+    return Err(refused(if provider == GATEWAY { access.TOKEN_PASS_MISSING_KEY } else { access.OPENROUTER_MISSING_KEY }))
+  }
+  let key = (raw ?? "").trim()
+  if !KEY_TOKEN.matches(key) {
+    let name = if provider == GATEWAY { "VERCEL_TOKEN_PASS_API_KEY" } else { "OPENROUTER_API_KEY" }
+    return Err(refused(f"XFX {provider} credential is malformed: {name} does not match the XFX key shape"))
+  }
+  Ok(key)
+}
+
+proc key_ready(provider: Str) -> Bool {
+  let raw = raw_key(provider) ?? ""
+  raw != "" and KEY_TOKEN.matches(raw.trim())
 }
 
 proc checked(target: session_record.Target) -> Result[Bool, Error] {
@@ -138,6 +183,9 @@ proc checked(target: session_record.Target) -> Result[Bool, Error] {
   if provider == SUBSCRIPTION {
     if target.model != data.XFX_SUBSCRIPTION_MODEL or target.effort != f"{data.XFX_SUBSCRIPTION_EFFORT}" { return Ok(false) }
     if !(subscription_enabled() ?? { |_| return Ok(false) }) { return Ok(false) }
+  } else if provider == GATEWAY or provider == OPENROUTER {
+    if !pinned_any(provider, target) { return Ok(false) }
+    if !(route_switch(provider) ?? { |_| return Ok(false) }) { return Ok(false) }
   } else if provider != PROVIDER {
     return Ok(false)
   }
@@ -151,12 +199,14 @@ proc checked(target: session_record.Target) -> Result[Bool, Error] {
 export proc available(target: session_record.Target) -> Bool {
   let usable = checked(target) ?? { |_| false }
   if !usable { return false }
-  if (target.provider ?? "") == SUBSCRIPTION {
+  let provider = target.provider ?? ""
+  if provider == SUBSCRIPTION {
     match subscription_recheck() {
       Ok(_) => { return true }
       Err(_) => { return false }
     }
   }
+  if provider == GATEWAY or provider == OPENROUTER { return key_ready(provider) }
   access.opencode_key() != null
 }
 
@@ -318,14 +368,49 @@ proc subscription_settings(request: Request, cwd: Str, max_steps: Int, port: Int
   json.decode(json.encode(found)?)?.require(Map[Any])
 }
 
+proc file_settings(request: Request, cwd: Str, max_steps: Int, provider: Str) -> Result[Map[Any], Error] {
+  let target = request.target
+  var found = generated_profile(provider)?
+  if (records.text(found, "provider") ?? "") != provider { return Err(refused(f"Generated XFX {provider} profile provider mismatch")) }
+  guard let models = records.object(records.field(found, "models")) else { return Err(refused(f"Generated XFX {provider} profile has no models")) }
+  if (records.text(models, provider) ?? "") != target.model { return Err(refused(f"Generated XFX {provider} profile model mismatch")) }
+  guard let providers = records.object(records.field(found, "providers")) else { return Err(refused(f"Generated XFX {provider} profile has no providers")) }
+  guard let connection = records.object(records.field(providers, provider)) else { return Err(refused(f"Generated XFX {provider} profile has no connection for {provider}")) }
+  let protocol_name = if provider == GATEWAY { f"{data.XFX_GATEWAY_PROTOCOL}" } else { f"{data.XFX_OPENROUTER_PROTOCOL}" }
+  let url = if provider == GATEWAY { data.XFX_GATEWAY_URL } else { data.XFX_OPENROUTER_URL }
+  if (records.text(connection, "protocol") ?? "") != protocol_name { return Err(refused(f"Generated XFX {provider} profile protocol mismatch")) }
+  if (records.text(connection, "base_url") ?? "") != url { return Err(refused(f"Generated XFX {provider} profile endpoint mismatch")) }
+  guard let auth = records.object(records.field(connection, "auth")) else { return Err(refused(f"Generated XFX {provider} profile has no file auth")) }
+  if (records.text(auth, "type") ?? "") != "file" { return Err(refused(f"Generated XFX {provider} profile must use file auth")) }
+  let placeholder = if provider == GATEWAY { data.XFX_TOKEN_PASS_KEY_PATH } else { data.XFX_OPENROUTER_KEY_PATH }
+  if (records.text(auth, "path") ?? "") != placeholder { return Err(refused(f"Generated XFX {provider} profile key path mismatch")) }
+  var updated_providers = providers
+  updated_providers[provider] = connection
+  found["providers"] = updated_providers
+  found["effort"] = target.effort
+  found["auto_upgrade"] = false
+  found["max_agent_steps"] = max_steps
+  found["workspaces"] = {[cwd]: {enableAllProjectMcpServers: false}}
+  if request.read_only {
+    let scout = generated_profile("scout")?
+    let tools = records.field(scout, "tools")
+    guard let permissions = records.object(records.field(scout, "permission")) else { return Err(refused("Generated XFX scout profile has no permission map")) }
+    found["tools"] = tools
+    found["permission"] = permissions
+  }
+  json.decode(json.encode(found)?)?.require(Map[Any])
+}
+
 proc settings(request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[Map[Any], Error] {
   let provider = request.target.provider ?? PROVIDER
   if provider == SUBSCRIPTION { return subscription_settings(request, cwd, max_steps, port) }
-  let tier = if request.read_only { "scout" } else { "worker" }
+  if provider == GATEWAY or provider == OPENROUTER { return file_settings(request, cwd, max_steps, provider) }
+  let tier = if request.read_only { "scout" } else { request.tier }
   var found = generated_profile(tier)?
   if (records.text(found, "provider") ?? "") != provider { return Err(refused(f"Generated XFX profile provider mismatch: {provider}")) }
   guard let models = records.object(records.field(found, "models")) else { return Err(refused("Generated XFX profile has no models")) }
   if (records.text(models, provider) ?? "") != request.target.model { return Err(refused("Generated XFX profile model mismatch")) }
+  if !request.read_only and (records.text(found, "effort") ?? "") != request.target.effort { return Err(refused("Generated XFX profile effort mismatch")) }
   guard let providers = records.object(records.field(found, "providers")) else { return Err(refused("Generated XFX profile has no providers")) }
   guard let connection = records.object(records.field(providers, provider)) else { return Err(refused(f"Generated XFX profile has no connection for {provider}")) }
   var updated = connection
@@ -333,6 +418,7 @@ proc settings(request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[M
   var updated_providers = providers
   updated_providers[provider] = updated
   found["providers"] = updated_providers
+  if !request.read_only { found["effort"] = request.target.effort }
   found["auto_upgrade"] = false
   found["max_agent_steps"] = max_steps
   found["workspaces"] = {[cwd]: {enableAllProjectMcpServers: false}}
@@ -389,6 +475,24 @@ proc admitted(request: Request, max_steps: Int, port: Int) -> Result[Grant, Erro
     }
     let check = subscription_recheck()?
     subscription = check
+  } else if provider == GATEWAY or provider == OPENROUTER {
+    match route_switch(provider) {
+      Ok(enabled) => {
+        if !enabled {
+          return Err(refused(if provider == GATEWAY { "XFX gateway route is disabled in harnesses.json" } else { "XFX OpenRouter route is disabled in harnesses.json" }))
+        }
+      }
+      Err(failure) => { return Err(failure) }
+    }
+    if (request.target.runtime ?? "") != data.XFX_WORKER_RUNTIME_VERSION { return Err(refused("Pinned XFX runtime/provider unavailable")) }
+    if !pinned_tier(provider, request.target, request.tier) { return Err(refused(f"Unsupported XFX {provider} model or effort")) }
+    match installed_runtime() {
+      Ok(version) => {
+        if version != (request.target.runtime ?? "") { return Err(refused("Pinned XFX runtime/provider unavailable")) }
+      }
+      Err(_) => { return Err(refused("Pinned XFX runtime/provider unavailable")) }
+    }
+    let _ = route_key(provider)?
   } else if provider != PROVIDER or !available(request.target) {
     return Err(refused("Pinned XFX runtime/provider unavailable"))
   }
@@ -414,9 +518,28 @@ pure decoded_token(token: Str) -> Result[Map[Any], Error] {
   }
 }
 
-# The settings that must stay identical across a resumed turn; the loopback proxy port changes every launch.
+pure comparable_settings(settings: Map[Any]) -> Map[Any] {
+  guard let providers = records.object(records.field(settings, "providers")) else { return settings }
+  var updated_providers = providers
+  for {key: name, value: connection} in providers {
+    guard let found = records.object(connection) else { continue }
+    guard let auth = records.object(records.field(found, "auth")) else { continue }
+    if records.field(auth, "type") == "file" {
+      var updated_auth = auth
+      updated_auth["path"] = "<KEY_FILE>"
+      var updated_connection = found
+      updated_connection["auth"] = updated_auth
+      updated_providers[name] = updated_connection
+    }
+  }
+  var updated = settings
+  updated["providers"] = updated_providers
+  updated
+}
+
+# The settings that must stay identical across a resumed turn; the loopback proxy port and per-run key file path change every launch.
 pure core(settings: Map[Any]) -> Str {
-  let text = json.encode(settings)?
+  let text = json.encode(comparable_settings(settings))?
   let base = "http://127.0.0.1:"
   var result = ""
   var rest = text
@@ -441,11 +564,12 @@ proc saved(request: Request, token: Str, port: Int) -> Result[Saved, Error] {
   if (request.target.provider ?? "") == SUBSCRIPTION and max_steps != step_limit(request.target) {
     return Err(refused("XFX saved configuration changed; refusing to resume"))
   }
-  let grant = admitted(request, max_steps, port)?
   let id = records.text(found, "id") ?? ""
-  if records.field(found, "cwd") != grant.cwd or !NATIVE_ID.matches(id) or session_record.xfx_target(records.field(found, "selection")) != Ok(request.target) {
+  let cwd = request.directory.resolve()?.display()
+  if records.field(found, "cwd") != cwd or !NATIVE_ID.matches(id) or session_record.xfx_target(records.field(found, "selection")) != Ok(request.target) {
     return Err(mismatch)
   }
+  let grant = admitted(request, max_steps, port)?
   if (request.target.provider ?? "") == SUBSCRIPTION {
     guard let pinned = records.object(records.field(found, "subscription")) else { return Err(mismatch) }
     guard let current = grant.subscription else { return Err(mismatch) }
@@ -599,9 +723,55 @@ proc supervisor_environment(variables: Map[Str]) -> Result[Map[Bytes], Error] {
   Ok(given)
 }
 
-proc fresh(request: Request, home: Path, port: Int) -> Result[Saved, Error] {
+pure with_key_path(settings: Map[Any], provider: Str, key_path: Str?) -> Map[Any] {
+  if key_path == null or (provider != GATEWAY and provider != OPENROUTER) { return settings }
+  let path = key_path ?? ""
+  guard let providers = records.object(records.field(settings, "providers")) else { return settings }
+  guard let connection = records.object(records.field(providers, provider)) else { return settings }
+  guard let auth = records.object(records.field(connection, "auth")) else { return settings }
+  var updated_auth = auth
+  updated_auth["path"] = path
+  var updated_connection = connection
+  updated_connection["auth"] = updated_auth
+  var updated_providers = providers
+  updated_providers[provider] = updated_connection
+  var updated = settings
+  updated["providers"] = updated_providers
+  updated
+}
+
+pure keyed(grant: Grant, provider: Str, key_path: Str?) -> Grant {
+  Grant(cwd: grant.cwd, home: grant.home, port: grant.port, settings: with_key_path(grant.settings, provider, key_path),
+        environment: grant.environment, subscription: grant.subscription)
+}
+
+proc materialize_key(plan: admission.Planned, provider: Str) -> Result[Str, Error] {
+  let key = route_key(provider)?
+  let directory = fp"{plan.output}.key"
+  match directory.mkdir(parents: false) {
+    Ok(_) => ()
+    Err(_) => { return Err(refused("XFX key directory could not be created")) }
+  }
+  directory.chmod(0o700)
+  let location = directory / "key"
+  match private_file(location, key + "\n") {
+    Ok(_) => Ok(location.display())
+    Err(_) => {
+      let _ = location.remove()
+      let _ = directory.remove()
+      Err(refused("XFX key file could not be created"))
+    }
+  }
+}
+
+proc remove_key_file(path: Str) {
+  let _ = fp"{path}".remove()
+  let _ = fp"{path}".parent().remove()
+}
+
+proc fresh(request: Request, home: Path, port: Int, key_path: Str?) -> Result[Saved, Error] {
   let max_steps = step_limit(request.target)
-  let grant = admitted(request, max_steps, port)?
+  let grant = keyed(admitted(request, max_steps, port)?, request.target.provider ?? "", key_path)
   private_file(home / "settings.json", json.encode(grant.settings)?)?
   profile_files(home)?
   Ok(Saved(home:, id: "", max_steps:, grant:))
@@ -612,40 +782,54 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
   let nonce = records.uuid()?
   let output = if let planned = request.planned { planned.output } else { (request.logs / f"{nonce}.xfx.json").display() }
   let plan = request.planned ?? admission.Planned(output:, errors: f"{output}.stderr", started_at: records.iso(time.now())?)
+  let target = request.target
+  let provider = target.provider ?? ""
   let resumed = request.resume != null
-  let subscription_provider = (request.target.provider ?? "") == SUBSCRIPTION
+  let subscription_provider = provider == SUBSCRIPTION
   var home = fp"{request.logs}/{nonce}.xfx-home"
   if let token = request.resume {
     home = saved(request, token, 0)?.home
   } else {
-    let _ = admitted(request, step_limit(request.target), 0)?
+    let _ = admitted(request, step_limit(target), 0)?
     if !subscription_provider {
       home.mkdir(parents: false)?
       home.chmod(0o700)
     }
   }
-  let proxy = if subscription_provider {
-    start_broker(request, plan, home, request.target)?
+  var proxy: Proxy? = null
+  var key_file: Str? = null
+  if provider == GATEWAY or provider == OPENROUTER {
+    key_file = match materialize_key(plan, provider) {
+      Ok(found) => found
+      Err(failure) => {
+        if !resumed { let _ = home.remove() }
+        return Err(failure)
+      }
+    }
+  } else if subscription_provider {
+    proxy = start_broker(request, plan, home, target)?
   } else {
-    start_proxy(request, plan, home, request.target.model)?
+    proxy = start_proxy(request, plan, home, target.model)?
   }
   errdefer {
-    stop_proxy(proxy, request.logs)
+    if let found = proxy { stop_proxy(found, request.logs) }
+    if let path = key_file { remove_key_file(path) }
     if !resumed { let _ = home.remove() }
   }
   if !resumed and subscription_provider {
     home.mkdir(parents: false)?
     home.chmod(0o700)
   }
+  let port = if let found = proxy { found.port } else { 0 }
   let session = if resumed {
-    let found = saved(request, request.resume ?? "", proxy.port)?
-    private_replace(home / "settings.json", json.encode(found.grant.settings)?)?
+    let found = saved(request, request.resume ?? "", port)?
+    let grant = keyed(found.grant, provider, key_file)
+    private_replace(home / "settings.json", json.encode(grant.settings)?)?
     profile_files(home)?
-    found
+    Saved(home: found.home, id: found.id, max_steps: found.max_steps, grant:)
   } else {
-    fresh(request, home, proxy.port)?
+    fresh(request, home, port, key_file)?
   }
-  let target = request.target
   let log = f"{plan.output}.acp.log"
   let job = fp"{plan.output}.job.json"
   var variables = session.grant.environment
@@ -653,7 +837,9 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
   variables["TMPDIR"] = request.logs.display()
   let wall_ms = target_wall_ms(target)
   var env_files: Map[Any] = {}
-  if let key_file = proxy.key_file { env_files["XFX_BROKER_KEY"] = key_file }
+  if let found = proxy {
+    if let key = found.key_file { env_files["XFX_BROKER_KEY"] = key }
+  }
   var record: Map[Any] = {
     transport: "acp", executor: "xfx", nonce, cwd: session.grant.cwd, fxHome: home.display(), output: plan.output, errors: plan.errors, prompt: request.prompt,
     selection: {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime},
@@ -661,9 +847,12 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
     acp_log: log, events: f"{plan.output}.events.ndjson", ungated_tools: [], approve_shell: !request.read_only, mcp_servers: [],
     env: variables, env_files: env_files, wallMs: wall_ms, deadlineAt: time.now() + wall_ms, maxSteps: session.max_steps,
     exhaustion: {dir: f"{home.display()}/sessions/v2", retry_after_seconds: wall_ms / 1000},
-    proxy: {pid: proxy.pid, proc_start: proxy.proc_start, port: proxy.port, leaf: proxy.leaf},
     parent_pid_file: parent_file(plan),
   }
+  if let found = proxy {
+    record["proxy"] = {pid: found.pid, proc_start: found.proc_start, port: found.port, leaf: found.leaf}
+  }
+  if let path = key_file { record["cleanup_files"] = [path] }
   if let check = session.grant.subscription {
     record["subscription"] = subscription_pin(check, target)
     record["budgets"] = budgets()

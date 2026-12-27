@@ -2,11 +2,12 @@
 
 const HELP = """usage: cleanup-sessions [-h] [-n] [--json] [--before TIME | AGE]
 
-Remove session transcripts and per-session state from Claude, Codex, Pi, Muse,
+Remove session transcripts and per-session state from Claude, Pi, Muse,
 Antigravity, FX, XFX and OpenCode when last modified before a cutoff: AGE ago,
 TIME, or by default the last completed /audit-jstack run recorded in
-~/.local/state/audit-jstack/last-audit (7d ago when that file is absent). XFX
-cleanup touches only canonical 32-hex session directories under
+~/.local/state/audit-jstack/last-audit (7d ago when that file is absent). Codex
+history under ~/.codex is preserved read-only and never deleted. XFX cleanup
+touches only canonical 32-hex session directories under
 ~/.local/state/xfx/sessions/v2 (or $XFX_STATE_HOME) and retains sessions with an
 active writer lock, an in-flight effect record, a live or unresolved xd task
 reference, or an xd store it cannot verify.
@@ -22,9 +23,9 @@ options:
   --before TIME  remove what was last modified before TIME (UTC, such as
                  2026-12-17T21:00:00Z)
 
-Devin, xd durable stores and the Copilot pilot are not covered; historical FX,
-Pi and Codex stores stay covered. Exit status: 0 success, 1 a removal failed,
-2 usage error.
+Devin, xd durable stores and the Copilot pilot are not covered; Codex history
+is preserved read-only; historical FX and Pi stores stay covered. Exit status:
+0 success, 1 a removal failed, 2 usage error.
 
 Maintained by Joshua Li: https://github.com/joshuarli/usr
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
@@ -40,7 +41,7 @@ const AGE_PATTERN = rx"^([1-9][0-9]*)([mhdw])$"
 const NEGATIVE_NUMBER = rx"^-[0-9]"
 const DEFAULT_AGE = 604800
 const OPENCODE_DB = ".local/share/opencode/opencode.db"
-const HARNESSES = ["claude", "codex", "pi", "muse", "antigravity", "fx", "xfx", "opencode"]
+const HARNESSES = ["claude", "pi", "muse", "antigravity", "fx", "xfx", "opencode"]
 const LONG_OPTIONS = ["--help", "--dry-run", "--json", "--before"]
 const NANOSECONDS = 1000000000
 
@@ -66,8 +67,6 @@ pure trees() -> List[Tree] {
     tree("claude", ".claude/session-env", "*/"),
     tree("claude", ".claude/shell-snapshots", "*"),
     tree("claude", ".claude/todos", "*"),
-    tree("codex", ".codex/sessions", "*/*/*/rollout-*.jsonl"),
-    tree("codex", ".codex/archived_sessions", "*.jsonl"),
     tree("pi", ".pi/agent/sessions", "*/*.jsonl"),
     tree("muse", ".local/share/muse/sessions", "*/*/*/*/"),
     tree("muse", ".local/share/muse/sessions", ".msp-view-*/*/"),
@@ -83,6 +82,7 @@ const NOT_COVERED: List[Gap] = [
   {name: "devin", why: "sessions.db has no documented schema"},
   {name: "xd", why: "durable stores are pruned with xd.xsh prune, not deleted by age; unresolved effects retain XFX sessions"},
   {name: "copilot", why: "pilot session cleanup is not qualified"},
+  {name: "codex", why: "history and credentials under ~/.codex are preserved read-only"},
 ]
 
 pure not_covered() -> Map[Str] {

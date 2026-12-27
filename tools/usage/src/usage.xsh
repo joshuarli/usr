@@ -1499,7 +1499,7 @@ proc policy_list(table: Any, key: Str, context: Str) -> Result[List[Any], Error]
   }
 }
 
-enum Executor: Str { Fx = "fx", Pi = "pi", Codex = "codex" }
+enum Executor: Str { Fx = "fx", Pi = "pi", Codex = "codex", Xfx = "xfx" }
 enum Tier: Str { Scout = "scout", Mechanic = "mechanic", Worker = "worker", Expert = "expert" }
 type Route = {executor: Executor, provider: Str, model: Str, effort: Str}
 
@@ -1508,6 +1508,7 @@ pure executor_name(executor: Executor) -> Str {
     Fx => "fx"
     Pi => "pi"
     Codex => "codex"
+    Xfx => "xfx"
   }
 }
 
@@ -1525,6 +1526,7 @@ proc parse_executor(value: Str, context: Str) -> Result[Executor, Error] {
     "fx" => Ok(.Fx)
     "pi" => Ok(.Pi)
     "codex" => Ok(.Codex)
+    "xfx" => Ok(.Xfx)
     else => Err(Failure.Failed(f"{context} has unknown executor {value}"))
   }
 }
@@ -1546,6 +1548,7 @@ proc parse_route(value: Any, context: Str) -> Result[Route, Error] {
   let provider = match executor {
     Pi => policy_text(value, "providerID", context)?
     Fx => policy_text(value, "provider", context)?
+    Xfx => policy_text(value, "provider", context)?
     Codex => ""
   }
   Ok(Route(executor: executor, provider: provider, model: model, effort: effort))

@@ -23,7 +23,7 @@ pure fx_request(job: worker_record.Job, target: session_record.Target, prompt: S
 }
 
 pure xfx_request(job: worker_record.Job, target: session_record.Target, prompt: Str, token: Str?, planned: admission.Planned?) -> xfx_worker.Request {
-  xfx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, read_only: read_only(job), resume: token, planned:)
+  xfx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, tier: job.session.tier, read_only: read_only(job), resume: token, planned:)
 }
 
 ## Whether a failure proves that no worker started.

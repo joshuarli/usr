@@ -582,14 +582,18 @@ proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
   xsh_test.has("explicit missing", explicit.err, "unlock its vault entry")
 }
 
-const ROUTING_POLICY = r"""{"schema_version":1,"harnesses":{"subagent-bridge":true},"tiers":["scout","worker","expert"],"rootRoutes":{"scout":[{"executor":"fx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"low"}],"worker":[],"expert":[{"executor":"codex","model":"gpt-6.1-terra","effort":"high"}]}}"""
+const ROUTING_POLICY = r"""{"schema_version":1,"harnesses":{"subagent-bridge":true},"tiers":["scout","worker","expert"],"rootRoutes":{"scout":[{"executor":"xfx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"fx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"low"}],"worker":[],"expert":[{"executor":"codex","model":"gpt-6.1-terra","effort":"high"}]}}"""
 
 proc routing_prints_policy_order(rig: Rig) -> Result[Unit, Error] {
   let root = fixture_root(rig, ROUTING_POLICY)?
   let result = run_root_usage(rig, root, ["routing"])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.same("stdout", result.out, "Subagent Bridge\n  scout  fx opencode-go/deepseek-v4.1-flash (low) -> pi opencode-go/deepseek-v4.1-flash (low)\n  worker disabled\n  expert codex gpt-6.1-terra (high)\n")?
+  xsh_test.same("stdout", result.out, "Subagent Bridge\n  scout  xfx opencode-go/deepseek-v4.1-flash (low) -> fx opencode-go/deepseek-v4.1-flash (low) -> pi opencode-go/deepseek-v4.1-flash (low)\n  worker disabled\n  expert codex gpt-6.1-terra (high)\n")?
   xsh_test.same("stderr", result.err, "")?
+  let committed = run_usage(rig, ["routing"])?
+  xsh_test.same_int(f"committed policy exit ({committed.err})", committed.code, 0)?
+  xsh_test.has("committed policy routing", committed.out, "Subagent Bridge\n")?
+  xsh_test.lacks("xfx routes stay off in the committed policy", committed.out, "xfx ")?
   let help = run_root_usage(rig, root, ["routing", "-h"])?
   xsh_test.same_int(f"routing help exit ({help.err})", help.code, 0)?
   xsh_test.has("routing help", help.out, "usage routing")?

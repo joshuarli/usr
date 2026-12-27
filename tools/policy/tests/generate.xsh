@@ -20,7 +20,7 @@ const OPENCODE = "dotfiles/base/.config/opencode/opencode.json"
 const FX_SETTINGS = "tools/sync/fx-settings.json"
 const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
 const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
-const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "interactive"]
+const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "expert", "interactive"]
 const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "subscription"]
 const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES]
 const XFX_HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
@@ -356,12 +356,16 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
     same_json(tier, at(document, ["rootRoutes", tier, 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"| {tier} | XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`) |")?
   }
-  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker, ahead of the existing ladder; expert has no XFX route.")?
+  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts XFX routes first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes.")?
   xsh_test.lacks("readme", readme, "The FX worker runtime puts an FX route first")?
   xsh_test.has("export", exported, "\"executor\": \"xfx\"")?
   same_json("runtime", at(document, ["xfxWorker", "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
-  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
-  xsh_test.expect(at(document, ["rootRoutes", "expert", 0, "executor"]) == "pi", "expert has an XFX route")?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["xfx", "xfx", "xfx", "opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
+  xsh_test.has("readme", readme, "| expert | XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`) |")?
+  same_json("expert XFX OpenCode Go", at(document, ["rootRoutes", "expert", 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert XFX gateway", at(document, ["rootRoutes", "expert", 1]), {executor: "xfx", provider: "gateway", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert XFX OpenRouter", at(document, ["rootRoutes", "expert", 2]), {executor: "xfx", provider: "openrouter", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert Pi OpenCode Go", at(document, ["rootRoutes", "expert", 3]), {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"})?
   let offs: List[List[data.Switch]] = [[.XfxWorker], [.Xfx]]
   for off in offs {
     let disabled = render(f, fixture.without(off))?

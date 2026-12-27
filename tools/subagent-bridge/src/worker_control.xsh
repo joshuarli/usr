@@ -26,6 +26,7 @@ export type Extension = {attempts: Int, reason: Str}
 
 const EXTENSION_LIMIT = 2
 const END_LIMIT_MS = 2000
+const STOP_LIMIT_MS = 15000
 const LIMIT_LEAD = "CONTINUE THE SAME TASK FROM WHERE THE TURN LIMIT STOPPED IT: "
 const UNFINISHED_LEAD = "CONTINUE THE SAME TASK FROM WHERE THE PREVIOUS TURN ENDED WITHOUT AN ACCEPTANCE LINE: "
 const CORRECTION_LEAD = "SAME-SCOPE CORRECTION ONLY: "
@@ -126,7 +127,7 @@ proc ended(job: worker_record.Job, ran: process_table.Run) -> Result[Unit, Error
   if !ask_to_end(job, ran) {
     return Err(worker_session.Refusal.NotOwned("Worker run is not owned by this bridge process; refusing to signal an unverified PID"))
   }
-  let deadline = time.now() + END_LIMIT_MS
+  let deadline = time.now() + STOP_LIMIT_MS
   while process_table.alive(ran) {
     if time.now() >= deadline {
       return Err(worker_session.Refusal.AlreadyRunning("Worker process did not terminate after interruption; inspect it before retrying"))

@@ -203,11 +203,30 @@ for FX and `2025-11-25` for XFX.
 XFX_REAL_ARTIFACT=/path/to/xfx-darwin-arm64.tar.xz TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh xfx
 ```
 
-`tests/test_xfx.xsh` always runs the offline fixture-protocol, artifact
-verification and bench-option cases; `XFX_REAL_ARTIFACT` verifies the archive
-against `tools/sync/xfx.pin.json`, extracts it into scratch, and adds the
-deterministic checks (`xfx_checks.xsh`) and four-arm replay
-(`bench/xfx_bench.xsh`). The checks cover the toolbox menu and
+`code-mode-xfx` runs `tests/test_xfx.xsh`. It always runs the offline
+fixture-protocol, artifact-verification, bench-option and toolbox-policy cases;
+`XFX_REAL_ARTIFACT` verifies the archive against `tools/sync/xfx.pin.json`,
+extracts it into scratch, and adds the deterministic checks (`xfx_checks.xsh`),
+the four-arm replay (`bench/xfx_bench.xsh`) and the producer-side toolbox policy
+toggle.
+
+`toolbox` is XFX's only Code Mode switch: it follows the typed policy's
+per-profile tool list (`tools/policy/policy_data.xsh`), which
+`tools/policy/xfx_profiles.xsh` renders into
+`dotfiles/base/.fx/profiles/<profile>/settings.json` and
+`tools/policy/policy.generated.json`. The `interactive` profile lists `toolbox`
+with `permission.toolbox: "allow"`; the mechanic, worker, expert, gateway,
+openrouter and subscription profiles omit it and deny it, and `scout` lists only
+`read_file` with both `toolbox` and `subagent` denied. `toolbox-policy-toggle`
+renders every profile from typed policy and pins the checked-in settings and
+generated tool lists; `xfx-toolbox-policy-toggle` runs on the pinned artifact to
+show `xfx status --json` and a scripted loopback provider request offer
+`toolbox` only when the settings list it, including an interactive copy with
+`toolbox` removed and denied. There is no separate XFX Code Mode boolean
+switch; Claude's `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` toggle and Pi's
+`tools/pi/codemode-policy.json` toggle remain separate harness toggles.
+
+The checks cover the toolbox menu and
 search/open/run, permission denial before MCP execution, the 24576-byte
 toolbox bound, approved PreToolUse hooks seeing `tool_name: "toolbox"`,
 shell-composed MCP filtering through `xfx mcp call` and `jaq`, capture CLI

@@ -68,8 +68,8 @@ export type LadderPlan = {
   pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin,
   xfxGateway: XfxPin, xfxOpenRouter: XfxPin, xfxSubscription: XfxPin, terminal: PiPin,
 }
-## The ordered admission plan of a tier that only Pi runs.
-export type PiOnlyPlan = {pi: List[PiPin], terminal: PiPin}
+## The ordered admission plan of a tier whose opt-in XFX routes come before its Pi routes.
+export type PiOnlyPlan = {pi: List[PiPin], xfx: XfxPin, xfxGateway: XfxPin, xfxOpenRouter: XfxPin, terminal: PiPin}
 ## The admission plan of one bridge tier. Its terminal route is paid and comes after every included route.
 export enum AdmissionPlan { CodexLast(LadderPlan), PiOnly(PiOnlyPlan) }
 
@@ -270,12 +270,14 @@ export const XFX_GATEWAY_TIER_MODELS: Map[XfxPin] = {
   scout: XfxPin(provider: XfxGateway, model: CHECKPOINT, effort: Low, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
   mechanic: XfxPin(provider: XfxGateway, model: CHECKPOINT, effort: High, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
   worker: XfxPin(provider: XfxGateway, model: CHECKPOINT, effort: Max, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  expert: XfxPin(provider: XfxGateway, model: CHECKPOINT, effort: Max, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
 }
 ## The XFX OpenRouter ZDR pin of each XFX tier, with the same single approved checkpoint and tier efforts as gateway.
 export const XFX_OPENROUTER_TIER_MODELS: Map[XfxPin] = {
   scout: XfxPin(provider: XfxOpenRouter, model: CHECKPOINT, effort: Low, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
   mechanic: XfxPin(provider: XfxOpenRouter, model: CHECKPOINT, effort: High, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
   worker: XfxPin(provider: XfxOpenRouter, model: CHECKPOINT, effort: Max, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  expert: XfxPin(provider: XfxOpenRouter, model: CHECKPOINT, effort: Max, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
 }
 const FX_TARGETS: Map[FxTarget] = {
   "darwin-arm64": FxTarget(binarySha256: "dd461d7fc59a1bb9c5ce2be2c2da88ded36b106a4bdcb491d6a39305dfb67597", shell: "/bin/sh"),
@@ -442,7 +444,9 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
       xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], xfxSubscription: xfx_subscription_pin(), terminal:,
     ))
   } else {
-    PiOnly(PiOnlyPlan(pi:, terminal:))
+    PiOnly(PiOnlyPlan(
+      pi:, xfx: xfx_pin(tier), xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], terminal:,
+    ))
   }
 }
 
@@ -450,7 +454,11 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
 export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState]) -> List[Route] {
   return [] when !on(switches, SubagentBridge)
   let ordered = match plan {
-    PiOnly(only) => [PiRoute(pin) for pin in [@only.pi, only.terminal]]
+    PiOnly(only) => if xfx_worker_enabled(switches) {
+      [XfxRoute(only.xfx), XfxRoute(only.xfxGateway), XfxRoute(only.xfxOpenRouter), @[PiRoute(pin) for pin in [@only.pi, only.terminal]]]
+    } else {
+      [PiRoute(pin) for pin in [@only.pi, only.terminal]]
+    }
     CodexLast(ladder) => if xfx_worker_enabled(switches) {
       [XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
        FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
@@ -531,9 +539,9 @@ export pure pins() -> Pins {
     ),
     fxWorker: FxWorkerPins(runtimeVersion: FX_WORKER_RUNTIME_VERSION, targets: FX_TARGETS, tiers: {tier: fx_pin(tier) for tier in ladder}, gatewayTiers: {tier: fx_gateway_pin(tier) for tier in ladder}),
     xfxWorker: XfxWorkerPins(
-      runtimeVersion: XFX_WORKER_RUNTIME_VERSION, tiers: {tier: xfx_pin(tier) for tier in ladder},
-      gatewayTiers: {tier: XFX_GATEWAY_TIER_MODELS[tier] for tier in ladder},
-      openRouterTiers: {tier: XFX_OPENROUTER_TIER_MODELS[tier] for tier in ladder},
+      runtimeVersion: XFX_WORKER_RUNTIME_VERSION, tiers: {tier: xfx_pin(tier) for tier in TIERS},
+      gatewayTiers: {tier: XFX_GATEWAY_TIER_MODELS[tier] for tier in TIERS},
+      openRouterTiers: {tier: XFX_OPENROUTER_TIER_MODELS[tier] for tier in TIERS},
       subscription: XfxSubscriptionPin(
         provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT,
         runtimeVersion: XFX_WORKER_RUNTIME_VERSION, budgets: XFX_SUBSCRIPTION_BUDGETS,
@@ -546,6 +554,7 @@ export pure pins() -> Pins {
         scout: XfxProfile(tools: XFX_SCOUT_TOOLS, interactive: false, provider: XfxGo),
         mechanic: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
         worker: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        expert: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
         interactive: XfxProfile(tools: XFX_INTERACTIVE_TOOLS, interactive: true, provider: XfxGo),
         gateway: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGateway),
         openrouter: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxOpenRouter),

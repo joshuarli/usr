@@ -8,8 +8,12 @@ type RouteCase = {name: Str, off: List[data.Switch], expected: Map[Str]}
 let source = p".".resolve()?
 const LOWER = ["scout", "mechanic", "worker"]
 const GO_LADDER: Map[Str] = {scout: "opencode-go codex openrouter", mechanic: "opencode-go codex openrouter", worker: "opencode-go codex openrouter", expert: "opencode-go openrouter"}
+const XFX_EXPERT_ALL = "xfx:opencode-go xfx:gateway xfx:openrouter opencode-go vercel-ai-gateway openrouter"
+const XFX_EXPERT_NO_TOKEN_PASS = "xfx:opencode-go xfx:openrouter opencode-go openrouter"
+const XFX_EXPERT_NO_OPENROUTER = "xfx:opencode-go xfx:gateway opencode-go vercel-ai-gateway"
 const CASES = [
   "routes-follow-the-switches",
+  "expert-xfx-routes-are-opt-in-and-gated",
   "admitted-routes-carry-their-exact-pins",
   "a-disabled-bridge-has-no-routes-and-keeps-native-pins",
   "native-pins-are-exact",
@@ -68,17 +72,17 @@ proc routes_follow_switches() -> Result[Unit, Error] {
   let xfx_no_openrouter = "xfx:opencode-go xfx:gateway xfx:subscription"
   let expert_all = "opencode-go vercel-ai-gateway openrouter"
   let cases: List[RouteCase] = [
-    RouteCase(name: "everything on", off: [], expected: ladder(f"{xfx_all} fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", expert_all)),
-    RouteCase(name: "no subscription", off: [.XfxSubscription], expected: ladder("xfx:opencode-go xfx:gateway xfx:openrouter fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", expert_all)),
-    RouteCase(name: "no Token Pass", off: [.VercelTokenPass], expected: ladder(f"{xfx_no_gateway} fx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
-    RouteCase(name: "no OpenRouter", off: [.OpenRouter], expected: ladder(f"{xfx_no_openrouter} fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway", "opencode-go vercel-ai-gateway")),
+    RouteCase(name: "everything on", off: [], expected: ladder(f"{xfx_all} fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", XFX_EXPERT_ALL)),
+    RouteCase(name: "no subscription", off: [.XfxSubscription], expected: ladder("xfx:opencode-go xfx:gateway xfx:openrouter fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", XFX_EXPERT_ALL)),
+    RouteCase(name: "no Token Pass", off: [.VercelTokenPass], expected: ladder(f"{xfx_no_gateway} fx:opencode-go codex opencode-go openrouter", XFX_EXPERT_NO_TOKEN_PASS)),
+    RouteCase(name: "no OpenRouter", off: [.OpenRouter], expected: ladder(f"{xfx_no_openrouter} fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway", XFX_EXPERT_NO_OPENROUTER)),
     RouteCase(name: "subscription without xfx-worker", off: [.XfxSubscription, .XfxWorker], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", expert_all)),
     RouteCase(name: "subscription without xfx", off: [.XfxSubscription, .Xfx], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", expert_all)),
     RouteCase(name: "subscription without OpenCodeGo", off: [.XfxSubscription, .OpenCodeGo], expected: ladder("vercel-ai-gateway codex openrouter", "vercel-ai-gateway openrouter")),
     RouteCase(name: "no xfx-worker", off: [.XfxWorker], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", expert_all)),
     RouteCase(name: "no xfx", off: [.Xfx], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", expert_all)),
-    RouteCase(name: "fx worker off but xfx on", off: [.FxWorker], expected: ladder(f"{xfx_all} codex opencode-go vercel-ai-gateway openrouter", expert_all)),
-    RouteCase(name: "fx off but xfx on", off: [.Fx], expected: ladder(f"{xfx_all} codex opencode-go vercel-ai-gateway openrouter", expert_all)),
+    RouteCase(name: "fx worker off but xfx on", off: [.FxWorker], expected: ladder(f"{xfx_all} codex opencode-go vercel-ai-gateway openrouter", XFX_EXPERT_ALL)),
+    RouteCase(name: "fx off but xfx on", off: [.Fx], expected: ladder(f"{xfx_all} codex opencode-go vercel-ai-gateway openrouter", XFX_EXPERT_ALL)),
     RouteCase(name: "no OpenCodeGo", off: [.OpenCodeGo], expected: ladder("vercel-ai-gateway codex openrouter", "vercel-ai-gateway openrouter")),
     RouteCase(name: "no Token Pass", off: [.VercelTokenPass, .XfxWorker], expected: ladder("fx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
     RouteCase(name: "no fx-worker", off: [.VercelTokenPass, .FxWorker, .XfxWorker], expected: GO_LADDER),
@@ -100,6 +104,45 @@ proc routes_follow_switches() -> Result[Unit, Error] {
       xsh_test.same(f"{item.name}, {tier}", [executor(route) for route in policy.routes[tier]].join(" "), item.expected[tier])?
     }
   }
+}
+
+proc expert_xfx_routes() -> Result[Unit, Error] {
+  let shipped = data.policy_for(data.parse_switches(fp"{source}/harnesses.json".read_text()?)?)
+  let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?
+  let pi_go = data.PiPin(providerID: .GoProvider, id: "deepseek-v4.1-flash", variant: .Max)
+  let pi_gateway = data.PiPin(providerID: .GatewayProvider, id: data.CHECKPOINT, variant: .Max)
+  let pi_openrouter = data.PiPin(providerID: .OpenRouterProvider, id: data.CHECKPOINT, variant: .Max)
+  let pi_only = [data.PiRoute(pi_go), data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)]
+  xsh_test.expect(shipped.routes["expert"] == pi_only, "the shipped expert routes changed")?
+  same_json("committed expert routes", at(committed, ["rootRoutes", "expert"]), [
+    {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"},
+    {executor: "pi", providerID: "vercel-ai-gateway", model: data.CHECKPOINT, effort: "max"},
+    {executor: "pi", providerID: "openrouter", model: data.CHECKPOINT, effort: "max"},
+  ])?
+  let go = data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: .Max, runtimeVersion: "0.0.21")
+  let gateway = data.XfxPin(provider: .XfxGateway, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
+  let openrouter = data.XfxPin(provider: .XfxOpenRouter, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
+  let on = fixture.enabled()
+  let expected = [data.XfxRoute(go), data.XfxRoute(gateway), data.XfxRoute(openrouter), @pi_only]
+  xsh_test.expect(on.routes["expert"] == expected, "the opt-in expert XFX routes changed")?
+  for route in on.routes["expert"] {
+    if let .XfxRoute(pin) = route {
+      xsh_test.same("expert XFX effort", f"{pin.effort}", "max")?
+      xsh_test.same("expert XFX runtime", pin.runtimeVersion, data.XFX_WORKER_RUNTIME_VERSION)?
+    }
+  }
+  xsh_test.expect([route for route in on.routes["expert"] if is_subscription_route(route)] == [], "the expert tier admits the XFX subscription route")?
+  let no_tp = fixture.without([.VercelTokenPass])
+  xsh_test.expect(no_tp.routes["expert"] == [data.XfxRoute(go), data.XfxRoute(openrouter), data.PiRoute(pi_go), data.PiRoute(pi_openrouter)], "vercel-token-pass off did not remove the exact expert gateway routes")?
+  let no_or = fixture.without([.OpenRouter])
+  xsh_test.expect(no_or.routes["expert"] == [data.XfxRoute(go), data.XfxRoute(gateway), data.PiRoute(pi_go), data.PiRoute(pi_gateway)], "openrouter off did not remove the exact expert OpenRouter routes")?
+  let base_switches: List[data.Switch] = [.XfxWorker, .Xfx, .OpenCodeGo]
+  for id in base_switches {
+    let off = fixture.without([id])
+    let want = if id == .OpenCodeGo { [data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)] } else { pi_only }
+    xsh_test.expect(off.routes["expert"] == want, f"expert admits XFX with {id} off")?
+  }
+  Ok()
 }
 
 proc routes_are_exact() -> Result[Unit, Error] {
@@ -126,7 +169,10 @@ proc routes_are_exact() -> Result[Unit, Error] {
     xsh_test.expect(policy.routes[item.tier] == expected, f"{item.tier} routes changed")?
   }
   exact("expert", policy, ["rootRoutes", "expert"], r"""
-[{"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"max"},
+[{"executor":"xfx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"max","runtimeVersion":"0.0.21"},
+ {"executor":"xfx","provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
+ {"executor":"xfx","provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
+ {"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"max"},
  {"executor":"pi","providerID":"vercel-ai-gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"},
  {"executor":"pi","providerID":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"}]
 """)?
@@ -144,17 +190,20 @@ proc routes_are_exact() -> Result[Unit, Error] {
   exact("XFX worker tiers", policy, ["xfxWorker", "tiers"], r"""
 {"scout":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},
  "mechanic":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"high","runtimeVersion":"0.0.21"},
- "worker":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"high","runtimeVersion":"0.0.21"}}
+ "worker":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"high","runtimeVersion":"0.0.21"},
+ "expert":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"max","runtimeVersion":"0.0.21"}}
 """)?
   exact("XFX gateway tiers", policy, ["xfxWorker", "gatewayTiers"], r"""
 {"scout":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"low","runtimeVersion":"0.0.21"},
  "mechanic":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"high","runtimeVersion":"0.0.21"},
- "worker":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"}}
+ "worker":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
+ "expert":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"}}
 """)?
   exact("XFX OpenRouter tiers", policy, ["xfxWorker", "openRouterTiers"], r"""
 {"scout":{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"low","runtimeVersion":"0.0.21"},
  "mechanic":{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"high","runtimeVersion":"0.0.21"},
- "worker":{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"}}
+ "worker":{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
+ "expert":{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"}}
 """)?
   exact("XFX subscription pin", policy, ["xfxWorker", "subscription"], r"""
 {"provider":"subscription","model":"gpt-5","effort":"high","runtimeVersion":"0.0.21",
@@ -347,6 +396,7 @@ proc antigravity() -> Result[Unit, Error] {
 proc dispatch(name: Str) -> Result[Unit, Error] {
   match name {
     "routes-follow-the-switches" => routes_follow_switches()
+    "expert-xfx-routes-are-opt-in-and-gated" => expert_xfx_routes()
     "admitted-routes-carry-their-exact-pins" => routes_are_exact()
     "a-disabled-bridge-has-no-routes-and-keeps-native-pins" => bridge_off()
     "native-pins-are-exact" => native_pins()

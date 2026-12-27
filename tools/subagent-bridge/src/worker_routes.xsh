@@ -35,13 +35,34 @@ export proc switches() -> Result[List[data.SwitchState], Error] {
   data.parse_switches(((module.path() ?? p"worker_routes.xsh").parent() / "../../../harnesses.json").read_text()?)
 }
 
+pure xfx_key(provider: data.XfxProvider) -> Str {
+  match provider {
+    data.XfxGo => "xfx"
+    data.XfxGateway => "xfxGateway"
+    data.XfxOpenRouter => "xfxOpenRouter"
+    data.XfxSubscriptionProvider => "subscription"
+  }
+}
+
 ## The plan of a tier in the form that a session record holds.
 export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any], Error] {
   let pinned = match data.plan_of(tier) {
-    data.PiOnly(only) => json.encode({kind: "pi-only", pi: only.pi, terminal: only.terminal})?
+    data.PiOnly(only) => {
+      var fields: Map[Any] = {kind: "xfx-fallback", pi: [@only.pi, only.terminal]}
+      var has_xfx = false
+      for route in data.routes_of(data.plan_of(tier), switches) {
+        if let .XfxRoute(pin) = route {
+          has_xfx = true
+          fields[xfx_key(pin.provider)] = pin
+        }
+      }
+      if has_xfx { json.encode(fields)? } else { json.encode({kind: "pi-only", pi: only.pi, terminal: only.terminal})? }
+    }
     data.CodexLast(ladder) => if data.xfx_worker_enabled(switches) {
-      var fields: Map[Any] = {kind: "xfx-fallback", xfx: ladder.xfx, fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]}
-      if data.on(switches, .XfxSubscription) { fields["subscription"] = ladder.xfxSubscription }
+      var fields: Map[Any] = {kind: "xfx-fallback", fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]}
+      for route in data.routes_of(data.plan_of(tier), switches) {
+        if let .XfxRoute(pin) = route { fields[xfx_key(pin.provider)] = pin }
+      }
       json.encode(fields)?
     } else if data.fx_worker_enabled(switches) {
       json.encode({kind: "fx-fallback", fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]})?
@@ -56,7 +77,7 @@ export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any]
 export pure ladder(admitted: session_record.Plan, passed: session_record.Target?) -> List[session_record.Target] {
   let all = match admitted.kind {
     "fx-fallback" => present([admitted.fx, admitted.gateway, admitted.codex]) + admitted.pi
-    "xfx-fallback" => present([admitted.xfx, admitted.subscription, admitted.fx, admitted.gateway, admitted.codex]) + admitted.pi
+    "xfx-fallback" => present([admitted.xfx, admitted.xfxGateway, admitted.xfxOpenRouter, admitted.subscription, admitted.fx, admitted.gateway, admitted.codex]) + admitted.pi
     else => admitted.pi + present([admitted.codex, admitted.fx, admitted.gateway, admitted.terminal])
   }
   if passed == null { return all }
@@ -80,8 +101,13 @@ export pure enabled(target: session_record.Target, switches: List[data.SwitchSta
   match target.executor {
     session_record.Codex => data.on(switches, .Codex) and data.on(switches, .CodexBridgeWorker)
     session_record.Fx => data.fx_worker_enabled(switches) and (target.provider != "gateway" or data.on(switches, .VercelTokenPass))
-    session_record.Xfx => data.xfx_worker_enabled(switches) and
-      (target.provider == "opencode-go" or (target.provider == "subscription" and data.on(switches, .XfxSubscription)))
+    session_record.Xfx => {
+      let provider = target.provider ?? ""
+      data.xfx_worker_enabled(switches) and (provider == "opencode-go" or
+        (provider == "gateway" and data.on(switches, .VercelTokenPass)) or
+        (provider == "openrouter" and data.on(switches, .OpenRouter)) or
+        (provider == "subscription" and data.on(switches, .XfxSubscription)))
+    }
     session_record.Pi => provider_on(target.provider ?? "", switches)
   }
 }
@@ -89,7 +115,11 @@ export pure enabled(target: session_record.Target, switches: List[data.SwitchSta
 ## Whether the switches let an admitted session go on. One on FX does even after new work stopped going there.
 export pure continuable(target: session_record.Target, switches: List[data.SwitchState]) -> Bool {
   if target.executor == .Xfx {
-    data.on(switches, .Xfx) and data.on(switches, .OpenCodeGo) and (target.provider != "subscription" or data.on(switches, .XfxSubscription))
+    let provider = target.provider ?? ""
+    data.on(switches, .Xfx) and data.on(switches, .OpenCodeGo) and (provider == "opencode-go" or
+      (provider == "gateway" and data.on(switches, .VercelTokenPass)) or
+      (provider == "openrouter" and data.on(switches, .OpenRouter)) or
+      (provider == "subscription" and data.on(switches, .XfxSubscription)))
   } else if target.executor == .Fx {
     data.on(switches, .Fx) and data.on(switches, .OpenCodeGo)
   } else { enabled(target, switches) }
