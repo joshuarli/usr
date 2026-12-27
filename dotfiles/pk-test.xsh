@@ -57,6 +57,12 @@ set -eu
 for pid in ${PK_TEST_PORT_PIDS:-}; do
     printf 'LISTEN 0 511 127.0.0.1:4174 0.0.0.0:* users:(("node",pid=%s,fd=20))\n' "$pid"
 done
+[ -z "${PK_TEST_HIDDEN:-}" ] || printf 'LISTEN 0 511 127.0.0.1:4174 0.0.0.0:*\n'
+"""
+let netstat_stub = r"""#!/bin/sh
+printf 'tcp4       0      0  10.0.0.2.52001         10.0.0.9.4174          ESTABLISHED\n'
+printf 'tcp4       0      0  127.0.0.1.41740        *.*                    LISTEN\n'
+[ -z "${PK_TEST_HIDDEN:-}" ] || printf 'tcp4       0      0  127.0.0.1.4174         *.*                    LISTEN\n'
 """
 
 proc fixture(root: Path) -> Result[Fixture, Error] {
@@ -66,6 +72,7 @@ proc fixture(root: Path) -> Result[Fixture, Error] {
   xsh_test.write_exec(fp"{bin}/ps", ps_stub)?
   xsh_test.write_exec(fp"{bin}/lsof", lsof_stub)?
   xsh_test.write_exec(fp"{bin}/ss", ss_stub)?
+  xsh_test.write_exec(fp"{bin}/netstat", netstat_stub)?
   Ok(Fixture(root: root, bin: bin, real_ps: process.which("ps")?.display()))
 }
 
@@ -77,7 +84,7 @@ proc run_pk(f: Fixture, argv: List[Str], extra: Map[Str] = {}) -> Result[xsh_tes
   for {key, value} in extra {
     overlay[key] = value
   }
-  xsh_test.exec([pk.display()] + argv, f.root, overlay: overlay, drop: [name for name in ["PK_TEST_STALE_PID", "PK_TEST_PORT_PIDS"] if name not in extra], limit: 30s)
+  xsh_test.exec([pk.display()] + argv, f.root, overlay: overlay, drop: [name for name in ["PK_TEST_STALE_PID", "PK_TEST_PORT_PIDS", "PK_TEST_HIDDEN"] if name not in extra], limit: 30s)
 }
 
 proc calls(f: Fixture) -> Result[List[Str], Error] {
@@ -229,6 +236,15 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       xsh_test.same_int("exit", result.code, 1)?
       xsh_test.has("stderr", result.err, "owned by another user")
     }
+    # Without root, ss and lsof do not say which process of another user holds the port.
+    "port-held-by-a-hidden-process-is-reported" => {
+      for system in ["Linux", "Darwin"] {
+        xsh_test.write_exec(fp"{f.bin}/uname", f"#!/bin/sh\necho {system}\n")?
+        rejects(system, run_pk(f, ["-p", "4174"], {PK_TEST_HIDDEN: "1"})?, "TCP port 4174 is held by a process owned by another user")?
+        rejects(system, run_pk(f, ["-p", "4174"])?, "nothing is listening on TCP port 4174")?
+      }
+      Ok()
+    }
     "invalid-port-is-rejected" => {
       for port in ["0", "65536", "abc", "", "-1"] {
         xsh_test.same_int(f"port {port}", run_pk(f, ["-p", port], {PK_TEST_SELECTION: "CANCEL"})?.code, 2)?
@@ -283,7 +299,8 @@ let cases = if args.len() > 0 { args } else {[
   "cancel-does-not-signal", "picker-error-is-not-treated-as-cancel", "unmatched-query-echo-is-not-a-pid",
   "spoofed-row-is-rejected", "mixed-valid-and-invalid-selection-is-all-rejected", "duplicate-pid-rejected-before-signaling",
   "multiword-query-reaches-fz-unchanged", "stale-pid-is-never-signaled", "port-mode-offers-only-the-listening-process",
-  "port-without-listener-fails-loudly", "port-held-by-another-user-is-reported", "invalid-port-is-rejected",
+  "port-without-listener-fails-loudly", "port-held-by-another-user-is-reported",
+  "port-held-by-a-hidden-process-is-reported", "invalid-port-is-rejected",
   "port-flag-requires-a-value", "force-sends-sigkill-without-automatic-escalation", "bare-prints-help", "help",
 ]}
 var failures = 0
