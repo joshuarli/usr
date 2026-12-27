@@ -387,7 +387,7 @@ export proc run_tool_check(root: Path, site: Site, action: Str, tools: List[Str]
 
 ## Replace a path with a symlink in one rename.
 export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
-  sync_ownership.discard_temporaries(link.parent(), link.name())?
+  sync_ownership.discard_staged(link.parent(), link.name())?
   let staged = fs.temp_sibling(link)?
   defer { let _ = staged.remove() }
   staged.symlink(to: Path(target))?

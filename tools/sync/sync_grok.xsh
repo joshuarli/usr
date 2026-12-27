@@ -208,7 +208,7 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
     }
   }
   if let kept = backup { let _ = kept.remove(missing_ok: true) }
-  sync_ownership.discard_temporaries(site.dest, "grok")?
+  sync_ownership.discard_staged(site.dest, "grok")?
   sync_locked.ok(site, f"Installed Grok Build {p.version} ({launcher})")
   Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded], removed: [], changed: true))
 }

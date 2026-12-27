@@ -387,6 +387,17 @@ proc locked_layouts(c: xp.Case) -> Result[Unit, Error] {
   xp.same_json("tree", tool_tree(rig)?, state)
 }
 
+proc installing_a_tool_keeps_hidden_files_beside_it(c: xp.Case) -> Result[Unit, Error] {
+  let rig = tools_rig(c)?
+  let bin = fp"{rig.home}/.local/bin"
+  bin.mkdir(parents: true)?
+  for name in [".fd.original", ".fd.disabled"] { fp"{bin}/{name}".write("mine")? }
+  fp"{bin}/.fd.aB3dE6.tmp".write("staged by a killed run")?
+  xp.same_json("applied", states_of(report(rig, ["fd"])?)?, ["applied"])?
+  for name in [".fd.original", ".fd.disabled"] { xp.expect(xp.has_entry(fp"{bin}/{name}"), f"{name} was removed")? }
+  xp.expect(!xp.has_entry(fp"{bin}/.fd.aB3dE6.tmp"), "a killed run's staged launcher was left")
+}
+
 proc upgrade_locked(rig: Rig, generation: Int, tools: List[Str]) -> Result[List[Str], Error] {
   var document = json.read(rig.lock)?.require(Map[Any])?
   var digests: List[Str] = []
@@ -910,6 +921,7 @@ const CASES = [
   "XshLinksIntegrationTests.test_layers_reject_duplicate_owners",
   "XshLinksIntegrationTests.test_links_refuse_all",
   "XshToolsIntegrationTests.test_locked_layouts",
+  "XshToolsIntegrationTests.test_installing_a_tool_keeps_hidden_files_beside_it",
   "XshToolsIntegrationTests.test_locked_payloads_keep_the_current_tree_and_one_previous",
   "XshToolsIntegrationTests.test_a_killed_run_leaves_no_claims_lease_behind",
   "XshToolsIntegrationTests.test_retired_git_layout_and_legacy_releases",
@@ -949,6 +961,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinksIntegrationTests.test_a_world_readable_writer_lease_is_narrowed_in_place" => a_world_readable_writer_lease_is_narrowed_in_place(c)
     "XshLinksIntegrationTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     "XshToolsIntegrationTests.test_locked_layouts" => locked_layouts(c)
+    "XshToolsIntegrationTests.test_installing_a_tool_keeps_hidden_files_beside_it" => installing_a_tool_keeps_hidden_files_beside_it(c)
     "XshToolsIntegrationTests.test_locked_payloads_keep_the_current_tree_and_one_previous" => locked_payloads_keep_the_current_tree_and_one_previous(c)
     "XshToolsIntegrationTests.test_a_killed_run_leaves_no_claims_lease_behind" => a_killed_run_leaves_no_claims_lease_behind(c)
     "XshToolsIntegrationTests.test_retired_git_layout_and_legacy_releases" => retired_git_layout_and_legacy_releases(c)
