@@ -83,7 +83,7 @@ proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Reg
     } else if kind == "file" {
       if let ending = suffix_for(relative, suffixes) {
         let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
-        view = view + [document(entry, relative, ending, content.data.utf8()?)]
+        if let Ok(text) = content.data.utf8() { view = view + [document(entry, relative, ending, text)] }
       }
     }
   }
@@ -161,7 +161,7 @@ proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: Li
       } else {
         if root.stat(entry, follow_symlinks: false)?.kind != "file" { continue }
         let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
-        result = result + [document(entry, relative, ending, content.data.utf8()?)]
+        if let Ok(text) = content.data.utf8() { result = result + [document(entry, relative, ending, text)] }
       }
     }
     seen = seen.set(file_path, true)

@@ -132,5 +132,20 @@ git -C "$tmp/repo" init -q
 expect_status 2 'scope matches no files: index.md' links --root "$tmp/repo" index.md --ignore=L001 --json --quiet
 mdtool --root "$tmp/repo" links --untracked index.md --ignore=L001 --json --quiet > "$tmp/out"
 test ! -s "$tmp/out"
+
+# A document that isn't UTF-8 text is named, and the rest is still checked.
+printf '# Caf\351\n' > "$tmp/repo/latin.md"
+git -C "$tmp/repo" add -A
+git -C "$tmp/repo" -c user.name=T -c user.email=t@example.test commit -qm one
+note='latin.md:1:1: note IO01 file is missing or unreadable: latin.md'
+broken='index.md:1:1: error L001 destination does not exist or escapes root: absent.md'
+for command in links check; do
+    status=0
+    mdtool "$command" --root "$tmp/repo" --verbose --quiet --ignore T000 > "$tmp/out" || status=$?
+    test "$status" -eq 1
+    printf '%s\n%s\n' "$broken" "$note" | diff -u - "$tmp/out"
+    mdtool "$command" --root "$tmp/repo" --verbose --quiet --ignore T000 --since HEAD > "$tmp/out"
+    printf '%s\n' "$note" | diff -u - "$tmp/out"
+done
 )
 printf 'mdtool native dispatcher/help/version contract passed\n'
