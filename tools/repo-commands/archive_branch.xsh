@@ -28,12 +28,14 @@ const SECRET_PATTERNS = [
   "xoxa-",
   "xoxr-",
   "xoxs-",
-  "sk-",
   "Bearer ",
   "password=",
   "secret=",
   "token=",
 ]
+
+# These starts also occur in plain words, such as task-notes, so the rest of the token must follow.
+const TOKEN_RX = rx"\b(sk-[A-Za-z0-9_-]{16,}|gh[ousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|tskey-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{35})"
 
 proc run_capture(argv: List[Str], index_file: Path?) -> Result[Ran, Error] {
   let scratch = fs.tempdir()?
@@ -65,16 +67,18 @@ proc git_checked(repo: Path, args: List[Str], index_file: Path?) -> Result[Str, 
   Ok(ran.out.trim())
 }
 
-proc looks_secret(location: Path) -> Result[Bool, Error] {
+# What makes a file look like a credential, in words that don't repeat it, or null.
+proc secret_sign(location: Path) -> Result[Str?, Error] {
   let name = location.name().lower()
   for fragment in [".pem", ".key", "credential", "secret", "token", ".env"] {
-    if fragment in name { return Ok(true) }
+    if fragment in name { return Ok(f"its name contains \"{fragment}\"") }
   }
   let content = location.read_bytes()?
   for pattern in SECRET_PATTERNS {
-    if content.find(bytes.from_text(pattern)) != null { return Ok(true) }
+    if content.find(bytes.from_text(pattern)) != null { return Ok(f"it contains \"{pattern}\"") }
   }
-  Ok(false)
+  if TOKEN_RX.matches(content.decode_lossy()) { return Ok("it contains an access token") }
+  Ok(null)
 }
 
 # A file and its path in the repository's tree, or null when it is outside. A symlink on the way keeps its name.
@@ -141,8 +145,8 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
       refused = refused.push(f"{file} (outside {repo})")
       continue
     }
-    if looks_secret(location)? {
-      refused = refused.push(f"{file} (looks like it holds a credential)")
+    if let sign = secret_sign(location)? {
+      refused = refused.push(f"{file} (looks like it holds a credential: {sign})")
     } else if entry.stored == "README.md" and readme != "" {
       refused = refused.push(f"{file} (--readme writes README.md)")
     }

@@ -268,6 +268,18 @@ proc archive_branch_stores_the_named_file() -> Result[Unit, Error] {
     xsh_test.same_int(f"{file} exit", ran.code, 1)?
     xsh_test.has(file, ran.err, message)?
   }
+  # Words such as task- and disk- hold the start of a token, but no token.
+  fp"{repo}/plan.txt".write("task-notes on disk-pressure, npm_config_cache and desk-research-for-the-next-quarter\n")?
+  let plan = run_tool("archive-branch", ["archive/plan", "plan.txt"], repo, overlay)?
+  xsh_test.same_int(f"plain words exit: {plan.err}", plan.code, 0)?
+  let filler = "aB3d".repeat(10)?
+  for start in ["sk-", "ghs_", "glpat-", "npm_", "tskey-"] {
+    fp"{repo}/config.txt".write(f"key: {start}{filler}\n")?
+    let ran = run_tool("archive-branch", ["archive/refused", "config.txt"], repo, overlay)?
+    xsh_test.same_int(f"{start} exit", ran.code, 1)?
+    xsh_test.has(start, ran.err, "it contains an access token")?
+    xsh_test.lacks(start, ran.err, filler)?
+  }
   for name in ["bad..name", "-x"] {
     xsh_test.same_int(f"branch {name}", run_tool("archive-branch", [name, "note.txt"], repo, overlay)?.code, 2)?
   }
