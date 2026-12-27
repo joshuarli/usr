@@ -656,6 +656,23 @@ refuses `--from`; the helper tests fail if the workflow stops watching a journey
 input, stops passing `--fresh`, or caches a checkpoint. It also runs
 `tests/continue-vm.sh` and `tests/xfs-root-vm.sh`, each with UEFI and with a BIOS.
 
+### Free OpenCode models on a portable desktop
+
+The shared OpenCode configuration defaults to OpenCode Go. For a free session,
+check `opencode models --standalone` and [Zen's current free models](https://opencode.ai/docs/zen/#free-models).
+Use a clean account without provider credentials and select the free model explicitly.
+While Big Pickle is listed as free, try this in an empty directory.
+
+```sh
+printf '%s\n' paper-kite-6049 >sample.txt
+opencode run --standalone --model opencode/big-pickle --title 'Read fixture' \
+  'Use the read tool exactly once on sample.txt and reply with the text it contains. Do not use other tools.'
+```
+
+Stop if the free offer is unavailable. Avoid paid agents and private files.
+Free providers may retain prompts and tool results for training. Sync checks
+login status separately, so a signed-out report does not rule out free access.
+
 ### An emulated ThinkPad X200
 
 `sh tests/vm-x200.sh` proves that the public setup command works on a processor older

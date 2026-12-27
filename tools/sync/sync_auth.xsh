@@ -1,6 +1,7 @@
 ##! Advisory, read-only login probes for the installed harness CLIs.
 
 use sync_inventory
+use sync_net
 use sync_report
 
 const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi", "xfx"]
@@ -161,12 +162,15 @@ proc muse(home: Path) -> Answer {
   answer(false, "not signed in — muse login")
 }
 
-proc opencode(home: Path) -> Answer {
-  let result = if let found = launch(home, fp"{home}/.local/bin/opencode", ["auth", "list"], 6s) { found } else {
+proc opencode(home: Path, portable: Bool) -> Answer {
+  let flags = if portable { ["auth", "list", "--standalone"] } else { ["auth", "list"] }
+  let result = if let found = launch(home, fp"{home}/.local/bin/opencode", flags, if portable { 30s } else { 6s }) { found } else {
     return answer(false, "could not check — opencode auth list")
   }
   let out = lowered(result)
-  return answer(false, "no credentials — opencode auth login") when "no authenticated integrations" in out
+  if "no authenticated integrations" in out {
+    return answer(false, if portable { "no credentials — free models need no login" } else { "no credentials — opencode auth login" })
+  }
   return answer(true, "signed in") when "stored" in out
   answer(false, "could not check — opencode auth list")
 }
@@ -234,7 +238,7 @@ proc xfx(home: Path) -> Answer {
   answer(true, "configured — valid XFX profile")
 }
 
-type Request = {name: Str, home: Path}
+type Request = {name: Str, home: Path, portable: Bool}
 
 proc probe(request: Request) -> sync_report.TaskLine {
   let home = request.home
@@ -245,7 +249,7 @@ proc probe(request: Request) -> sync_report.TaskLine {
     "devin" => devin(home)
     "fx" => fx(home)
     "muse" => muse(home)
-    "opencode" => opencode(home)
+    "opencode" => opencode(home, request.portable)
     "xfx" => xfx(home)
     else => pi(home)
   }
@@ -255,9 +259,11 @@ proc probe(request: Request) -> sync_report.TaskLine {
 ## One advisory line per enabled, installed harness, probed in parallel; probes never fail the run.
 export proc login_lines(home: Path, switches: Map[Bool]) -> Result[List[sync_report.TaskLine], Error] {
   var pending: List[Request] = []
+  let portable = sync_net.portable()?
   for name in HARNESSES {
+    continue when portable and name not in sync_inventory.PORTABLE_TOOLS
     if sync_inventory.tool_enabled(name, switches)? and sync_inventory.runnable(fp"{home}/.local/bin/{name}") {
-      pending = pending.push(Request(name: name, home: home))
+      pending = pending.push(Request(name: name, home: home, portable: portable))
     }
   }
   return Ok([]) when pending.len() == 0

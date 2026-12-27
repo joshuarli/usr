@@ -1,5 +1,6 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
+use sync_net
 use sync_report
 
 const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
@@ -36,7 +37,7 @@ export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] 
 export proc install_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {
     if pair[0] == tool {
-      return Ok(switches.get(pair[1])? or (tool == "opencode" and switches.get("pi")? and switches.get("opencode-go")?))
+      return Ok(switches.get(pair[1])? or (tool == "opencode" and !sync_net.portable()? and switches.get("pi")? and switches.get("opencode-go")?))
     }
   }
   Ok(true)

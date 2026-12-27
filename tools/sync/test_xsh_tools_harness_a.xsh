@@ -325,6 +325,11 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   rig.setenv(c, "SYNC_CPU", "portable")?
   rig.use_platform(c, .Linux)?
   ldd(c, "musl libc")?
+  rig.switch(c, {opencode: false, pi: true, "opencode-go": true})?
+  let disabled = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("disabled", disabled.err + disabled.out, "disabled in harnesses.json")?
+  xp.lacks("disabled defaults", rig.sync(c, ["list"], 0)?.out, "opencode")?
+  rig.switch(c, {opencode: true})?
   let source = fp"{c.root}/tools/sync/{SOURCE_FILE}"
   let text = source.read_text()?
   let url = constant(text, "PORTABLE_OPENCODE_URL")?

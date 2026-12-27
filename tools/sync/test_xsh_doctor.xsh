@@ -589,12 +589,18 @@ proc codex_bridge_needs_its_launcher(c: xp.Case) -> Result[Unit, Error] {
 
 proc portable_codex_skips_bridge(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  only(c, {"subagent-bridge": true, codex: true})?
+  only(c, {"subagent-bridge": true, codex: true, opencode: false})?
   let _ = put(c, "home/.codex/config.toml", BRIDGE_TABLE + MAIL_TABLE)?
   setenv(c, "SYNC_CPU", "portable")?
   let portable = doctor(c)?
   xp.lacks("portable bridge", portable.out, "Codex MCP bridge launcher")?
-  says("portable instructions", portable, "canonical agent instructions are available or not declared")
+  says("portable instructions", portable, "canonical agent instructions are available or not declared")?
+  stub(c, ["opencode"])?
+  xp.lacks("disabled", doctor(c)?.out, "OpenCode bridge is not registered")?
+  switch(c, {opencode: true})?
+  says("portable OpenCode", doctor(c)?, "OpenCode bridge is not registered")?
+  let _ = put(c, "home/.config/opencode/opencode.json", "{\"mcp\":{\"servers\":{\"subagent-bridge\":{\"type\":\"local\",\"command\":[\"subagent-bridge\",\"mcp\"]}}}}")?
+  says("stale portable bridge", doctor(c)?, "problem: OpenCode MCP bridge is registered")
 }
 
 proc grok_isolation_reads_the_configured_values(c: xp.Case) -> Result[Unit, Error] {

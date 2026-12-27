@@ -122,11 +122,25 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc portable_probes(c: xp.Case) -> Result[Unit, Error] {
+  let home = home_of(c)?
+  for name in ["pi", "fx", "xfx"] { fake(c, name, "exit 1\n")? }
+  fake(c, "opencode", "test \"\x24*\" = 'auth list --standalone' && echo 'No authenticated integrations'\n")?
+  let found = xp.environment(c.root, {SYNC_CPU: "portable"}, home: home)?
+  let switches = everything_on()?
+  let lines = env (found) { sync_auth.login_lines(home, switches)? }?
+  xp.same_json("portable", [line.name for line in lines], ["auth:opencode"])?
+  xp.has("optional login", lines[0].detail, "no credentials")?
+  let off = env (found) { sync_auth.login_lines(home, switches.set("opencode", false))? }?
+  xp.expect(off.len() == 0, "disabled OpenCode was probed")
+}
+
 const CASES = [SIGNED_IN, SIGNED_OUT, DISABLED]
-const REPLAY_CASES = [CORRUPTED]
+const REPLAY_CASES = [CORRUPTED, "LoginProbeTests.test_portable_probes"]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
+    "LoginProbeTests.test_portable_probes" => portable_probes(c)
     "LoginProbeTests.test_signed_in_harnesses" => signed_in_harnesses(c)
     "LoginProbeTests.test_signed_out_and_unknown_answers" => signed_out_and_unknown_answers(c)
     "LoginProbeTests.test_disabled_and_missing_harnesses_are_skipped" => disabled_and_missing_harnesses_are_skipped(c)
