@@ -1,6 +1,9 @@
 ##! Starts, resumes and stops the bridge's opt-in XFX workers, which run the pinned `xfx acp` artifact under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy.
+##! Also covers the usr-native pi-goal mapping: the `agent-goal` stdio MCP tools, the goal Stop hook and
+##! the pinned `xfx ask` recipe over a scripted loopback provider.
 ##!
-##! XFX_REAL_ARTIFACT=ARCHIVE.xz adds the case that runs the real pinned artifact, kills `xfx acp` mid-turn and checks `xfx observe --json`.
+##! XFX_REAL_ARTIFACT=ARCHIVE.xz adds the cases that run the real pinned artifact: `xfx acp` killed mid-turn
+##! with `xfx observe --json`, the FX rollback, and the `xfx ask` goal continuation recipe.
 
 use bridge_checkout
 use bridge_lab
@@ -11,7 +14,7 @@ type Lab = {root: Path, checkout: Path, work: Path, logs: Path, upstream: Upstre
 
 const CASES = [
   "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "switched-off-starts-nothing", "only-the-pinned-runtime-is-available",
-  "a-scoped-profile-exposes-hooks-mcp-and-instructions",
+  "a-scoped-profile-exposes-hooks-mcp-and-instructions", "a-pi-goal-mapping-follows-the-recipe",
   "a-changed-continuation-is-refused", "a-cancelled-run-resumes", "hard-kill-resume-contract", "proxy-refuses-non-stream",
   "a-writer-runs-through-the-bridge", "a-scout-completes-through-the-bridge", "a-mechanic-completes-through-the-bridge",
   "provider-session-affinity", "an-effective-identity-mismatch-stops-the-turn", "a-deadline-stops-the-turn",
@@ -29,6 +32,7 @@ const CASES = [
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const REAL_ROLLBACK_CASE = "a-real-xfx-session-rolls-back-to-fx"
+const REAL_GOAL_CASE = "a-real-xfx-goal-continuation"
 const TOKEN = "opencode-go-token-canary-7f3a"
 const MODEL = "deepseek-v4.1-flash"
 const PROVIDER = "opencode-go"
@@ -146,10 +150,26 @@ proc respond(conn: TcpConnection, status: Int, reason: Str, content_type: Str, b
   Ok()
 }
 
+proc goal_text(conn: TcpConnection, text: Str, inputs: Int, outputs: Int) -> Result[Unit, Error] {
+  let chunk = json.encode({id: "goal", object: "chat.completion.chunk", created: 1, model: "deepseek-v4.1-flash",
+                           choices: [{index: 0, delta: {role: "assistant", content: text}, finish_reason: "stop"}],
+                           usage: {prompt_tokens: inputs, completion_tokens: outputs, total_tokens: inputs + outputs}})?
+  respond(conn, 200, "OK", "text/event-stream", "data: " + chunk + "\n\ndata: [DONE]\n\n")
+}
+
+proc goal_tool(conn: TcpConnection, call_id: Str, name: Str, arguments: Str, inputs: Int, outputs: Int) -> Result[Unit, Error] {
+  let chunk = json.encode({id: "goal", object: "chat.completion.chunk", created: 1, model: "deepseek-v4.1-flash",
+                           choices: [{index: 0, delta: {role: "assistant", tool_calls: [{index: 0, id: call_id, type: "function", function: {name: name, arguments: arguments}}]},
+                                       finish_reason: "tool_calls"}],
+                           usage: {prompt_tokens: inputs, completion_tokens: outputs, total_tokens: inputs + outputs}})?
+  respond(conn, 200, "OK", "text/event-stream", "data: " + chunk + "\n\ndata: [DONE]\n\n")
+}
+
 proc serve() -> Result[Unit, Error] {
   let mode = args[0]
   let port_file = fp"{args[1]}"
   let requests = fp"{args[2]}"
+  var goal_count = 0
   let listener = net.listen("127.0.0.1", 0)?
   port_file.write(f"{listener.port}\n")?
   loop {
@@ -160,7 +180,29 @@ proc serve() -> Result[Unit, Error] {
     }
     let existing = requests.read_text() ?? ""
     requests.write(existing + json.encode(request)? + "\n")?
-    if mode == "sse" {
+    if mode == "goal" {
+      goal_count += 1
+      let scenario = ((requests.parent() / "goal-scenario").read_text() ?? "").trim()
+      var handled = false
+      if scenario == "complete" {
+        if goal_count == 1 { handled = true; goal_tool(conn, "call_create", "mcp_goal_create_goal", "{\"objective\":\"PROOF goal objective\",\"tokenBudget\":1000}", 10, 5)? }
+        if goal_count == 2 { handled = true; goal_text(conn, "progress", 5, 2)? }
+        if goal_count == 3 { handled = true; goal_tool(conn, "call_complete", "mcp_goal_update_goal", "{\"status\":\"complete\"}", 4, 1)? }
+        if goal_count == 4 { handled = true; goal_text(conn, "done", 3, 1)? }
+      }
+      if scenario == "budget" {
+        if goal_count == 1 { handled = true; goal_tool(conn, "call_budget", "mcp_goal_create_goal", "{\"objective\":\"PROOF budget goal\",\"tokenBudget\":10}", 8, 4)? }
+        if goal_count == 2 { handled = true; goal_text(conn, "stopping", 4, 2)? }
+      }
+      if scenario == "twice" {
+        if goal_count == 1 { handled = true; goal_tool(conn, "call_twice", "mcp_goal_create_goal", "{\"objective\":\"PROOF twice goal\",\"tokenBudget\":100}", 8, 2)? }
+        if goal_count == 2 { handled = true; goal_text(conn, "first stop", 3, 2)? }
+        if goal_count == 3 { handled = true; goal_text(conn, "second stop", 2, 2)? }
+        if goal_count == 4 { handled = true; goal_tool(conn, "call_twice_complete", "mcp_goal_update_goal", "{\"status\":\"complete\"}", 1, 1)? }
+        if goal_count == 5 { handled = true; goal_text(conn, "done", 1, 0)? }
+      }
+      if !handled { respond(conn, 404, "Not Found", "text/plain", "unexpected goal request\n")? }
+    } else if mode == "sse" {
       let chunk = json.encode({id: "fixture", object: "chat.completion.chunk", created: 1, model: "deepseek-v4.1-flash",
                                choices: [{index: 0, delta: {role: "assistant", content: "PROOF fixture\nACCEPTANCE: met"}, finish_reason: "stop"}],
                                usage: {prompt_tokens: 10, completion_tokens: 5, total_tokens: 15}})?
@@ -204,6 +246,31 @@ esac
 """
 const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "OPENROUTER_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY",
   "FX_OPENCODE_SESSION", "XFX_BROKER_KEY", "XFX_STATE_HOME"]
+const GOAL_PROFILE = r"""use policy_data as data
+use xfx_profiles
+use json
+
+proc main() -> Result[Int, Error] {
+  let home = fp"{args[0]}"
+  let port = args[1]
+  let endpoint = f"http://127.0.0.1:{port}/v1"
+  let original = json.decode(xfx_profiles.settings(data.pins(), "worker")?)?
+  let settings = json.set(original, ["providers", "opencode-go", "base_url"], endpoint)?
+  fp"{home}/settings.json".write(json.encode(settings, pretty: true)? + "\n", mode: 0o600)?
+  fp"{home}/hooks.json".write(xfx_profiles.hooks_json()?, mode: 0o600)?
+  fp"{home}/hooks-trust.json".write(xfx_profiles.hooks_trust(home)?, mode: 0o600)?
+  let rendered = json.decode(xfx_profiles.mcp_json()?)?
+  let goal_only = json.remove(rendered, ["mcp", "agent-mail"])?
+  fp"{home}/mcp.json".write(json.encode(goal_only, pretty: true)? + "\n", mode: 0o600)?
+  Ok(0)
+}
+
+match main() {
+  Ok(code) => exit code
+  Err(failure) => { eprint f"{failure.message}"; exit 1 }
+}
+"""
+
 
 let source = p".".resolve()?
 let scratch = fs.tempdir()?
@@ -526,17 +593,17 @@ proc scoped_profile() -> Result[Unit, Error] {
   }
   let hooks = json.read(home / "hooks.json")?
   let hook_events = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
-  let hook_counts: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 1}
+  let hook_counts: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 2}
   let hook_matchers: Map[List[Str]] = {
     PreToolUse: ["shell"], PostToolUse: ["shell|edit_file|write_file", "edit_file|write_file", ""],
-    UserPromptSubmit: [""], SessionStart: [""], Stop: [""],
+    UserPromptSubmit: [""], SessionStart: [""], Stop: ["", ""],
   }
   let hook_args: Map[List[Str]] = {
     PreToolUse: ["shellrule"], PostToolUse: ["disk", "standards", "mail PostToolUse"],
-    UserPromptSubmit: ["mail UserPromptSubmit"], SessionStart: ["disk"], Stop: ["mail Stop"],
+    UserPromptSubmit: ["mail UserPromptSubmit"], SessionStart: ["disk"], Stop: ["mail Stop", "hook"],
   }
   let hook_timeouts: Map[List[Int]] = {
-    PreToolUse: [5], PostToolUse: [5, 5, 10], UserPromptSubmit: [10], SessionStart: [5], Stop: [10],
+    PreToolUse: [5], PostToolUse: [5, 5, 10], UserPromptSubmit: [10], SessionStart: [5], Stop: [10, 10],
   }
   for event in hook_events {
     let groups = json.get(hooks, ["hooks", event], []).require(List[Any])?
@@ -550,7 +617,12 @@ proc scoped_profile() -> Result[Unit, Error] {
       xsh_test.same("handler type", json.get(handlers[0], ["type"], "").require(Str)?, "command")
       xsh_test.same_int(f"{event} hook timeout", json.get(handlers[0], ["timeout"], 0).require(Int)?, hook_timeouts[event][index])?
       let command = json.get(handlers[0], ["command"], "").require(Str)?
-      xsh_test.expect(f"exec \"$h\" {arguments[index]}" in command and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in command, f"hook command: {command}")?
+      let prefix = if arguments[index] == "hook" {
+        "h=\"$HOME/.local/bin/agent-goal\"; [ -x \"$h\" ] && exec \"$h\" "
+      } else {
+        "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" "
+      }
+      xsh_test.expect(f"exec \"$h\" {arguments[index]}" in command and prefix in command, f"hook command: {command}")?
     }
   }
   let trust = json.read(home / "hooks-trust.json")?
@@ -561,7 +633,7 @@ proc scoped_profile() -> Result[Unit, Error] {
   let golden = json.read(lab.checkout / "tools/policy/tests/fixtures/xfx-hooks-trust.json")?
   xsh_test.same("approved hash", at(approved[0], ["hooks_sha256"]), at(golden, ["hooks_sha256"]))?
   let mcp = json.read(home / "mcp.json")?
-  xsh_test.same("mcp servers", json.encode(mcp)?, json.encode({mcp: {"agent-mail": {command: "agent-mail", args: ["mcp"]}}})?)?
+  xsh_test.same("mcp servers", json.encode(mcp)?, json.encode({mcp: {"agent-mail": {command: "agent-mail", args: ["mcp"]}, goal: {command: "agent-goal", args: ["mcp"]}}})?)?
   let agents = home / ".agents/instructions/AGENTS.md"
   xsh_test.expect(agents.exists()?, "the scoped instructions are missing")?
   xsh_test.same("instructions contract", agents.read_text()?, (lab.checkout / "dotfiles/base/.agents/instructions/AGENTS.md").read_text()?)?
@@ -2734,11 +2806,322 @@ proc xfx_usage() -> Result[Unit, Error] {
   Ok()
 }
 
+proc goal_cli(goal: Path, argv: List[Str], home: Path, input: Str = "") -> Result[xsh_test.Run, Error] {
+  xsh_test.exec([goal.display(), @argv], source, overlay: {FX_HOME: home.display()}, input: input, limit: 120s)
+}
+
+proc goal_stop(total: Int, active: Bool) -> Str {
+  let flag = if active { "true" } else { "false" }
+  f"{{\"hook_event_name\":\"Stop\",\"stop_hook_active\":{flag},\"last_assistant_message\":\"done\",\"usage\":{{\"input_tokens\":{total},\"output_tokens\":0,\"total_tokens\":{total}}},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}}"
+}
+
+proc goal_reply_id(responses: List[Any], wanted: Int) -> Any {
+  for response in responses {
+    if json.get(response, ["id"], null) == wanted { return response }
+  }
+  null
+}
+
+proc goal_tool_json(reply: Any) -> Result[Any, Error] {
+  let text = json.get(reply, ["result", "content", 0, "text"], "").require(Str)?
+  json.decode(text)
+}
+
+proc request_body(request: Any) -> Result[Any, Error] {
+  json.decode(json.get(request, ["body"], "").require(Str)?)
+}
+
+proc body_text(request: Any) -> Result[Str, Error] {
+  json.get(request, ["body"], "").require(Str)
+}
+
+proc occurrences(text: Str, needle: Str) -> Int {
+  text.split(needle).len() - 1
+}
+
+proc pi_goal_mapping() -> Result[Unit, Error] {
+  let root = temp / "goal-offline"
+  root.mkdir(parents: true)?
+  let goal = source / "dotfiles/base/.local/bin/agent-goal"
+  let empty = root / "empty-home"
+  let absent = goal_cli(goal, ["hook"], empty, goal_stop(30, false))?
+  xsh_test.same_int(f"absent goal exit ({absent.err})", absent.code, 0)?
+  xsh_test.same("absent goal output", absent.out, "")?
+  xsh_test.expect(!((empty / "goal.json").exists() ?? false), "an absent goal created a record")?
+
+  let home = root / "mcp-home"
+  home.mkdir()?
+  home.chmod(0o700)?
+  let none: Map[Any] = {}
+  let calls: List[Any] = [
+    {jsonrpc: "2.0", id: 1, method: "initialize", params: {protocolVersion: "2025-11-25", capabilities: none, clientInfo: {name: "fixture", version: "1"}}},
+    {jsonrpc: "2.0", method: "notifications/initialized"},
+    {jsonrpc: "2.0", id: 2, method: "tools/list", params: none},
+    {jsonrpc: "2.0", id: 3, method: "tools/call", params: {name: "get_goal", arguments: none}},
+    {jsonrpc: "2.0", id: 4, method: "tools/call", params: {name: "create_goal", arguments: {objective: "  fixture goal  ", tokenBudget: 100}}},
+    {jsonrpc: "2.0", id: 5, method: "tools/call", params: {name: "get_goal", arguments: none}},
+    {jsonrpc: "2.0", id: 6, method: "tools/call", params: {name: "create_goal", arguments: {objective: ""}}},
+    {jsonrpc: "2.0", id: 7, method: "tools/call", params: {name: "create_goal", arguments: {objective: "x", tokenBudget: 0}}},
+    {jsonrpc: "2.0", id: 8, method: "tools/call", params: {name: "create_goal", arguments: {objective: "x", extra: 1}}},
+    {jsonrpc: "2.0", id: 9, method: "tools/call", params: {name: "update_goal", arguments: {status: "paused"}}},
+    {jsonrpc: "2.0", id: 10, method: "tools/call", params: {name: "update_goal", arguments: {status: "complete"}}},
+    {jsonrpc: "2.0", id: 11, method: "tools/call", params: {name: "get_goal", arguments: none}},
+    {jsonrpc: "2.0", id: 12, method: "tools/call", params: {name: "missing_tool", arguments: none}},
+  ]
+  let input = [json.encode(call)? for call in calls].join("\n") + "\n"
+  let mcp = goal_cli(goal, ["mcp"], home, input)?
+  xsh_test.same_int(f"goal mcp exit ({mcp.err})", mcp.code, 0)?
+  let responses = [json.decode(line)? for line in mcp.out.split("\n") if line.trim() != ""]
+  xsh_test.same_int("goal mcp responses", responses.len(), 12)?
+  let init = goal_reply_id(responses, 1)
+  xsh_test.same("goal protocol", at(init, ["result", "protocolVersion"]), "2025-11-25")?
+  xsh_test.same("goal server", at(init, ["result", "serverInfo", "name"]), "agent-goal")?
+  xsh_test.same("goal capabilities", json.encode(json.get(init, ["result", "capabilities"], null))?, "{\"tools\":{}}")?
+  let list = goal_reply_id(responses, 2)
+  let tools = json.get(list, ["result", "tools"], []).require(List[Any])?
+  xsh_test.same_int("goal tool count", tools.len(), 3)?
+  xsh_test.same("goal tool names", [at(tool, ["name"]) for tool in tools].join(" "), "create_goal get_goal update_goal")?
+  let create_properties = json.get(tools[0], ["inputSchema", "properties"], none).require(Map[Any])?
+  xsh_test.expect("objective" in create_properties and "tokenBudget" in create_properties, "create_goal schema properties")?
+  xsh_test.same("goal create required", json.encode(json.get(tools[0], ["inputSchema", "required"], null))?, "[\"objective\"]")?
+  xsh_test.same("goal update enum", json.encode(json.get(tools[2], ["inputSchema", "properties", "status", "enum"], null))?, "[\"complete\"]")?
+  let before = goal_tool_json(goal_reply_id(responses, 3))?
+  xsh_test.expect(json.get(before, ["goal"], "missing") == null, "get_goal before creation was not null")?
+  let created = goal_tool_json(goal_reply_id(responses, 4))?
+  xsh_test.same("goal objective", at(created, ["goal", "objective"]), "fixture goal")?
+  xsh_test.same("goal status", at(created, ["goal", "status"]), "active")?
+  xsh_test.same("goal budget", at(created, ["goal", "token_budget"]), "100")?
+  xsh_test.same("goal remaining", at(created, ["remainingTokens"]), "100")?
+  let record = json.read(home / "goal.json")?
+  xsh_test.same("goal record objective", at(record, ["objective"]), "fixture goal")?
+  xsh_test.same("goal record usage", at(record, ["tokens_used"]), "0")?
+  xsh_test.same_int("goal record mode", fs.stat(home / "goal.json", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same_int("goal home mode", fs.stat(home, follow_symlinks: false)?.mode.bit_and(0o777), 0o700)?
+  let fetched = goal_tool_json(goal_reply_id(responses, 5))?
+  xsh_test.same("goal fetched status", at(fetched, ["goal", "status"]), "active")?
+  let error_cases: List[Any] = [
+    {id: 6, text: "objective is required."},
+    {id: 7, text: "tokenBudget must be a positive number when provided."},
+    {id: 8, text: "unknown argument: extra"},
+    {id: 9, text: "update_goal only accepts status=complete."},
+  ]
+  for item in error_cases {
+    let fields = item.require(Map[Any])?
+    let wanted = (fields.get("id") ?? null).require(Int)?
+    let reply = goal_reply_id(responses, wanted)
+    let text = at(reply, ["result", "content", 0, "text"])
+    xsh_test.has(f"goal tool error {wanted}", text, (fields.get("text") ?? null).require(Str)?)?
+    xsh_test.expect(json.get(reply, ["result", "isError"], false) == true, f"goal tool error flag {wanted}")?
+  }
+  xsh_test.same("goal unknown tool", at(goal_reply_id(responses, 12), ["error", "code"]), "-32602")?
+  let completed = goal_tool_json(goal_reply_id(responses, 10))?
+  xsh_test.same("goal complete status", at(completed, ["goal", "status"]), "complete")?
+  let after = goal_tool_json(goal_reply_id(responses, 11))?
+  xsh_test.same("goal stored complete", at(after, ["goal", "status"]), "complete")?
+
+  let hook_home = root / "hook-home"
+  hook_home.mkdir()?
+  hook_home.chmod(0o700)?
+  let seed = json.encode({jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: "create_goal", arguments: {objective: "fixture objective", tokenBudget: 100}}})? + "\n"
+  let seeded = goal_cli(goal, ["mcp"], hook_home, seed)?
+  xsh_test.same_int(f"goal seed exit ({seeded.err})", seeded.code, 0)?
+  let first = goal_cli(goal, ["hook"], hook_home, goal_stop(30, false))?
+  xsh_test.same_int(f"goal first stop exit ({first.err})", first.code, 0)?
+  let first_reply = json.decode(first.out.trim())?
+  xsh_test.same("goal first decision", at(first_reply, ["decision"]), "block")?
+  xsh_test.has("goal first reason", at(first_reply, ["reason"]), "Continue pursuing the goal: fixture objective.")?
+  xsh_test.has("goal first tokens", at(first_reply, ["reason"]), "Tokens used: 30")?
+  xsh_test.has("goal first remaining", at(first_reply, ["reason"]), "tokens remaining 70")?
+  let first_record = json.read(hook_home / "goal.json")?
+  xsh_test.same("goal first used", at(first_record, ["tokens_used"]), "30")?
+  xsh_test.same("goal first accounted", at(first_record, ["accounted_total"]), "30")?
+  let second = goal_cli(goal, ["hook"], hook_home, goal_stop(45, true))?
+  xsh_test.same_int(f"goal second stop exit ({second.err})", second.code, 0)?
+  xsh_test.has("goal second reason", at(json.decode(second.out.trim())?, ["reason"]), "Tokens used: 45")?
+  let second_record = json.read(hook_home / "goal.json")?
+  xsh_test.same("goal second used", at(second_record, ["tokens_used"]), "45")?
+  xsh_test.same("goal second accounted", at(second_record, ["accounted_total"]), "45")?
+  (hook_home / "goal.json").write(json.encode({objective: "fixture objective", status: "active", token_budget: 100, tokens_used: 10, accounted_total: 40}, pretty: true)? + "\n")?
+  (hook_home / "goal.json").chmod(0o600)?
+  let fresh = goal_cli(goal, ["hook"], hook_home, goal_stop(25, false))?
+  xsh_test.has("goal fresh reason", at(json.decode(fresh.out.trim())?, ["reason"]), "Tokens used: 35")?
+  let fresh_record = json.read(hook_home / "goal.json")?
+  xsh_test.same("goal fresh used", at(fresh_record, ["tokens_used"]), "35")?
+  xsh_test.same("goal fresh accounted", at(fresh_record, ["accounted_total"]), "25")?
+
+  let budget_home = root / "budget-home"
+  budget_home.mkdir()?
+  budget_home.chmod(0o700)?
+  let budget_seed = json.encode({jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: "create_goal", arguments: {objective: "budget objective", tokenBudget: 20}}})? + "\n"
+  let budget_seeded = goal_cli(goal, ["mcp"], budget_home, budget_seed)?
+  xsh_test.same_int(f"goal budget seed exit ({budget_seeded.err})", budget_seeded.code, 0)?
+  let exhausted = goal_cli(goal, ["hook"], budget_home, goal_stop(25, false))?
+  xsh_test.same_int(f"goal budget exit ({exhausted.err})", exhausted.code, 0)?
+  xsh_test.same("goal budget output", exhausted.out, "")?
+  let budget_record = json.read(budget_home / "goal.json")?
+  xsh_test.same("goal budget status", at(budget_record, ["status"]), "budget_limited")?
+  xsh_test.same("goal budget used", at(budget_record, ["tokens_used"]), "25")?
+  xsh_test.same("goal budget accounted", at(budget_record, ["accounted_total"]), "25")?
+  let after_limit = goal_cli(goal, ["hook"], budget_home, goal_stop(30, false))?
+  xsh_test.same("goal limited output", after_limit.out, "")?
+  xsh_test.same("goal limited used", at(json.read(budget_home / "goal.json")?, ["tokens_used"]), "25")?
+
+  let owner_home = root / "owner-home"
+  owner_home.mkdir()?
+  owner_home.chmod(0o700)?
+  let owner_seed = json.encode({jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: "create_goal", arguments: {objective: "owner objective", tokenBudget: 100}}})? + "\n"
+  let owner_seeded = goal_cli(goal, ["mcp"], owner_home, owner_seed)?
+  xsh_test.same_int(f"goal owner seed exit ({owner_seeded.err})", owner_seeded.code, 0)?
+  let paused = goal_cli(goal, ["pause"], owner_home)?
+  xsh_test.same_int(f"goal pause exit ({paused.err})", paused.code, 0)?
+  xsh_test.same("goal paused status", at(json.decode(paused.out)?, ["status"]), "paused")?
+  let paused_stop = goal_cli(goal, ["hook"], owner_home, goal_stop(10, false))?
+  xsh_test.same("goal paused output", paused_stop.out, "")?
+  xsh_test.same("goal paused used", at(json.read(owner_home / "goal.json")?, ["tokens_used"]), "0")?
+  let resumed = goal_cli(goal, ["resume"], owner_home)?
+  xsh_test.same_int(f"goal resume exit ({resumed.err})", resumed.code, 0)?
+  xsh_test.same("goal resumed status", at(json.decode(resumed.out)?, ["status"]), "active")?
+  let resumed_stop = goal_cli(goal, ["hook"], owner_home, goal_stop(10, false))?
+  xsh_test.same("goal resumed decision", at(json.decode(resumed_stop.out.trim())?, ["decision"]), "block")?
+  let status = goal_cli(goal, ["status"], owner_home)?
+  xsh_test.same("goal status used", at(json.decode(status.out)?, ["tokens_used"]), "10")?
+  let cleared = goal_cli(goal, ["clear"], owner_home)?
+  xsh_test.same_int(f"goal clear exit ({cleared.err})", cleared.code, 0)?
+  xsh_test.expect(!((owner_home / "goal.json").exists() ?? false), "clear kept the goal record")?
+  let cleared_again = goal_cli(goal, ["clear"], owner_home)?
+  xsh_test.same_int(f"goal clear repeat exit ({cleared_again.err})", cleared_again.code, 0)?
+
+  let bad_home = root / "bad-home"
+  bad_home.mkdir()?
+  bad_home.chmod(0o700)?
+  (bad_home / "goal.json").write("{\n")?
+  (bad_home / "goal.json").chmod(0o600)?
+  let corrupt = goal_cli(goal, ["hook"], bad_home, goal_stop(1, false))?
+  xsh_test.same_int("goal corrupt exit", corrupt.code, 1)?
+  xsh_test.same("goal corrupt output", corrupt.out, "")?
+  xsh_test.has("goal corrupt error", corrupt.err, "goal record is not JSON")?
+  (bad_home / "goal.json").write(json.encode({objective: "x", status: "active", token_budget: 0, tokens_used: 0, accounted_total: 0})?)?
+  (bad_home / "goal.json").chmod(0o644)?
+  let unsafe = goal_cli(goal, ["hook"], bad_home, goal_stop(1, false))?
+  xsh_test.same_int("goal unsafe exit", unsafe.code, 1)?
+  xsh_test.same("goal unsafe output", unsafe.out, "")?
+  xsh_test.has("goal unsafe error", unsafe.err, "unsafe goal record")?
+  Ok()
+}
+
+proc goal_profile(home: Path, port: Int, root: Path) -> Result[Unit, Error] {
+  let helper = root / "goal-profile.xsh"
+  helper.write(GOAL_PROFILE)?
+  let ran = xsh_test.exec([applet.current_exe()?.display(), helper.display(), home.display(), f"{port}"], root,
+                          overlay: {XSH_MODULE_PATH: f"{source}/tools/policy"}, limit: 120s)?
+  xsh_test.same_int(f"goal profile: {ran.err}", ran.code, 0)?
+  Ok()
+}
+
+proc real_goal() -> Result[Unit, Error] {
+  let given = env.get_or("XFX_REAL_ARTIFACT", "") ?? ""
+  xsh_test.expect(given != "", "XFX_REAL_ARTIFACT is not set")?
+  let artifact = fp"{given}".resolve()?
+  let host = system.uname()?
+  let machine = if host.machine in ["arm64", "aarch64"] { "arm64" } else { "x64" }
+  let target = f"{host.sysname.lower()}-{machine}"
+  let pin = json.read(source / "tools/sync/xfx.pin.json")?
+  let digest = json.get(pin, ["assets", target, "sha256"], null).require(Str)?
+  xsh_test.same("the artifact digest", hash.digest_file(artifact, "sha256")?.hex(), digest)?
+  let payload = temp / "goal-payload"
+  payload.mkdir(parents: true)?
+  let extracted = xsh_test.exec(["tar", "-xJf", artifact.display(), "-C", payload.display()], temp, drop: bridge_checkout.MARKERS)?
+  xsh_test.same_int(f"tar -xJf {artifact}: {extracted.err}", extracted.code, 0)?
+  (payload / "xfx").chmod(0o755)?
+  let goal = source / "dotfiles/base/.local/bin/agent-goal"
+  let xsh_cache = env.get("SYNC_XSH_CACHE") ?? f"{env.get("XDG_CACHE_HOME") ?? f"{env.get("HOME")?}/.cache"}/usr-xsh"
+  for scenario in ["complete", "budget", "twice"] {
+    let root = temp / f"goal-real-{scenario}"
+    root.mkdir(parents: true)?
+    (root / "work").mkdir()?
+    (root / "tmp").mkdir()?
+    (root / "goal-scenario").write(scenario)?
+    let upstream = start_upstream(root, "goal")?
+    defer { stop_upstream(upstream) }
+    let home = root / "fx-home"
+    home.mkdir()?
+    home.chmod(0o700)?
+    let home_root = root / "home"
+    (home_root / ".local/bin").mkdir(parents: true)?
+    (home_root / ".local/bin/agent-goal").symlink(to: goal)?
+    goal_profile(home, upstream.port, root)?
+    let overlay: Map[Str] = {
+      FX_HOME: home.display(), HOME: home_root.display(), TMPDIR: (root / "tmp").display(),
+      PATH: f"{home_root}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin", SYNC_XSH_CACHE: xsh_cache,
+    }
+    let dropped = [name for name in [@bridge_checkout.MARKERS, @EXTRA_DROPS]]
+    let ran = xsh_test.exec([f"{payload}/xfx", "ask", "--provider", PROVIDER, "--model", MODEL, "--effort", "high", "--timeout", "300", "--no-save", "--json", "--", "pursue the fixture goal"],
+                            root / "work", overlay: overlay, drop: dropped, limit: 320s)?
+    xsh_test.same_int(f"goal {scenario} ask exit ({ran.err})", ran.code, 0)?
+    let receipt = json.decode(ran.out.trim())?
+    xsh_test.same(f"goal {scenario} receipt exit", at(receipt, ["exit_code"]), "0")?
+    xsh_test.same_int(f"goal {scenario} session id", at(receipt, ["session_id"]).count_chars(), 32)?
+    let requests = requests_of(upstream)?
+    let expected_requests = if scenario == "budget" { 2 } else if scenario == "complete" { 4 } else { 5 }
+    xsh_test.same_int(f"goal {scenario} requests", requests.len(), expected_requests)?
+    let first_body = request_body(requests[0])?
+    let offered = [at(tool, ["function", "name"]) for tool in json.get(first_body, ["tools"], []).require(List[Any])?]
+    for name in ["mcp_goal_create_goal", "mcp_goal_get_goal", "mcp_goal_update_goal"] {
+      xsh_test.expect(name in offered, f"goal {scenario}: {name} missing from tools {offered.join(" ")}")?
+    }
+    let record = json.read(home / "goal.json")?
+    let bodies = [body_text(request)? for request in requests]
+    if scenario == "complete" {
+      xsh_test.same("goal complete output", at(receipt, ["output"]), "done")?
+      xsh_test.has("goal complete first tool", bodies[0], "mcp_goal_create_goal")?
+      xsh_test.has("goal complete tool result", bodies[1], "PROOF goal objective")?
+      xsh_test.has("goal complete continuation", bodies[2], "[Stop hook: Continue pursuing the goal: PROOF goal objective.")?
+      xsh_test.has("goal complete continuation tokens", bodies[2], "Tokens used: 22")?
+      xsh_test.has("goal complete update", bodies[3], "mcp_goal_update_goal")?
+      let final_body = request_body(requests[3])?
+      var last_tool_text = ""
+      for message in json.get(final_body, ["messages"], []).require(List[Any])? {
+        if at(message, ["role"]) == "tool" { last_tool_text = at(message, ["content"]) }
+      }
+      let last_tool = json.decode(last_tool_text)?
+      xsh_test.same("goal complete tool result", at(last_tool, ["goal", "status"]), "complete")?
+      xsh_test.same("goal complete record status", at(record, ["status"]), "complete")?
+      xsh_test.same("goal complete record objective", at(record, ["objective"]), "PROOF goal objective")?
+      xsh_test.same("goal complete record budget", at(record, ["token_budget"]), "1000")?
+      xsh_test.same("goal complete record used", at(record, ["tokens_used"]), "22")?
+      xsh_test.same("goal complete record accounted", at(record, ["accounted_total"]), "22")?
+    } else if scenario == "budget" {
+      xsh_test.same("goal budget output", at(receipt, ["output"]), "stopping")?
+      xsh_test.has("goal budget first tool", bodies[0], "mcp_goal_create_goal")?
+      xsh_test.same_int("goal budget no continuation", occurrences(bodies.join("\n"), "[Stop hook:"), 0)?
+      xsh_test.same("goal budget record status", at(record, ["status"]), "budget_limited")?
+      xsh_test.same("goal budget record budget", at(record, ["token_budget"]), "10")?
+      xsh_test.same("goal budget record used", at(record, ["tokens_used"]), "18")?
+      xsh_test.same("goal budget record accounted", at(record, ["accounted_total"]), "18")?
+    } else {
+      xsh_test.same("goal twice output", at(receipt, ["output"]), "done")?
+      xsh_test.same_int("goal twice first continuation count", occurrences(bodies[1], "[Stop hook:"), 0)?
+      xsh_test.same_int("goal twice first stop", occurrences(bodies[2], "[Stop hook:"), 1)?
+      xsh_test.has("goal twice first tokens", bodies[2], "Tokens used: 15")?
+      xsh_test.same_int("goal twice second stop", occurrences(bodies[3], "[Stop hook:"), 2)?
+      xsh_test.has("goal twice second tokens", bodies[3], "Tokens used: 19")?
+      xsh_test.has("goal twice update", bodies[4], "mcp_goal_update_goal")?
+      xsh_test.same("goal twice record status", at(record, ["status"]), "complete")?
+      xsh_test.same("goal twice record objective", at(record, ["objective"]), "PROOF twice goal")?
+      xsh_test.same("goal twice record used", at(record, ["tokens_used"]), "19")?
+      xsh_test.same("goal twice record accounted", at(record, ["accounted_total"]), "19")?
+    }
+    xsh_test.same_int(f"goal {scenario} record mode", fs.stat(home / "goal.json", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  }
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
     "a-scout-gets-no-shell" => scout()
     "a-scoped-profile-exposes-hooks-mcp-and-instructions" => scoped_profile()
+    "a-pi-goal-mapping-follows-the-recipe" => pi_goal_mapping()
     "switched-off-starts-nothing" => switched_off()
     "only-the-pinned-runtime-is-available" => available()
     "a-changed-continuation-is-refused" => changed()
@@ -2782,13 +3165,14 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "an-owner-wakeup-reattaches-to-the-running-claim-and-lease" => xfx_wakeup()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     "a-real-xfx-session-rolls-back-to-fx" => real_bridge_rollback()
+    "a-real-xfx-goal-continuation" => real_goal()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 (temp / "probe.xsh").write(PROBE)?
 (temp / "upstream.xsh").write(SERVER)?
-let cases = if args.len() > 0 { args } else { if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" { CASES + [REAL_CASE, REAL_ROLLBACK_CASE] } else { CASES } }
+let cases = if args.len() > 0 { args } else { if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" { CASES + [REAL_CASE, REAL_ROLLBACK_CASE, REAL_GOAL_CASE] } else { CASES } }
 var failures = 0
 for name in cases {
   if !xsh_test.report(name, run_case(name)) { failures += 1 }

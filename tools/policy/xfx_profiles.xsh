@@ -12,7 +12,7 @@ export const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Se
 
 type HookEntry = {event: Str, matcher: Str, command: Str, timeout: Int}
 
-# Retained by principal decision (docs/verification/xfx-xd-retirement-2026-12-26.md:144): disk-pressure, mail, shellrule and standards.
+# Retained by principal decision (docs/verification/xfx-xd-retirement-2026-12-26.md:144): disk-pressure, mail, shellrule and standards; goal is the usr-native pi-goal mapping (tools/agent-goal).
 const HOOKS: List[HookEntry] = [
   HookEntry(event: "PreToolUse", matcher: "shell", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true", timeout: 5),
   HookEntry(event: "PostToolUse", matcher: "shell|edit_file|write_file", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook", timeout: 5),
@@ -21,10 +21,19 @@ const HOOKS: List[HookEntry] = [
   HookEntry(event: "UserPromptSubmit", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit", timeout: 10),
   HookEntry(event: "SessionStart", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook", timeout: 5),
   HookEntry(event: "Stop", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail Stop; exec agent-mail hook Stop", timeout: 10),
+  HookEntry(event: "Stop", matcher: "", command: "h=\"$HOME/.local/bin/agent-goal\"; [ -x \"$h\" ] && exec \"$h\" hook; exec true", timeout: 10),
 ]
 
 proc invalid(message: Str) -> Error {
   XfxProfileError.Invalid(message)
+}
+
+## MCP goal tool names XFX exposes from the scoped `goal` server, allowed on non-scout profiles.
+export const GOAL_MCP_TOOLS = ["mcp_goal_create_goal", "mcp_goal_get_goal", "mcp_goal_update_goal"]
+
+# The goal MCP tool allows granted on non-scout profiles.
+pure goal_allows() -> Map[Str] {
+  {[tool]: "allow" for tool in GOAL_MCP_TOOLS}
 }
 
 pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
@@ -32,6 +41,7 @@ pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
     return {
       "*": "deny", read: "allow", edit: "ask", bash: "ask", shell: "ask", terminal: "ask",
       subagent: "deny", toolbox: "allow", web_fetch: "deny", web_search: "deny",
+      ...goal_allows(),
     }
   }
   if tier == "scout" {
@@ -43,6 +53,7 @@ pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
   {
     "*": "deny", read: "allow", edit: "allow", bash: "ask", shell: "ask", terminal: "ask",
     subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny",
+    ...goal_allows(),
   }
 }
 
@@ -149,7 +160,10 @@ export proc hooks_trust(home: Path) -> Result[Str, Error] {
   Ok(json.encode(document, pretty: true)? + "\n")
 }
 
-## Renders the scoped XFX mcp.json exposing the shared agent-mail stdio server.
+## Renders the scoped XFX mcp.json exposing the shared agent-mail and goal stdio servers.
 export proc mcp_json() -> Result[Str, Error] {
-  Ok(json.encode({mcp: {"agent-mail": {command: "agent-mail", args: ["mcp"]}}}, pretty: true)? + "\n")
+  Ok(json.encode({mcp: {
+    "agent-mail": {command: "agent-mail", args: ["mcp"]},
+    goal: {command: "agent-goal", args: ["mcp"]},
+  }}, pretty: true)? + "\n")
 }
