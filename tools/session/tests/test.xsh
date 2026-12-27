@@ -599,6 +599,26 @@ proc latest_reads_past_records_without_a_directory_and_long_lines() -> Result[Un
   Ok()
 }
 
+pure claude_user(flags: Str, content: Str) -> Str {
+  f"""{{"type": "user", "sessionId": "meta", "cwd": "/tmp", {flags}"message": {{"role": "user", "content": {content}}}}}"""
+}
+
+proc handoff_goal_leaves_out_what_claude_wrote_itself() -> Result[Unit, Error] {
+  let home = fresh("handoff-meta")?
+  jsonl(fp"{home}/.claude/projects/p/meta.jsonl", [
+    claude_user("", "\"fix the menu\""),
+    claude_user("\"isCompactSummary\": true, ", "\"This session is being continued\""),
+    claude_user("\"isMeta\": true, ", "\"Stop hook feedback\""),
+    claude_user("\"isMeta\": true, ", "[{\"type\": \"text\", \"text\": \"Base directory for this skill\"}]"),
+    claude_user("\"isMeta\": true, ", "\"Continue from where you left off.\"")
+  ])?
+  let draft = tool(home, ["handoff", "claude", "meta"])?
+  expect(draft.code == 0 and "## Goal and authority\n\n- fix the menu\n\n## Workspace" in draft.out, f"goal: {draft.code} {draft.err} {draft.out}")?
+  let shown = tool(home, ["inspect", "claude", "meta", "--json"])?
+  let kinds = [f"{view.text_member(event, "role") ?? ""} {view.text_member(event, "kind") ?? ""}" for event in view.elements(view.member(json.decode(shown.out)?, "events"))]
+  expect(kinds == ["user message", "system summary", "system system", "system system", "system system"], kinds.join(separator: ", "))
+}
+
 proc latest_fails_on_tied_activity_and_uses_mtime_when_no_timestamps() -> Result[Unit, Error] {
   let home = fresh("latest-tie")?
   let repo = fresh("latest-tie-repo")?
@@ -1798,6 +1818,7 @@ let results = [
   report("missing mismatched and invalid ids fail explicitly", missing_mismatched_and_invalid_ids_fail_explicitly()),
   report("latest resolves by recorded workspace and timestamps", latest_resolves_by_recorded_workspace_and_timestamps()),
   report("latest reads past records without a directory and long lines", latest_reads_past_records_without_a_directory_and_long_lines()),
+  report("handoff goal leaves out what claude wrote itself", handoff_goal_leaves_out_what_claude_wrote_itself()),
   report("latest fails on tied activity and uses mtime when no timestamps", latest_fails_on_tied_activity_and_uses_mtime_when_no_timestamps()),
   report("latest resolves opencode and excludes child sessions", latest_resolves_opencode_and_excludes_child_sessions()),
   report("latest resolves codex pi and devin", latest_resolves_codex_pi_and_devin()),

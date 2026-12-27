@@ -176,9 +176,18 @@ proc claude_events(records: List[Map[Any]]) -> Result[List[transcript.Event], Er
     if message == null { continue }
     let role = view.text_member(message, "role") ?? kind ?? ""
     let script = view.is_true(record.get("isVirtual") ?? null)
+    # Claude records text of its own as a user message: hook output, skill bodies, and the summary after a compaction.
+    let kind_of_text: transcript.Kind = if view.is_true(record.get("isCompactSummary") ?? null) {
+      .Summary
+    } else if view.is_true(record.get("isMeta") ?? null) {
+      .System
+    } else {
+      .Message
+    }
+    let speaker = if kind_of_text == transcript.Message { role } else { "system" }
     let content = view.member(message, "content")
     if let text = view.string(content) {
-      events = events + [transcript.event(role, .Message, text, timestamp: timestamp)]
+      events = events + [transcript.event(speaker, kind_of_text, text, timestamp: timestamp)]
       continue
     }
     if !(content is List[Any]) { continue }
@@ -186,7 +195,7 @@ proc claude_events(records: List[Map[Any]]) -> Result[List[transcript.Event], Er
       if view.fields(block) == null { continue }
       let block_type = view.text_member(block, "type") ?? ""
       if block_type in ["text", "input_text", "output_text"] {
-        events = events + [transcript.event(role, .Message, view.text_of(block), timestamp: timestamp)]
+        events = events + [transcript.event(speaker, kind_of_text, view.text_of(block), timestamp: timestamp)]
       } else if block_type == "tool_use" {
         let name = view.text_member(block, "name") ?? "unknown"
         events = events + [transcript.event(role, .ToolCall, transcript.tool_value(view.member(block, "input"))?,
