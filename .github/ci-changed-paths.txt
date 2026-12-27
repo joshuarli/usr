@@ -9,6 +9,9 @@ host/macos/**                        macos
 bootstrap/**                         macos
 sync                                 macos
 tools/sync/**                        macos
+dotfiles/base/.local/bin/grep        macos
+dotfiles/base/.local/bin/find        macos
+dotfiles/grep-find-shims-test.sh     macos
 *macos*                              macos
 *darwin*                             macos
 *                                    -

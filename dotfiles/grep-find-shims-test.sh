@@ -11,7 +11,6 @@ trap 'rm -rf "$scratch"' 0
 trap 'exit 1' HUP INT TERM
 
 rg_bin=$(command -v rg) || { printf '%s\n' 'grep-find-shims-test: rg is required' >&2; exit 1; }
-fd_bin=$(command -v fd) || { printf '%s\n' 'grep-find-shims-test: fd is required' >&2; exit 1; }
 
 real_grep=
 for candidate in /usr/bin/grep /bin/grep; do
@@ -39,7 +38,6 @@ mkdir -p "$shim_bin" "$tool_bin" "$fake_bin" "$work"
 ln -s "$shim_dir/grep" "$shim_bin/grep"
 ln -s "$shim_dir/find" "$shim_bin/find"
 ln -s "$rg_bin" "$tool_bin/rg"
-ln -s "$fd_bin" "$tool_bin/fd"
 shim_path="$shim_bin:$tool_bin:/usr/bin:/bin"
 fake_path="$shim_bin:$fake_bin:$tool_bin:/usr/bin:/bin"
 
@@ -56,11 +54,24 @@ printf 'alpha ignored\n' > ignored.txt
 printf 'a+b\n' > plus.txt
 printf 'x\n' > 'sp ace.txt'
 ln -s sub linkdir
+mkdir bin
+printf 'alpha\0x\nneedle here\n' > bin/zero
+{ printf 'needle\n'; yes y | head -n 50000; printf '\0needle\n'; } > bin/late
+printf '\377\376n\0e\0e\0d\0l\0e\0' > bin/utf16
+printf 'needle\351\n' > bin/latin1
+# shellcheck disable=SC2016 # `$b` is text to search for
+printf 'a^b\na$b\n*foo\nafoo\n[z]\na&&b\nfoo.bar\n' > signs.txt
 
 nfailed=0
 fail() {
     printf 'FAIL: %s\n' "$1"
     nfailed=$((nfailed + 1))
+}
+
+# Shows what the last comparison saw, since macOS runs this only on GitHub.
+show_difference() {
+    diff "$scratch/real.sorted" "$scratch/shim.sorted" | sed -n '1,6s/^/    /p' || :
+    sed -n '1,3s/^/    stderr: /p' "$scratch/shim.err"
 }
 
 compare_grep() {
@@ -88,6 +99,7 @@ compare_grep_sorted() {
     sort "$scratch/shim.out" > "$scratch/shim.sorted"
     if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then
         fail "grep $label (real rc=$rrc shim rc=$src)"
+        show_difference
         return
     fi
     printf 'ok: grep %s\n' "$label"
@@ -202,72 +214,208 @@ else
     printf 'ok: find print0\n'
 fi
 
-cat > "$fake_bin/rg" <<'EOF'
-#!/bin/sh
-printf 'RG:'
-for arg in "$@"; do
-    printf ' [%s]' "$arg"
+
+# shellcheck disable=SC2016
+compare_grep 'dollar in the middle' 'a$b' signs.txt
+compare_grep 'caret in the middle' 'a^b' signs.txt
+# shellcheck disable=SC2016
+compare_grep_sorted 'recursive dollar in the middle' -rn 'a$b' .
+compare_grep_sorted 'recursive caret in the middle' -rn 'a^b' .
+compare_grep_sorted 'recursive leading star' -r '*foo' .
+compare_grep_sorted 'recursive set with a doubled sign' -r 'foo[a&&b.]' .
+compare_grep_sorted 'recursive set that starts with a bracket' -r '[]z]' .
+for option in -l -n -c -v -o -q -h; do
+    compare_grep_sorted "recursive $option in files that are not text" -r $option needle bin
 done
-printf '\n'
-EOF
-cat > "$fake_bin/fd" <<'EOF'
-#!/bin/sh
-printf 'FD:'
-for arg in "$@"; do
-    printf ' [%s]' "$arg"
+compare_grep_sorted 'recursive case' -rin NEEDLE bin sub
+
+# A pipe on standard input is not what `-r` without a path reads.
+printf 'x\n' | PATH="$shim_path" "$real_grep" -r alpha > "$scratch/real.out" 2>&1 || :
+printf 'x\n' | PATH="$shim_path" "$shim_bin/grep" -r alpha > "$scratch/shim.out" 2>&1 || :
+sort "$scratch/real.out" > "$scratch/real.sorted"
+sort "$scratch/shim.out" > "$scratch/shim.sorted"
+if cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then
+    printf 'ok: grep recursive with a pipe on standard input\n'
+else
+    fail 'grep recursive with a pipe on standard input'
+fi
+
+# More files than one command line holds.
+mkdir many
+i=0
+while [ "$i" -lt 9000 ]; do
+    printf 'many\n' > "many/a-name-that-makes-the-list-of-files-longer-than-one-command-may-be-$i"
+    i=$((i + 1))
 done
-printf '\n'
+compare_grep_sorted 'recursive with thousands of matching files' -rl many many
+rm -r many
+
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p shut/sub
+    printf 'alpha\n' > shut/sub/a.txt
+    chmod 0 shut/sub
+    compare_grep_sorted 'recursive with a folder that cannot be read' -r alpha shut a
+    compare_find 'folder that cannot be read' shut -name '*.txt'
+    chmod 700 shut/sub
+fi
+compare_find 'character class' . -name '[[:lower:]]*'
+compare_find 'name that is not UTF-8' .
+
+# rg only lists files. It must see text that every match contains, and never a call it can't help with.
+cat > "$fake_bin/rg" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" > "$scratch/rg.args"
+exec "$rg_bin" "\$@"
 EOF
-chmod +x "$fake_bin/rg" "$fake_bin/fd"
-
-got=$(PATH="$fake_path" "$shim_bin/grep" -ni -E 'alpha|beta' a.txt b.txt)
-wanted='RG: [--no-config] [--color=never] [--no-ignore] [--hidden] [--line-number] [--ignore-case] [-e] [alpha|beta] [a.txt] [b.txt]'
-if [ "$got" = "$wanted" ]; then
-    printf 'ok: grep translates through rg\n'
-else
-    fail "grep translated arguments differ: $got"
+chmod +x "$fake_bin/rg"
+asks_rg() {
+    wanted=$1
+    shift
+    : > "$scratch/rg.args"
+    PATH="$fake_path" "$shim_bin/grep" "$@" > /dev/null 2>&1 < /dev/null || :
+    got=$(sed 's/.*--fixed-strings //' "$scratch/rg.args")
+    if [ "$got" = "$wanted" ]; then
+        printf 'ok: rg is asked for "%s" by grep %s\n' "$wanted" "$*"
+    else
+        fail "grep $* asked rg for \"$got\", not \"$wanted\""
+    fi
+}
+asks_rg '-e alpha -- .' -rn alpha .
+asks_rg '--ignore-case -e alpha -- a sub' -rni alpha a sub
+asks_rg '-e alpha -e ga -e gamma -- .' -rE 'alpha|gam+a|gamma$' .
+asks_rg '-e alpha -e beta -- .' -r 'alpha\|beta' .
+asks_rg '-e beta. -- .' -r '^a.*[[:space:]_]beta\.x*' .
+asks_rg '-e a.b*c -- .' -rF 'a.b*c' .
+asks_rg '--ignore-case -e nclude -- .' -ri include .
+asks_rg '' -r 'a.b' .
+asks_rg '' -rE '(alpha|beta)' .
+asks_rg '' -rv alpha .
+asks_rg '' -rc alpha .
+asks_rg '' -r alpha a.txt
+asks_rg '' alpha a.txt
+POSIXLY_CORRECT=1
+export POSIXLY_CORRECT
+asks_rg '' -rn alpha .
+unset POSIXLY_CORRECT
+# On macOS /bin/sh is Bash. The `bash` on PATH can be a wrapper.
+bash_bin=/bin/bash
+[ -x "$bash_bin" ] || bash_bin=/usr/bin/bash
+if [ -x "$bash_bin" ]; then
+    ln -s "$bash_bin" "$scratch/sh"
+    : > "$scratch/rg.args"
+    PATH="$fake_path" "$scratch/sh" "$shim_dir/grep" -rn 'alph*a\.b' . > /dev/null 2>&1 < /dev/null || :
+    if [ -s "$scratch/rg.args" ]; then
+        printf '%s\n' 'ok: grep asks rg when sh is Bash'
+    else
+        fail 'grep does not ask rg when sh is Bash'
+    fi
 fi
 
-got=$(PATH="$fake_path" "$shim_bin/grep" -F 'a.' plus.txt)
-wanted='RG: [--no-config] [--color=never] [--no-ignore] [--hidden] [--fixed-strings] [-e] [a.] [plus.txt]'
-if [ "$got" = "$wanted" ]; then
-    printf 'ok: grep passes fixed-string mode to rg\n'
-else
-    fail "grep fixed-string arguments differ: $got"
-fi
+# The wrappers pass over themselves: another path to them, a copy, and another version.
+for tool in grep find; do
+    for other in "$shim_dir/$tool" copy version; do
+        rm -rf "$scratch/other"
+        mkdir "$scratch/other"
+        case "$other" in
+            copy) cp "$shim_dir/$tool" "$scratch/other/$tool" ;;
+            version) { cat "$shim_dir/$tool"; printf '# another version\n'; } > "$scratch/other/$tool" ;;
+            *) ln -s "$other" "$scratch/other/$tool" ;;
+        esac
+        chmod +x "$scratch/other/$tool" 2>/dev/null || :
+        if [ "$tool" = grep ]; then set -- -f b.txt a.txt; else set -- a.txt; fi
+        for path in "$shim_bin:$scratch/other" "$scratch/other:$shim_bin"; do
+            src=0
+            (
+                # Two wrappers that run each other use processor time until this ends them.
+                # shellcheck disable=SC3045 # dash, BusyBox ash, Bash and macOS's sh all have -t.
+                ulimit -t 5
+                PATH="$path:$tool_bin:/usr/bin:/bin"
+                exec "${path%%:*}/$tool" "$@"
+            ) > "$scratch/shim.out" 2>&1 || src=$?
+            [ "$src" = 0 ] || fail "$tool with another $tool wrapper on PATH ($other): exit $src"
+        done
+    done
+    printf 'ok: %s passes over other wrappers\n' "$tool"
+done
 
-got=$(PATH="$fake_path" "$shim_bin/grep" -L alpha a.txt b.txt)
-if [ "$got" = 'b.txt' ]; then
-    printf 'ok: grep unsupported invocation falls back to real grep\n'
-else
-    fail "grep unsupported invocation did not fall back: $got"
-fi
+# Generated calls. The sequence is fixed, so a failure repeats.
+seed=20261226
+pick() {
+    seed=$(((seed * 1103515245 + 12345) % 2147483648))
+    shift $((seed / 65536 % $#))
+    picked=$1
+}
+nonascii=$(printf '\303\251')
+kelvin=$(printf '\342\204\252')
+dotless=$(printf '\304\261')
+byte=$(printf '\377')
+mkdir -p gen/d/e gen/.hid 'gen/-dir'
+for name in gen/one gen/-n 'gen/sp ace' "gen/q'u" gen/.dot gen/d/two "gen/d/$nonascii" gen/d/e/three gen/.hid/four gen/-dir/five "gen/d/$byte"; do
+    text=
+    count=0
+    while [ "$count" -lt 40 ]; do
+        pick a b i I k s foo bar Foo ab '.' '*' '^' '$' '+' '|' '(' '{' '[' ']' "\\" ' ' _ '
+' '
+' "$nonascii" "$kelvin" "$dotless" "$byte"
+        text=$text$picked
+        count=$((count + 1))
+    done
+    # Some file systems refuse a name that is not UTF-8.
+    { printf '%s\n' "$text" > "$name"; } 2>/dev/null || :
+done
+printf 'foo\0bar\nab\n' > gen/d/zero
+printf 'gen\none\n' > .ignore
 
-got=$(PATH="$fake_path" "$shim_bin/find" . -name '*.txt' -type f -maxdepth 2)
-wanted='FD: [--hidden] [--no-ignore] [--color=never] [--format] [{}] [-t] [f] [-s] [--glob] [--max-depth=2] [--] [*.txt] [.]'
-if [ "$got" = "$wanted" ]; then
-    printf 'ok: find translates through fd\n'
-else
-    fail "find translated arguments differ: $got"
-fi
-
-got=$(PATH="$fake_path" "$shim_bin/find" -L . -iname '*.TXT' -print0)
-wanted='FD: [--hidden] [--no-ignore] [--color=never] [--format] [{}] [-L] [-i] [--glob] [--print0] [--] [*.TXT] [.]'
-if [ "$got" = "$wanted" ]; then
-    printf 'ok: find passes follow, case, and print0 modes to fd\n'
-else
-    fail "find translated arguments differ: $got"
-fi
-
-got=$(PATH="$fake_path" "$shim_bin/find" . -name '*.txt' -o -name '*.rs')
-case "$got" in
-    'FD:'*)
-        fail "find unsupported invocation unexpectedly reached fd: $got"
-        ;;
-    *)
-        printf 'ok: find unsupported invocation falls back to real find\n'
-        ;;
-esac
+generated=0
+listed=0
+while [ "$generated" -lt 700 ]; do
+    pattern=
+    pick 1 1 2 3 4
+    length=$picked
+    while [ "$length" -gt 0 ]; do
+        # shellcheck disable=SC1003 # a pattern that ends in a backslash
+        pick foo bar ab Foo a b i k _ . '*' '^' '$' '+' '?' '|' '(' ')' '{' '[' ']' ' ' "$nonascii" '.*' '\.' '\*' '\$' '\[' '\\' \
+            '\b' '\<' '\w' '\|' '[ab]' '[^a]' '[[:alpha:]]' '[a-c_]' '[]a]' 'a*' 'foo*' '\(ab\)' '(a|b)' 'a\{1\}' '&&' foo bar ab
+        pattern=$pattern$picked
+        length=$((length - 1))
+    done
+    set --
+    pick '' '' -E -E -F -G
+    [ -z "$picked" ] || set -- "$@" "$picked"
+    for option in -i -n -w -x -l -o -q -h -H -a -s -c -v; do
+        pick "$option" '' '' '' '' '' ''
+        [ -z "$picked" ] || set -- "$@" "$picked"
+    done
+    pick '' '' '' -A1 -B1 -C1 -m1
+    [ -z "$picked" ] || set -- "$@" "$picked"
+    pick -r -r -r -r --recursive ''
+    [ -z "$picked" ] || set -- "$@" "$picked"
+    set -- "$@" -e "$pattern"
+    pick '' '' '' foo 'ab\|k'
+    [ -z "$picked" ] || set -- "$@" -e "$picked"
+    pick gen gen gen/ gen/d gen/one ./gen
+    set -- "$@" "$picked"
+    pick C C.UTF-8 en_US.UTF-8
+    locale=$picked
+    rrc=0
+    LC_ALL=$locale PATH="$fake_path" "$real_grep" "$@" > "$scratch/real.out" 2> "$scratch/real.err" < /dev/null || rrc=$?
+    : > "$scratch/rg.args"
+    src=0
+    LC_ALL=$locale PATH="$fake_path" "$shim_bin/grep" "$@" > "$scratch/shim.out" 2> "$scratch/shim.err" < /dev/null || src=$?
+    [ ! -s "$scratch/rg.args" ] || listed=$((listed + 1))
+    # Files come in another order, which moves the separators between groups of lines.
+    for side in real shim; do
+        LC_ALL=C sed '/^--$/d' "$scratch/$side.out" | LC_ALL=C sort > "$scratch/$side.sorted"
+        LC_ALL=C sort "$scratch/$side.err" >> "$scratch/$side.sorted"
+    done
+    if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then
+        fail "generated grep in $locale (real rc=$rrc shim rc=$src): $*"
+        show_difference
+    fi
+    generated=$((generated + 1))
+done
+printf '%s generated grep calls compared, %s of them through rg\n' "$generated" "$listed"
+[ "$listed" -ge 50 ] || fail "only $listed generated calls reached rg"
 
 if [ "$nfailed" -ne 0 ]; then
     printf '%s grep/find shim check(s) failed\n' "$nfailed" >&2

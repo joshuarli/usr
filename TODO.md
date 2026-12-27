@@ -288,3 +288,12 @@ Next: 301
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: agree that sync no longer cleans up after a killed Python sync
+
+### USR-297 · P4 · The find wrapper does nothing any more
+
+- **Area:** Dotfiles · search wrappers
+- **Where:** dotfiles/base/.local/bin/find; dotfiles/grep-find-shims-test.sh; tools/usr-hook/README.md (Shell rule)
+- **Problem:** The wrapper runs the system find for every call and costs a few milliseconds each time. The hook's README still says that it hands calls to fd. It is an input of the pinned usr-hook release, so changing it needs a new release. Nobody has measured fd against the macOS find.
+- **Recommendation:** Measure both on a Mac. Unless fd is much faster there, delete the wrapper with the next usr-hook release and correct the README.
+- **Fix with:** none
+- **Effort:** S
