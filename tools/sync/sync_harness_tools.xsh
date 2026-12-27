@@ -266,6 +266,16 @@ pure portable_opencode_record() -> Str {
   f"opencode-{PORTABLE_OPENCODE_VERSION}-portable-{PORTABLE_OPENCODE_SHA256}"
 }
 
+proc portable_current(binary: Path, previous: Str) -> Bool {
+  previous == portable_opencode_record() and !is_link(binary) and sync_inventory.runnable(binary)
+}
+
+## The launcher alone survives removal of the managed OpenCode binary.
+export proc portable_opencode_needs_install(site: sync_locked.Site) -> Result[Bool, Error] {
+  return Ok(false) when !opencode_managed(site)?
+  Ok(!portable_current(fp"{opencode_home(site)?}/bin/opencode", sync_locked.state_text(site, "opencode")))
+}
+
 proc recorded_version(site: sync_locked.Site, tool: Str) -> Result[Str, Error] {
   let record = sync_locked.state_text(site, tool)
   let arch = arch_of(site)
@@ -298,7 +308,7 @@ proc claude_latest() -> Result[Str, Error] {
 ## Report the version of a runnable Claude Code, Codex or OpenCode launcher. Release lookup failures are informational.
 export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool) -> Str {
   if tool == "opencode" and (sync_net.portable() ?? false) {
-    if is_current(site, tool, portable_opencode_record()) { return f"installed {PORTABLE_OPENCODE_VERSION} (portable)" }
+    if opencode_managed(site) ?? false { return f"installed {PORTABLE_OPENCODE_VERSION} (portable)" }
     let have = installed_version(site, fp"{site.dest}/opencode", "opencode v") ?? ""
     return if have == "" { "installed (version unknown)" } else { f"installed {have}, portable pin {PORTABLE_OPENCODE_VERSION}" }
   }
@@ -905,7 +915,7 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   let binary = fp"{bin_dir}/opencode"
   let launcher = fp"{site.dest}/opencode"
   let previous = sync_locked.state_text(site, "opencode")
-  if portable and managed and previous == portable_opencode_record() and !is_link(binary) and sync_inventory.runnable(binary) {
+  if portable and managed and portable_current(binary, previous) {
     sync_locked.current(site, "opencode is current")
     return Ok(sync_locked.Effect(claims: retired.claims, removed: retired.removed, changed: retired.claims.len() > 0 or retired.removed.len() > 0))
   }

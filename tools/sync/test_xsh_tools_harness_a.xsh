@@ -356,7 +356,9 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   rig.unserve(c, url)?
   let repeat = rig.tools_run(c, ["opencode"], 0)?
   xp.has("repeat", repeat.err, "opencode is current")?
+  xp.has("current plan", rig.sync(c, ["plan"], 0)?.out, "installed 2.6.7 (portable)")?
   rig.home(c, ".opencode/bin/opencode").remove()?
+  xp.has("missing plan", rig.sync(c, ["plan"], 0)?.out, "portable OpenCode needs installation")?
   let missing = rig.tools_run(c, ["opencode"], 1)?
   xp.has("missing", missing.err + missing.out, "download failed")?
   xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")?
