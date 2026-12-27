@@ -37,7 +37,7 @@ proc run_cli(argv: List[Str]) -> Int {
       Ok(found) => found
       Err(failure) => {
         eprint f"agent-run: {failure.message}"
-        return if failure is policy.PolicyError.Prohibited or failure is policy.PolicyError.Disabled { 2 } else { 1 }
+        return if failure is policy.PolicyError.Prohibited or failure is policy.PolicyError.Disabled { 2 } else if failure is runner.RunnerError.Refused { 3 } else { 1 }
       }
     }
     let _ = io.write_stdout(record.format_human(outcome.run_dir, outcome.rec))

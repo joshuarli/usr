@@ -342,7 +342,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
   } else {
     runner.default_run_dir(cwd, "claude", if local { null } else { host })?
   }
-  runner.mkdir_p(run_dir)?
+  let claim = runner.claim_run(run_dir, opts.out != null)?
   let brief_copy = fp"{run_dir}/brief.md"
   brief_copy.write(brief_text)?
   let only_mcp: claude_script.OnlyMcp? = if let source = opts.only_mcp {
@@ -401,6 +401,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
   )
   # The record is written before the lane starts, so a launcher that dies after tmux started still leaves a record that names the lane.
   record.save(run_dir, rec)?
+  runner.release_claim(claim)
   match start_turn(first) {
     Ok(_) => {}
     Err(failure) => {
