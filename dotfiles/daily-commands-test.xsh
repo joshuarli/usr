@@ -61,6 +61,36 @@ proc review_goes_on_after_the_pager_is_left(f: Fixture) -> Result[Unit, Error] {
   xsh_test.expect(xsh_test.pty_read(pty.master, "", 200)?.closed, "git-review did not end")
 }
 
+# The commits that git-review shows, as the numbers of its headings and the subjects below them.
+proc reviewed(f: Fixture) -> Result[Str, Error] {
+  let pty = unix.open_pty()?
+  defer { unix.close_fd(pty.master)? }
+  let review = process.command_argv("/bin/sh", ["/bin/sh", fp"{tools}/git-review".display()], cwd: f.root,
+                                    env: {key: bytes.from_text(value) for {key, value} in environment(f)})
+  let _ = unix.spawn_with_tty(review, pty.name)?
+  unix.close_fd(pty.replica)?
+  let first = xsh_test.pty_read(pty.master, "quit: ", 200)?
+  if !first.closed { let _ = unix.write_fd(pty.master, b"q")? }
+  Ok(first.text)
+}
+
+# A fetch moves origin/main and leaves the local main behind, so others' merged commits are no part of the review.
+proc review_starts_at_the_remote_branch(f: Fixture) -> Result[Unit, Error] {
+  git(f, ["init", "-q", "-b", "main", "."])?
+  commit(f, "base", "base\n")?
+  git(f, ["checkout", "-q", "-b", "topic"])?
+  commit(f, "theirs", "theirs\n")?
+  git(f, ["update-ref", "refs/remotes/origin/main", "HEAD"])?
+  commit(f, "mine", "mine\n")?
+  let topic = reviewed(f)?
+  xsh_test.has("only the branch's own commit", topic, "--- commit 1/1 ---")?
+  xsh_test.lacks("a commit that origin/main has", topic, "theirs")?
+  git(f, ["checkout", "-q", "-B", "main"])?
+  xsh_test.has("unpushed commit on main", reviewed(f)?, "--- commit 1/1 ---")?
+  git(f, ["update-ref", "refs/remotes/origin/main", "HEAD"])?
+  xsh_test.has("nothing to review", reviewed(f)?, "No commits between origin/main and HEAD.")
+}
+
 proc ecount_reads_only_file_names(f: Fixture) -> Result[Unit, Error] {
   stub(f, "rg", r"printf 'my.app/README\nmy.app/v1.2/main.RS\nsrc/lib.rs\nMakefile\n'")?
   let result = invoke(f, fp"{tools}/ecount")?
@@ -308,6 +338,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   let f = fixture(scratch.host_path()?)?
   match name {
     "review-goes-on-after-the-pager-is-left" => review_goes_on_after_the_pager_is_left(f)
+    "review-starts-at-the-remote-branch" => review_starts_at_the_remote_branch(f)
     "ecount-reads-only-file-names" => ecount_reads_only_file_names(f)
     "stream-shows-names-and-cleans-up" => stream_shows_names_and_cleans_up(f)
     "freeport-leaves-clients-alone" => freeport_leaves_clients_alone(f)
@@ -326,7 +357,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else {[
-  "review-goes-on-after-the-pager-is-left", "ecount-reads-only-file-names", "stream-shows-names-and-cleans-up",
+  "review-goes-on-after-the-pager-is-left", "review-starts-at-the-remote-branch", "ecount-reads-only-file-names", "stream-shows-names-and-cleans-up",
   "freeport-leaves-clients-alone", "vdl-asks-for-the-original-subtitles", "tmux-takes-any-window-name",
   "safari-cloud-tabs-quotes-text-as-text", "tmux-moves-a-pane-to-the-window", "a-new-branch-is-pushed-to-origin",
   "optimize-epub-reads-the-named-book", "git-bench-measures-the-file-it-names", "git-tune-takes-yes",
