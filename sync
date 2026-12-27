@@ -5,12 +5,14 @@ cd "$root"
 show_help() {
   cat <<'EOF'
 Usage: sh sync [COMMAND] [OPTIONS]
-Reconcile the home configuration and managed tools; omitting COMMAND runs apply.
-`./sync` with nothing after it updates the whole fleet: it runs `sh sync hosts reconcile`.
+Reconcile the home configuration and managed tools on this machine; omitting
+COMMAND runs apply. `sh sync all` updates every machine usr keeps current.
 
 Commands:
   sh sync apply [--show-all] [--json]
     Reconcile the full home (also the default with no command).
+  sh sync all [HOST...] [--dry-run] [--show-all]
+    Update the whole fleet; shorthand for `sh sync hosts reconcile`.
   sh sync plan [--show-all] [--json]
     Preview the full reconciliation and conflicts.
   sh sync doctor [--show-all] [--json]
@@ -100,6 +102,7 @@ Environment:
   NO_COLOR        Disable terminal color.
 
 Examples:
+  sh sync all
   sh sync apply --all
   sh sync apply --show-all
   sh sync plan --json
@@ -123,17 +126,18 @@ Examples:
   sh sync hosts apply
 EOF
 }
-case "$0:$#" in
-  ./sync:0) set -- hosts reconcile ;;
-esac
 case ${1:-} in
   help|--help|-h) show_help; exit 0 ;;
-  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|layers|hosts)
+  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|layers|hosts|all)
     for arg do
       case $arg in -h|--help) show_help; exit 0 ;; esac
     done
     ;;
 esac
+if [ "${1:-}" = all ]; then
+  shift
+  set -- hosts reconcile "$@"
+fi
 
 case ${SYNC_HOST_ROOT:-/} in
   /*) ;;
