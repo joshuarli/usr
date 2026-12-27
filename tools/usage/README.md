@@ -2,7 +2,7 @@
 
 Read subscription quota usage from Claude Code, Codex, Muse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit balance, OpenRouter key spend, Vercel AI Gateway credits / Token Pass, XFX session token usage and XFX subscription plan limits. These reads do not submit a model prompt. Installed on `PATH` as `usage` through a POSIX sh launcher in `dotfiles/base/.local/bin/usage` that runs `tools/usage/src/usage.xsh` on the pinned XSH runtime. The launcher sets `USAGE_LAUNCHER`, `USAGE_ROOT` and the session reader module path `XSH_MODULE_PATH`; with several providers available the tool re-runs the launcher once per provider and prints each result as it finishes. `USAGE_RPC_TIMEOUT_SECONDS` (default 35) bounds the Codex and Muse JSON-RPC reads.
 
-Plain `usage` prints the current Subagent Bridge tier route order from `tools/policy/policy.generated.json` before querying providers, and `usage routing` prints only that route view. Each line lists the ordered executor, provider/model and effort routes; a tier with no enabled route prints `disabled`. This read is offline and does not probe providers.
+Plain `usage` prints the current Subagent Bridge tier route order from `tools/policy/policy.generated.json` before querying providers, and `usage routing` prints only that route view. Each line lists the ordered executor, provider/model and effort routes for the `fx`, `pi`, `codex` and opt-in `xfx` executors; a tier with no enabled route prints `disabled`. This read is offline and does not probe providers.
 
 ```sh
 usage
