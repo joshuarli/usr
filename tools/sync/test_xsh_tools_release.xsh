@@ -1,5 +1,6 @@
 ##! The XSH single-binary release installers on disposable homes, over served GitHub feeds, sums and assets, offline, replayed against fixtures recorded from Python sync.
 
+use sync_fetch
 use xsh_prepared as xp
 use xsh_tools_kit as kit
 
@@ -574,6 +575,24 @@ proc unreadable_newest_release(c: xp.Case) -> Result[Unit, Error] {
   let kept = trace(c, doer, ["vault"], [plan("releases", 0, only_second), plan("releases", 0, busy)])?
   xp.same_json("kept", entry_of(kept[1], ".local/bin/vault")?, file_row(0o711, fingerprint("vault", "release-2")))?
   xp.same_json("kept line", fresh_lines(kept[1], "! Warning: "), [f"! Warning: keeping installed vault ({reason}; will retry next run)"])
+}
+
+# The archive library reports a full disk without an errno, so its text counts too. Any other failure stays the caller's to judge.
+proc full_disk_is_named() -> Result[Unit, Error] {
+  let dest = p"/tmp/stage/tree"
+  let named = "no space left on the disk that holds /tmp/stage/tree"
+  var failures: List[Error] = [sync_fetch.FetchError.Status("Io: No space left on device (os error 28)"), sync_fetch.FetchError.Status("Io: Disk quota exceeded (os error 122)")]
+  if p"/dev/full".exists()? {
+    if let Err(failure) = p"/dev/full".write("x") { failures = failures.push(failure) } else { return xp.fail("/dev/full took a write") }
+  }
+  for failure in failures {
+    match sync_fetch.room(failure, dest) {
+      Ok(_) => { return xp.fail(f"passed over: {failure.message}") }
+      Err(found) => xp.same("named", found.message, named)?
+    }
+  }
+  sync_fetch.room(sync_fetch.FetchError.Status("HTTP status 500"), dest)?
+  sync_fetch.room(sync_fetch.FetchError.Status("Truncated: archive has no end-of-archive blocks (offset 0)"), dest)
 }
 
 proc raw(c: xp.Case, options: Map[Any]) -> Result[Str, Error] {
@@ -1429,7 +1448,7 @@ proc cases() -> Result[List[Str], Error] {
   var found: List[Str] = []
   for name in ["generic_release_tools_install_repeat_and_replace_like_python", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
                "a_missing_quarantine_tool_fails_like_python", "failed_signing_leaves_the_staged_file_like_python", "commands_run_with_the_managed_nodejs_first_on_path",
-               "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "a_newest_release_that_cannot_be_read_is_not_passed_over", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
+               "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "a_newest_release_that_cannot_be_read_is_not_passed_over", "a_full_disk_is_named", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
                "macos_only_tools_are_skipped_on_linux_like_python", "mactop_and_view_install_their_apps_like_python", "unmanaged_apps_and_agents_are_refused_untouched_like_python",
                "recorded_apps_upgrade_and_changed_ones_are_refused_like_python", "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python",
                "rollback_failures_are_appended_to_the_original_like_python", "an_unmanaged_app_that_appears_during_signing_survives_like_python"] {
@@ -1453,6 +1472,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "commands_run_with_the_managed_nodejs_first_on_path" => commands_run_with_the_managed_nodejs_first_on_path(c)
     "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform" => newest_complete_release(c)
     "a_newest_release_that_cannot_be_read_is_not_passed_over" => unreadable_newest_release(c)
+    "a_full_disk_is_named" => full_disk_is_named()
     "raw_stuff_release_matches_python" => raw_stuff_release(c)
     "sha_prerelease_tools_match_python" => sha_prerelease_tools(c)
     "zzz_matches_python" => zzz(c)

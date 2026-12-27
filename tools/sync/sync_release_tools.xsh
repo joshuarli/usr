@@ -93,10 +93,13 @@ proc download(url: Str) -> Bytes? {
   }
 }
 
-proc download_file(url: Str, dest: Path) -> Bool {
+proc download_file(url: Str, dest: Path) -> Result[Bool, Error] {
   match sync_fetch.download(url, MAX_BODY, dest) {
-    Ok(_) => true
-    Err(_) => false
+    Ok(_) => Ok(true)
+    Err(failure) => {
+      sync_fetch.room(failure, dest)?
+      Ok(false)
+    }
   }
 }
 
@@ -119,7 +122,10 @@ proc member_bytes(archive_path: Path, zip: Bool, member: Str) -> Result[Bytes?, 
   }
   match extracted {
     Ok(_) => {}
-    Err(_) => { return Ok(null) }
+    Err(failure) => {
+      sync_fetch.room(failure, tree)?
+      return Ok(null)
+    }
   }
   let found = fp"{tree}/{member}"
   let regular = match fs.stat(found, follow_symlinks: false) {
@@ -170,7 +176,7 @@ proc install_raw_release(site: sync_locked.Site, prog: Str, install_name: Str, o
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let binary = fp"{scratch.host_path()?}/{asset}"
-  if !download_file(url, binary) {
+  if !download_file(url, binary)? {
     return Err(sync_locked.skip(site, prog, f"{asset} is not available in {tag}"))
   }
   let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
@@ -244,7 +250,7 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{file}"
-  if !download_file(f"https://github.com/{owner}/{repo}/releases/download/{tag}/{file}", archive_path) {
+  if !download_file(f"https://github.com/{owner}/{repo}/releases/download/{tag}/{file}", archive_path)? {
     return Err(sync_locked.skip(site, prog, f"{file} is not available in {tag}"))
   }
   let member = if let found = member_bytes(archive_path, !file.ends_with(".tar.xz"), inner)? { found } else {
@@ -519,7 +525,7 @@ proc install_sha_prerelease(site: sync_locked.Site, tool: Str, repo: Str, instal
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{archive_asset}"
-  if !download_file(f"{base}/{archive_asset}", archive_path) {
+  if !download_file(f"{base}/{archive_asset}", archive_path)? {
     return Err(sync_locked.skip(site, tool, f"{archive_asset} download failed"))
   }
   return Err(sync_locked.skip(site, tool, "release checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
@@ -552,7 +558,7 @@ proc install_cargo_llvm_cov(site: sync_locked.Site) -> Result[sync_locked.Effect
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{asset}"
-  if !download_file(url, archive_path) {
+  if !download_file(url, archive_path)? {
     return Err(sync_locked.skip(site, name, f"{asset} download failed"))
   }
   return Err(sync_locked.skip(site, name, f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != release[1]
@@ -585,7 +591,7 @@ proc install_zzz(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{archive_asset}"
-  if !download_file(f"{base}/{archive_asset}", archive_path) {
+  if !download_file(f"{base}/{archive_asset}", archive_path)? {
     return Err(sync_locked.skip(site, "zzz", f"{archive_asset} download failed"))
   }
   return Err(sync_locked.skip(site, "zzz", "release checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected

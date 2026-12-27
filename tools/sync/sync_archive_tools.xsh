@@ -251,7 +251,10 @@ proc fetch_archive(site: sync_locked.Site, spec: Spec, directory: Path) -> Resul
   let archive_path = fp"{directory}/{spec.asset}"
   match sync_fetch.download(spec.url, MAX_BODY, archive_path) {
     Ok(_) => Ok(archive_path)
-    Err(_) => Ok(null)
+    Err(failure) => {
+      sync_fetch.room(failure, archive_path)?
+      Ok(null)
+    }
   }
 }
 
@@ -284,6 +287,7 @@ proc extract_bundle(site: sync_locked.Site, spec: Spec, archive_path: Path, stag
   match extracted {
     Ok(_) => settle_directories(staged, 511 - fs.umask()?.bit_and(511))
     Err(failure) => {
+      sync_fetch.room(failure, staged)?
       let unreadable = failure is ArchiveError.Corrupt or failure is ArchiveError.Truncated
       let bad = "member name is absolute" in failure.message or "member name contains `..`" in failure.message
       if unreadable or bad {
@@ -782,7 +786,10 @@ proc ctrs_binary_payload(archive_path: Path, member: Str, zipped: Bool) -> Resul
   }
   match extracted {
     Ok(_) => {}
-    Err(_) => { return Ok(null) }
+    Err(failure) => {
+      sync_fetch.room(failure, tree)?
+      return Ok(null)
+    }
   }
   let found = fp"{tree}/{member}"
   let regular = match fs.stat(found, follow_symlinks: false) {
@@ -874,7 +881,10 @@ proc install_ctrs(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effe
     let downloaded = fp"{scratch.host_path()?}/{item.archive}"
     match sync_fetch.download(f"{base}/{item.archive}", MAX_BODY, downloaded) {
       Ok(_) => {}
-      Err(_) => { return Err(sync_locked.skip(site, "ctrs", f"{item.archive} download failed")) }
+      Err(failure) => {
+        sync_fetch.room(failure, downloaded)?
+        return Err(sync_locked.skip(site, "ctrs", f"{item.archive} download failed"))
+      }
     }
     if hash.sha256(downloaded)?.hex() != item.sha256 {
       return Err(sync_locked.skip(site, "ctrs", f"{item.archive} does not match the digest in the ctrs release pin"))
@@ -1569,7 +1579,10 @@ proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: 
   let archive_path = fp"{downloads.host_path()?}/{resolved.asset}"
   match sync_fetch.download(resolved.url, MAX_BODY, archive_path) {
     Ok(_) => {}
-    Err(_) => { return Err(sync_locked.skip(site, tool, f"{resolved.asset} download failed")) }
+    Err(failure) => {
+      sync_fetch.room(failure, archive_path)?
+      return Err(sync_locked.skip(site, tool, f"{resolved.asset} download failed"))
+    }
   }
   return Err(sync_locked.skip(site, tool, f"{resolved.asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != resolved.expected
   match extract_runtime(archive_path, resolved.top, staged, releases) {
@@ -1934,7 +1947,10 @@ proc extract_player_app(site: sync_locked.Site, archive_path: Path, staged: Path
   }
   match extracted {
     Ok(_) => settle_directories(staged, 511 - fs.umask()?.bit_and(511))
-    Err(_) => Err(sync_locked.skip(site, "player", "release archive is invalid"))
+    Err(failure) => {
+      sync_fetch.room(failure, staged)?
+      Err(sync_locked.skip(site, "player", "release archive is invalid"))
+    }
   }
 }
 
@@ -2111,7 +2127,10 @@ proc player_tarball_files(site: sync_locked.Site, asset: Str, archive_path: Path
   let tree = scratch.host_path()?
   match archive.extract(archive_path, tree, .Tar, compression: .Auto, members: ["player", "README"], collision: .Replace, links: .Refuse, special: .Refuse) {
     Ok(_) => {}
-    Err(_) => { return Err(sync_locked.skip(site, "player", f"{asset} could not extract player")) }
+    Err(failure) => {
+      sync_fetch.room(failure, tree)?
+      return Err(sync_locked.skip(site, "player", f"{asset} could not extract player"))
+    }
   }
   let binary = match fp"{tree}/player".read_bytes() {
     Ok(found) => found
@@ -2177,7 +2196,10 @@ proc install_player_vendored_tarball(site: sync_locked.Site, archive_path: Path,
   let staged = stage.host_path()?
   match archive.extract(archive_path, staged, .Tar, compression: .Auto, collision: .Replace, links: .Contained, special: .Refuse) {
     Ok(_) => {}
-    Err(_) => { return Err(sync_locked.skip(site, "player", f"{asset} could not extract player")) }
+    Err(failure) => {
+      sync_fetch.room(failure, staged)?
+      return Err(sync_locked.skip(site, "player", f"{asset} could not extract player"))
+    }
   }
   fp"{staged}/bin/player".chmod(493)?
   sync_ownership.set_directory_mode(staged, 493)?
@@ -2396,7 +2418,10 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
   let archive_path = fp"{downloads.host_path()?}/{asset}"
   match sync_fetch.download(f"{base}/{asset}", MAX_BODY, archive_path) {
     Ok(_) => {}
-    Err(_) => { return Err(sync_locked.skip(site, "player", f"{asset} download failed")) }
+    Err(failure) => {
+      sync_fetch.room(failure, archive_path)?
+      return Err(sync_locked.skip(site, "player", f"{asset} download failed"))
+    }
   }
   let sums = match sync_fetch.get(f"{base}/SHA256SUMS", MAX_TEXT) {
     Ok(response) => response.body.utf8() ?? ""

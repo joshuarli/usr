@@ -161,10 +161,13 @@ proc fetch_body(url: Str) -> Bytes? {
   }
 }
 
-proc fetch_file(url: Str, dest: Path) -> Bool {
+proc fetch_file(url: Str, dest: Path) -> Result[Bool, Error] {
   match sync_fetch.download(url, MAX_BODY, dest) {
-    Ok(_) => true
-    Err(_) => false
+    Ok(_) => Ok(true)
+    Err(failure) => {
+      sync_fetch.room(failure, dest)?
+      Ok(false)
+    }
   }
 }
 
@@ -351,7 +354,10 @@ proc tar_member(file: Path, member: Str) -> Result[Bytes?, Error] {
   tree.mkdir()?
   match archive.extract(file, tree, .Tar, compression: .Auto, members: [Path(member)], collision: .Replace, links: .Contained, special: .Refuse) {
     Ok(_) => {}
-    Err(_) => { return Ok(null) }
+    Err(failure) => {
+      sync_fetch.room(failure, tree)?
+      return Ok(null)
+    }
   }
   let found = fp"{tree}/{member}"
   return Ok(null) when !(sync_locked.followed_file(found) and !is_link(found))
@@ -370,7 +376,10 @@ proc opencode_member(file: Path, zipped: Bool) -> Result[Bytes?, Error] {
   let tree = scratch.host_path()?
   match archive.extract(file, tree, .Zip, members: [p"opencode"], collision: .Refuse, links: .Refuse, special: .Refuse) {
     Ok(_) => {}
-    Err(_) => { return Ok(null) }
+    Err(failure) => {
+      sync_fetch.room(failure, tree)?
+      return Ok(null)
+    }
   }
   let binary = fp"{tree}/opencode"
   if !is_file(binary) { return Ok(null) }
@@ -395,7 +404,10 @@ proc extract_tree(file: Path, staged: Path) -> Result[Bool, Error] {
   }
   match extracted {
     Ok(_) => {}
-    Err(_) => { return Ok(false) }
+    Err(failure) => {
+      sync_fetch.room(failure, staged)?
+      return Ok(false)
+    }
   }
   normalize_modes(staged)?
   Ok(true)
@@ -408,7 +420,7 @@ proc leave_staged(prefix: Str, root: Path, staged: Path) -> Result[Unit, Error] 
 
 proc mirror_script(site: sync_locked.Site, tool: Str, artifact: Str, expected: Str, scratch: Path) -> Result[Path, Error] {
   let archive_path = fp"{scratch}/{artifact}.tar.xz"
-  if !fetch_file(f"{MIRROR_BASE}/{artifact}.tar.xz", archive_path) {
+  if !fetch_file(f"{MIRROR_BASE}/{artifact}.tar.xz", archive_path)? {
     return Err(sync_locked.skip(site, tool, "the mirror installer is unavailable"))
   }
   return Err(sync_locked.skip(site, tool, "the mirror installer checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
@@ -556,7 +568,7 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fp"{scratch.host_path()?}/{asset}"
-  if !fetch_file(url, file) {
+  if !fetch_file(url, file)? {
     return Err(sync_locked.skip(site, "codex", f"{asset} download failed"))
   }
   return Err(sync_locked.skip(site, "codex", f"{asset} checksum mismatch")) when hash.sha256(file)?.hex() != digest
@@ -720,7 +732,7 @@ proc install_devin(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
     let scratch = fs.tempdir()?
     defer { scratch.close()? }
     let file = fp"{scratch.host_path()?}/archive"
-    if !fetch_file(manifest.url, file) {
+    if !fetch_file(manifest.url, file)? {
       return Err(sync_locked.skip(site, "devin", "release download failed"))
     }
     return Err(sync_locked.skip(site, "devin", "release checksum mismatch")) when hash.sha256(file)?.hex() != manifest.sha256
@@ -932,7 +944,7 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fp"{scratch.host_path()?}/{asset}"
-  if !fetch_file(url, file) {
+  if !fetch_file(url, file)? {
     return Err(sync_locked.skip(site, "opencode", "download failed"))
   }
   return Err(sync_locked.skip(site, "opencode", "checksum mismatch")) when hash.sha256(file)?.hex() != digest

@@ -125,10 +125,13 @@ proc archive_names(file: Path) -> Result[List[Str], Error] {
   found
 }
 
-proc extract_into(file: Path, destination: Path) -> Bool {
+proc extract_into(file: Path, destination: Path) -> Result[Bool, Error] {
   match archive.extract(file, destination, .Tar, compression: .Auto, collision: .Replace, links: .Contained, special: .Refuse) {
-    Ok(_) => true
-    Err(_) => false
+    Ok(_) => Ok(true)
+    Err(failure) => {
+      sync_fetch.room(failure, destination)?
+      Ok(false)
+    }
   }
 }
 
@@ -171,7 +174,14 @@ proc fetch_archive(site: sync_locked.Site, tool: Str, tag: Str, repository: Str,
 }
 
 proc extract_staged(site: sync_locked.Site, tool: Str, file: Path, staged: Path, top: Str) -> Result[Unit, Error] {
-  if !extract_into(file, staged) or (top != "" and !strip_top(staged)?) {
+  let extracted = match extract_into(file, staged) {
+    Ok(done) => done
+    Err(failure) => {
+      staged.remove()?
+      return Err(failure)
+    }
+  }
+  if !extracted or (top != "" and !strip_top(staged)?) {
     staged.remove()?
     return Err(sync_locked.skip(site, tool, "archive could not be extracted"))
   }
@@ -664,21 +674,26 @@ proc install_binary(site: sync_locked.Site, name: Str, member: Bytes, record: St
   Ok([sync_locked.owned("F", launcher), recorded])
 }
 
-proc tar_member(scratch: Path, file: Path, member: Str, index: Int) -> Bytes? {
+proc tar_member(scratch: Path, file: Path, member: Str, index: Int) -> Result[Bytes?, Error] {
   let target = fp"{scratch}/member-{index}"
   match target.mkdir() {
     Ok(_) => {}
-    Err(_) => { return null }
+    Err(failure) => {
+      sync_fetch.room(failure, target)?
+      return Ok(null)
+    }
   }
-  let extracted = match archive.extract(file, target, .Tar, compression: .Auto, members: [Path(member)], collision: .Replace,
-                                        links: .Contained, special: .Refuse) {
-    Ok(_) => true
-    Err(_) => false
+  match archive.extract(file, target, .Tar, compression: .Auto, members: [Path(member)], collision: .Replace, links: .Contained, special: .Refuse) {
+    Ok(_) => {}
+    Err(failure) => {
+      sync_fetch.room(failure, target)?
+      return Ok(null)
+    }
   }
-  return null when !extracted or !sync_locked.followed_file(fp"{target}/{member}")
+  return Ok(null) when !sync_locked.followed_file(fp"{target}/{member}")
   match fp"{target}/{member}".read_bytes() {
-    Ok(body) => body
-    Err(_) => null
+    Ok(body) => Ok(body)
+    Err(_) => Ok(null)
   }
 }
 
@@ -750,7 +765,10 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let file = fp"{root}/archive"
   match sync_fetch.download(url, UNLIMITED, file) {
     Ok(_) => {}
-    Err(_) => { return Err(sync_locked.skip(site, tool, "download failed")) }
+    Err(failure) => {
+      sync_fetch.room(failure, file)?
+      return Err(sync_locked.skip(site, tool, "download failed"))
+    }
   }
   var expected = pinned_sha
   if expected == "" {
@@ -780,7 +798,7 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
         }
       }
     }
-    let member = if let found = staged { found } else if let found = tar_member(root, file, name, index) { found } else {
+    let member = if let found = staged { found } else if let found = tar_member(root, file, name, index)? { found } else {
       return Err(sync_locked.skip(site, tool, f"{asset}.tar.gz does not contain {command}"))
     }
     claims = claims + install_binary(site, command, member, record)?

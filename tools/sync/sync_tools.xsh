@@ -62,6 +62,7 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
 }
 
 proc python_message(tool: Str, failure: Error) -> Str {
+  return f"OSError: {failure.message}" when failure is sync_fetch.FetchError.Full
   return f"InstallError: {failure.message}" when failure is sync_node.NodeError.Failed
   return failure.message when failure is sync_node.NodeError.Crash
   return f"RuntimeError: install {tool} skipped: {failure.message}" when failure is sync_locked.InstallError.Skip

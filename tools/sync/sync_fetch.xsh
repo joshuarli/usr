@@ -11,7 +11,7 @@ use sync_net
 export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: List[sync_net.Header]}
 
 ## A fetch that did not produce a usable response.
-export error FetchError = Status | Offline | Forge
+export error FetchError = Status | Offline | Forge | Full
 
 ## What a live request answered, as `SYNC_XSH_RECORD_URLS` keeps it. SHA256 and SIZE name the whole body below `blobs/`, or are empty and 0 for a probe that read only the headers. ETAG is the ETag header or empty; STATUS is the non-2xx status the origin answered, or 0.
 export type Recorded = {url: Str, sha256: Str, size: Int, etag: Str, status: Int}
@@ -46,6 +46,12 @@ pure unavailable(failure: Error) -> Bool {
 # A request or download with no overall result yet can also start again after a stall or a server failure: the body is discarded first.
 pure restartable(failure: Error) -> Bool {
   retryable(failure) or failure is NetError.Timeout or unavailable(failure)
+}
+
+## Name a full disk as the cause when it is why `dest` could not be written, so that no archive or server is blamed for it; any other failure passes.
+export pure room(failure: Error, dest: Path) -> Result[Unit, Error] {
+  let full = failure.errno == 28 or "(os error 28)" in failure.message or "Disk quota exceeded" in failure.message
+  if full { Err(FetchError.Full(f"no space left on the disk that holds {dest}")) } else { Ok() }
 }
 
 ## Whether a fetch failed because the origin has no such file, rather than because the request did not get through.

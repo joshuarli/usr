@@ -69,10 +69,13 @@ proc download(url: Str) -> Bytes? {
   }
 }
 
-proc download_file(url: Str, dest: Path) -> Bool {
+proc download_file(url: Str, dest: Path) -> Result[Bool, Error] {
   match sync_fetch.download(url, MAX_BODY, dest) {
-    Ok(_) => true
-    Err(_) => false
+    Ok(_) => Ok(true)
+    Err(failure) => {
+      sync_fetch.room(failure, dest)?
+      Ok(false)
+    }
   }
 }
 
@@ -137,7 +140,10 @@ proc member_bytes(archive_path: Path, member: Str) -> Result[Bytes?, Error] {
                                   links: .Contained, special: .Refuse)
   match extracted {
     Ok(_) => {}
-    Err(_) => { return Ok(null) }
+    Err(failure) => {
+      sync_fetch.room(failure, tree)?
+      return Ok(null)
+    }
   }
   let found = fp"{tree}/{member}"
   let regular = match fs.stat(found, follow_symlinks: false) {
@@ -167,7 +173,7 @@ pure trim_slashes(name: Str) -> Str {
 
 proc mirror_script(site: sync_locked.Site, tool: Str, artifact: Str, digest: Str, scratch: Path) -> Result[Path, Error] {
   let archive_path = fp"{scratch}/{artifact}.tar.xz"
-  if !download_file(f"{MIRROR_BASE}/{artifact}.tar.xz", archive_path) {
+  if !download_file(f"{MIRROR_BASE}/{artifact}.tar.xz", archive_path)? {
     return Err(sync_locked.skip(site, tool, "the mirror installer is unavailable"))
   }
   return Err(sync_locked.skip(site, tool, "the mirror installer checksum mismatch")) when hash.sha256(archive_path)?.hex() != digest
@@ -220,7 +226,7 @@ proc install_antigravity_musl(site: sync_locked.Site) -> Result[sync_locked.Effe
   let base = scratch.host_path()?
   let packed = fp"{base}/agy.tar.gz"
   sync_locked.fetching(site, f"Downloading Antigravity CLI ({platform}) ...")
-  return Err(sync_locked.skip(site, tool, "musl archive download failed")) when !download_file(url, packed)
+  return Err(sync_locked.skip(site, tool, "musl archive download failed")) when !download_file(url, packed)?
   return Err(sync_locked.skip(site, tool, "musl archive checksum mismatch")) when hash.digest_file(packed, "sha512")?.hex() != expected
   let names = archive_names(packed, false) ?? []
   let candidates = [name for name in names if name in ["antigravity", "./antigravity", "agy", "./agy"]]
@@ -387,7 +393,7 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{asset}"
-  if !download_file(f"{base}/{asset}", archive_path) {
+  if !download_file(f"{base}/{asset}", archive_path)? {
     let held = if pinned_tag != "" { f"; pinned release {tag}: {sync_release.holds(base)}" } else { "" }
     return Err(sync_locked.skip(site, "fx", f"{asset} download failed{held}"))
   }
@@ -603,7 +609,7 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   let temporary = env.get_or("TMPDIR", "")?
   let scratch = fs.tempdir_in(Path(if temporary == "" { "/tmp" } else { temporary }))?
   let image = fp"{scratch.host_path()?}/ghostty-custom.dmg"
-  if !download_file(url, image) { return Err(sync_locked.skip(site, tool, "download failed")) }
+  if !download_file(url, image)? { return Err(sync_locked.skip(site, tool, "download failed")) }
   var expected = pinned_sha
   if expected == "" {
     let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
@@ -951,7 +957,7 @@ proc build_desktop(site: sync_locked.Site, plan: Plan) -> Result[Unit, Error] {
   let staged = holder.host_path()?
   let archive_path = fp"{staged}/archive.tar.gz"
   sync_locked.fetching(site, f"Downloading agent-desktop {plan.tag} ({plan.asset}) ...")
-  if !download_file(f"https://github.com/vercel-labs/agent-desktop/releases/download/{plan.tag}/{plan.asset}", archive_path) {
+  if !download_file(f"https://github.com/vercel-labs/agent-desktop/releases/download/{plan.tag}/{plan.asset}", archive_path)? {
     return Err(sync_locked.skip(site, tool, f"{plan.asset} download failed"))
   }
   return Err(sync_locked.skip(site, tool, f"{plan.asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != plan.expected
@@ -968,7 +974,10 @@ proc build_desktop(site: sync_locked.Site, plan: Plan) -> Result[Unit, Error] {
   sync_ownership.make_private(bin)?
   match archive.extract(archive_path, bin, .Tar, compression: .Auto, collision: .Replace, links: .Contained, special: .Refuse) {
     Ok(_) => {}
-    Err(_) => { return Err(sync_locked.skip(site, tool, f"{plan.asset} could not be extracted")) }
+    Err(failure) => {
+      sync_fetch.room(failure, bin)?
+      return Err(sync_locked.skip(site, tool, f"{plan.asset} could not be extracted"))
+    }
   }
   for name in ["agent-desktop", DESKTOP_HELPER] {
     fp"{bin}/{name}".chmod(493)?
