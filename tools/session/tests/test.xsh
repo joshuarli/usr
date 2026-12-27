@@ -571,6 +571,34 @@ proc latest_resolves_by_recorded_workspace_and_timestamps() -> Result[Unit, Erro
   expect(unrecorded.code == 1 and "do not record a workspace" in unrecorded.err, f"antigravity: {unrecorded.code} {unrecorded.err}")
 }
 
+proc latest_reads_past_records_without_a_directory_and_long_lines() -> Result[Unit, Error] {
+  let repo = fresh("latest-late-repo")?
+  let dir = repo.display()
+  let long = "é".repeat(100000)?
+  let paste = f"""{{"type": "user", "sessionId": "new", "cwd": "{dir}", "timestamp": "2026-02-01T00:00:00Z", "message": {{"role": "user", "content": "{long}"}}}}"""
+  let older = f"""{{"type": "user", "sessionId": "old", "cwd": "{dir}", "timestamp": "2026-01-01T00:00:00Z", "message": {{"role": "user", "content": "old"}}}}"""
+  let snapshot = """{"type": "file-history-snapshot", "messageId": "m", "snapshot": {}}"""
+  let answer = f"""{{"type": "assistant", "sessionId": "new", "cwd": "{dir}", "timestamp": "2026-02-01T00:00:01Z", "message": {{"role": "assistant", "content": [{{"type": "text", "text": "a"}}]}}}}"""
+  let cases: List[List[Str]] = [[snapshot, answer], [paste, answer], [snapshot, paste], [snapshot, answer, paste]]
+  for index in range(cases.len()) {
+    let home = fresh(f"latest-late-{index}")?
+    jsonl(fp"{home}/.claude/projects/p/old.jsonl", [older])?
+    jsonl(fp"{home}/.claude/projects/p/new.jsonl", cases[index])?
+    let found = tool(home, ["inspect", "claude", "latest", "--dir", dir, "--json"])?
+    expect(found.code == 0, f"case {index}: {found.code} {found.err}")?
+    expect(view.text_member(view.member(json.decode(found.out)?, "session"), "id") == "new", f"case {index}: latest id")?
+  }
+  # The tail that is read first starts inside a character for one of these two lengths.
+  for pad in ["", "x"] {
+    let home = fresh(f"latest-cut{pad}")?
+    jsonl(fp"{home}/.claude/projects/p/old.jsonl", [older])?
+    jsonl(fp"{home}/.claude/projects/p/new.jsonl", [paste, answer.replace("\"a\"", with: f"\"a{pad}\"")])?
+    let found = tool(home, ["inspect", "claude", "latest", "--dir", dir, "--json"])?
+    expect(found.code == 0, f"cut character{pad}: {found.code} {found.err}")?
+  }
+  Ok()
+}
+
 proc latest_fails_on_tied_activity_and_uses_mtime_when_no_timestamps() -> Result[Unit, Error] {
   let home = fresh("latest-tie")?
   let repo = fresh("latest-tie-repo")?
@@ -1769,6 +1797,7 @@ let results = [
   report("trailing blank lines do not hide a malformed final record", trailing_blank_lines_do_not_hide_a_malformed_final_record()),
   report("missing mismatched and invalid ids fail explicitly", missing_mismatched_and_invalid_ids_fail_explicitly()),
   report("latest resolves by recorded workspace and timestamps", latest_resolves_by_recorded_workspace_and_timestamps()),
+  report("latest reads past records without a directory and long lines", latest_reads_past_records_without_a_directory_and_long_lines()),
   report("latest fails on tied activity and uses mtime when no timestamps", latest_fails_on_tied_activity_and_uses_mtime_when_no_timestamps()),
   report("latest resolves opencode and excludes child sessions", latest_resolves_opencode_and_excludes_child_sessions()),
   report("latest resolves codex pi and devin", latest_resolves_codex_pi_and_devin()),
