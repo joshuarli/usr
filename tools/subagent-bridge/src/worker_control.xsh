@@ -201,6 +201,7 @@ export proc steer(given: Str, id: Str, note: Str, effect: worker_session.Effect?
   match session.execution {
     session_record.PiSession(pi_id) => steer_pi(job, pi_id, note, effect)
     session_record.Process(ran) => steer_process(job, ran, note, effect)
+    session_record.Xd(_) => Err(worker_session.Refusal.Invalid("A durable XD task is driven by xd-drive; steering is unavailable"))
     session_record.Transition(_) => Err(worker_session.Refusal.Interrupted("Worker transition interrupted; inspect the session before you steer it"))
   }
 }
@@ -305,6 +306,10 @@ proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[
       let asked = ask_to_end(job, ran)
       if !asked { let _ = worker_record.save(job)? }
       asked
+    }
+    session_record.Xd(_) => {
+      let _ = worker_record.save(worker_record.changed(job, {cancel_requested: true})?)?
+      false
     }
     session_record.Transition(_) => false
   }

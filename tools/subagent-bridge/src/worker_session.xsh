@@ -63,6 +63,7 @@ export proc native_session(job: worker_record.Job) -> Result[Str?, Error] {
     session_record.PiSession(id) => Ok(id)
     session_record.Process(ran) => if job.session.target.executor == session_record.Fx or job.session.target.executor == session_record.Xfx { fx_run.continuation(ran, job.session.target) } else { Ok(codex_run.thread(ran)) }
     session_record.Transition(_) => Ok(null)
+    session_record.Xd(_) => Ok(null)
   }
 }
 
@@ -107,6 +108,7 @@ proc settled_steer(job: worker_record.Job) -> Result[worker_record.Job, Error] {
   match job.session.execution {
     session_record.PiSession(id) => settled_pi_steer(job, id, pending)
     session_record.Transition(_) => steered(job, false)
+    session_record.Xd(_) => steered(job, false)
     session_record.Process(ran) => {
       let previous = records.text(pending, "previous_output")
       return steered(job, true) when previous != null and ran.output != previous

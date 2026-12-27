@@ -71,7 +71,8 @@ export proc model_check(cwd: Str, tier: Str) -> Result[Map[Any], Error] {
   Ok(answer)
 }
 
-proc parent_id() -> Result[Str?, Error] {
+## The admitting parent recorded from USR_BRIDGE_PARENT_ID, or null when none is set.
+export proc parent_id() -> Result[Str?, Error] {
   let given = env.get(PARENT) ?? null
   return Ok(null) when given == null
   return Ok(given) when session_record.is_parent_id(given)

@@ -75,6 +75,7 @@ export proc release_leaf(job: worker_record.Job) -> Result[Unit, Error] {
     session_record.PiSession(id) => pi_run.host(job.directory, id)?.output
     session_record.Process(ran) => ran.output
     session_record.Transition(_) => null
+    session_record.Xd(_) => null
   }
   if output == null { Ok() } else { admission.release_leaf(admission.leaf_of(f"{job.session.target.executor}", fp"{output}")) }
 }

@@ -159,6 +159,12 @@ proc await_start(pid: Int, started: Worker, leaf: Str, ready: Path, directory: P
   }
 }
 
+## The argv that runs STARTED as a synchronous child of the caller, in its leaf when it has one, and creates READY when it starts.
+export proc command(started: Worker, ready: Path) -> List[Str] {
+  if let leaf = started.leaf { return admitted(leaf, ready, started.argv) }
+  started.argv
+}
+
 ## Starts a worker in DIRECTORY as the leader of its own session, and returns its PID once it runs, in its leaf when it has one. OUTPUT and
 ## ERRORS must not exist; without them the worker writes its own records. LOGS holds the marker of its start. HINT ends the message of a refusal.
 export proc start(started: Worker, directory: Path, logs: Path, output: Path? = null, errors: Path? = null, hint = "") -> Result[Int, Error] {
