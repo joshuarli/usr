@@ -11,8 +11,13 @@ export error RecordError = Invalid
 export enum Executor: Str { Codex = "codex", Pi = "pi", Fx = "fx", Xfx = "xfx" }
 ## An executor with its pinned model. Codex has no provider, and only FX pins a runtime version.
 export type Target = {executor: Executor, provider: Str?, model: Str, effort: Str, runtime: Str?}
-## How far a session has come: a started process, a Pi session, or an interrupted change of executor.
-export enum Execution { Process(process_table.Run), PiSession(Str), Transition(Bool) }
+## One durable XD driver task: its store, XFX session and latest Report.
+export type XdTurn = {
+  store: Str, home: Str, session: Str, task: Str, status: Str, generation: Int, submitted: Bool, report: Str,
+  verdict: Str?, due: Int?, point: Str?, owner_pid: Int?, owner_start: Str?, error: Str?,
+}
+## How far a session has come: a started process, a Pi session, an interrupted change of executor, or a durable XD task.
+export enum Execution { Process(process_table.Run), PiSession(Str), Transition(Bool), Xd(XdTurn) }
 ## The scope a session was admitted with.
 export type Scope = {base_revision: Str, writable_paths: List[Str], stop_on: Str}
 ## The routes a session was admitted with. An fx-fallback plan starts on FX and ends with every Pi route, a codex-last plan starts on Pi and may
@@ -29,6 +34,9 @@ export type Session = {
 }
 
 const SESSION_ID = rx"^usrw_[a-f0-9-]{36}$"
+const XD_SESSION = rx"^[A-Za-z0-9_-]{1,128}$"
+const XD_STATUSES = ["running", "idle", "crashed", "done", "failed"]
+const XD_VERDICTS = ["completed", "failed", "cancelled", "faulted"]
 const OWNER_ID = rx"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 const REVISION = rx"^[a-f0-9]{40}$"
 const FX_VERSION = rx"^\d{1,4}\.\d{1,4}\.\d{1,4}$"
@@ -218,6 +226,49 @@ export pure run_of(value: Any) -> Result[process_table.Run, Error] {
 
 type Course = {target: Target, execution: Execution}
 
+pure nullable_text(record: Map[Any], key: Str, label: Str, limit: Int) -> Result[Str?, Error] {
+  if key not in record { return Ok(null) }
+  let value = record[key]
+  if value == null { return Ok(null) }
+  let text = value.require(Str) ?? { |_| return Err(invalid(f"Invalid persisted {label}")) }
+  return Err(invalid(f"Invalid persisted {label}")) when records.units(text) > limit
+  Ok(text)
+}
+
+pure nullable_int(record: Map[Any], key: Str, label: Str) -> Result[Int?, Error] {
+  if key not in record { return Ok(null) }
+  let value = record[key]
+  if value == null { return Ok(null) }
+  Ok(value.require(Int) ?? { |_| return Err(invalid(f"Invalid persisted {label}")) })
+}
+
+pure xd_turn_of(value: Any) -> Result[XdTurn, Error] {
+  const REFUSAL = "Invalid persisted XD task"
+  let details = object(value, REFUSAL)?
+  let store = records.text(details, "store") ?? ""
+  let home = records.text(details, "home") ?? ""
+  let session = records.text(details, "session") ?? ""
+  let task = records.text(details, "task") ?? ""
+  let report = records.text(details, "report") ?? ""
+  if store == "" or records.units(store) > 4096 or home == "" or records.units(home) > 4096 or report == "" or records.units(report) > 4096 {
+    return Err(invalid(REFUSAL))
+  }
+  if task == "" or records.units(task) > 128 or !XD_SESSION.matches(session) { return Err(invalid(REFUSAL)) }
+  let status = records.text(details, "status") ?? ""
+  return Err(invalid("Invalid persisted XD status")) when status not in XD_STATUSES
+  let generation = records.integer(details, "generation") ?? -1
+  return Err(invalid("Invalid persisted XD generation")) when generation < 0
+  let submitted = (details.get("submitted") ?? null).require(Bool) ?? { |_| return Err(invalid("Invalid persisted XD submission state")) }
+  let verdict = nullable_text(details, "verdict", "XD verdict", 64)?
+  if let found = verdict { return Err(invalid("Invalid persisted XD verdict")) when found not in XD_VERDICTS }
+  let point = nullable_text(details, "point", "XD crash point", 64)?
+  let error = nullable_text(details, "error", "XD error", 4000)?
+  let due = nullable_int(details, "due", "XD due time")?
+  let owner_pid = nullable_int(details, "owner_pid", "XD owner pid")?
+  let owner_start = nullable_text(details, "owner_start", "XD owner start", 128)?
+  Ok(XdTurn(store:, home:, session:, task:, status:, generation:, submitted:, report:, verdict:, due:, point:, owner_pid:, owner_start:, error:))
+}
+
 pure course_of(value: Any) -> Result[Course, Error] {
   let record = object(value, LIFECYCLE)?
   match records.text(record, "kind") {
@@ -236,6 +287,11 @@ pure course_of(value: Any) -> Result[Course, Error] {
       let destination = records.object(records.field(record, "to")) ?? {}
       let target = target_of(destination)?
       Ok(Course(target:, execution: Transition(target.executor == Pi and records.field(destination, "admitting") == true)))
+    }
+    "xd" => {
+      let target = target_of(value)?
+      return Err(invalid("XD execution requires an XFX target")) when target.executor != Xfx
+      Ok(Course(target:, execution: Xd(xd_turn_of(records.field(record, "xd"))?)))
     }
     else => Err(invalid(LIFECYCLE))
   }
@@ -420,6 +476,7 @@ export pure backend(session: Session) -> Str {
   match session.execution {
     Transition(true) => "pi-admitting"
     Transition(false) => f"{session.target.executor}-transition"
+    Xd(_) => "xd"
     else => f"{session.target.executor}"
   }
 }

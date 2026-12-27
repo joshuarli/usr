@@ -213,35 +213,69 @@ paired pilot) is in
 XD is inspect/steer only (`xd.xsh` list, show, unresolved, submit, signal,
 cancel, resolve, prune, check, backup, observe, path and adopt); it has no
 daemon, server or `run`. The durable driver is the XFX library module
-`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3, xfx `main` `32f1a9b`;
-contract at xfx `docs/d4-xd-driver.md`). It exports `KIND = "xfx.turn"`,
-`VERSION = 1`, `kinds()`, `turn_input(session, prompt, home, config)` returning
-`{v, session, home}` (prompt, text and tool output stay in XFX's compact store;
-xd values are compact receipts), `options()` returning `{crash_at,
-crash_operation, stop_on_idle, store_path, permission_timeout_ms}`,
+`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3; xfx `main` `287e93e`,
+checked 2026-12-27; contract at xfx `docs/d4-xd-driver.md`). It exports
+`KIND = "xfx.turn"`, `VERSION = 1`, `kinds()`,
+`turn_input(session, prompt, home, config)` returning `{v, session, home}`
+(prompt, text and tool output stay in XFX's compact store; xd values are
+compact receipts), `options()` returning `{crash_at, crash_operation,
+stop_on_idle, store_path, permission_timeout_ms}`,
 `permission_key(session, request_id)` returning `permit-<sha48>`, and
-`drive(owner, "turn", options)` returning `Report {status, verdict, outcome,
-due, generation}` with status `done`, `crashed` or `idle`.
+`drive(owner, name, options)` returning
+`Report {status, point, outcome, verdict, due}` with status `done`, `crashed`
+or `idle`. The usr owner program adds the owner `generation` and `submitted`
+to the Report line. xd `main` `5a118420` (docs only since `29f527e`) records this coordinator contract in `docs/xfx-boundary.md` "Calling the durable driver from a coordinator" (lines 137-182).
 
-The recommended usr bridge shape shells out (never links) to a short XSH owner
+The usr bridge shells out (never links) to a short XSH owner
 program, one process per drive call holding the store's single-owner lock, as
-`OWNER_SCRIPT` in xd `dev/pilot.xsh`: `xdrt.open(store, xd_driver.kinds())`,
-submit root `model.Child(name: "turn", kind: xd_driver.KIND, version:
-xd_driver.VERSION, input)` with `xdrt.submit(owner.db, root, time.now())`,
-`cd workspace { xd_driver.drive(owner, "turn", xd_driver.options()) }`,
-`xdrt.close(owner)`, then print the Report as one JSON line. `stop_on_idle:
-true` drives until idle/Done and `store_path: store` lets Idle park on the gate
-socket. Runtime pins: XFX `main` `39e4096` and usr's `bootstrap/xsh-*.lock`
-pin shared XSH `release-7ba9a9736234a99d5fa9aa6fc1cff44a65c119bd`; xd `main`
-still pins `52c07fac`; `XSH_MODULE_PATH` is xfx `src`, xfx
-`integrations/xd/src` and the xd checkout root; xd `main` `c64e88e` is current
-(the D4 fixture docs pinned xd `eafe3ac`/`d09b4f97`; the runtime and API are
-unchanged through `c64e88e`).
+`OWNER_SCRIPT` in xd `fixtures/pilot.xsh` (`dev/pilot.xsh` writes it as
+`owner.xsh`): `xdrt.open(store, xd_driver.kinds())`, submit root
+`model.Child(name: <task>, kind: xd_driver.KIND, version: xd_driver.VERSION,
+input)` with `xdrt.submit(owner.db, root, time.now())` once, `cd workspace {
+xd_driver.drive(owner, <task>, options) }`, `xdrt.close(owner)`, then print
+the Report as one JSON line. `stop_on_idle: true` drives until idle/Done and
+`store_path: store` points the gate at the store's sidecars. Runtime pins:
+usr's `bootstrap/xsh-*.lock` pins shared XSH
+`release-7ba9a9736234a99d5fa9aa6fc1cff44a65c119bd` (xfx `main` `39e4096`/`287e93e`
+pins the same release; xd `main` `5a118420` still pins `52c07fac`);
+`XSH_MODULE_PATH` is the XMCP module tree (`XFX_MODULES`, the
+checkout's `modules`, the installed pinned XFX payload or the xfx dev cache),
+the XFX checkout's `src` and `integrations/xd/src`, and the XD checkout. The
+applied XFX turn through the driver needs neither the XFX release artifact nor
+`xfx acp`.
 
-The usr bridge stays opt-in behind `xfx-worker`; usr keeps claims, leases and
-sandboxing with no second coordinator or daemon. usr's bridge does not yet
-select the xd driver end to end: that selection and a usr CLI/ACP fixture
-under the shared pin remain.
+usr's entrypoint is the bridge CLI `subagent-bridge xd-run CWD TITLE TIER
+SCOPE_JSON_FILE BRIEF_FILE [--store PATH] [--xfx-src DIR] [--xd-src DIR]` and
+`subagent-bridge xd-drive CWD SESSION_ID ...`, both opt-in behind `xfx-worker`
+(off by default; `xfx` and `opencode-go` must also be enabled) and refused by
+the native-parent and `USR_DELEGATION` restrictions. Admission reuses the
+clean-worktree lane check, `worktree_lease.claim`/`ensure`, the session record
+with `execution.kind: "xd"` (an XFX target and `xd` turn fields), the CLI
+owner field (`USR_BRIDGE_OWNER_ID`/`GENERATION` when set) and a per-session
+receipt `<id>.xd.json` under `.work/worker-bridge/`. The store path is
+explicit: `--store`, else `XD_STATE_HOME/fleet.sqlite`,
+`$XDG_STATE_HOME/xd/fleet.sqlite` or `$HOME/.local/state/xd/fleet.sqlite`;
+the XFX home is `XFX_STATE_HOME` or `$HOME/.local/state/xfx`. One short XSH
+owner process (`tools/subagent-bridge/src/xd_owner.xsh`) per drive call
+opens the store, submits the root task `usr-<32-hex xd session>` once and
+drives it with `xd_driver.drive` inside the worktree; the entrypoint starts
+the existing trusted-side `xfx_provider_proxy.xsh` on the pinned
+opencode-go route in an `agent-admit` leaf and runs the owner in another, so
+no provider token enters the owner. The Report's status, verdict, generation
+and outcome are recorded in the session record and receipt; `status`/`inspect`
+observe it (`succeeded`, `failed`, `cancelled`, `waiting`, `interrupted`,
+`unknown_or_interrupted`, `running`), the lease releases for settled states,
+and `xd-drive` reconciles a crashed or idle task under a new owner
+generation (a concurrent `xd-drive` of a session whose recorded owner is still alive is refused, and `cancel`/`interrupt` refuse an XD lane because the XD store owns cancellation: cancel with `xd.xsh cancel STORE ...` and reconcile with `xd-drive`). Outside observation stays `xd.xsh observe STORE --jsonl` with no
+ownership. The fixture `tools/xfx-adoption-xd/` (`check:xfx-adoption-xd`)
+proves default-off refusal, the admitted drive, lease release, concurrent
+claim refusal, `xd-drive`, outside observation and isolation offline with a
+scripted loopback upstream. The XFX D4 fixture
+`integrations/xd/tests/driver.xsh` prints 28 `D4 ... ok` lines at xfx
+`871e348` under the shared XSH release `7ba9a973` and under `52c07fac`; xfx
+`main` `287e93e` gives `step.config_of` five arguments without updating that
+fixture's four-argument call sites, so it does not type-check at `main` (the
+driver module is unchanged since `871e348`).
 
 ## Copy-on-first-use migration boundary
 

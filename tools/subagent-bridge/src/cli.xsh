@@ -8,11 +8,12 @@ use help
 use json_record as records
 use policy_data as data
 use worker_command
+use xd_cli
 
 error CliError = Usage | Unknown | Stale
 
 const USAGE = "usage: subagent-bridge COMMAND [ARGS...]"
-const COMMANDS = "usage: subagent-bridge {policy|mcp|model-check|start|status|resume|rollback|cancel|steer|reply|handoff|scope-check|claude-agent-guard|inspect|watch|campaign|owner}"
+const COMMANDS = "usage: subagent-bridge {policy|mcp|model-check|start|status|resume|rollback|cancel|steer|reply|handoff|scope-check|claude-agent-guard|inspect|watch|campaign|owner|xd-run|xd-drive}"
 const HELP = ["-h", "--help"]
 
 let root = (module.path() ?? p"cli.xsh").parent().parent().parent().parent()
@@ -55,6 +56,10 @@ proc call_tool() -> Result[Int, Error] {
 
 proc run_words(words: List[Str]) -> Result[Int, Error] {
   if words[0] == "policy" { return if words.len() == 1 { policy() } else { Err(CliError.Usage("usage: subagent-bridge policy")) } }
+  if words[0] == "xd-run" or words[0] == "xd-drive" {
+    bridge_access.require_enabled(root)?
+    return xd_cli.dispatch(words)
+  }
   let command = commands.of_word(words[0])
   if command == null or command.name != "cancel" { bridge_access.require_enabled(root)? }
   return Err(CliError.Usage(COMMANDS)) when command == null

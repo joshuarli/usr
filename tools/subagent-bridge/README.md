@@ -86,6 +86,10 @@ The `xfx-worker` switch admits the pinned `xfx acp` artifact through the same `s
 
 `sh dotfiles/xsh-test.sh xfx-worker` covers the pinned launcher, proxy token isolation and protocol refusals, switch refusals, cancellation, crash resume, full bridge admission/resume, gateway and OpenRouter key-file materialization and refusal fixtures, route order and switch gating, XFX quota-stop fallback and admission-plan immutability, expert XFX admission and Pi fallback, writer and scout shell/Git permission guards, handoff across client restarts, supervision status/steer/cancel/resume, and XFX primary-only usage totals. `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker a-real-artifact-runs-and-recovers` runs the real pinned artifact, including the mid-turn SIGKILL recovery and `xfx observe --json` lifecycle check.
 
+### Durable XD driver lane (opt-in, off by default)
+
+`subagent-bridge xd-run CWD TITLE TIER SCOPE_JSON_FILE BRIEF_FILE [--store PATH] [--xfx-src DIR] [--xd-src DIR]` admits one clean lane worktree on the XFX durable driver (`integrations/xd/src/xd_driver.xsh`) behind the same `xfx-worker` switch as XFX workers (with `xfx` and `opencode-go`), using the existing `worktree_lease`, session record (`execution.kind: "xd"`) and owner-receipt conventions. It refuses unless `xfx-worker` is enabled and refuses under the native-parent and `USR_DELEGATION` restrictions. The entrypoint starts the pinned opencode-go `src/xfx_provider_proxy.xsh` in an `agent-admit` leaf and runs one short XSH owner process (`src/xd_owner.xsh`) in another, holding the XD store's single-owner lock. The owner opens the store, submits the root `xfx.turn` task `usr-<xd session>` once and drives it with `xd_driver.drive` (`stop_on_idle: true`) in the worktree. The store is explicit: `--store`, else `XD_STATE_HOME/fleet.sqlite`, `$XDG_STATE_HOME/xd/fleet.sqlite` or `$HOME/.local/state/xd/fleet.sqlite`; the XFX home is `XFX_STATE_HOME` or `$HOME/.local/state/xfx`. The XFX and XD source checkouts (`--xfx-src`/`XFX_SRC`, `--xd-src`/`XD_SRC`) and the XFX XMCP module tree (`XFX_MODULES`, the checkout's `modules`, the installed pinned XFX payload or the xfx dev cache) are required because the pinned XFX archive omits `integrations/xd`. The printed Report (status `done`/`crashed`/`idle`, verdict, generation and outcome) is recorded in the session record and in `<id>.xd.json` under `.work/worker-bridge/`; `status` and `inspect` observe it (`succeeded`, `failed`, `cancelled`, `waiting`, `interrupted`, `unknown_or_interrupted`, `running`), settled states release the lease, and `subagent-bridge xd-drive CWD SESSION_ID ...` runs another drive call of the same lane under a new owner generation without resubmitting the turn (and refuses a different `--store`); a `xd-drive` call on a session whose recorded owner is still alive is refused, and `cancel`/`interrupt` refuse an XD lane (the XD store owns cancellation: `xd.xsh cancel STORE ...`, then `xd-drive` reconciles it). Outside observation is `xd.xsh observe STORE --jsonl`, read-only with no ownership. `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-xd/test.sh` covers the default-off refusal, admitted drive, lease release, concurrent claim refusal, `xd-drive` and outside observation offline with a scripted loopback upstream; it skips when the XFX/XD checkouts are absent.
+
 ## Native-only Devin
 
 Devin never supplies Pi or bridge workers. Its launcher, native agents, and free/Fusion switch remain independent. Existing bridge records can be inspected but cannot relaunch Devin.
@@ -163,6 +167,8 @@ subagent-bridge resume CWD SESSION_ID FEEDBACK_FILE [--extend-attempts N --reaso
 subagent-bridge rollback CWD SESSION_ID FEEDBACK_FILE
 subagent-bridge steer CWD SESSION_ID NOTE_FILE
 subagent-bridge cancel CWD SESSION_ID
+subagent-bridge xd-run CWD TITLE TIER SCOPE_JSON_FILE BRIEF_FILE [--store PATH] [--xfx-src DIR] [--xd-src DIR]
+subagent-bridge xd-drive CWD SESSION_ID [--store PATH] [--xfx-src DIR] [--xd-src DIR]
 subagent-bridge inspect PATH SESSION_ID
 subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]
 subagent-bridge campaign wait [--timeout DURATION] [ROOT...]
@@ -259,6 +265,7 @@ Run these from the repository root with `TMPDIR="$PWD/.work/tmp"`. They use fixt
 | `sh dotfiles/xsh-test.sh provider-access` | credentials, the OpenRouter gate and the contributor rule |
 | `sh tools/sync/run-xsh.sh test_xsh_bridge_worker`, `test_xsh_bridges` | registration |
 | `sh dotfiles/xsh-test.sh bridge-native` | whole Codex and FX sessions through the MCP server and the CLI while every JavaScript command is trapped |
+| `sh tools/xfx-adoption-xd/test.sh` | the opt-in durable XD lane: default-off refusal, admitted drive, lease release, concurrent claim refusal, `xd-drive` and outside observation (skips without the XFX/XD checkouts) |
 | `docker run --rm --init -v "$PWD:/checkout:ro" alpine sh /checkout/tools/subagent-bridge/test/alpine.sh` | the suites above, except those of the Pi SDK, on Alpine without a JavaScript runtime; CI runs it on amd64 and arm64 |
 | `sh dotfiles/xsh-test.sh pi-host` | one Pi turn and the guard of its children, with a stand-in for the SDK process |
 | `sh tools/pi/tests/test.sh bridge_worker` | the same on the installed Pi SDK, with a loopback model |

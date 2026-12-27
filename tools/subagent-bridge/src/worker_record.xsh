@@ -44,6 +44,7 @@ export pure process_of(job: Job) -> Result[process_table.Run?, Error] {
   match job.session.execution {
     session_record.Process(ran) => Ok(ran)
     session_record.PiSession(_) => Ok(null)
+    session_record.Xd(_) => Ok(null)
     session_record.Transition(_) => {
       let execution = records.object(records.field(job.record, "execution")) ?? {}
       if "previous_run" in execution { Ok(session_record.run_of(execution["previous_run"])?) } else { Ok(null) }
