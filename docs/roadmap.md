@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Fleet repair work stopped (owner direction, 2026-12-27):** thirteen finished or proposed changes wait on branches. The [handoff](#handoff-2026-12-27-the-fleet-repair-work-stopped-owner-direction) has the heads, the order and what was not tested.
+
 - **XFX + XD adoption and harness retirement (owner direction):** replace FX, Pi and Codex via native XFX, XD and official Sign in with ChatGPT; Claude stays native. [Campaign](#campaign-xfx--xd-adoption-and-harness-retirement). D6/live spend/production routes retain separate approval gates; begin with consumer inventory and independent closing sets.
 
 - **Grok Build 2.x qualification (2026-12-24):** the opt-in harness is implemented and off by default: a pinned 2.0.25 installer, configuration that ignores other harnesses, doctor checks, a bounded headless runner, a 12-task lab and one `qualify` command. No model has run. Outstanding: the owner's login, the live gates and the FX/Pi comparison, all described in [tools/grok-pilot](../tools/grok-pilot/README.md). See the [campaign](#queued-campaign-grok-build-qualification).
@@ -58,6 +60,37 @@ XSH.
 - **XSH sync executor (2026-12-12):** XSH is the default and only `sh sync` executor by owner decision, and every command except the developer runners runs on it. The [runtime lock](../bootstrap/xsh-runtime.lock) pins published XSH `a9b1734f` assets for macOS arm64, Linux arm64 musl, and Linux x86-64 musl (`16a21aef`). The remaining qualification gaps (USR-183: the macOS arm64 desktop apply lifecycle is hardware-blocked, and the Linux arm64 run's doctor and uninstall-residue findings are fixed (`2f745f25`, `f69161f8`) but not run again; the Linux x86-64 full default-set lifecycle passed 2026-12-18 in [requalification evidence](verification/xsh-live-linux-x86_64-2026-12-16.md#requalification-2026-12-18), and the Linux arm64 public fetch passed 2026-12-16 in [native-arm64 evidence](verification/xsh-live-linux-arm64-2026-12-16.md)) and cost gaps are accepted and open. The Python executor is retired (`d1ecc16b`), so rollback is a revert of the flip and later executor commits. See the [campaign](#campaign-xsh-sync-executor).
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
 - **Parked XSH executor branches (2026-12-13):** Dec 5 qualification work from `.work` cleanup, pushed so the local copies could go. [`park/live-linux`](https://github.com/joshuarli/usr/tree/park/live-linux) `73c25ee8` holds the disposable-Alpine live journey `tools/sync/xsh-live` and `GITHUB_TOKEN` passthrough in `xsh-qualify`. [`park/xsq-lisa`](https://github.com/joshuarli/usr/tree/park/xsq-lisa) `bca93ed8` holds four commits not in main: an owner-only writer lease, the doctor's Python helpers on the running interpreter, removal of stale claims leases from killed runs, and an earlier qualification journey. [`park/xs-linux-mac`](https://github.com/joshuarli/usr/tree/park/xs-linux-mac) `964cffa9` holds two: read host files beneath `SYNC_HOST_ROOT`, and stream fleet progress as each host finishes. Cause: all predate the Python executor's retirement and were never integrated. Retry: when one of these defects reproduces on main or USR-183 reopens Linux qualification, port that commit onto main with a regression test.
+
+### Handoff, 2026-12-27: the fleet repair work stopped (owner direction)
+
+The owner stopped the agent-run repair work on usr, and nothing is running. What was finished is on `main`; the rest is on the branches below. Another agent read each head marked "read" and ran nothing. No agent has run any of this on a real Mac or a real host: Macs were tested only by GitHub's checks.
+
+Merging publishes nothing by itself. Merge in this order, each on green checks:
+
+1. `fix/xfs-leftover-boot-files` `0e1551f72ba8493f0e132a465cb49a36e567af8d`, read, no PR. File it as USR-302. After it, provisioning removes the directory `xfs-recovery` that a power cut at the end of the XFS conversion can leave. Pushing it deleted nothing; once merged, the next provisioning run on such a host does. Until it lands, "Conversion to XFS with power cuts" can fail on that directory in any PR.
+2. PR 423 `860f0ec3053360d13042b9d296c0ca2f38ebbd3c`, read, green, Mac too. grep and find wrappers give the system's own answers. Never merge its older head `9046ba6a`.
+3. PR 430 `aa5834ddd2bc8707f0db91b7fe2bfe60e87f5e35`, read. `encode` keeps an original that ffmpeg could not read whole. Its one failed check is the one that step 1 repairs, so take `main` in after step 1 and read the new head. `encode` never ran on a Mac: try one short video after a sync.
+4. PR 427 `6b91982d66b8d458e852c8353b54c719d5cc9ccc` (ownership records reach the disk before they are renamed), then PR 431 `76399b7de139338ee30e26cf5a25ca794cec5877` (USR-278, an upgrade to edge that stopped halfway runs again). Both read and green.
+5. `fix/tools-keep-own-command` `8acc1e3fa4855ef299b720601cc883f5b5d763b8`, read, no PR, after 427. USR-292: a tool install moves a user's own command aside and says so, and never overwrites an older copy.
+6. PR 448 `9804c0b2d75537fb1e055f54d44ca324b138f020`, read. Slow downloads go on where they stopped, and sync stops when GitHub can't be read. All green except `pk (xcode-27)`, which GitHub cancelled for want of a Mac and nobody restarted.
+7. `fix/everyday-10` `34b280a5d9b2c7ac875051469ea57396063cd224`, read, no PR, after 448. Sync names a full disk instead of blaming the download.
+8. `fix/todo-text` `d3d4490665a78a2c138541aaf10dd741e2f76a5a`, read, no PR. USR-300: a `todo` write no longer changes text around tickets. It conflicts with `main` in `tools/todo/src/todo.xsh`, so it needs a new head.
+
+These two need a `usr-hook` release to have any effect, so they wait for that decision. Both read, no PR:
+
+- `fix/mail-mcp-unread-errors` `4138d49555145a0b71880ccca76a97f799fe1065`, USR-285: the mail server goes on when nobody reads its errors.
+- `fix/mail-mcp-accents` `2d9c2a173225a89ea5ff138a08561b0d73fca1c2`: it reads requests that hold accented text.
+
+Unfinished proposals, not read, tests not run again on today's `main`: `proposal/usr-279-ctrs-halfway` `c6adacd893d7ef7e807958a0379362b20c029b96` and `proposal/usr-294-hidden-files` `806e2cac31d10fb54d6bccffd93ab973e51aa007`. Each waits for the owner's choice in its ticket.
+
+Open choices for the owner:
+
+- Remove the leftover boot files (step 1), or keep them.
+- Restart Mac checks that GitHub cancelled for want of a Mac, or leave them.
+- A `usr-hook` release for the two mail fixes.
+- The tickets marked `owner:` in [TODO.md](../TODO.md), among them USR-279 to USR-282, USR-288, USR-293 and USR-294.
+
+After PR 423: add the daily-commands test to the Mac job, as a change of its own.
 
 ## Charter
 
