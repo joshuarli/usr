@@ -144,7 +144,8 @@ instead of provisioning (above). On an installed system it asks once for
 `USER_NAME`, `INSTALL_MODE` and the optional steps before changing anything,
 requires an XFS root, or prepares the conversion you asked for. On a stable
 release it switches the repositories to edge, upgrades the system, replaces
-`linux-lts` with `linux-stable` where needed, records the boundary and restarts
+`linux-lts` with `linux-stable` where needed, applies the boot options before
+starting the new kernel, records the boundary and restarts
 itself, then continues provisioning without another command. It installs `git`
 if missing, clones this repository over HTTPS to `~/usr` (or updates and reuses
 that checkout), and runs `install.sh` as root through `doas` or `sudo`. Run as

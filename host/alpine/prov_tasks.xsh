@@ -852,6 +852,17 @@ proc boot_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   Ok()
 }
 
+## Apply the same boot policy before the edge kernel's first start.
+export proc prepare_edge_boot(c: prov_sys.Context) -> Result[Unit, Error] {
+  let before = boot_probe(c)?
+  if before.conflict { return fail(before.detail) }
+  if before.current { return Ok() }
+  boot_apply(c)?
+  let after = boot_probe(c)?
+  if !after.current { return fail(after.detail) }
+  Ok()
+}
+
 proc tailscale_socket(c: prov_sys.Context) -> Path {
   prov_sys.at(c, "/run/tailscale/tailscaled.sock")
 }

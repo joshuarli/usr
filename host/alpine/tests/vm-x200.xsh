@@ -44,7 +44,7 @@ const USES = [
 # What a processor that cannot run it must not get, as programs or as their libraries.
 const OMITTED = ["bun", "bunx", "opencode", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
 # Every file and link of the home and what it holds, without what programs keep for themselves.
-const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
+const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './.codex/tmp/arg0-linux/codex-arg0*/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
 type Test = {rig: guest.Rig, revision: Str, mode: Mode}
@@ -259,7 +259,9 @@ proc provision(test: Test) -> Result[Unit, Error] {
   if converse(rig, offset, answers, [COMPLETE, "ENDED"] + STOPPED, 240)? != 0 { return Err(failed(f"setup.sh did not finish\n{guest.failure_tail(heard(rig)?)}")) }
   let transcript = heard(rig)?[offset..]
   let before = transcript.split(COMPLETE)[0]
-  say(f"{seconds_since(started)?}s and {before.split("Linux version").len() - 1} restarts from the setup command to a provisioned {test.mode}")?
+  let restarts = before.split("Linux version").len() - 1
+  say(f"{seconds_since(started)?}s and {restarts} restarts from the setup command to a provisioned {test.mode}")?
+  if restarts > 3 { return Err(failed("setup restarted again after converting the root and starting edge")) }
   if f"home: provisioned {test.mode}" not in before { return Err(failed("setup.sh completed without provisioning")) }
   if "invalid opcode" in transcript { return Err(failed("a program used an instruction that this processor lacks")) }
   let _ = converse(rig, offset + before.count_chars(), [], ["homevm login:"], 15)?
