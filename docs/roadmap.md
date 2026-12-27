@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Distribution independence (2026-12-27).** Alpine remains a supported host. Linux home sync leaves package installation, OpenRC and DNS to explicit host provisioning. Run `sh tools/sync/run-xsh.sh test_integration XshHomeIntegrationTests.test_linux_home_without_host_setup` for the offline server fixture with Alpine and Debian host files, a cached tool and a restricted `PATH`. Native Linux x86-64 and arm64 still need full lifecycle checks on glibc and musl, including a cold bootstrap, repeat apply, doctor and uninstall. Keep the Alpine VM journey. The macOS arm64 lifecycle remains pending under USR-183.
+
 - **Fleet repair work stopped (owner direction, 2026-12-27):** thirteen finished or proposed changes wait on branches. The [handoff](#handoff-2026-12-27-the-fleet-repair-work-stopped-owner-direction) has the heads, the order and what was not tested.
 
 - **XFX + XD adoption and harness retirement (owner direction):** replace FX, Pi and Codex via native XFX, XD and official Sign in with ChatGPT; Claude stays native. [Campaign](#campaign-xfx--xd-adoption-and-harness-retirement). D6/live spend/production routes retain separate approval gates; begin with consumer inventory and independent closing sets.

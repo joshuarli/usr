@@ -141,7 +141,7 @@
     "command": "plan",
     "counts": {
      "apply": 20,
-     "check": 1,
+     "check": 0,
      "conflict": 0,
      "current": 1,
      "login": 0,
@@ -154,11 +154,6 @@
       "detail": "links match",
       "name": "links",
       "state": "current"
-     },
-     {
-      "detail": "Unbound config valid",
-      "name": "host:alpine",
-      "state": "check"
      },
      {
       "detail": "missing e",

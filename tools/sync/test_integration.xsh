@@ -770,6 +770,42 @@ proc plan_inspects_an_existing_zig_state(c: xp.Case) -> Result[Unit, Error] {
   xp.expect("tool:zig" in names_of(observe(c, rig, ["plan", "--json"], with_home: false)?)?, "tool:zig is not planned")
 }
 
+proc linux_home_without_host_setup(c: xp.Case) -> Result[Unit, Error] {
+  let base = tools_rig(c)?
+  let bin = fp"{base.root}/commands"
+  bin.mkdir()?
+  for program in [p"/usr/bin/dirname", p"/bin/uname", p"/bin/sh", p"/usr/bin/git"] {
+    fp"{bin}/{program.name()}".symlink(to: program)?
+  }
+  let rig = with_var(base, "PATH", bin.display())
+  let etc = fp"{rig.root}/host-root/etc"
+  etc.mkdir()?
+  fp"{etc}/resolv.conf".write("nameserver 192.0.2.1\n")?
+  fp"{rig.root}/host/alpine".mkdir(parents: true)?
+  fp"{rig.root}/host/alpine/tools-server.txt".write("fd\n")?
+  script(rig.root, "host/setup-linux", "#!/bin/sh\necho attempted > \"$SYNC_HOST_ROOT/etc/attempt\"\nexit 99\n")?
+  fp"{rig.root}/dotfiles/linux/.profile".write("profile\n")?
+  git(rig, ["init", "-q"])?
+  git(rig, ["add", "dotfiles"])?
+  for id in ["alpine", "debian"] {
+    fp"{etc}/os-release".write(f"ID={id}\n")?
+    let before = xp.tree(etc, rig.root)?
+    let plan = tasks_of(sync(rig, ["plan", "--json"])?)?
+    xp.same_json("home plan", names_of(plan)? |> sort() |> collect(), ["links", "tool:fd"])?
+    let applied = tasks_of(sync(rig, ["apply", "--json"])?)?
+    xp.same_json("installed", states_of(applied)?, ["applied", "applied"])?
+    xp.same("profile", fp"{rig.home}/.profile".read_text()?, "profile\n")?
+    xp.expect(xp.has_file(fp"{rig.home}/.local/bin/fd"), "fd missing")?
+    xp.same_json("repeat", states_of(tasks_of(sync(rig, ["apply", "--json"])?)?)?, ["current", "current"])?
+    let portable = with_var(rig, "SYNC_CPU", "portable")
+    let tasks = tasks_of(sync(portable, ["apply", "--json"])?)?
+    xp.expect(alpine_of(tasks)? == null, "portable sync scheduled host setup")?
+    xp.same_json("host files", xp.tree(etc, rig.root)?, before)?
+    reset_home(rig)?
+  }
+  Ok()
+}
+
 proc alpine_of(tasks: List[Any]) -> Result[List[Str]?, Error] {
   for item in tasks {
     if field(item, "name")? == "host:alpine" { return Ok([field(item, "state")?, field(item, "detail")?]) }
@@ -786,11 +822,8 @@ proc alpine_host_setup_from_the_host_root(c: xp.Case) -> Result[Unit, Error] {
   let host_root = fp"{rig.root}/host-root"
   fp"{host_root}/etc/unbound".mkdir(parents: true)?
   fp"{host_root}/etc/os-release".write("ID=alpine\n")?
-  let config = fp"{host_root}/etc/unbound/unbound.conf"
-  config.write("server:\n")?
-  script(rig.root, "bin/unbound-checkconf", f"#!/bin/sh\n[ \"$1\" = \"{config}\" ]\n")?
   let found = alpine_of(observe(c, rig, ["plan", "--json"])?)?
-  xp.same_json("host:alpine", found, ["check", "Unbound config valid"])
+  xp.expect(found == null, "the home plan schedules Alpine host setup")
 }
 
 proc planned(rig: Rig, status: Int) -> Result[List[Any], Error] {
@@ -930,7 +963,7 @@ const CASES = [
   "XshHomeIntegrationTests.test_desktop_plan_with_every_switch_on",
   "XshHomeIntegrationTests.test_desktop_plan_reports_a_disabled_bridge",
 ] 
-const LINUX_CASES = ["XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root", "XshHomeIntegrationTests.test_laputa_host_verifies_its_generation"]
+const LINUX_CASES = ["XshHomeIntegrationTests.test_linux_home_without_host_setup", "XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root", "XshHomeIntegrationTests.test_laputa_host_verifies_its_generation"]
 const DARWIN_CASES = ["XshToolsIntegrationTests.test_bare_tools_attempts_the_macos_app_tools",
                       "XshHomeIntegrationTests.test_desktop_apply_attempts_every_default_tool_on_macos"]
 const REPLAY_CASES = [LEASE, CORRUPTED]
@@ -964,6 +997,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshHomeIntegrationTests.test_plan_checks_a_current_reconciled_task" => plan_checks_a_current_reconciled_task(c)
     "XshHomeIntegrationTests.test_doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor" => doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor(c)
     "XshHomeIntegrationTests.test_plan_inspects_an_existing_zig_state" => plan_inspects_an_existing_zig_state(c)
+    "XshHomeIntegrationTests.test_linux_home_without_host_setup" => linux_home_without_host_setup(c)
     "XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root" => alpine_host_setup_from_the_host_root(c)
     "XshHomeIntegrationTests.test_laputa_host_verifies_its_generation" => laputa_host_verifies_its_generation(c)
     "XshHomeIntegrationTests.test_bridge_report" => bridge_report(c)

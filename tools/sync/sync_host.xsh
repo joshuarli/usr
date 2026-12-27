@@ -116,14 +116,6 @@ export proc mac_packages_apply(context: Context) -> Result[Unit, Error] {
   required(command(context, ["sh", fp"{context.root}/host/macos/setup-macos".display(), "brew", "packages"])?, "Homebrew setup")
 }
 
-proc unbound_validator() -> Result[Path?, Error] {
-  for directory in ["/usr/sbin", "/sbin", "/usr/local/sbin"] {
-    let candidate = sync_inventory.host_path(f"{directory}/unbound-checkconf")?
-    return Ok(candidate) when sync_inventory.runnable(candidate)
-  }
-  on_path("unbound-checkconf")
-}
-
 ## Whether this Linux host runs Alpine.
 export proc is_alpine() -> Result[Bool, Error] {
   Ok(sync_inventory.os_id()? == "alpine")
@@ -165,21 +157,6 @@ export proc laputa_status(context: Context) -> Result[check_graph.Probe, Error] 
 ## Laputa's packages come from its generation, so there is nothing for sync to install.
 export proc laputa_apply() -> Result[Unit, Error] {
   Err(HostError.Failed("sync does not install packages on Laputa"))
-}
-
-## Whether the Alpine host's Unbound configuration validates.
-export proc alpine_status(context: Context) -> Result[check_graph.Probe, Error] {
-  let file = sync_inventory.host_path("/etc/unbound/unbound.conf")?
-  let validator = unbound_validator()?
-  let found = if let value = validator { value } else { return Ok(check_graph.Probe(current: false, detail: "Alpine Unbound not configured", conflict: false)) }
-  return Ok(check_graph.Probe(current: false, detail: "Alpine Unbound not configured", conflict: false)) when !regular(file)
-  let code = quiet_status(context, [found.display(), file.display()])?
-  Ok(check_graph.Probe(current: code == 0, detail: if code == 0 { "Unbound config valid" } else { "Unbound config invalid" }, conflict: false))
-}
-
-## Provision the Alpine host through `host/setup-linux`.
-export proc alpine_apply(context: Context) -> Result[Unit, Error] {
-  required(command(context, ["sh", fp"{context.root}/host/setup-linux".display()])?, "Alpine host setup")
 }
 
 ## The managed kache binary beneath `CARGO_HOME`, which must lie inside the home.
