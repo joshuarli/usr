@@ -3,7 +3,8 @@
 if [ "$#" -eq 0 ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
     cat <<'HELP'
 Usage: encode PROFILE PATH
-Encode a video file or directory on macOS, retaining smaller results.
+Encode a video file or directory on macOS. The original of a smaller result goes
+to the trash, unless ffmpeg reports an error or the result is shorter: then both stay.
   PROFILE  Required: archive-720p-cq52 or archive-1080p-cq52 (HEVC, AAC stereo).
   PATH     Required video file or directory; directories are searched recursively.
   -h, --help  Show this help.
@@ -45,17 +46,28 @@ if [ ! -e "$input" ]; then
     exit 1
 fi
 
-if ! command -v trash >/dev/null 2>&1; then
-    echo "Error: required command not found: trash" >&2
+for command in trash ffmpeg ffprobe; do
+    command -v "$command" >/dev/null 2>&1 && continue
+    echo "Error: required command not found: $command" >&2
     exit 1
-fi
+done
+
+# Holds the file being written, so that only a finished one gets the name that later runs skip.
+part_dir=
+cleanup() {
+    [ -z "$part_dir" ] || rm -rf "$part_dir"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Run ffmpeg with the archive-HEVC settings at the resolution cap in $cap.
 # Arguments are built as positional parameters (POSIX sh has no arrays), so this
 # function owns "$@" and takes the source and output paths as its own arguments.
 archive_hevc_encode() {
     src="$1"
-    output="$2"
+    target="$2"
     # Per-option notes (comments cannot sit between the arguments below):
     # -map: first video stream, first audio stream; "0:s?" skips silently if no subtitles
     # -c:v hevc_videotoolbox: Apple GPU H.265 encoder
@@ -91,7 +103,7 @@ archive_hevc_encode() {
         -map_metadata -1 \
         -map_chapters -1 \
         -movflags +faststart
-    ffmpeg -nostdin -hide_banner -loglevel error -i "$src" "$@" "$output"
+    ffmpeg -nostdin -hide_banner -loglevel error -i "$src" "$@" "$target"
 }
 
 is_video_file() {
@@ -124,6 +136,11 @@ abs_path() {
     fi
 }
 
+# Whole seconds, or nothing when the file doesn't say.
+duration() {
+    ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null | sed -n '1s/^\([0-9]*\).*/\1/p'
+}
+
 encode_one() {
     src="$1"
 
@@ -149,14 +166,31 @@ encode_one() {
     fi
 
     echo "Encoding: $src"
-    if ! archive_hevc_encode "$src" "$output"; then
+    # A failure of the last file can have left its folder.
+    cleanup || return 1
+    part_dir=$(mktemp -d "${src%/*}/.encode.XXXXXX") || return 1
+    part="$part_dir/part.mp4"
+    status=0
+    archive_hevc_encode "$src" "$part" 2> "$part_dir/errors" || status=$?
+    cat "$part_dir/errors" >&2
+    if [ "$status" -ne 0 ]; then
         echo "Encode failed: $src" >&2
-        rm -f "$output"
+        cleanup
         return 1
     fi
 
+    # ffmpeg exits 0 for a source that is cut short or damaged, and leaves out what it can't read.
+    doubt=
+    src_seconds=$(duration "$src")
+    out_seconds=$(duration "$part")
+    if [ -s "$part_dir/errors" ]; then
+        doubt="ffmpeg reported errors"
+    elif [ -n "$src_seconds" ] && [ "${out_seconds:-0}" -lt $((src_seconds - 1)) ]; then
+        doubt="the result has ${out_seconds:-0} of $src_seconds seconds"
+    fi
+
     src_size=$(wc -c < "$src") || return 1
-    out_size=$(wc -c < "$output") || return 1
+    out_size=$(wc -c < "$part") || return 1
     src_size=$((src_size))
     out_size=$((out_size))
     echo "Size before: ${src_size} bytes"
@@ -164,12 +198,20 @@ encode_one() {
     pct_change=$(awk -v s="$src_size" -v o="$out_size" 'BEGIN { if (s == 0) { print "0.00" } else { printf "%.2f", ((o - s) * 100.0) / s } }') || return 1
     echo "Size change: ${pct_change}%"
 
+    if [ -z "$doubt" ] && [ "$out_size" -gt "$src_size" ]; then
+        cleanup || return 1
+        echo "Deleted processed file (larger output): $output"
+        return 0
+    fi
+    mv "$part" "$output" || return 1
+    cleanup || return 1
+    if [ -n "$doubt" ]; then
+        echo "Kept both files ($doubt): $src" >&2
+        return 1
+    fi
     if [ "$out_size" -lt "$src_size" ]; then
         trash "$src" || return 1
         echo "Trashed original (smaller output): $src"
-    elif [ "$out_size" -gt "$src_size" ]; then
-        rm -f "$output" || return 1
-        echo "Deleted processed file (larger output): $output"
     else
         echo "Kept both files (same size): $src"
     fi
