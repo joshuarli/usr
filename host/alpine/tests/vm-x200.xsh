@@ -42,7 +42,9 @@ const USES = [
   "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new git@github.com 2>&1 | grep 'Permission denied (publickey)'",
 ]
 # What a processor that cannot run it must not get, as programs or as their libraries.
-const OMITTED = ["bun", "bunx", "opencode", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
+const OMITTED = ["bun", "bunx", "claude", "devin", "pi", "omp", "fx", "xfx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
+const JOURNEY = "https://raw.githubusercontent.com/joshuarli/opencode-build/2ce62119cdfb2310c83abc8a3a18e80c04979ea8/journey.ts"
+const JOURNEY_SHA256 = "12981c253dc41e525f244fac75c196c8005597ab505ca34a85d7e36b5d26f764"
 # Every file and link of the home and what it holds, without what programs keep for themselves.
 const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './.codex/tmp/arg0-linux/codex-arg0*/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
@@ -329,16 +331,24 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   let _ = by_ssh(rig, f"doas sh ~/usr/host/alpine/verify.sh {test.mode}")?
   if test.mode == .Desktop { use_screen(rig)? }
   for command in USES { let _ = by_ssh(rig, command)? }
-  if test.mode == .Desktop { let _ = by_ssh(rig, "codex --version && codex exec --help > /dev/null")? }
+  if test.mode == .Desktop {
+    let _ = by_ssh(rig, "codex --version && codex exec --help > /dev/null && opencode --version")?
+    let _ = by_ssh(rig, "cd ~/usr && state=$HOME/.local/state/dl/opencode && cp $state /tmp/pin && echo opencode-older > $state && sh sync tools opencode && cmp /tmp/pin $state")?
+  }
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync doctor")?
   let _ = by_ssh(rig, f"{HOME_STATE}.before")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, f"{HOME_STATE}.after && diff /tmp/home.before /tmp/home.after")?
-  let names = [f"-name '{name}'" for name in OMITTED].join(" -o ")
+  let omitted = if test.mode == .Desktop { OMITTED } else { OMITTED.push("opencode") }
+  let names = [f"-name '{name}'" for name in omitted].join(" -o ")
   guest.must(rig, f"! find / -xdev -path {CHECKOUT} -prune -o -type f -size +100k \\( {names} \\) -print | grep .")?
   guest.must(rig, "! find / -xdev -type f \\( -name '*.rlib' -o -name '*.rmeta' \\) | grep . && ! ls -d /home/josh/.rustup/toolchains/* 2>/dev/null | grep .")?
   no_missing_instruction(rig)?
+  if test.mode == .Desktop {
+    guest.must(rig, "command -v openssl || apk add -q openssl", 10 * MINUTE)?
+    let _ = by_ssh(rig, f"mkdir -p ~/usr/.work/tmp && cd ~/usr/.work/tmp && curl -fsSL {JOURNEY} -o journey.ts && echo '{JOURNEY_SHA256}  journey.ts' | sha256sum -c -")?
+  }
   guest.poweroff(rig, running)
 }
 
@@ -352,6 +362,9 @@ proc travel(test: Test) -> Result[Unit, Error] {
   let started = time.monotonic()?
   guest.must(away.rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
   say(f"{seconds_since(started)?}s to sync without a network")?
+  if test.mode == .Desktop {
+    guest.must(away.rig, "su -l josh -c 'cd ~/usr/.work/tmp && mkdir -p .work/tmp && BUN_BE_BUN=1 opencode journey.ts $HOME/.opencode/bin/opencode'", 30 * MINUTE)?
+  }
   no_missing_instruction(away.rig)?
   guest.poweroff(away.rig, running)
 }
