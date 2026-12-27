@@ -43,8 +43,8 @@ const USES = [
 ]
 # What a processor that cannot run it must not get, as programs or as their libraries.
 const OMITTED = ["bun", "bunx", "claude", "devin", "pi", "omp", "fx", "xfx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
-const JOURNEY = "https://raw.githubusercontent.com/joshuarli/opencode-build/2ce62119cdfb2310c83abc8a3a18e80c04979ea8/journey.ts"
-const JOURNEY_SHA256 = "12981c253dc41e525f244fac75c196c8005597ab505ca34a85d7e36b5d26f764"
+const JOURNEY = "https://raw.githubusercontent.com/joshuarli/opencode-build/03660063fd6b3cece820fa01d9eff05002de56c8/journey.ts"
+const JOURNEY_SHA256 = "c159bc7e086d73b4fd29056af1870e0825b39f7882f57e3953d22de83f47f6be"
 # Every file and link of the home and what it holds, without what programs keep for themselves.
 const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './.local/share/opencode/log/*' ! -path './.codex/tmp/arg0-linux/codex-arg0*/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
@@ -363,9 +363,7 @@ proc travel(test: Test) -> Result[Unit, Error] {
   guest.must(away.rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
   say(f"{seconds_since(started)?}s to sync without a network")?
   if test.mode == .Desktop {
-    let standalone = shell_word("exec \"$0\" --standalone \"$@\"")
-    let journey = f"cd ~/usr/.work/tmp && mkdir -p .work/tmp && BUN_BE_BUN=1 ~/.local/bin/opencode journey.ts ~/.opencode/bin/opencode /bin/sh -c {standalone}"
-    guest.must(away.rig, f"su -l josh -c {shell_word(journey)}", 30 * MINUTE)?
+    guest.must(away.rig, "su -l josh -c 'cd ~/usr/.work/tmp && mkdir -p .work/tmp && BUN_BE_BUN=1 ~/.local/bin/opencode journey.ts ~/.opencode/bin/opencode'", 30 * MINUTE)?
   }
   no_missing_instruction(away.rig)?
   guest.poweroff(away.rig, running)
