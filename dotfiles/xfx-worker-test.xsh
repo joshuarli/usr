@@ -430,11 +430,11 @@ proc sub_given(extra: Map[Any] = {}) -> Map[Any] {
 }
 
 proc sub_status(account: Str = "acct-fixture", host_id: Str = "host-fixture", configured: Bool = true, cached: Bool = true, expired: Bool = false,
-                plan_usage: Bool = true) -> Map[Any] {
+                plan_usage: Bool = true, models: Int = 1) -> Map[Any] {
   var fetched: Any = null
   var expires_at: Any = null
   var model_count: Any = null
-  if cached { fetched = 1; expires_at = 9999999999999; model_count = 1 }
+  if cached { fetched = 1; expires_at = 9999999999999; model_count = models }
   let entitlement: Map[Any] = {cached: cached, fetched_at: fetched, expires_at: expires_at, expired: expired, model_count: model_count}
   var host: Any = null
   var account_map: Any = null
@@ -1445,6 +1445,16 @@ proc real_bridge_rollback() -> Result[Unit, Error] {
   Ok()
 }
 
+proc wait_saw_key(lab: Lab) -> Result[Str, Error] {
+  let location = fp"{lab.root}/xfx-acp-saw-key"
+  for _ in range(900) {
+    let text = location.read_text() ?? ""
+    return Ok(text) when text != ""
+    time.sleep(100ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"{location} did not appear"))
+}
+
 proc subscription_transport() -> Result[Unit, Error] {
   let lab = subscription_lab("subscription-transport")?
   defer { stop_upstream(lab.upstream) }
@@ -1491,11 +1501,12 @@ proc subscription_transport() -> Result[Unit, Error] {
   xsh_test.expect(key_file.starts_with("/"), f"the key file path is not absolute: {key_file}")?
   xsh_test.expect(!key_file.starts_with(home + "/"), "the key file is inside the worker FX_HOME")?
   let key_dir = fp"{key_file}".parent()
-  xsh_test.same_int("key dir mode", fs.stat(key_dir, follow_symlinks: false)?.mode.bit_and(0o777), 0o700)?
-  let key = (eventually(fp"{key_file}")?).trim()
+  let key = wait_saw_key(lab)?.trim()
   xsh_test.same_int("key length", key.count_chars(), 64)?
   xsh_test.expect(key != SUB_LEGACY and key != TOKEN, "the broker key reused a legacy token")?
-  xsh_test.same_int("key file mode", fs.stat(fp"{key_file}", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.expect(!(fp"{key_file}".exists() ?? true), f"the broker key file {key_file} existed while the worker ran")?
+  xsh_test.expect(!(key_dir.exists() ?? true), f"the broker key directory {key_dir.display()} existed while the worker ran")?
+  xsh_test.expect(!key_file.starts_with(f"{home}/"), "the key file is inside the worker FX_HOME")?
   let settings = json.read(fp"{home}/settings.json")?
   let port = at(json.get(job_record, ["proxy"], {}).require(Map[Any])?, ["port"])
   xsh_test.same("settings provider", at(settings, ["provider"]), SUB_PROVIDER)?
@@ -1534,7 +1545,7 @@ proc subscription_transport() -> Result[Unit, Error] {
   (lab.root / "xfx-release").write("go\n")?
   let outcome = ended(lab, ran, given: sub_given())?
   xsh_test.expect(at(outcome, ["state"]) == "succeeded" and at(outcome, ["text"]) == TEXT, json.encode(outcome)?)?
-  xsh_test.same("the ACP worker received the broker key", (fp"{lab.root}/xfx-acp-saw-key".read_text() ?? "").trim(), "present")?
+  xsh_test.same("the ACP worker received the broker key", (fp"{lab.root}/xfx-acp-saw-key".read_text() ?? "").trim(), key)?
   xsh_test.expect(!(fp"{key_file}".exists() ?? true), f"the broker key file {key_file} survived teardown")?
   let proxy = json.get(job_record, ["proxy"], {}).require(Map[Any])?
   let broker_pid = json.get(proxy, ["pid"], 0).require(Int)?
@@ -1593,6 +1604,8 @@ proc subscription_refusals() -> Result[Unit, Error] {
   xsh_test.same("expired leaves files", files(lab.logs)?, before)?
   raw_status(lab, "{}")?
   xsh_test.same("invalid shape", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription status has an invalid shape")?
+  raw_status(lab, json.encode(sub_status(models: 0))?)?
+  xsh_test.same("empty cached catalog", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription entitlement lists no models")?
   raw_status(lab, json.encode(sub_status(plan_usage: false))?)?
   xsh_test.same("plan usage", at(json.decode(probe(lab, "start", given: sub_given())?)?, ["refused"]), "XFX subscription plan usage is not granted")?
   raw_status(lab, json.encode(sub_status(account: ""))?)?

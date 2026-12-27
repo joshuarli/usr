@@ -153,7 +153,7 @@ proc handle(conn: TcpConnection, key: Str, mode: Str) -> Result[Unit, Error] {
   if request.method == "GET" and path == "/v1/models" {
     let models = catalog_models()?
     let rows = [{id: item, visibility: "list"} for item in models]
-    respond(conn, 200, "OK", "application/json", json.encode({object: "list", data: rows})?)? 
+    respond(conn, 200, "OK", "application/json", json.encode({object: "list", data: rows})?)?
     return Ok(())
   }
   if request.method != "POST" or path != "/v1/responses" {

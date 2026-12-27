@@ -162,7 +162,7 @@ proc subscription_reply(args: Args, home: Str) -> Result[Answer, Error] {
   let key = env.get_or("XFX_BROKER_KEY", "") ?? ""
   if key == "" { return Err(failed("missing XFX_BROKER_KEY")) }
   let home_env = env.get_or("HOME", "") ?? ""
-  if home_env != "" { let _ = fp"{home_env}/xfx-acp-saw-key".write("present\n", mode: 0o600) }
+  if home_env != "" { let _ = fp"{home_env}/xfx-acp-saw-key".write(key + "\n", mode: 0o600) }
   let body = json.encode({model: args.model, input: [{role: "user", content: "say hello"}], store: false, stream: true,
                           reasoning: {effort: args.effort}})?
   let answer = net.request({method: "POST", url: f"{base}/responses",

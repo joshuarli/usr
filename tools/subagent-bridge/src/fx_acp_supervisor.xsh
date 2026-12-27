@@ -1112,6 +1112,7 @@ proc cleanup_broker_key() {
     if raw is Str {
       let path = raw.require(Str) ?? ""
       if path != "" { let _ = fp"{path}".remove() }
+      if path != "" { let _ = fp"{path}".parent().remove() }
     }
   }
 }
@@ -1260,6 +1261,8 @@ proc main() -> Result[Int, Error] {
       return Ok(1)
     }
   }
+  # The worker shares this uid and runs shell tools without a filesystem sandbox, so the per-launch broker key is unlinked as soon as the child environment has it.
+  cleanup_broker_key()
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let directory = scratch.host_path()?
