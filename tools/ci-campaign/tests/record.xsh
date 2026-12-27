@@ -47,6 +47,22 @@ proc test_reattach_does_not_duplicate(suite: harness.Suite) -> Result[Unit, Erro
   harness.finish(ctx)
 }
 
+proc test_commands_at_the_same_moment_all_count(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "record-same-moment")?
+  harness.init_campaign(ctx)?
+  let script = f"{suite.root}/tools/ci-campaign/src/ci_campaign.xsh"
+  let names = [f"experiment-{number}" for number in range(8)]
+  env ({XSH_MODULE_PATH: f"{suite.root}/tools/sync:{suite.root}/tools/ci-campaign/src"}) {
+    let writers = [spawn process.command_argv(suite.xsh, [
+      suite.xsh, script, "add-experiment", "--record", ctx.record.display(), "--id", name, "--hypothesis", "h", "--mechanism", "m",
+      "--scenario", "s", "--baseline", harness.SHA_A,
+    ], stdout: p"/dev/null")? for name in names]
+    for writer in writers { harness.eq_int("writer", (wait writer)?.exit_code()?, 0)? }
+  }
+  harness.eq_json("experiments", harness.at_map(harness.load_record(ctx)?, ["experiments"])?.keys() |> sort(), names)?
+  harness.finish(ctx)
+}
+
 proc test_side_change_is_rejected(suite: harness.Suite) -> Result[Unit, Error] {
   let ctx = harness.context(suite, "record-side-change")?
   proposed_campaign(ctx)?
@@ -345,6 +361,7 @@ proc test_skipped_tests_cannot_win_against_executed_tests(suite: harness.Suite) 
 proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
   failures += harness.report("reattach does not duplicate", test_reattach_does_not_duplicate(suite))
+  failures += harness.report("commands at the same moment all count", test_commands_at_the_same_moment_all_count(suite))
   failures += harness.report("side change is rejected", test_side_change_is_rejected(suite))
   failures += harness.report("pending run is retained refreshed and kept out of decisions", test_pending_run_is_retained_refreshed_and_kept_out_of_decisions(suite))
   failures += harness.report("frozen branch accepts evidence but rejects head change", test_frozen_branch_accepts_evidence_but_rejects_head_change(suite))

@@ -59,7 +59,8 @@ observed start (`end_to_start_s`), null for missing, skipped, queued, or
 overlapping observations. It does not infer a dependency or distinguish
 scheduler waiting from other dependencies.
 
-The campaign coordinator is the sole writer of each record. Files are
+The campaign coordinator is the sole writer of each record. Its commands
+may run at the same time: each waits for the one before it. Files are
 replaced atomically. Use `status` for JSON and `context` for the resume
 brief. An exit status of 0 means the command completed. Read the verdict
 before advancing a campaign. Exit status 1 reports a negative verdict
