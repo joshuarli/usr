@@ -218,7 +218,7 @@ proc plant_checkout(rig: guest.Rig) -> Result[Unit, Error] {
   guest.mount_share(rig)?
   guest.must(rig, "cp /media/share/usr.bundle /opt && umount /media/share && { command -v git || apk add -q git; }", 15 * MINUTE)?
   guest.must(rig, f"test -d {CHECKOUT} || su josh -c 'git init -q -b under-test {CHECKOUT} && cd {CHECKOUT} && git remote add origin https://github.com/joshuarli/usr && git remote add bundle /opt/usr.bundle && git config remote.bundle.fetch +{UNDER_TEST}:refs/remotes/bundle/under-test && git config branch.under-test.remote bundle && git config branch.under-test.merge {UNDER_TEST}'")?
-  guest.must(rig, f"su josh -c 'cd {CHECKOUT} && git fetch -q bundle && git reset -q --hard bundle/under-test'")
+  guest.must(rig, f"su josh -c 'cd {CHECKOUT} && git fetch -q bundle && git reset -q --hard bundle/under-test'", 15 * MINUTE)
 }
 
 proc install(test: Test) -> Result[Unit, Error] {
