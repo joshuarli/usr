@@ -121,6 +121,23 @@ proc cli_no_arguments_and_invalid_mac() -> Result[Unit, Error] {
   Ok()
 }
 
+proc cli_help_and_words_it_cannot_use() -> Result[Unit, Error] {
+  let help = run_wol(["--help"])?
+  xsh_test.same_int("help exit", help.code, 0)?
+  xsh_test.has("help stdout", help.out, "[<broadcast address>] [<interface>]")?
+  for {argv, message} in [
+    {argv: [MAC, "en0"], message: "Not a broadcast address: en0"},
+    {argv: [MAC, "192.168.1.300"], message: "Not a broadcast address: 192.168.1.300"},
+    {argv: [MAC, "127.0.0.1", "lo", "more"], message: "Unexpected argument: more"},
+  ] {
+    let refused = run_wol(argv)?
+    xsh_test.same_int(f"{message} exit", refused.code, 2)?
+    xsh_test.same(f"{message} stdout", refused.out, "")?
+    xsh_test.has(f"{message} stderr", refused.err, message)?
+  }
+  Ok()
+}
+
 proc send_success_and_interface_binding() -> Result[Unit, Error] {
   let direct = run_wol([MAC, "127.0.0.1"])?
   xsh_test.same_int(f"loopback exit ({direct.err})", direct.code, 0)?
@@ -196,6 +213,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "file-formats-send-all-macs" => file_formats_send_all_macs()
     "file-missing-and-invalid-diagnostics" => file_missing_and_invalid_diagnostics()
     "cli-no-arguments-and-invalid-mac" => cli_no_arguments_and_invalid_mac()
+    "cli-help-and-words-it-cannot-use" => cli_help_and_words_it_cannot_use()
     "send-success-and-interface-binding" => send_success_and_interface_binding()
     "send-failures-and-unknown-interface" => send_failures_and_unknown_interface()
     "positional-target-selection" => positional_target_selection()
@@ -205,7 +223,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "parse-mac-formats-and-invalid", "magic-packet-shape", "file-formats-send-all-macs",
-  "file-missing-and-invalid-diagnostics", "cli-no-arguments-and-invalid-mac",
+  "file-missing-and-invalid-diagnostics", "cli-no-arguments-and-invalid-mac", "cli-help-and-words-it-cannot-use",
   "send-success-and-interface-binding", "send-failures-and-unknown-interface",
   "positional-target-selection",
 ]}

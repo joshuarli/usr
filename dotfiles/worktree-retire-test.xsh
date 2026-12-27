@@ -276,6 +276,14 @@ proc merged_lane_is_removed_with_its_branch(rig: Rig) -> Result[Unit, Error] {
   listed(rig, branches(rig)?, "merged", false)
 }
 
+proc lane_of_a_repository_with_an_accented_name_is_removed(rig: Rig) -> Result[Unit, Error] {
+  let accented = Rig(root: rig.root, repo: fp"{rig.root}/dépôt", vars: rig.vars, search: rig.search)
+  let _ = git(rig, source, ["clone", "-q", rig.repo.display(), accented.repo.display()])?
+  let checkout = lane(accented, "merged")?
+  ok(retire(accented, checkout)?)?
+  absent(checkout, "lane")
+}
+
 proc cherry_picked_lane_is_removed_but_branch_kept(rig: Rig) -> Result[Unit, Error] {
   let checkout = lane(rig, "squashed")?
   commit(rig, checkout, "feature", "x\n")?
@@ -695,6 +703,7 @@ proc symlink_alias_is_refused(rig: Rig) -> Result[Unit, Error] {
   let alias = fp"{rig.repo}/.work/wt/alias"
   let _ = cmd(["ln", "-s", checkout.display(), alias.display()])?
   kept(retire(rig, alias)?, "canonical lane worktree path")?
+  kept(retire(rig, fp"{rig.repo}/.work/wt/mistyped")?, f"no worktree at {rig.repo}/.work/wt/mistyped")?
   present(checkout, "lane")
 }
 
@@ -894,6 +903,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "integration-head-dry-run-reports-would-remove" => integration_head_dry_run_reports_would_remove(rig)
     "explicit-integration-sha-retires-and-deletes-branch-from-older-main" => explicit_integration_sha_retires_and_deletes_branch_from_older_main(rig)
     "merged-lane-is-removed-with-its-branch" => merged_lane_is_removed_with_its_branch(rig)
+    "lane-of-a-repository-with-an-accented-name-is-removed" => lane_of_a_repository_with_an_accented_name_is_removed(rig)
     "cherry-picked-lane-is-removed-but-branch-kept" => cherry_picked_lane_is_removed_but_branch_kept(rig)
     "multi-commit-squash-retires-only-checkout" => multi_commit_squash_retires_only_checkout(rig)
     "reverted-or-overwritten-patch-does-not-integrate-lane" => reverted_or_overwritten_patch_does_not_integrate_lane(rig)
@@ -942,6 +952,7 @@ let cases = if args.len() > 0 { args } else {[
   "creation-establishes-exclude-after-missing-newline-and-negation", "creation-refuses-symlinked-managed-directories",
   "integration-head-retires-lane-and-deletes-its-branch", "integration-head-dry-run-reports-would-remove",
   "explicit-integration-sha-retires-and-deletes-branch-from-older-main", "merged-lane-is-removed-with-its-branch",
+  "lane-of-a-repository-with-an-accented-name-is-removed",
   "cherry-picked-lane-is-removed-but-branch-kept", "multi-commit-squash-retires-only-checkout",
   "reverted-or-overwritten-patch-does-not-integrate-lane", "net-empty-lane-requires-ancestry",
   "cannot-retire-the-current-checkout-into-head", "own-branch-or-unique-sha-cannot-be-the-integration-target",

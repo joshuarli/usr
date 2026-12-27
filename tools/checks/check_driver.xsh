@@ -689,9 +689,20 @@ export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: L
     running = without(running, done.index)
     let ran = finish(slot, done.status)?
     if ran.exit_code == 0 and ran.tree_fingerprint == tree {
-      let marker = passed_marker(root, slot.check, slot.argv, tree)?
-      marker.parent().mkdir(parents: true)?
-      marker.touch()?
+      # Refuse to cache a pass when the observed checkout changed during the
+      # command. Before/after equality is not an immutable execution snapshot.
+      match fingerprint(root) {
+        Ok(after) => {
+          if after == tree {
+            let marker = passed_marker(root, slot.check, slot.argv, tree)?
+            marker.parent().mkdir(parents: true)?
+            marker.touch()?
+          } else {
+            sink.err(f"checks: not caching {slot.check.id}: checkout changed during the check\n")?
+          }
+        }
+        Err(failure) => sink.err(f"checks: not caching {slot.check.id}: cannot fingerprint checkout after the check: {failure.message}\n")?
+      }
     }
     finished[slot.position] = record_of(ran)
     completed += 1
@@ -788,7 +799,7 @@ export proc render_doc(text: Str, registry: List[reg.Check]) -> Result[Str, Erro
   if start < 0 or stop < start or text.split(BEGIN).len() != 2 or text.split(END).len() != 2 {
     return Err(CheckError.Docs(f"{DOC} needs exactly one {BEGIN} ... {END} region"))
   }
-  Ok(text[0..start] + render_table(registry) + text[stop + END.byte_len()..text.byte_len()])
+  Ok(text.byte_slice(0, start) + render_table(registry) + text.byte_slice(stop + END.byte_len()))
 }
 
 ## Rewrites the checks table in docs/development.md under root, or with check_only reports it stale. Returns 1 when it is stale and check_only is set.

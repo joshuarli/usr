@@ -21,7 +21,7 @@ Native pins (agent names, models, efforts) and the per-harness exception rules a
 
 Before editing model policy (`tools/policy/policy_data.xsh`) or regenerating its projections, claim the shared checkout-wide policy area with `make policy-claim`, inspect holders with `make policy-claims`, and release it with `make policy-release` when policy work is done.
 
-The parent keeps task framing, orchestration, integration, and independent verification. Delegate only when context isolation, cost, parallelism, or independent scrutiny beats the overhead. No worker may broaden its scope. For constrained implementation, prescribe integration interfaces and required approaches. For open-ended optimization or research, give the objective, scoring oracle, invariants, resource budget and acceptance gate; leave algorithm choices open within scope.
+The parent owns framing, integration and independent acceptance. Direct execution is the baseline: delegate only when expected critical-path or quality gain outweighs startup, context transfer and review. Astra coordinators should keep tightly coupled reasoning and edits together, use cheaper lanes for disjoint verifiable slices and native expert review for concrete unresolved risks. No worker may broaden scope. Prescribe binding interfaces; for open-ended work give the objective, oracle, invariants, budget and acceptance gate, not a step-by-step method.
 
 ## Tier economics
 
@@ -71,7 +71,7 @@ On the bridge path, call `worker_model_check` for the tier you are about to assi
 **Bridge-capable parents:** Native expert and capacity-fallback lanes retain bridge scope registration. With `USR_DELEGATION=native`, this local bookkeeping remains available but provider probes and bridge worker operations are blocked; use `inspect`, `watch` or `cancel` for existing work instead of `worker_status`, which can start a provider fallback. Write the scope as a bridge scope JSON (`base_revision`, `writable_paths`, `acceptance_proof`, `stop_on`). Register it with `subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE` and name the returned lane ID and the worktree in the brief. When it finishes, from the repository run `subagent-bridge scope-check --lane ID`. It reports changed and out-of-scope paths since `base_revision` and whether HEAD stayed on the lane, and exits 1 when either fails. Then review the diff as for any worker.
 <!-- policy:end native-scope -->
 
-**Default to worker** for substantial well-specified tasks; size alone does not justify an `expert` lane. A read-only `scout` gets no `bash`, `edit`, or `write`. No tier grants privilege to change requirements or affect unrelated files.
+**Default to worker once delegation is justified** for substantial well-specified tasks; size alone does not justify an `expert` lane. A read-only `scout` gets no `bash`, `edit`, or `write`. No tier grants privilege to change requirements or affect unrelated files.
 
 <!-- policy:begin bridge -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
@@ -107,7 +107,7 @@ The parent independently reviews `git diff --check`, the diff against `base_revi
 **Nesting:** On the bridge path, grant one level of Pi fanout in the brief only when the slice needs it; the bridge's guard enforces the rest. Codex workers are leaves.
 <!-- policy:end nesting -->
 
-**Clef-flash advice** (per the global contract): build the `TaskBrief` from verified facts and call `decide route --guide`, then `decide route --baseline worker` once. On any failure, choose the tier yourself without retrying.
+**Clef-flash advice** (per the global contract): only when the tier is uncertain and evidence is safe to share, use `decide route --guide` to build a `TaskBrief` from verified facts. Call `decide route --baseline worker` once. Skip for direct work, obvious tiers or a single eligible route. On failure, choose the tier yourself without retrying.
 
 ## Delegation
 

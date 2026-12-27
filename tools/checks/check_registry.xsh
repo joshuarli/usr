@@ -120,6 +120,7 @@ const BENCH = Area(label: "`make bench` workloads (`tools/bench`)", note: "run `
 const EXPERIMENT = Area(label: "`tools/experiment` candidate-versus-accepted runner", note: "run `experiment run --hypothesis TEXT`")
 const CI_CAMPAIGN = Area(label: "`ci-campaign` GitHub Actions evidence and experiment records")
 const SESSION = Area(label: "`tools/session` session inspector")
+const XFX_ADOPT = Area(label: "`xfx-adopt` legacy FX session adoption (`tools/xfx-adopt`)")
 const XFX_ADOPTION = Area(label: "XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`)")
 const GROK = Area(label: "`tools/grok-pilot` Grok Build runner, lab and qualification gates")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
@@ -154,9 +155,9 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/darwin/.config/river-
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/subagent-bridge/README.md", "docs/pi.md",
-  "docs/agent-setup.md", "tools/sync/fx-settings.json",
+  "docs/agent-setup.md", "tools/sync/fx-settings.json", "dotfiles/base/.fx/profiles/",
   "dotfiles/base/.agents/instructions/child.claude.md", "tools/owned-git-hook/hook.xsh"]
-const POLICY_TESTS = ["harnesses.json", "tools/policy/", "tools/sync/sync_json_text.xsh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
+const POLICY_TESTS = ["harnesses.json", "tools/policy/", "dotfiles/base/.fx/profiles/", "tools/sync/sync_json_text.xsh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
 const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
                           "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
@@ -246,9 +247,11 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/codex-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-fx-worker", [BRIDGE], xt("fx-worker", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/fx-acp-fixture.sh", "tools/policy/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/fx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
-    chk("bridge-xfx-worker", [BRIDGE], xt("xfx-worker", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/xfx-acp-fixture.xsh", "tools/policy/", "bootstrap/xsh-run",
+    chk("bridge-xfx-worker", [BRIDGE], xt("xfx-worker", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/xfx-acp-fixture.xsh",
+      "tools/subagent-bridge/test/xfx-subscription-fixture.xsh", "tools/policy/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "harnesses.json", "tools/sync/xfx.pin.json", "dotfiles/base/.local/bin/subagent-bridge", "dotfiles/base/.fx/hooks.json",
-      "dotfiles/base/.pi/", "dotfiles/xfx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_pi.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+      "dotfiles/base/.fx/profiles/", "dotfiles/base/.agents/instructions/",
+      "dotfiles/base/.pi/", "tools/agent-goal/", "dotfiles/base/.local/bin/agent-goal", "dotfiles/xfx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_pi.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-fx", [BRIDGE], xt("bridge-fx", []), ["tools/subagent-bridge/src/fx_acp_supervisor.xsh", "tools/subagent-bridge/src/fx_worker.xsh", "tools/subagent-bridge/src/fx_run.xsh", "tools/subagent-bridge/src/session_record.xsh",
       "tools/subagent-bridge/experiment/fx/", "tools/policy/policy_json.xsh", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-fx-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh"], tmpdir: true, needs: ["fx"], xsh: true, slow: true, note: "uses the installed FX release; no provider requests"),
     chk("bridge-pi-worker", [BRIDGE], xt("pi-worker", []), ["tools/subagent-bridge/src/", "tools/policy/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
@@ -410,6 +413,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/encode", "dotfiles/base/.local/bin/stream", "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/git-bench",
       "dotfiles/base/.local/bin/optimize-epub", "dotfiles/base/.local/bin/git-review",
       "dotfiles/base/.local/bin/subagent-bridge-reload", "dotfiles/base/.local/bin/gh-cancel-pr-runs"], tmpdir: true),
+    chk("daily-commands", [CLI_STATUS], xt("daily-commands", []), ["dotfiles/daily-commands-test.xsh", @XSH_TEST, "dotfiles/base/.local/bin/ecount",
+      "dotfiles/base/.local/bin/git-review", "dotfiles/base/.local/bin/stream", "dotfiles/darwin/.local/bin/freeport", "dotfiles/darwin/.local/bin/safari-cloud-tabs", "dotfiles/base/.local/bin/vdl",
+      "dotfiles/base/.local/bin/optimize-epub", "dotfiles/base/.local/bin/git-bench", "dotfiles/base/.local/bin/git-tune", "dotfiles/base/.config/git/config",
+      "dotfiles/base/.config/tmux/tmux.conf", "dotfiles/base/.local/bin/subagent-bridge-reload", "tailscale/Makefile"], tmpdir: true),
     chk("harness-lean", [HARNESS_SHIMS], xt("harness-lean", []), [@HARNESS_SWITCHES, "dotfiles/base/.local/lib/harness-shims/", "dotfiles/base/.local/bin/agent-admit",
       "dotfiles/harness-lean-test.xsh", @XSH_TEST, "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish",
       "dotfiles/base/.config/xshi/config.ish"], tmpdir: true),
@@ -554,6 +561,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("code-mode-admission", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "admission"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-fx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "fx"], ["tools/code-mode/", "tools/subagent-bridge/experiment/fx/pin.json", @XSH_TEST], tmpdir: true, xsh: true,
       needs: ["fx"]),
+    chk("code-mode-xfx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "xfx"], ["tools/code-mode/", "tools/sync/xfx.pin.json",
+      "tools/policy/policy_data.xsh", "tools/policy/xfx_profiles.xsh", "tools/policy/policy.generated.json", "dotfiles/base/.fx/profiles/",
+      "tools/session/", @XSH_TEST], tmpdir: true, xsh: true,
+      note: "offline cases run always; XFX_REAL_ARTIFACT adds the pinned-artifact checks, four-arm replay and toolbox policy toggle"),
     chk("code-mode-probe", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "probe"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-journey", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "journey"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-lifecycle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "lifecycle"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
@@ -564,7 +575,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
     chk("backlog", [BACKLOG], ["sh", "dotfiles/base/.local/bin/todo", "check"], ["TODO.md", "tools/todo/src/", "dotfiles/base/.local/bin/todo"]),
     chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
-      "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
+      "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json",
+      "tools/code-mode/bench/xfx_harness.xsh", "tools/code-mode/bench/fx_harness.xsh", "tools/sync/xfx.pin.json", "dotfiles/xsh_test.xsh"], tmpdir: true),
     chk("swarm", [SWARM], ["sh", "tools/swarm/tests/test.sh"], ["tools/swarm/", "tools/agent-run/src/", "dotfiles/base/.local/bin/swarm",
       "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
     chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", "tools/session/observe.xsh",
@@ -580,6 +592,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.agents/skills/optimize-ci/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
     chk("session", [SESSION], ["sh", "tools/session/tests/test.sh"], ["tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"], tmpdir: true),
+    chk("xfx-adopt", [XFX_ADOPT], ["sh", "tools/xfx-adopt/tests/test.sh"], ["tools/xfx-adopt/", "docs/xfx-xd-state.md",
+      "tools/sync/xfx.pin.json", "tools/session/", "dotfiles/base/.local/bin/session-inspect", "dotfiles/base/.local/bin/cleanup-sessions",
+      "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("xfx-adoption", [XFX_ADOPTION], ["sh", "tools/xfx-adoption/tests/test.sh", "inventory"], ["tools/xfx-adoption/",
       "docs/xfx-xd-retirement-corpus.json", "docs/verification/xfx-xd-inventory-2026-12-26.md", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock"], tmpdir: true),
@@ -589,6 +604,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("xfx-adoption-d6", [XFX_ADOPTION], ["sh", "tools/xfx-adoption-d6/test.sh"], ["tools/xfx-adoption-d6/",
       "tools/subagent-bridge/src/", "tools/subagent-bridge/test/fx-acp-fixture.sh", "harnesses.json", "tools/policy/policy_data.xsh",
       "dotfiles/base/.fx/hooks.json", "dotfiles/bridge_checkout.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("xfx-adoption-xd", [XFX_ADOPTION], ["sh", "tools/xfx-adoption-xd/test.sh"], ["tools/xfx-adoption-xd/",
+      "tools/subagent-bridge/src/", "tools/policy/policy_data.xsh", "harnesses.json", "dotfiles/base/.fx/profiles/",
+      "dotfiles/bridge_checkout.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("xfx-telemetry", [XFX_ADOPTION], ["sh", "tools/xfx-telemetry/tests/test.sh"], ["tools/xfx-telemetry/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("grok-pilot", [GROK], ["sh", "tools/grok-pilot/tests/test.sh"], ["tools/grok-pilot/", "dotfiles/base/.grok/", "tools/sync/grok.pin.json",
@@ -605,7 +623,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 const COSTS: Map[Int] = {
   "usr-hook-standards-files": 420, "usr-hook-standards-rules": 420, "ci-campaign": 210, "hook-fastpath": 200, "pi-offline": 150,
   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
-  "xfx-adoption-qualify": 10, "xfx-adoption-d6": 45, "xfx-telemetry": 10, "xsh-tools-xfx": 45,
+  "xfx-adoption-qualify": 10, "xfx-adoption-d6": 45, "xfx-adoption-xd": 45, "xfx-telemetry": 10, "xsh-tools-xfx": 45,
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
@@ -646,5 +664,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "xfx-adoption-d6", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
 ]

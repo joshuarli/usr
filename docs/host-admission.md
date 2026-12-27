@@ -80,8 +80,8 @@ host holds no GitHub credential. `LAUNCHER_FILE` names a local copy instead:
 
 - With a copy that is missing, not a regular file or not the pinned bytes, provisioning stops before
   its first change.
-- Without `LAUNCHER_FILE`, provisioning passes when the pinned launcher is installed and stops when it
-  is missing or different. That includes a launcher installed by other means on a host without a reserve.
+- Without `LAUNCHER_FILE`, a host that has no launcher goes without one: provisioning reports it as
+  `skipped` and finishes. It passes when the pinned launcher is installed and stops when another build is. That includes a launcher installed by other means on a host without a reserve.
 
 Deliver both the launcher and the `usr` commit from a host that can reach GitHub. Run this in a clean `usr`
 checkout there, at the commit to install, with `host` set to the target's ssh name:

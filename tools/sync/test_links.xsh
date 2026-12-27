@@ -887,7 +887,19 @@ proc t65(c: xp.Case) -> Result[Unit, Error] {
   marker(w, ".claude/agents")?
   put(w, ".claude/agents/custom.md")?
   put(w, ".agents/instructions/AGENTS.md")?
+  put(w, ".fx/profiles/interactive/settings.json")?
   settle(w)?
+  let xfx_profile = home_file(w, ".fx/profiles/interactive/settings.json")
+  xp.expect(linked(xfx_profile), "the XFX profile was not linked")?
+  switch_file(w, every_switch(true).set("fx", false))?
+  settle(w)?
+  xp.expect(linked(xfx_profile), "the XFX profile was unlinked with fx disabled")?
+  switch_file(w, every_switch(true).set("xfx", false))?
+  settle(w)?
+  xp.expect(!linked(xfx_profile), "the XFX profile stayed linked with xfx disabled")?
+  switch_file(w, every_switch(true))?
+  settle(w)?
+  xp.expect(linked(xfx_profile), "the XFX profile was not restored")?
   let replaced = home_file(w, prefixes[0] + "/settings.json")
   replaced.unlink()?
   replaced.symlink(to: fp"{w.root}/foreign")?
@@ -900,7 +912,8 @@ proc t65(c: xp.Case) -> Result[Unit, Error] {
   xp.expect(linked(replaced), "the replaced foreign link was removed")?
   xp.same("foreign text", point(replaced)?, f"{w.root}/foreign")?
   xp.expect(!linked(home_file(w, ".claude/agents")), "the agents directory link stayed")?
-  xp.expect(linked(home_file(w, ".agents/instructions/AGENTS.md")), "the shared contract was unlinked")
+  xp.expect(linked(home_file(w, ".agents/instructions/AGENTS.md")), "the shared contract was unlinked")?
+  xp.expect(!linked(xfx_profile), "the XFX profile stayed linked with every switch off")
 }
 
 proc t66(c: xp.Case) -> Result[Unit, Error] {

@@ -5,12 +5,14 @@ cd "$root"
 show_help() {
   cat <<'EOF'
 Usage: sh sync [COMMAND] [OPTIONS]
-Reconcile the home configuration and managed tools; omitting COMMAND runs apply.
-`./sync` with nothing after it updates the whole fleet: it runs `sh sync hosts reconcile`.
+Reconcile the home configuration and managed tools on this machine; omitting
+COMMAND runs apply. `sh sync all` updates every machine usr keeps current.
 
 Commands:
   sh sync apply [--show-all] [--json]
     Reconcile the full home (also the default with no command).
+  sh sync all [HOST...] [--dry-run] [--show-all]
+    Update the whole fleet; shorthand for `sh sync hosts reconcile`.
   sh sync plan [--show-all] [--json]
     Preview the full reconciliation and conflicts.
   sh sync doctor [--show-all] [--json]
@@ -81,6 +83,11 @@ Environment:
                   bridge, and uninstall require it to equal HOME.
   XDG_STATE_HOME  State directory, holding the ownership record sync/dl-owned;
                   defaults to HOME/.local/state.
+  XDG_DATA_HOME, XDG_CONFIG_HOME
+                  Data and configuration directories; default to
+                  HOME/.local/share and HOME/.config. With another HOME, sync
+                  exits 2 when an XDG path is still in the .local/share,
+                  .local/state or .config of the account's own home.
   DL_OWNED_FILE   Override the ownership record path.
   DL_PROFILE      Select the host profile; defaults to /etc/home/install-mode.
                   server and control-plane have a short or empty tool list.
@@ -95,6 +102,7 @@ Environment:
   NO_COLOR        Disable terminal color.
 
 Examples:
+  sh sync all
   sh sync apply --all
   sh sync apply --show-all
   sh sync plan --json
@@ -118,17 +126,18 @@ Examples:
   sh sync hosts apply
 EOF
 }
-case "$0:$#" in
-  ./sync:0) set -- hosts reconcile ;;
-esac
 case ${1:-} in
   help|--help|-h) show_help; exit 0 ;;
-  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|layers|hosts)
+  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|layers|hosts|all)
     for arg do
       case $arg in -h|--help) show_help; exit 0 ;; esac
     done
     ;;
 esac
+if [ "${1:-}" = all ]; then
+  shift
+  set -- hosts reconcile "$@"
+fi
 
 case ${SYNC_HOST_ROOT:-/} in
   /*) ;;
@@ -151,6 +160,33 @@ if [ -n "${SYNC_EXECUTOR:-}" ]; then
   exit 2
 fi
 
+# An exported XDG path outlives a changed HOME, so a scratch run would install into the real home.
+refuse_account_paths() {
+  [ -n "${XDG_DATA_HOME:-}${XDG_STATE_HOME:-}${XDG_CONFIG_HOME:-}" ] || return 0
+  account=$(PATH=${PATH:+$PATH:}/usr/bin:/bin id -un)
+  case $account in ''|*[!A-Za-z0-9._-]*) return 0 ;; esac
+  account_home=$(eval "printf '%s' ~$account")
+  account_home=$(CDPATH='' cd -- "$account_home" 2>/dev/null && pwd -P) || return 0
+  chosen_home=$(CDPATH='' cd -- "${HOME:-}" 2>/dev/null && pwd -P) || chosen_home=${HOME:-}
+  [ "$chosen_home" != "$account_home" ] || return 0
+  for pair in "XDG_DATA_HOME:.local/share:${XDG_DATA_HOME:-}" "XDG_STATE_HOME:.local/state:${XDG_STATE_HOME:-}" \
+    "XDG_CONFIG_HOME:.config:${XDG_CONFIG_HOME:-}"; do
+    variable=${pair%%:*}
+    pair=${pair#*:}
+    standard=${pair%%:*}
+    value=${pair#*:}
+    [ -n "$value" ] || continue
+    if resolved=$(CDPATH='' cd -- "$value" 2>/dev/null && pwd -P); then value=$resolved; else value=${value%/}; fi
+    if resolved=$(CDPATH='' cd -- "$account_home/$standard" 2>/dev/null && pwd -P); then owned=$resolved; else owned=$account_home/$standard; fi
+    case $value/ in
+      "$owned"/*)
+        printf 'sync: HOME is %s but %s is %s, in the home of %s; set %s inside HOME\n' "${HOME:-}" "$variable" "$value" "$account" "$variable" >&2
+        exit 2
+        ;;
+    esac
+  done
+}
+
 runner=
 case ${1:-} in check) runner=$1 ;; esac
 for arg do
@@ -165,6 +201,7 @@ case $runner in
     ;;
 esac
 
+refuse_account_paths
 for _arg in "$@"; do
   if [ "$_arg" = "--json" ]; then
     SYNC_JSON_PROGRESS=1

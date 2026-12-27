@@ -41,6 +41,9 @@ const HEX_DIGIT = "[0-9a-f]"
 let HEX16 = rx"^[0-9a-f]{16}$"
 let GO_COMMANDS = ["go", "compile", "link", "cgo", "asm"]
 let LSOF_PATHS = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof", "/bin/lsof"]
+const HEX_DIGITS = "0123456789abcdef"
+let ESCAPED_BYTE = rx"^x[0-9a-f]{2}"
+let ESCAPED_CONTROLS: Map[Str] = {n: "\n", t: "\t", r: "\r", b: "\u{8}", f: "\u{c}"}
 const GO_README = "This directory holds cached build artifacts from the Go build system."
 const OPERATION_FILES = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "REBASE_HEAD",
                          "AUTO_MERGE", "rebase-merge", "rebase-apply", "sequencer"]
@@ -331,14 +334,41 @@ proc lsof_command() -> Result[Path, Error] {
   Err(Sweep.Failed("lsof unavailable"))
 }
 
+# lsof writes a backslash as \\, a few controls as \n and the like, and a byte that the locale cannot show as \xc3.
+proc opened_name(shown: Str) -> Result[Str, Error] {
+  if "\\" not in shown { return Ok(shown) }
+  let pieces = shown.split("\\")
+  var parts = [bytes.from_text(pieces[0])]
+  var index = 1
+  while index < pieces.len() {
+    let piece = pieces[index]
+    index += 1
+    if piece == "" {
+      parts += [bytes.from_text("\\" + (if index < pieces.len() { pieces[index] } else { "" }))]
+      index += 1
+    } else if ESCAPED_BYTE.matches(piece) {
+      let high = HEX_DIGITS.find(piece.byte_slice(1, 1)) ?? 0
+      let low = HEX_DIGITS.find(piece.byte_slice(2, 1)) ?? 0
+      parts += [bytes.from_ints([high * 16 + low])?, bytes.from_text(piece.byte_slice(3))]
+    } else if piece.byte_slice(0, 1) in ESCAPED_CONTROLS {
+      parts += [bytes.from_text(ESCAPED_CONTROLS[piece.byte_slice(0, 1)] + piece.byte_slice(1))]
+    } else {
+      parts += [bytes.from_text("\\" + piece)]
+    }
+  }
+  Ok(bytes.concat(parts).decode_lossy())
+}
+
 proc active_directories(settings: Settings) -> Result[Map[Bool], Error] {
   let command = lsof_command()?
   let found = exec([command.display(), "-n", "-P", "-a", "-u", f"{settings.uid}", "-F0n"], settings.home, bytes.from_text(""), {}, true)?
   if found.code != 0 { return Err(Sweep.Failed("lsof could not check for open files")) }
   var active: Map[Bool] = {}
   for field in found.out.utf8()?.split("\0") {
-    if !field.starts_with("n/") { continue }
-    let opened = Path(field.byte_slice(1))
+    # Each line of fields ends with a newline after its last NUL, so a name can follow one.
+    let line = if field.starts_with("\n") { field.byte_slice(1) } else { field }
+    if !line.starts_with("n/") { continue }
+    let opened = Path(opened_name(line.byte_slice(1))?)
     if !strictly_inside(settings.home, opened) { continue }
     var cursor = opened
     while cursor.display() not in active {
@@ -493,7 +523,7 @@ export pure stopped(failure: Error) -> Bool {
 
 proc git_path(result: Out) -> Path {
   let text = result.out.utf8() ?? ""
-  let line = if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text }
+  let line = if text.ends_with("\n") { text.byte_slice(0, text.byte_len() - 1) } else { text }
   soft_resolve(Path(line))
 }
 
@@ -509,7 +539,7 @@ proc git_facts(root: Path, home: Path, questions: List[Str]) -> Result[List[Str]
   let result = git(root, home, ["rev-parse", "--path-format=absolute"] + questions)?
   if result.code != 0 { return Ok(null) }
   let text = result.out.utf8()?
-  let answers = (if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text }).split("\n")
+  let answers = (if text.ends_with("\n") { text.byte_slice(0, text.byte_len() - 1) } else { text }).split("\n")
   Ok(if answers.len() == questions.len() { answers } else { null })
 }
 
@@ -1060,7 +1090,7 @@ proc sweep_go_cache(settings: Settings) -> Result[Bool, Error] {
     return Ok(true)
   }
   let text = located.out.utf8()?
-  let location = Path(if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text })
+  let location = Path(if text.ends_with("\n") { text.byte_slice(0, text.byte_len() - 1) } else { text })
   if !is_dir(location) { return Ok(false) }
   if cache_redirected(settings, location)? {
     print f"Skip redirected cache: {location}"

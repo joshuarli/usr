@@ -17,7 +17,7 @@ agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-n
 - Prohibited model families from the typed policy (`gemini-4-carbon`, `gpt-6-astra`, `gpt-6.1-astra`, `gpt-6.2-astra`, `gpt-6.1-terra`, `claude-fable`, `fable`, including effort variants) are refused with exit code 2.
 - `--effort` is accepted with `codex --model` and passed as `-c model_reasoning_effort=E`, and with `claude --model` and passed as `--effort E`. For `agy`, effort is part of the model ID (for example `gemini-helium-xhigh`), so `--effort` is refused and never passed to `agy`.
 - `--profile` passes `--agent AGY_AGENT` to `agy`. There is no default profile, and `--profile` is refused for `codex`.
-- `--out DIR` chooses the run directory. When omitted, local runs write under `<cwd>/.work/tmp/agent-run/<timestamp>-<harness>-<pid>`.
+- `--out DIR` chooses the run directory. One that already records a lane is refused with exit 3, unless that lane ended without a session, such as when its harness was not installed. When omitted, local runs write under `<cwd>/.work/tmp/agent-run/<timestamp>-<harness>-<pid>`.
 
 ## Harness behavior
 
@@ -78,7 +78,7 @@ So **the waiting-phrase check is the primary signal** for a lane that ended whil
 
 ### Flags a command ignores are refused
 
-`resume --timeout` is refused for a claude lane and `wait --auto-continue` for a codex or agy lane (exit 3).
+`resume` refuses a lane that is still running on this machine (exit 3). `resume --timeout` is refused for a claude lane and `wait --auto-continue` for a codex or agy lane (exit 3).
 
 ## Listing runs
 
@@ -126,3 +126,5 @@ Run the fixture suite from the repository root:
 ```sh
 TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh
 ```
+
+The suite also runs `tools/agent-run/tests/xfx_workflow.sh`: the offline qwen4-layout check, plus the pinned-archive `qwen4-operator-workflow-in-pinned-xfx` and `acp-context-composition-in-pinned-xfx` cases when `XFX_REAL_ARTIFACT` names the pinned XFX archive.

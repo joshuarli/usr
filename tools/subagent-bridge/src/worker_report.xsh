@@ -59,5 +59,19 @@ export proc status(look: snapshots.Look, directory: Path) -> Result[Map[Any], Er
     note: "Proof must be checked independently. Review the diff once before integration.",
   }
   for {key: name, value} in shown { answer[name] = value }
+  if let turn = xd_of(session) {
+    let report = records.object(records.read(fp"{turn.report}") ?? null) ?? {}
+    answer["xd"] = {
+      store: turn.store, session: turn.session, task: turn.task, status: turn.status, verdict: turn.verdict, generation: turn.generation,
+      submitted: turn.submitted, due: turn.due, point: turn.point, receipt: turn.report, outcome: records.field(report, "outcome"),
+    }
+  }
   Ok(answer)
+}
+
+pure xd_of(session: session_record.Session) -> session_record.XdTurn? {
+  match session.execution {
+    session_record.Xd(turn) => turn
+    else => null
+  }
 }

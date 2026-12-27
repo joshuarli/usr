@@ -98,6 +98,7 @@ pure known(record: Map[Any], name: Str) -> Str {
 export pure attention_of(state: Str) -> Str {
   match state {
     "running" | "queued" | "idle_or_queued" => "active"
+    "waiting" => "needs_attention"
     "succeeded" | "incomplete" | "failed" | "turn_limit" | "cancelled" | "canceled" | "timed_out" => "finished"
     "interrupted" | "unknown_or_interrupted" => "gone"
     "blocked_partial_work" | "blocked_admission" | "blocked_transition" | "blocked_fallback" => "needs_attention"
@@ -173,12 +174,74 @@ proc observe_process(session: session_record.Session, ran: process_table.Run, re
   )
 }
 
+pure xd_verdict_state(verdict: Str?) -> Str {
+  match verdict ?? "" {
+    "completed" => "succeeded"
+    "cancelled" => "cancelled"
+    else => "failed"
+  }
+}
+
+## Whether the recorded XD owner process is still the same live process.
+export proc xd_owner_alive(turn: session_record.XdTurn) -> Bool {
+  guard let pid = turn.owner_pid else { return false }
+  return false when pid <= 0 or !process_table.exists(pid)
+  return true when turn.owner_start == null
+  process_table.start_time(pid) == turn.owner_start
+}
+
+proc xd_report(turn: session_record.XdTurn) -> Map[Any]? {
+  return null when turn.status == "running" or turn.status == "failed"
+  let value = records.read(fp"{turn.report}") ?? { |_| return null }
+  records.object(value)
+}
+
+proc observe_xd(session: session_record.Session, turn: session_record.XdTurn, record: Path, context: Context) -> Observation {
+  let report = xd_report(turn) ?? {}
+  let outcome = records.object(records.field(report, "outcome")) ?? {}
+  let text_value = records.text(outcome, "text")
+  let stop = records.text(outcome, "stop") ?? ""
+  let pid = if turn.status == "running" { turn.owner_pid } else { null }
+  let usage = worker_usage.usage(null, null, time.now())
+  let activity = last_activity([turn.report], record)
+  if turn.status == "running" {
+    return if xd_owner_alive(turn) {
+      Observation(state: "running", text: null, error: null, usage:, pid:, last_activity: activity, last_event: "",
+                  tool: process_table.activity(context.processes, pid), questions: [])
+    } else {
+      Observation(state: "unknown_or_interrupted", text: null,
+                  error: "The XD owner process is gone or its recorded identity changed; the durable task remains in the store and xd-drive can reconcile it",
+                  usage:, pid:, last_activity: activity, last_event: "", tool: null, questions: [])
+    }
+  }
+  if turn.status == "done" {
+    let state = xd_verdict_state(turn.verdict)
+    let error: Any = if state == "failed" {
+      if stop == "" { "The XFX turn failed" } else { f"The XFX turn stopped: {stop}" }
+    } else { null }
+    let text: Str? = if state == "succeeded" { text_value } else { null }
+    return Observation(state:, text:, error:, usage:, pid: null, last_activity: activity, last_event: stop, tool: null, questions: [])
+  }
+  if turn.status == "crashed" {
+    let point = turn.point ?? ""
+    return Observation(state: "interrupted", text: null, error: null, usage:, pid: null, last_activity: activity,
+                       last_event: if point == "" { "crashed" } else { f"crashed at {point}" }, tool: null, questions: [])
+  }
+  if turn.status == "idle" {
+    let reason = if turn.due != null { f"waiting for a signal or deadline at {turn.due ?? 0}" } else { "waiting for an operator signal or resolve" }
+    return Observation(state: "waiting", text: null, error: reason, usage:, pid: null, last_activity: activity, last_event: "idle", tool: null, questions: [])
+  }
+  Observation(state: "failed", text: null, error: turn.error ?? "The XD owner failed", usage:, pid: null, last_activity: activity, last_event: "",
+              tool: null, questions: [])
+}
+
 ## What the session's runner shows now.
 export proc observe(session: session_record.Session, context: Context) -> Observation {
   let record = context.directory / f"{session.id}.json"
   match session.execution {
     session_record.Process(ran) => observe_process(session, ran, record, context)
     session_record.PiSession(id) => observe_pi(session, id, record, context) ?? { |failure| return withheld(UNKNOWN, failure.message, record) }
+    session_record.Xd(turn) => observe_xd(session, turn, record, context)
     session_record.Transition(_) => if session.target.executor == .Pi {
       withheld("blocked_admission", "Pi admission interrupted or uncertain; inspect this session before recovery", record)
     } else {
@@ -194,6 +257,7 @@ export pure cut_off(observation: Observation) -> Bool {
 
 ## Whether a run ended for want of its provider, so that another route may take over as long as the worktree is untouched.
 export pure can_fall_back(session: session_record.Session, observation: Observation) -> Bool {
+  return false when session.execution is session_record.Xd(_)
   let error = shown(observation.error)
   let laddered = session.plan.kind in ["fx-fallback", "xfx-fallback"] or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.fx != null))
   laddered and session.fallback_blocked == null and observation.state == "failed" and (cut_off(observation) or UNAVAILABLE.matches(error))

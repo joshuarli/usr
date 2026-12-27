@@ -8,6 +8,7 @@ const BAR_WIDTH = 20
 const RPC_DEADLINE = 35s
 const XFX_PURPOSES = ["primary", "auxiliary", "compaction", "aborted", "interrupted"]
 const XFX_STATUSES = ["completed", "aborted", "interrupted", "failed"]
+const XFX_EVENT_NAME = rx"^[A-Za-z0-9_.-]{1,64}$"
 
 type Provider = {name: Str, title: Str, binary: Str}
 type Window = {label: Str, used: Any, reset: Any, scale: Float}
@@ -20,6 +21,8 @@ type XfxStatuses = {completed: Int, aborted: Int, interrupted: Int, failed: Int}
 type XfxReport = {sessions: Int, requests: Int, duplicates: Int, without_request_id: Int, purposes: XfxPurposes,
                   statuses: XfxStatuses, input_tokens: XfxTotal, output_tokens: XfxTotal, reasoning_tokens: XfxTotal,
                   cache_read_tokens: XfxTotal, cache_write_tokens: XfxTotal}
+type XfxSubscription = {configured: Bool, plan_usage: Bool, entitlement_cached: Bool, entitlement_expired: Bool,
+                        limits_known: Bool, last_code: Str?, last_kind: Str?}
 type Captured = {code: Int, out: Str, err: Str, timed_out: Bool}
 type Response = {code: Int, body: Str}
 type Account = {email: Any, org: Any, token: Str}
@@ -37,6 +40,7 @@ pure providers() -> List[Provider] {
     Provider(name: "openrouter", title: "OpenRouter", binary: "curl"),
     Provider(name: "vercel", title: "Vercel AI Gateway", binary: "curl"),
     Provider(name: "xfx", title: "XFX", binary: "xfx"),
+    Provider(name: "xfx-subscription", title: "XFX subscription", binary: "xfx"),
   ]
 }
 
@@ -45,7 +49,7 @@ pure provider_names() -> List[Str] { [item.name for item in providers()] }
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass and XFX\nsession token usage. API credit balances and session token totals are not\nsubscription quotas. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -1312,6 +1316,76 @@ proc render_xfx(report: XfxReport) -> List[Str] {
   lines
 }
 
+proc xfx_required_bool(value: Any, field: Str) -> Result[Bool, Error] {
+  if let flag = bool_of(value) { return Ok(flag) }
+  Err(Failure.Failed(f"XFX subscription status has a missing or non-boolean {field}"))
+}
+
+proc parse_xfx_subscription(text: Str) -> Result[XfxSubscription, Error] {
+  let decoded = match json.decode(text) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("XFX subscription status returned invalid JSON")) }
+  }
+  if !is_object(decoded) { return Err(Failure.Failed("XFX subscription status returned an invalid response")) }
+  let configured = xfx_required_bool(member(decoded, "configured"), "configured")?
+  let plan_usage = xfx_required_bool(member(decoded, "plan_usage"), "plan_usage")?
+  let entitlement = member(decoded, "entitlement")
+  if !is_object(entitlement) { return Err(Failure.Failed("XFX subscription status is missing entitlement")) }
+  let cached = xfx_required_bool(member(entitlement, "cached"), "entitlement.cached")?
+  let expired = xfx_required_bool(member(entitlement, "expired"), "entitlement.expired")?
+  let limits = member(decoded, "limits")
+  if !is_object(limits) { return Err(Failure.Failed("XFX subscription status is missing limits")) }
+  let limits_known = xfx_required_bool(member(limits, "known"), "limits.known")?
+  let raw_event = member(limits, "last_event")
+  var last_code: Str? = null
+  var last_kind: Str? = null
+  if raw_event != null {
+    if !is_object(raw_event) { return Err(Failure.Failed("XFX subscription status has an invalid limits.last_event")) }
+    let code = text_of(member(raw_event, "code")) ?? ""
+    if !XFX_EVENT_NAME.matches(code) { return Err(Failure.Failed("XFX subscription status has an invalid limits.last_event code")) }
+    let kind = text_of(member(raw_event, "kind")) ?? ""
+    if !XFX_EVENT_NAME.matches(kind) { return Err(Failure.Failed("XFX subscription status has an invalid limits.last_event kind")) }
+    last_code = code
+    last_kind = kind
+  }
+  Ok(XfxSubscription(configured: configured, plan_usage: plan_usage, entitlement_cached: cached,
+                      entitlement_expired: expired, limits_known: limits_known, last_code: last_code,
+                      last_kind: last_kind))
+}
+
+proc query_xfx_subscription() -> Result[XfxSubscription, Error] {
+  if (env.get("HOME") ?? "") == "" { return Err(Failure.Failed("HOME is not set")) }
+  let result = match run_captured("xfx", ["subscription", "status", "--json"], "", 20) {
+    Ok(captured) => captured
+    Err(problem) => { return Err(Failure.Failed(f"XFX subscription status cannot run: {problem.message}")) }
+  }
+  if result.timed_out { return Err(Failure.Failed("XFX subscription status timed out after 20 seconds")) }
+  if result.code != 0 {
+    return Err(Failure.Failed(f"XFX subscription status exited with status {result.code}"))
+  }
+  parse_xfx_subscription(result.out)
+}
+
+proc render_xfx_subscription(report: XfxSubscription) -> List[Str] {
+  let configured = if report.configured { "yes" } else { "no" }
+  let plan_usage = if report.plan_usage { "yes" } else { "no" }
+  var entitlement = "uncached"
+  if report.entitlement_cached {
+    entitlement = if report.entitlement_expired { "cached (expired)" } else { "cached (fresh)" }
+  }
+  let limits = if report.limits_known { "known" } else { "unknown" }
+  var lines = [heading("XFX subscription (plan limits)")]
+  lines = lines.push(f"  configured: {configured}")
+  lines = lines.push(f"  plan usage: {plan_usage}")
+  lines = lines.push(f"  entitlement: {entitlement}")
+  lines = lines.push(f"  limits: {limits}")
+  if let code = report.last_code {
+    let kind = report.last_kind ?? "unknown"
+    lines = lines.push(f"  last plan-limit event: {code} ({kind})")
+  }
+  lines
+}
+
 proc agy_bucket_used(bucket: Any) -> Any {
   if !is_object(bucket) { return null }
   var remaining = member(bucket, "remaining_fraction")
@@ -1425,7 +1499,7 @@ proc policy_list(table: Any, key: Str, context: Str) -> Result[List[Any], Error]
   }
 }
 
-enum Executor: Str { Fx = "fx", Pi = "pi", Codex = "codex" }
+enum Executor: Str { Fx = "fx", Pi = "pi", Codex = "codex", Xfx = "xfx" }
 enum Tier: Str { Scout = "scout", Mechanic = "mechanic", Worker = "worker", Expert = "expert" }
 type Route = {executor: Executor, provider: Str, model: Str, effort: Str}
 
@@ -1434,6 +1508,7 @@ pure executor_name(executor: Executor) -> Str {
     Fx => "fx"
     Pi => "pi"
     Codex => "codex"
+    Xfx => "xfx"
   }
 }
 
@@ -1451,6 +1526,7 @@ proc parse_executor(value: Str, context: Str) -> Result[Executor, Error] {
     "fx" => Ok(.Fx)
     "pi" => Ok(.Pi)
     "codex" => Ok(.Codex)
+    "xfx" => Ok(.Xfx)
     else => Err(Failure.Failed(f"{context} has unknown executor {value}"))
   }
 }
@@ -1472,6 +1548,7 @@ proc parse_route(value: Any, context: Str) -> Result[Route, Error] {
   let provider = match executor {
     Pi => policy_text(value, "providerID", context)?
     Fx => policy_text(value, "provider", context)?
+    Xfx => policy_text(value, "provider", context)?
     Codex => ""
   }
   Ok(Route(executor: executor, provider: provider, model: model, effort: effort))
@@ -1592,6 +1669,10 @@ proc execute(name: Str, token: Str) -> Outcome {
     }
     "xfx" => match query_xfx() {
       Ok(report) => rendered(render_xfx(report))
+      Err(problem) => failed(problem)
+    }
+    "xfx-subscription" => match query_xfx_subscription() {
+      Ok(report) => rendered(render_xfx_subscription(report))
       Err(problem) => failed(problem)
     }
     else => match query_opencode() {

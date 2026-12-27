@@ -14,6 +14,7 @@ enum DivergenceKind: Str {
 }
 enum CliCase: Str {
   Discovery = "tracked and untracked discovery",
+  Subdirectory = "discovery from a subdirectory",
   ProfileSelection = "profile filtering",
   TextOutput = "text output and finding exit status",
   Help = "help and maintainer footer",
@@ -21,6 +22,7 @@ enum CliCase: Str {
   UnknownProfile = "unknown profile exit status",
   UnknownFormat = "unknown format exit status",
   MissingFile = "missing file exit status",
+  NotUtf8 = "a file that is not UTF-8 is named",
   Symlink = "symlink exit status",
   CoveredUse = "lock covers a workflow reference",
   UncoveredUse = "lock coverage is specific to a reference",
@@ -195,6 +197,11 @@ proc cli_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
     [row.id for row in discovered] != expected_rules {
     return Err(CheckError.CliContract(.Discovery))
   }
+  let below = findings(root, fp"{cwd}/local", [], .Default)?
+  if [row.filepath for row in below] != ["../.github/workflows/tracked.yml", "../local/action.yaml"] or
+    [row.id for row in below] != expected_rules {
+    return Err(CheckError.CliContract(.Subdirectory))
+  }
   let selected = cd (cwd) { run.capture --text $launcher --profile correctness --select=invalid-event -- .github/workflows/tracked.yml }?
   if selected.status.exit_code()? != 0 or selected.stdout != "" or selected.stderr != "" {
     return Err(CheckError.CliContract(.ProfileSelection))
@@ -223,6 +230,11 @@ proc cli_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
   let missing = cd (cwd) { run.capture --text $launcher -- .github/workflows/tracked.yml missing.yml }?
   if missing.status.exit_code()? != 2 or missing.stdout != "" or !("cannot read file" in missing.stderr) {
     return Err(CheckError.CliContract(.MissingFile))
+  }
+  fp"{cwd}/latin.yml".write(b"name: caf\xe9\n")?
+  let latin = cd (cwd) { run.capture --text $launcher -- latin.yml }?
+  if latin.status.exit_code()? != 2 or latin.stdout != "" or !latin.stderr.starts_with("workflow-lint: latin.yml: ") {
+    return Err(CheckError.CliContract(.NotUtf8))
   }
   fp"{cwd}/linked.yml".symlink(to: p".github/workflows/tracked.yml")?
   let linked = cd (cwd) { run.capture --text $launcher -- linked.yml }?

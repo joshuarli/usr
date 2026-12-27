@@ -200,6 +200,12 @@ printf 'fsfreeze %s\n' "$1" >>"$EDGE_BOX/log"
 [ "${FAIL_AT:-}" != "fsfreeze $1" ]
 EOF
 chmod +x "$edge/bin/apk" "$edge/bin/fsfreeze"
+mkdir -p "$edge/host/alpine"
+cat >"$edge/host/alpine/continue.sh" <<'EOF'
+set -eu
+printf '%s %s %s\n' "$1" "$USER_NAME" "$INSTALL_MODE" >>"$EDGE_BOX/log"
+[ "${FAIL_AT:-}" != "$1" ]
+EOF
 ensure_edge_run() {
     (
         : >"$edge/log"
@@ -211,7 +217,7 @@ ensure_edge_run() {
         # shellcheck disable=SC2034 # setup.sh reads it
         os_version=$1
         as_root() { "$@"; }
-        ensure_edge
+        resolved_user=ada resolved_mode=server dest=$edge ensure_edge
         printf 'converted=%s\n' "$converted"
     ) 2>&1
 }
@@ -219,6 +225,7 @@ whole='apk update --quiet
 apk upgrade --interactive=no
 apk add linux-stable
 apk del linux-lts
+prepare-boot ada server
 apk add util-linux-misc
 fsfreeze -f
 fsfreeze -u
@@ -233,7 +240,7 @@ edge_box() {
     stable_box
     printf 'https://mirror.test/alpine/edge/%s\n' main community >"$edge/etc/apk/repositories"
 }
-for step in 'update --quiet' 'upgrade --interactive=no' 'add linux-stable' 'del linux-lts' 'add util-linux-misc' 'fsfreeze -f' 'fsfreeze -u' 'del .setup-fsfreeze'; do
+for step in 'update --quiet' 'upgrade --interactive=no' 'add linux-stable' 'del linux-lts' prepare-boot 'add util-linux-misc' 'fsfreeze -f' 'fsfreeze -u' 'del .setup-fsfreeze'; do
     stable_box
     cp "$edge/etc/apk/repositories" "$edge/before"
     status=0
@@ -560,6 +567,9 @@ mkdir -p "$tmp/ghhome/.local/bin" "$tmp/ghhome/.ssh"
 cat >"$tmp/ghhome/.local/bin/gh" <<'GH'
 #!/bin/sh
 printf '%s token=%s\n' "$*" "${GH_TOKEN:-}" >>"$LOG"
+case "$*" in
+"auth status --hostname github.com --json hosts --jq "*) printf '%s\n' "${FAKE_ACCESS:-}"; exit 0 ;;
+esac
 case $1 in
 auth | ssh-key) [ "${GH_TOKEN:-}" = good-token ] || exit 1 ;;
 esac
@@ -577,6 +587,7 @@ key_upload() {
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         PATH=$tmp/packages:$PATH
+        have_tty() { [ "${FAKE_TTY:-}" = 1 ]; }
         id() { if [ "${1:-}" = -u ]; then printf '%s\n' "$FAKE_UID"; else command id "$@"; fi; }
         getent() { printf 'josh:x:%s:%s::%s:/bin/sh\n' "$(command id -u)" "$(command id -g)" "$tmp/ghhome"; }
         su() {
@@ -610,6 +621,15 @@ status=0
 key_upload FAKE_UID=0 || status=$?
 [ "$status" -eq 0 ] || fail "unattended run without GH_TOKEN failed: $(cat "$tmp/key.out")"
 ! uploaded || fail 'a run without credentials registered the key'
+
+key_upload FAKE_UID=0 FAKE_ACCESS=refresh || fail 'missing scope stopped setup'
+grep -q 'auth refresh' "$tmp/key.out" || fail 'missing scope did not offer refresh'
+
+status=0
+key_upload FAKE_UID=0 FAKE_TTY=1 || status=$?
+[ "$status" -eq 0 ] || fail "a login that did not finish stopped setup: $(cat "$tmp/key.out")"
+grep -q 'continuing without the GitHub SSH key' "$tmp/key.out" || fail "an unfinished login was not reported: $(cat "$tmp/key.out")"
+! uploaded || fail 'an unfinished login registered the key'
 
 status=0
 key_upload FAKE_UID=1 GH_TOKEN=good-token || status=$?

@@ -15,4 +15,7 @@ TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
 XSH_PREPARED_CACHE=$TMPDIR/agent-run-prepared
 SYNC_XSH_CACHE=${SYNC_XSH_CACHE:-$TMPDIR/agent-run-runtime}
 export TMPDIR XSH_PREPARED_CACHE SYNC_XSH_CACHE
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/test.xsh" "$root" "$root/dotfiles/base/.local/bin/agent-run"
+status=0
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/test.xsh" "$root" "$root/dotfiles/base/.local/bin/agent-run" || status=$?
+sh "$here/xfx_workflow.sh" || status=$?
+exit "$status"

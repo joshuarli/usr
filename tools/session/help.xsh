@@ -27,7 +27,7 @@ export const SCAN_USAGE = """usage: session-inspect scan [-h] [--home HOME] --si
 
 ## The usage text of the cost command.
 export const COST_USAGE = """usage: session-inspect cost [-h] [--home HOME] --since TIME [--until TIME] [--json]
-                            {claude,pi,xfx}"""
+                            {claude,codex,pi,xfx}"""
 
 ## The full help of the program.
 export const HELP = USAGE + """
@@ -53,6 +53,7 @@ Examples:
   session-inspect handoff pi 01a2148f-e088-72f4-9741-9a034070601c --output ~/handoff.md
   session-inspect scan claude --since 2026-12-20T16:54:58Z --match '"is_error":true' '.timestamp'
   session-inspect cost claude --since 2026-12-21T00:00:00Z
+  session-inspect cost codex --since 2026-12-21T00:00:00Z
 
 """ + FOOTER + "\n"
 
@@ -131,9 +132,10 @@ session-inspect scan codex --since 2026-12-20T16:54:58Z '.type' | sort | uniq -c
 ## The full help of the cost command.
 export const COST_HELP = COST_USAGE + """
 
-Show where the tokens of Claude Code, Pi and XFX sessions went, grouped by
-model. It reads transcripts only: no request, no quota. Pi and XFX reports
-count each model request once and keep missing token fields unknown, never zero.
+Show where the tokens of Claude Code, Codex, Pi and XFX sessions went, grouped
+by model. It reads transcripts only: no request, no quota. Codex, Pi and XFX
+reports count each model request once and keep missing token fields unknown,
+never zero.
 
 A share is weighted by price relative to one uncached input token: 5-minute
 cache write 1.25, 1-hour cache write 2, cache read 0.1, output 5. These are
@@ -150,7 +152,7 @@ columns:
   rewrites   calls after the first that wrote more than 40,000 cache tokens
 
 positional arguments:
-  {claude,pi,xfx}  the store to read
+  {claude,codex,pi,xfx}  the store to read
 
 options:
   -h, --help       show this help message and exit
@@ -160,6 +162,7 @@ options:
   --json           print the exact counts, weights and transcript paths
 
 session-inspect cost claude --since 2026-12-21T00:00:00Z
+session-inspect cost codex --since 2026-12-21T00:00:00Z
 """
 
 const VERSION = "session-inspect 1 (source tree)\n"

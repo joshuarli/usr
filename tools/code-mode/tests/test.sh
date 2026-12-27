@@ -17,6 +17,6 @@ case "$host" in
 esac
 mkdir -p "${TMPDIR:-$root/.work/tmp}"
 TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
-XSH_MODULE_PATH=$root/dotfiles:$root/tools/sync:$root/tools/code-mode/src:$here
+XSH_MODULE_PATH=$root/dotfiles:$root/tools/sync:$root/tools/policy:$root/tools/code-mode/src:$root/tools/code-mode/bench:$here
 export TMPDIR XSH_MODULE_PATH
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/test_$group.xsh" "$root" "$@"

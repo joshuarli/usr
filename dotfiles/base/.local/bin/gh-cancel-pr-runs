@@ -122,6 +122,7 @@ fi
 if run_ids=$(gh run list \
     --repo "$repo" \
     --commit "$sha" \
+    --limit 1000 \
     --json databaseId,status \
     --jq '.[] | select(.status != "completed") | .databaseId'); then
     :

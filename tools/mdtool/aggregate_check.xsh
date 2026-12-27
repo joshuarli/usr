@@ -41,7 +41,7 @@ proc inspect(repo: scope.Scope, opts: cli_options.Options, old: git_history.Tree
         continue
       }
       if let bytes = got {
-        if let Ok(text) = bytes.utf8() { content = content.set(name, text) }
+        if let Ok(text) = bytes.utf8() { content = content.set(name, text) } else if DOC.matches(name) { unreadable += [policy.unreadable(name, name in selected_index)] }
       }
     }
   }

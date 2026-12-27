@@ -318,6 +318,65 @@ proc codex_default(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  rig.setenv(c, "DL_PROFILE", "desktop")?
+  rig.setenv(c, "SYNC_CPU", "portable")?
+  rig.use_platform(c, .Linux)?
+  ldd(c, "musl libc")?
+  rig.switch(c, {opencode: false, pi: true, "opencode-go": true})?
+  let disabled = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("disabled", disabled.err + disabled.out, "disabled in harnesses.json")?
+  xp.lacks("disabled defaults", rig.sync(c, ["list"], 0)?.out, "opencode")?
+  rig.switch(c, {opencode: true})?
+  let source = fp"{c.root}/tools/sync/{SOURCE_FILE}"
+  let text = source.read_text()?
+  let url = constant(text, "PORTABLE_OPENCODE_URL")?
+  let bundle = rig.packed(c, [rig.text_file("opencode", "#!/bin/sh\necho unrecognized-version\n")], .Gzip)?
+  rig.put(c, url, bundle)?
+  let rejected = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("digest", rejected.err + rejected.out, "checksum mismatch")?
+  source.write(text.replace(constant(text, "PORTABLE_OPENCODE_SHA256")?, with: rig.digest(bundle)))?
+  let asset = "zzz-linux-musl-static-x86_64"
+  let base = "https://github.com/laputa-systems/zzz/releases/download/release-1"
+  let zzz = rig.packed(c, [rig.text_file(asset, PROGRAM)])?
+  rig.feed(c, "laputa-systems/zzz", [["release-1", "2026-01-02T00:00:00Z"]])?
+  rig.put(c, f"{base}/{asset}.tar.xz", zzz, {etag: "\"one\""})?
+  rig.put_text(c, f"{base}/SHA256SUMS", f"{rig.digest(zzz)}  {asset}.tar.xz\n")?
+  codex_default(c)?
+  let refused = rig.tools_run(c, ["codex", "pi"], 1)?
+  xp.has("refusal", refused.err, "this CPU is older than x86-64-v3")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "", "a refused request installed codex")?
+  let ran = rig.tools_run(c, [], 0)?
+  xp.has("report", ran.out, "skipped")?
+  xp.has("report", ran.out, "pi")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/zzz")) == "file", "missing zzz")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/opencode")) == "file", "missing portable OpenCode launcher")?
+  let state = rig.home(c, ".local/state/dl/opencode")
+  state.write("opencode-2.6.7-portable-old\n")?
+  let updated = rig.tools_run(c, ["opencode"], 0)?
+  xp.has("changed build", updated.err, "Downloading opencode")?
+  xp.has("updated pin", state.read_text()?, rig.digest(bundle))?
+  rig.unserve(c, url)?
+  let repeat = rig.tools_run(c, ["opencode"], 0)?
+  xp.has("repeat", repeat.err, "opencode is current")?
+  xp.has("current plan", rig.sync(c, ["plan"], 0)?.out, "installed 2.6.7 (portable)")?
+  rig.home(c, ".opencode/bin/opencode").remove()?
+  xp.has("missing plan", rig.sync(c, ["plan"], 0)?.out, "portable OpenCode needs installation")?
+  let missing = rig.tools_run(c, ["opencode"], 1)?
+  xp.has("missing", missing.err + missing.out, "download failed")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")?
+  rig.unserve(c, "https://api.github.com/repos/openai/codex/releases/tags/rust-v" + CODEX_VERSION)?
+  let binary = f".codex/packages/standalone/releases/{CODEX_VERSION}-{codex_target(.Linux)}/bin/codex"
+  rig.write(c, binary, f"#!/bin/sh\necho codex-cli {CODEX_VERSION}\n")?
+  let kept = rig.tools_run(c, ["codex"], 0)?
+  xp.has("offline", kept.err, "keeping installed codex")?
+  rig.write(c, binary, "#!/bin/sh\nexit 1\n")?
+  let broken = rig.tools_run(c, ["codex"], 1)?
+  xp.has("broken", broken.err + broken.out, "could not resolve the latest GitHub release")
+}
+
 proc codex_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.use_platform(c, .Linux)?
@@ -1509,6 +1568,7 @@ proc recorded_cases() -> Result[List[Str], Error] {
 const UNRECORDED = [
   "test_claude_timeout",
   "test_codex_retains_two_releases",
+  "test_an_old_cpu_installs_the_portable_defaults",
   "test_latest_harness_replaces_identified_older_installs",
   "test_latest_harness_keeps_old_install_on_bad_digest",
   "test_latest_harness_does_not_download_current_asset",
@@ -1525,6 +1585,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_claude_without_bash_fails_like_python" => claude_without_bash(c)
     "test_a_missing_file_command_warns_about_kept_launchers_like_python" => a_missing_file_command_warns_about_kept_launchers(c)
     "test_codex_retains_two_releases" => codex_retains_two_releases(c)
+    "test_an_old_cpu_installs_the_portable_defaults" => an_old_cpu_installs_the_portable_defaults(c)
     "test_codex_install_repeat_and_legacy_reinstall_match_python" => codex_install_repeat_and_legacy_reinstall(c)
     "test_current_codex_keeps_its_record" => current_codex_keeps_its_record(c)
     "test_a_symlinked_directory_launcher_is_replaced_like_python" => a_symlinked_directory_launcher_is_replaced(c)

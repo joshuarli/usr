@@ -488,6 +488,14 @@ proc usage_errors_exit_two_with_usage(f: Fixture) -> Result[Unit, Error] {
   Ok()
 }
 
+proc tilde_uses_an_accented_home_with_a_trailing_slash(f: Fixture) -> Result[Unit, Error] {
+  let home = fp"{f.root}/josé"
+  fp"{home}/notes".mkdir(parents: true)?
+  let facts = ask(f, "plan", ["--ro", "~/notes", "--", "true"], variables: {HOME: f"{home}/"})?
+  xsh_test.same("error", facts.error, "")?
+  xsh_test.expect(f"{home}/notes" in [grant.path for grant in facts.grants], json.encode(facts.grants)?)
+}
+
 proc explain_cli_plans_on_this_host(f: Fixture) -> Result[Unit, Error] {
   if !is_darwin()? {
     print "SKIP the Seatbelt plan is macOS-only"
@@ -729,6 +737,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "explain-does-not-execute" => explain_does_not_execute(f)
     "launch-runs-backend-and-propagates-status" => launch_runs_backend_and_propagates_status(f)
     "usage-errors-exit-two-with-usage" => usage_errors_exit_two_with_usage(f)
+    "tilde-uses-an-accented-home-with-a-trailing-slash" => tilde_uses_an_accented_home_with_a_trailing_slash(f)
     "explain-cli-plans-on-this-host" => explain_cli_plans_on_this_host(f)
     "help-examples" => help_examples(f)
     "primary-help-footer" => primary_help_footer(f)
@@ -756,7 +765,8 @@ let local_cases = [
   "mac-denies-default-and-limits-keychain-ipc", "mac-writes-only-grants-and-scratch", "mac-symlinks-outside-are-not-whitelisted",
   "mac-escapes-paths-as-literals-not-regex", "mac-allows-pty-ioctl-and-developer-dir-read", "mac-git-protection",
   "private-home-symlinks-reach-tracked-sources", "installed-contracts-reach-every-referenced-instruction", "explain-does-not-execute",
-  "launch-runs-backend-and-propagates-status", "usage-errors-exit-two-with-usage", "explain-cli-plans-on-this-host",
+  "launch-runs-backend-and-propagates-status", "usage-errors-exit-two-with-usage",
+  "tilde-uses-an-accented-home-with-a-trailing-slash", "explain-cli-plans-on-this-host",
   "help-examples", "primary-help-footer",
 ]
 let live_cases = [

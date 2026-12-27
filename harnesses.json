@@ -18,5 +18,6 @@
   "deepseek": false,
   "openrouter": true,
   "vercel-token-pass": true,
-  "xfx": false
+  "xfx": false,
+  "xfx-subscription": false
 }

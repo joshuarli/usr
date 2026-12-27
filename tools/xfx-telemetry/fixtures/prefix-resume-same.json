@@ -1,0 +1,62 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "dddddddddddddddddddddddddddddd02",
+    "store_root": "/state/xfx/sessions/v2/dddddddddddddddddddddddddddddd02",
+    "provenance": "xfx",
+    "workspace": {"cwd": "/work/tree", "worktree": null},
+    "lineage": {"parent_id": null, "relation": null, "resumed_from": "dddddddddddddddddddddddddddddd01"},
+    "producer": {"harness": "xfx", "version": "0.0.21"},
+    "created_at": null,
+    "updated_at": null
+  },
+  "entries": [],
+  "usage": [
+    {
+      "request_id": "r-rb-1",
+      "model": "plan-model",
+      "model_observed": "plan-model",
+      "effort": "high",
+      "effort_observed": "high",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": null,
+      "input_tokens": 10,
+      "prompt_tokens": 250,
+      "output_tokens": 10,
+      "reasoning_tokens": 2,
+      "cache_read_tokens": 240,
+      "cache_write_tokens": 0,
+      "cache_epoch": "e1-0123456789ab",
+      "prefix_hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "status": "completed",
+      "unknown": []
+    },
+    {
+      "request_id": "r-rb-2",
+      "model": "plan-model",
+      "model_observed": "plan-model",
+      "effort": "high",
+      "effort_observed": "high",
+      "purpose": "primary",
+      "turn_id": 2,
+      "timestamp": null,
+      "input_tokens": 20,
+      "prompt_tokens": 280,
+      "output_tokens": 8,
+      "reasoning_tokens": 1,
+      "cache_read_tokens": 260,
+      "cache_write_tokens": 0,
+      "cache_epoch": "e1-0123456789ab",
+      "prefix_hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "status": "completed",
+      "unknown": []
+    }
+  ],
+  "tool_calls": [],
+  "skills": [],
+  "lifecycle": [],
+  "xd": [],
+  "xd_error": null
+}

@@ -4,7 +4,7 @@
 #	signingkey = /Users/josh/.ssh/github.pub
 
 [url "git@github.com:"]
-    insteadOf = https://github.com/
+    pushInsteadOf = https://github.com/
 
 [core]
     # pager = diff-pretty
@@ -54,7 +54,8 @@
     autoSetupRemote = true
 
 [branch]
-    autoSetupMerge = always
+    # Not "always": a branch made from a local one would have this repository as its remote, and a plain git push would send nothing.
+    autoSetupMerge = true
 
 [pull]
     rebase = true

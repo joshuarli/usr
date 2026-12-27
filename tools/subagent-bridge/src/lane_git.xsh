@@ -52,10 +52,11 @@ export proc current_branch(cwd: Path) -> Result[Str?, Error] {
   ask(cwd, ["symbolic-ref", "--quiet", "--short", "HEAD"])
 }
 
-## Every path that differs from the base revision, untracked files included, sorted.
+## Every path that differs from the base revision, untracked files included, sorted. The whole worktree counts, also when cwd is a
+## directory inside it.
 export proc changes(cwd: Path, base: Str) -> Result[List[Str], Error] {
   let changed = output(cwd, ["diff", "--no-renames", "--name-only", "-z", base, "--"], SCAN_LIMIT)?.decode_lossy()
-  let untracked = output(cwd, ["ls-files", "--others", "--exclude-standard", "-z"], SCAN_LIMIT)?.decode_lossy()
+  let untracked = output(cwd, ["ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/"], SCAN_LIMIT)?.decode_lossy()
   Ok([name for name in changed.split("\0") + untracked.split("\0") if name != ""] |> sort() |> unique-by .)
 }
 

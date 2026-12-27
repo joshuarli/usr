@@ -78,7 +78,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Claude gateway launcher (`claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh codex-api` |
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive` |
-| CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` |
+| CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh daily-commands` |
 | Lean harness launchers and shell PATH | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh harness-lean` and `shellcheck -s sh FILE` for each changed match |
 | Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
@@ -113,7 +113,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | CI release helpers (`tools/sync/github-release.sh`) | `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_github_release` |
 | `usr-hook` native hooks (`tools/usr-hook`) | `env CARGO_TARGET_DIR=.work/target-usr-hook-test cargo test --quiet --release --locked --manifest-path tools/usr-hook/Cargo.toml`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh notices`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native files`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native rules` |
 | `debloat-mac` macOS userspace atlas (`tools/debloat-mac`) | `env CARGO_TARGET_DIR=.work/target-debloat-mac-test cargo test --quiet --release --locked --manifest-path tools/debloat-mac/Cargo.toml` |
-| Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh toggle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh admission`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh fx`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh probe`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh journey`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh lifecycle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh matrix`, and `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh tools`; run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
+| Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh toggle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh admission`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh fx`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh xfx` (offline cases run always; XFX_REAL_ARTIFACT adds the pinned-artifact checks, four-arm replay and toolbox policy toggle), `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh probe`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh journey`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh lifecycle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh matrix`, and `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh tools`; run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
 | This repository's backlog (`TODO.md`) | `sh dotfiles/base/.local/bin/todo check` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
@@ -125,7 +125,8 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" sh tools/experiment/tests/test.sh`; run `experiment run --hypothesis TEXT` |
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" sh tools/ci-campaign/tests/test.sh` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" sh tools/session/tests/test.sh` |
-| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --lint`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-d6/test.sh`, and `TMPDIR="$PWD/.work/tmp" sh tools/xfx-telemetry/tests/test.sh` |
+| `xfx-adopt` legacy FX session adoption (`tools/xfx-adopt`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adopt/tests/test.sh` |
+| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --lint`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-d6/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-xd/test.sh`, and `TMPDIR="$PWD/.work/tmp" sh tools/xfx-telemetry/tests/test.sh` |
 | `tools/grok-pilot` Grok Build runner, lab and qualification gates | `TMPDIR="$PWD/.work/tmp" sh tools/grok-pilot/tests/test.sh` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh macos-test.xsh` and `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh lean-test.xsh` |
 <!-- checks:end -->
@@ -229,3 +230,65 @@ Do not add third-party toolchain-setup actions such as `dtolnay/rust-toolchain`.
 `.niceforge/workflows/ci.yml` runs the Ubuntu `ci` job's fresh-home `sh sync`, `make lint` and a bridge worker on the installed Pi SDK, on a Niceforge runner, a linux/arm64 Debian VM, beside the unchanged GitHub workflows, with `checkpoints: job-end`. `.niceforge/toolchain` installs node from `tools/sync/tools.lock.json` through `tools/sync/sync_tool_install.xsh` and caches it as one archive keyed by that lock and the two locks in `bootstrap/` that pin XSH and its modules. The sealed checkout has no `.git`, so `.niceforge/git-index` commits the sealed files to a fresh repository, and `.niceforge/ci` runs each step as `node` with its home in `/home/node/ci-home`, outside `/workspace`, because a `cache-save` step lists every path under `/workspace` and fails once the synced home is in it.
 
 `make test` is not ported. GitHub runs it on x86_64, and the parity fixtures under `tools/sync/fixtures/` record x86_64 release names and digests, so `xsh-tools-bundles`, `xsh-tools-pi` and `xsh-tools-node` fail on arm64; `ci-campaign` also needs `nc`. The macOS job needs macOS. Niceforge refuses to seal the `bin -> ../.local/bin` symlink because it leaves the tree, so a push of this tree dispatches nothing; the workflow is proved on a commit that drops it.
+
+## Where things are
+
+| Topic | Doc |
+| --- | --- |
+| Home sync, layers, tools, doctor, uninstall | [docs/sync.md](sync.md) |
+| Development checks and conventions | [docs/development.md](development.md) |
+| Agent setup and harness configuration | [docs/agent-setup.md](agent-setup.md) |
+| Lean harness defaults and launch shims | [docs/harness-lean.md](harness-lean.md) |
+| Instruction profiles | [docs/model-profiles.md](model-profiles.md) |
+| Harness switches, model policy ownership and generation | [harnesses.json](../harnesses.json), [tools/policy/README.md](../tools/policy/README.md) |
+| Markdown audit | [tools/mdtool/README.md](../tools/mdtool/README.md) |
+| macOS process sandbox | [docs/sbx-spec.md](sbx-spec.md) |
+| Disk pressure, cleanup and worktree CoW | [docs/agent-disk-pressure.md](agent-disk-pressure.md), [docs/worktree-cow.md](worktree-cow.md) |
+| Host CPU budget for heavy jobs | [docs/cpu-slot.md](cpu-slot.md) |
+| Host memory and pids budgets for agent work | [docs/host-admission.md](host-admission.md) |
+| Host-wide runaway CPU watcher | [docs/cpu-watch.md](cpu-watch.md) |
+| Current and future work, campaigns, and the resume handoff | [docs/roadmap.md](roadmap.md) |
+| Runtime independence and FX evidence | [core verification](verification/runtime-independence.md), [CLI spike](verification/runtime-independence-fx.md), [parity audit](verification/fx-subagent-parity-audit-2026-11-19.md) |
+| Pi profile | [docs/pi.md](pi.md) |
+| Agent mail hub, hooks and MCP registration | [docs/mail.md](mail.md) |
+| macOS preference management | [docs/macos-preferences.md](macos-preferences.md) |
+| Linux CPU power policy | [docs/power-policy.md](power-policy.md) |
+| Tailnet hardening runbook | [tailscale/TAILSCALE.md](../tailscale/TAILSCALE.md) |
+| Alpine provisioner | [host/alpine/README.md](../host/alpine/README.md) |
+| Candidate experiments and retained evidence | [tools/experiment/README.md](../tools/experiment/README.md) |
+| Cross-harness session extraction and handoff | [tools/session/README.md](../tools/session/README.md) |
+| Unified Codex, agy and Claude Code lane launcher | [docs/agent-run.md](agent-run.md) |
+| Agents that work in isolated boxes environments | [docs/swarm.md](swarm.md) |
+| InstaBox cloud Linux sandbox setup and use | [tools/instabox/README.md](../tools/instabox/README.md) |
+| Skills guide | [SKILLS.md](../SKILLS.md) |
+| Coding standards and the completion gate | [docs/agent-setup.md](agent-setup.md#coding-standards) |
+| Deferred work | [TODO.md](../TODO.md) |
+| Backlog commands and record format | [tools/todo/README.md](../tools/todo/README.md) |
+
+## Verification
+
+Private GitHub repos can run Actions on GitHub Free within the account’s included compute allowance. Check the actual workflow or quota before calling CI unavailable, and run the equivalent checks locally when hosted execution is unavailable.
+
+Test tiers are local unit and CLI fixture tests, subprocess integration tests, and a separate Alpine VM journey.
+
+Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [development checks](development.md).
+
+Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools/checks/check_registry.xsh`), and CI runs them on every pull request. *Changed-only* checks run only for changed files: CI runs `sh sync check --full` on pull requests against the merge base, and `.githooks/pre-push` runs `sh sync check --changed` before a push. *Direct* checks run in neither; run them yourself.
+- `make test` and `make lint`: the Pi offline SDK check isolates coordinator role markers from the invoking worker.
+- `sync` CLI, links and ownership formats (suite): `tools/sync/test_links.xsh`, `test_integration.xsh`, `test_xsh_ownership.xsh`, `test_xsh_uninstall.xsh`.
+- Tool-call hook conformance and baseline: `sh tools/hook-fastpath/tests/test.sh` (changed-only); `sh tools/hook-fastpath/replay.sh check --reference` (offline) and `bench --reference` (timed, separate from tests).
+- `sync` installers and archives: `tools/sync/test_xsh_tools_*.xsh` (suite, except `test_xsh_tools_archive.xsh`: direct); agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.xsh` (direct).
+- GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline (suite) and `gh actions-lock --verify` with GitHub authentication (CI).
+- `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh` (suite); `decide` CLI and JSON: `tools/decide/tests/test.sh` (suite).
+- Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.
+- Worker bridge commands, provider processes and session records: `dotfiles/bridge-*-test.xsh` and `*-worker-test.xsh` (changed-only); the Pi SDK boundary: `sh tools/pi/tests/test.sh bridge_worker` (changed-only), which needs Node and the installed Pi runtime.
+- Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
+- Grok Build headless runner, lab and qualification gates: `tools/grok-pilot/tests/test.sh` (suite); pinned installer journey: `tools/sync/test_xsh_tools_grok.xsh` (suite).
+- Pi release and runtime formats: `tools/sync/test_pi_release_install.xsh`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).
+- Policy generation and projections: `tools/policy/tests/run.sh` with `generate`, `pins` or `toggle` (suite); skills metadata: `dotfiles/skills-tool-test.xsh` (changed-only).
+- Alpine provisioner CLI and configuration: `sh host/alpine/provision.sh --test` (`host/alpine/provision-test.xsh`), `host/alpine/tuning-test.xsh` (changed-only); VM journey is separate.
+- macOS setup sequence: `host/macos/sync-test.xsh` through `host/macos/test.sh` (suite); macOS utilities: `host/macos/macos-test.xsh`, `lean-test.xsh` through `host/macos/test.sh` (changed-only).
+- `src/wol.xsh` CLI: `dotfiles/wol-test.xsh` (suite); `src/su-exec.c`: `dotfiles/su-exec-test.xsh` (suite, Linux).
+- Network endpoints and live provider behavior: none; fixture checks do not establish live service behavior.
+- Performance workloads: `make bench` times validated `sync links`, `sync plan`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](#benchmarks)).
+- Further component commands, platform prerequisites and fixture limits: `docs/development.md`.

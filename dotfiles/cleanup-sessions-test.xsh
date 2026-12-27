@@ -286,7 +286,6 @@ proc clean_old(home: Path) -> Result[Unit, Error] {
   let uuid = "0880a3d6-8239-4673-871b-11ec8a5e787c"
   let expired = [
     touch(fp"{home}/.claude/projects/-repo/{uuid}.jsonl", old)?,
-    touch(fp"{home}/.codex/sessions/2026/11/01/rollout-a.jsonl", old)?,
     touch(fp"{home}/.pi/agent/sessions/--repo--/a.jsonl", old)?,
     touch(fp"{home}/.gemini/antigravity-cli/conversations/a.db", old)?,
   ]
@@ -296,6 +295,7 @@ proc clean_old(home: Path) -> Result[Unit, Error] {
   let old_muse = age_tree(fp"{home}/.local/share/muse/sessions/2026/11/01/s1", old)?
   let kept = [
     touch(fp"{home}/.claude/projects/-repo/new.jsonl", recent)?,
+    touch(fp"{home}/.codex/sessions/2026/11/01/rollout-a.jsonl", old)?,
     touch(fp"{home}/.codex/sessions/2026/11/19/rollout-b.jsonl", recent)?,
     touch(fp"{home}/.pi/agent/sessions/--repo--/b.jsonl", recent)?,
     touch(fp"{home}/.claude/projects/-repo/memory/MEMORY.md", old)?,
@@ -308,14 +308,16 @@ proc clean_old(home: Path) -> Result[Unit, Error] {
   var counts: Map[Int] = {}
   for row in report.harnesses { counts[row.harness] = row.removed }
   xsh_test.same_int("Claude removed", counts.get("claude")?, 2)?
+  xsh_test.same_int("Pi removed", counts.get("pi")?, 1)?
   xsh_test.same_int("OpenCode removed", counts.get("opencode")?, 1)?
+  xsh_test.expect(!("codex" in counts), "Codex must not have a removal count")?
   for location in expired + [old_dir, old_muse] {
     check_presence(location, false)?
   }
   for location in kept {
     check_presence(location, true)?
   }
-  check_presence(fp"{home}/.codex/sessions/2026/11/01", false)?
+  check_presence(fp"{home}/.codex/sessions/2026/11/01", true)?
   xsh_test.expect(fp"{home}/.codex/sessions".is_dir()?, "Codex sessions directory was removed")?
   with state = sqlite.open(db, mode: .ReadOnly)? {
     let sessions = state.query("SELECT id FROM session_v2")?.rows
@@ -334,6 +336,33 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   let home = scratch.host_path()?
   match name {
     "removes-only-sessions-older-than-the-default-week-in-every-harness" => clean_old(home)
+    "codex-history-and-credentials-are-preserved" => {
+      let kept = [
+        touch(fp"{home}/.codex/sessions/2026/11/01/rollout-a.jsonl", old, contents: "rollout")?,
+        touch(fp"{home}/.codex/archived_sessions/2025/12/31/rollout-z.jsonl", old, contents: "archived")?,
+        touch(fp"{home}/.codex/auth.json", old, contents: "{\"key\":\"fixture\"}")?,
+        touch(fp"{home}/.codex/config.toml", old, contents: "config")?,
+        touch(fp"{home}/.codex/history.jsonl", old, contents: "history")?,
+      ]
+      let pi_session = touch(fp"{home}/.pi/agent/sessions/--repo--/a.jsonl", old, contents: "pi")?
+      let result = invoke(home, ["--json"])?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      for row in report.harnesses {
+        xsh_test.expect(row.harness != "codex", "Codex must not be a cleanup harness")?
+      }
+      xsh_test.expect("codex" in report.not_covered, "Codex is missing from not_covered")?
+      for location in kept {
+        check_presence(location, true)?
+        xsh_test.same(location.display(), location.read_text()?, if location.basename() == "auth.json" { "{\"key\":\"fixture\"}" } else if location.basename() == "config.toml" { "config" } else if location.basename() == "history.jsonl" { "history" } else if location.basename() == "rollout-z.jsonl" { "archived" } else { "rollout" })?
+      }
+      check_presence(pi_session, false)?
+      let shown = invoke(home, [])?
+      xsh_test.same_int(shown.err, shown.code, 0)?
+      xsh_test.has("preserved codex note", shown.out, "codex (history and credentials under ~/.codex are preserved read-only)")?
+      xsh_test.lacks("codex removed line", shown.out, "codex: removed")?
+      Ok()
+    }
     "muse-projections-age-out-with-their-sessions" => {
       let views = fp"{home}/.local/share/muse/sessions/.msp-view-g12"
       let _ = touch(fp"{views}/s1/journal-00000000.bin", old)?
@@ -478,7 +507,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else {[
-  "removes-only-sessions-older-than-the-default-week-in-every-harness", "muse-projections-age-out-with-their-sessions",
+  "removes-only-sessions-older-than-the-default-week-in-every-harness", "codex-history-and-credentials-are-preserved", "muse-projections-age-out-with-their-sessions",
   "xfx-removes-only-expired-canonical-sessions", "xfx-retains-active-lock-and-inflight-effects",
   "xfx-retains-sessions-referenced-by-xd", "xfx-retains-when-xd-cannot-be-verified", "xfx-never-follows-symlinks",
   "xfx-retains-when-xd-store-is-not-regular", "xfx-retains-when-xd-store-is-unreadable", "xfx-skips-non-session-directories",

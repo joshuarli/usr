@@ -215,7 +215,11 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
         continue
       }
       if let bytes = content {
-        let text = bytes.utf8()?
+        let text = bytes.utf8() ?? {
+          |_error|
+          unreadable += [policy.unreadable(file, true)]
+          continue
+        }
         let rows = if is_rst {
           rst_file_targets.check(root, base, file, text, null, inventory)?
         } else {

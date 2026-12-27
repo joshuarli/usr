@@ -80,6 +80,16 @@ port_pids() {
     esac
 }
 
+# Whether something listens on the port at all: ss and lsof name no process of another user to a caller without root.
+port_listens() {
+    case $(uname -s) in
+        Darwin) netstat -an -p tcp 2>/dev/null | awk -v port="$1" '
+            $NF == "LISTEN" { n = split($4, part, "."); if (part[n] == port) found = 1 }
+            END { exit !found }' ;;
+        *) command -v ss >/dev/null 2>&1 && ss -H -ltn "sport = :$1" 2>/dev/null | grep -q . ;;
+    esac
+}
+
 signal=TERM
 port=
 while [ "$#" -gt 0 ]; do
@@ -135,6 +145,10 @@ if [ -n "$port" ]; then
     fi
     listening=$(printf '%s\n' "$listening" | LC_ALL=C awk '$0 ~ /^[0-9]+$/ && !seen[$0]++')
     if [ -z "$listening" ]; then
+        if port_listens "$port"; then
+            printf 'pk: TCP port %s is held by a process owned by another user\n' "$port" >&2
+            exit 1
+        fi
         printf 'pk: nothing is listening on TCP port %s\n' "$port" >&2
         exit 1
     fi

@@ -1,0 +1,316 @@
+{
+  "endpoint": "http://127.0.0.1:4100/v1",
+  "generator": "opencode-go profiles: pinned xfx 912f626 settings generate plus usr's mcp_goal_* permission overlay on non-scout profiles (tools/policy/tests/generate.xsh xfx_goal_extension); gateway, openrouter and subscription profiles: typed policy route projection",
+  "profiles": {
+    "expert": {
+      "effort": "max",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
+    "gateway": {
+      "effort": "max",
+      "interactive": false,
+      "models": {
+        "gateway": "deepseek/deepseek-v4.1-flash-1214"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "gateway",
+      "providers": {
+        "gateway": {
+          "auth": {
+            "path": "/xfx/trusted/.token-pass-key",
+            "type": "file"
+          },
+          "base_url": "https://ai-gateway.vercel.sh/v1",
+          "protocol": "vercel-ai-gateway"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
+    "interactive": {
+      "effort": "high",
+      "interactive": true,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "ask",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "allow",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell",
+        "toolbox"
+      ]
+    },
+    "mechanic": {
+      "effort": "high",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
+    "openrouter": {
+      "effort": "max",
+      "interactive": false,
+      "models": {
+        "openrouter": "deepseek/deepseek-v4.1-flash-1214"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "openrouter",
+      "providers": {
+        "openrouter": {
+          "auth": {
+            "path": "/xfx/trusted/.openrouter-key",
+            "type": "file"
+          },
+          "base_url": "https://openrouter.ai/api/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
+    "scout": {
+      "effort": "low",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "deny",
+        "edit": "deny",
+        "read": "allow",
+        "shell": "deny",
+        "subagent": "deny",
+        "terminal": "deny",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file"
+      ]
+    },
+    "subscription": {
+      "effort": "high",
+      "interactive": false,
+      "max_agent_steps": 1000,
+      "models": {
+        "subscription": "gpt-5"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "subscription",
+      "providers": {
+        "subscription": {
+          "auth": {
+            "type": "broker"
+          },
+          "base_url": "http://127.0.0.1:0/v1",
+          "protocol": "openai-responses"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    },
+    "worker": {
+      "effort": "high",
+      "interactive": false,
+      "models": {
+        "opencode-go": "deepseek-v4.1-flash"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "allow",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "deny",
+        "terminal": "ask",
+        "toolbox": "deny",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "opencode-go",
+      "providers": {
+        "opencode-go": {
+          "auth": {
+            "type": "none"
+          },
+          "base_url": "http://127.0.0.1:4100/v1",
+          "protocol": "openai-chat-completions"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
+    }
+  }
+}

@@ -36,11 +36,12 @@ export proc deleted(base: Path) -> Result[Map[Bool], Error] {
   Ok(gone)
 }
 
-## Read an old blob only after checking its size in the immutable tree.
+## Read an old blob only after checking its size in the immutable tree; one
+## that isn't UTF-8 text is null.
 export proc blob_text(snapshot: Tree, entry: RelPath) -> Result[Str?, Error] {
   let blob = snapshot.blobs.get(entry.display()) ?? { |_error| return Ok(null) }
   if blob.size > MAX_BYTES { return Ok(null) }
-  let found = git.read_blobs(snapshot.base, [blob.oid])?.get(blob.oid)?.utf8()?
+  let found = git.read_blobs(snapshot.base, [blob.oid])?.get(blob.oid)?.utf8() ?? { |_error| return Ok(null) }
   let limit = if blob.size < 8192 { blob.size } else { 8192 }
   if "\0" in found.byte_slice(0, length: limit) { return Ok(null) }
   Ok(found)
@@ -66,6 +67,6 @@ export proc kind(snapshot: Tree, root: FsRoot, base: Path, entry: RelPath) -> Re
 export proc target_text(snapshot: Tree, root: FsRoot, base: Path, entry: RelPath) -> Result[Str?, Error] {
   if let previous = blob_text(snapshot, entry)? { return Ok(previous) }
   let found = source.read(root, base, entry)?
-  if let data = found { return Ok(data.utf8()?) }
+  if let data = found { return Ok(data.utf8() ?? null) }
   Ok(null)
 }

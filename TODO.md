@@ -148,15 +148,6 @@ Next: 301
 - **Effort:** S
 - **Blocked by:** owner: choose between moving the old command aside and refusing
 
-### USR-295 · P3 · The ownership record of a tool install is not flushed before its rename
-
-- **Area:** Sync · ownership record
-- **Where:** tools/sync/sync_ownership.xsh (`publish`)
-- **Problem:** docs/sync.md says that the ownership records are flushed to disk before they are renamed into place. The link code does that. Tool installs and `prove` write and rename without a flush, as a system call trace shows. After a power cut a filesystem that delays writes, such as XFS, can then hold an empty `dl-owned` or `dl-owned.verified.json`. Sync reads an empty record as no records, and an empty manifest stops `sync links` with "unexpected end of file". No power cut was tried.
-- **Recommendation:** Flush the file with a barrier before the rename, as the link code does, with a power-cut test like the one for the XFS conversion.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -287,3 +278,12 @@ Next: 301
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: agree that sync no longer cleans up after a killed Python sync
+
+### USR-297 · P4 · The find wrapper does nothing any more
+
+- **Area:** Dotfiles · search wrappers
+- **Where:** dotfiles/base/.local/bin/find; dotfiles/grep-find-shims-test.sh; tools/usr-hook/README.md (Shell rule)
+- **Problem:** The wrapper runs the system find for every call and costs a few milliseconds each time. The hook's README still says that it hands calls to fd. It is an input of the pinned usr-hook release, so changing it needs a new release. Nobody has measured fd against the macOS find.
+- **Recommendation:** Measure both on a Mac. Unless fd is much faster there, delete the wrapper with the next usr-hook release and correct the README.
+- **Fix with:** none
+- **Effort:** S

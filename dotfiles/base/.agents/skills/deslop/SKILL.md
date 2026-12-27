@@ -53,7 +53,7 @@ Missing evidence leaves the PR unmerged. A purely static or documentary change r
 - Simplify code that only yields equivalent mutants instead of excluding it.
 - The completion review earns its cost. Test resource bounds wherever a change adds concurrency.
 - PRs target the repository's default branch.
-- Merge when every required check has succeeded; advisory lanes are evidence, not gates. `gh pr checks --watch` can return early.
+- Merge when every required check has succeeded; advisory lanes are evidence, not gates. Wait with `pr-watch OWNER/REPO#N --wait`; `gh pr checks --watch` can return before late checks register.
 
 **The test:** another agent can read `## Report` and the merged PRs and know what each step found, what it cost, and what still needs the owner.
 

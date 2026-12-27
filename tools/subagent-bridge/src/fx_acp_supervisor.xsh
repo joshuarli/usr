@@ -27,7 +27,7 @@ type Job = {
   wall_ms: Int, output: Str, errors: Str, prompt: Str, resume: Str?, acp_log: Str, events: Str,
   fx_home: Str?, selection: Selection, exhaustion: fx.ExhaustionWatch?, ungated_tools: List[Str],
   approve_shell: Bool, raw: Map[Any], raw_text: Str, executor: Str, proxy_pid: Int?, proxy_start: Str?, proxy_leaf: Str?,
-  parent_pid_file: Str?,
+  parent_pid_file: Str?, cleanup_files: List[Str],
 }
 type Watch = {fd: Int, events: List[Str]}
 type Decision = {option_id: Str, reason: Str?}
@@ -54,6 +54,7 @@ var job_proxy_pid: Int? = null
 var job_proxy_start: Str? = null
 var job_proxy_leaf: Str? = null
 var job_parent_pid_file: Str? = null
+var job_cleanup_files: List[Str] = []
 var job_provider = ""
 var job_model = ""
 var job_effort = ""
@@ -77,6 +78,8 @@ var permission_requests = 0
 var finished = false
 var policy_violation: Str? = null
 var stream_error: Str? = null
+var provider_stop: Str? = null
+var provider_stop_kind: Str? = null
 var quota_resets_at: Str? = null
 var session_log_path: Str? = null
 var session_log_baseline: Int? = null
@@ -140,6 +143,12 @@ proc parse_job(text: Str) -> Result[Job, Error] {
     proxy_leaf = records.text(proxy, "leaf")
   }
   let parent_pid_file = records.text(job, "parent_pid_file")
+  var cleanup_files: List[Str] = []
+  let raw_cleanup = records.field(job, "cleanup_files")
+  if raw_cleanup != null {
+    let items = raw_cleanup.require(List[Any])?
+    for item in items { cleanup_files += [item.require(Str)?] }
+  }
   var exhaustion: fx.ExhaustionWatch? = null
   let raw_exhaustion = records.field(job, "exhaustion")
   if raw_exhaustion != null {
@@ -158,7 +167,7 @@ proc parse_job(text: Str) -> Result[Job, Error] {
          acp_log: records.field(job, "acp_log").require(Str)?,
          events: records.field(job, "events").require(Str)?,
          fx_home:, selection:, exhaustion:, ungated_tools: tools, approve_shell: approve,
-         raw: job, raw_text: text, executor: executor_text, proxy_pid:, proxy_start:, proxy_leaf:, parent_pid_file:))
+         raw: job, raw_text: text, executor: executor_text, proxy_pid:, proxy_start:, proxy_leaf:, parent_pid_file:, cleanup_files:))
 }
 
 proc error_text(failure: Error) -> Str {
@@ -477,6 +486,14 @@ proc build_receipt(termination: Str) -> Result[Str, Error] {
     "\"policy_violation\":" + fx.quoted(policy_violation)?,
     "\"stderr\":" + json.encode(records.tail(stderr_text, 4096))?,
   ]
+  if provider_stop != null {
+    parts += ["\"provider_stop\":" + fx.quoted(provider_stop)?]
+    parts += ["\"provider_stop_kind\":" + fx.quoted(provider_stop_kind)?]
+  }
+  let subscription_raw = records.field(job_raw, "subscription")
+  if subscription_raw != null { parts += ["\"subscription\":" + json.encode(subscription_raw)?] }
+  let budgets_raw = records.field(job_raw, "budgets")
+  if budgets_raw != null { parts += ["\"budgets\":" + json.encode(budgets_raw)?] }
   Ok("{" + parts.join(",") + "}")
 }
 
@@ -492,6 +509,47 @@ proc mcp_servers_json() -> Result[Str, Error] {
   if value == null { return Ok("[]") }
   let path: List[Union[Str, Int]] = ["mcp_servers"]
   ordered_json(job_raw_text, value, path)
+}
+
+proc provider_stop_message(text: Str) -> Bool {
+  match regex.compile("^(subscription route rejected \\([0-9]{3}\\)(: [A-Za-z0-9_.-]{1,64})?|provider response failed: [A-Za-z0-9_.-]{1,64}|provider stream error: [A-Za-z0-9_.-]{1,64})$") {
+    Ok(compiled) => compiled.matches(text)
+    Err(_) => false
+  }
+}
+
+proc provider_stop_kind_of(message: Str) -> Str {
+  var code = ""
+  var status = 0
+  if "subscription route rejected (" in message {
+    let rest = message["subscription route rejected (".count_chars()..]
+    if let close = rest.find(")") {
+      status = rest[..close].trim().parse_int() ?? 0
+      let tail = rest[close + 1..]
+      if tail.starts_with(": ") { code = tail[2..].trim() }
+    }
+  } else if "provider response failed: " in message {
+    code = message["provider response failed: ".count_chars()..].trim()
+  } else if "provider stream error: " in message {
+    code = message["provider stream error: ".count_chars()..].trim()
+  }
+  if code == "subscription_sharing_usage_limit_exceeded" { return "plan_limit" }
+  if code == "subscription_sharing_user_not_eligible" { return "ineligible" }
+  if code == "subscription_sharing_usage_unavailable" { return "usage_unavailable" }
+  if code == "subscription_sharing_user_unavailable" { return "user_unavailable" }
+  if code == "subscription_sharing_unsupported_capability" { return "unsupported_capability" }
+  if code == "subscription_sharing_route_not_supported" { return "route_not_supported" }
+  if code == "subscription_sharing_invalid_user" { return "invalid_credential" }
+  if code == "chatpass_v2_scope_not_authorized" or code == "chatpass_v2_invalid_authorization_context" { return "scope_denied" }
+  if code == "model_not_entitled" { return "model_not_entitled" }
+  if code == "unauthorized" { return "invalid_credential" }
+  if status == 401 { return "invalid_credential" }
+  if status == 429 { return "plan_limit" }
+  if code != "" {
+    if "provider response failed: " in message or "provider stream error: " in message { return "provider_failure" }
+    return "rejected"
+  }
+  "rejected"
 }
 
 proc named_provider_stream_error(value: Any) -> Str? {
@@ -1015,6 +1073,17 @@ proc apply_prompt_response() -> Result[Unit, Error] {
     usage_json = "null"
   }
   let stop_text = stop_reason ?? ""
+  let typed_stop = records.text(outcome, "errorCode") ?? ""
+  if stop_text == "refusal" {
+    if typed_stop != "" and provider_stop_message(typed_stop) {
+      provider_stop = typed_stop
+      provider_stop_kind = provider_stop_kind_of(typed_stop)
+      trigger_stop("provider_stop")
+    } else {
+      trigger_stop("refusal")
+    }
+    return Ok()
+  }
   if stop_text == "max_turn_requests" or (stop_text == "refused" and "outcome_kind=step_limit" in log_since(prompt_offset)) {
     trigger_stop("step_limit")
     return Ok()
@@ -1031,7 +1100,7 @@ proc apply_prompt_response() -> Result[Unit, Error] {
 }
 
 proc wait_prompt_until(until_ns: Int) -> Result[Bool, Error] {
-  while !have_response and (time.monotonic() ?? until_ns) < until_ns {
+  while !have_response and !child_closed and (time.monotonic() ?? until_ns) < until_ns {
     service(POLL_MS)?
   }
   Ok(have_response)
@@ -1042,6 +1111,26 @@ proc wait_exit_until(until_ns: Int) -> Result[Bool, Error] {
     service(POLL_MS)?
   }
   Ok(child_closed)
+}
+
+proc cleanup_broker_key() {
+  if let files = as_map(job_env_files) {
+    let raw = records.field(files, "XFX_BROKER_KEY")
+    if raw is Str {
+      let path = raw.require(Str) ?? ""
+      if path != "" { let _ = fp"{path}".remove() }
+      if path != "" { let _ = fp"{path}".parent().remove() }
+    }
+  }
+}
+
+proc cleanup_key_files() {
+  for path in job_cleanup_files {
+    if path != "" {
+      let _ = fp"{path}".remove()
+      let _ = fp"{path}".parent().remove()
+    }
+  }
 }
 
 proc stop_proxy() {
@@ -1057,6 +1146,8 @@ proc stop_proxy() {
   if let leaf = job_proxy_leaf {
     let _ = admission.release_leaf(leaf)
   }
+  cleanup_broker_key()
+  cleanup_key_files()
 }
 
 proc shutdown() -> Result[Unit, Error] {
@@ -1134,6 +1225,7 @@ proc main() -> Result[Int, Error] {
   job_proxy_start = parsed.proxy_start
   job_proxy_leaf = parsed.proxy_leaf
   job_parent_pid_file = parsed.parent_pid_file
+  job_cleanup_files = parsed.cleanup_files
   job_provider = parsed.selection.provider
   job_model = parsed.selection.model
   job_effort = parsed.selection.effort
@@ -1187,6 +1279,8 @@ proc main() -> Result[Int, Error] {
       return Ok(1)
     }
   }
+  # The worker shares this uid and runs shell tools without a filesystem sandbox, so the per-launch broker key is unlinked as soon as the child environment has it.
+  cleanup_broker_key()
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let directory = scratch.host_path()?

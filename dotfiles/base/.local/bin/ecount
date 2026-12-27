@@ -38,7 +38,7 @@ trap 'interrupt HUP' HUP
 trap 'interrupt INT' INT
 trap 'interrupt TERM' TERM
 rg --files >"$scratch/files" || [ "$?" -eq 1 ]
-awk -F. 'NF > 1 {print tolower($NF)}' "$scratch/files" >"$scratch/extensions"
+awk -F/ '{n = split($NF, part, "."); if (n > 1) print tolower(part[n])}' "$scratch/files" >"$scratch/extensions"
 sort "$scratch/extensions" >"$scratch/sorted"
 uniq -c "$scratch/sorted" >"$scratch/counts"
 sort -n "$scratch/counts"

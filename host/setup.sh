@@ -45,43 +45,41 @@ as_setup_user() {
     fi
 }
 
+github_access() {
+    as_setup_user "timeout 30 '$gh' auth status --hostname github.com --json hosts --jq '.hosts[\"github.com\"][] | select(.active and .state == \"success\") | if ((.scopes // \"\") | split(\", \") | index(\"admin:public_key\")) then \"ready\" else \"refresh\" end'"
+}
+
 github_login() {
-    if auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1"); then
-        :
-    else
-        if [ ! -r /dev/tty ] || [ ! -t 2 ]; then
-            say 'GitHub is not authenticated. Run: gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key'
-            say 'then rerun setup.sh'
+    login="'$gh' auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key"
+    refresh="'$gh' auth refresh --hostname github.com --scopes admin:public_key"
+    access=$(github_access) || access=
+    if [ -z "$access" ]; then
+        if have_tty; then
+            say 'log in to GitHub and approve public-key access'
+            as_setup_user "timeout 900 $login" </dev/tty || :
+            access=$(github_access) || access=
+        fi
+        if [ -z "$access" ]; then
+            login_later "$login"
             return 1
         fi
-        say 'log in to GitHub and approve public-key access'
-        as_setup_user "'$gh' auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key" </dev/tty ||
-            die 'GitHub login failed'
-        auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") ||
-            die 'GitHub login did not complete'
     fi
 
-    case $auth_status in
-        *admin:public_key*) ;;
-        *)
-            if [ ! -r /dev/tty ] || [ ! -t 2 ]; then
-                say 'GitHub login needs admin:public_key. Run: gh auth refresh --hostname github.com --scopes admin:public_key'
-                say 'then rerun setup.sh'
-                return 1
-            fi
-            say 'refresh GitHub access to allow SSH-key upload'
-            as_setup_user "'$gh' auth refresh --hostname github.com --scopes admin:public_key" </dev/tty ||
-                die 'could not grant GitHub public-key access'
-            auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") ||
-                die 'GitHub authentication is unavailable'
-            case $auth_status in
-                *admin:public_key*) ;;
-                *) die 'GitHub login lacks admin:public_key access' ;;
-            esac
-            ;;
-    esac
+    [ "$access" != ready ] || return 0
+    if have_tty; then
+        say 'refresh GitHub access to allow SSH-key upload'
+        as_setup_user "timeout 900 $refresh" </dev/tty || :
+        access=$(github_access) || access=
+        [ "$access" != ready ] || return 0
+    fi
+    login_later "$refresh"
+    return 1
+}
 
-    return 0
+login_later() {
+    say 'continuing without the GitHub SSH key; public repositories need none'
+    say "to register it, run: $1"
+    say 'then rerun setup.sh'
 }
 
 installed_mode() { cat /etc/home/install-mode; }
@@ -487,7 +485,7 @@ ensure_edge() {
     fi
     as_root sh -ec '
         edge=/etc/apk/repositories.setup-edge
-        if [ "$1" = true ]; then
+        if [ "$4" = true ]; then
             cat /etc/apk/repositories >"$edge"
         else
             printf "%s\n" \
@@ -502,6 +500,7 @@ ensure_edge() {
             apk --repositories-file "$edge" add --interactive=no linux-stable
             apk --repositories-file "$edge" del --interactive=no linux-lts
         fi
+        USER_NAME=$1 INSTALL_MODE=$2 sh "$3/host/alpine/continue.sh" prepare-boot
         # GRUB reads XFS without its log, and init now runs from replaced files, so
         # the shutdown cannot make the root read-only and write the log back. GRUB
         # would start the old kernel. Freezing the root empties the log.
@@ -509,7 +508,7 @@ ensure_edge() {
         fsfreeze -f /; fsfreeze -u /
         apk --repositories-file "$edge" del --interactive=no --quiet .setup-fsfreeze
         mv "$edge" /etc/apk/repositories
-    ' sh "$resumed" || die 'the upgrade to edge stopped; run setup.sh again to repeat it'
+    ' sh "$resolved_user" "$resolved_mode" "$dest" "$resumed" || die 'the upgrade to edge stopped; run setup.sh again to repeat it'
     converted=true
     say 'converted to edge'
 }

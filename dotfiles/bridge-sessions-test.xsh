@@ -9,7 +9,7 @@ const CASES = [
   "watch-state-prints-one-word", "wrong-arguments-print-usage", "watch-reports-a-pending-question",
   "watch-backs-off-until-the-session-changes", "watch-tells-about-a-running-tool-at-once", "ended-sessions-release-only-their-own-lease",
   "removed-worktrees-are-still-reported", "a-pi-session-ends-with-its-host", "git-reads-only-the-worktrees-it-needs",
-  "campaign-lists-sessions-of-every-root", "campaign-acknowledges-sessions", "campaign-honours-its-timeout",
+  "campaign-lists-sessions-of-every-root", "campaign-acknowledges-sessions", "campaign-keeps-every-acknowledgement-made-at-once", "campaign-honours-its-timeout",
   "campaign-refuses-wrong-arguments", "campaign-waits-for-the-next-end", "campaign-snapshots-mark-missing-evidence",
   "campaign-reports-scope-facts-and-partial-work", "the-bridge-switch-stops-only-campaign",
 ]
@@ -478,6 +478,14 @@ proc campaign_acknowledges_sessions() -> Result[Unit, Error] {
   xsh_test.same("under HOME", fp"{temp}/home/.local/state/worker-campaign/acked".read_text()?, third + "\n")
 }
 
+proc campaign_keeps_every_acknowledgement_made_at_once() -> Result[Unit, Error] {
+  let home = fp"{temp}/at-once"
+  let ids = [f"session-{index}" for index in range(8)]
+  let writers = [background(checkout, ["campaign", "ack", id], fp"{temp}/ack-{id}", {XDG_STATE_HOME: home.display()})? for id in ids]
+  for writer in writers { xsh_test.same_int("acknowledged", outcome(writer)?, 0)? }
+  xsh_test.same("every ID", (home / "worker-campaign" / "acked").read_text()?, ids.join("\n") + "\n")
+}
+
 proc campaign_honours_its_timeout() -> Result[Unit, Error] {
   let lane = new_lane("timeout")?
   let empty = new_lane("nothing")?
@@ -620,6 +628,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "git-reads-only-the-worktrees-it-needs" => git_reads_only_the_worktrees_it_needs()
     "campaign-lists-sessions-of-every-root" => campaign_lists_sessions_of_every_root()
     "campaign-acknowledges-sessions" => campaign_acknowledges_sessions()
+    "campaign-keeps-every-acknowledgement-made-at-once" => campaign_keeps_every_acknowledgement_made_at_once()
     "campaign-honours-its-timeout" => campaign_honours_its_timeout()
     "campaign-refuses-wrong-arguments" => campaign_refuses_wrong_arguments()
     "campaign-waits-for-the-next-end" => campaign_waits_for_the_next_end()

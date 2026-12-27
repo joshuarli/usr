@@ -101,6 +101,85 @@ pure check_fx(pins: data.Pins) -> Result[Unit, Error] {
   Ok()
 }
 
+pure check_xfx_connection(conn: data.XfxFileConnection, protocol: data.XfxProtocol, baseUrl: Str, keyPath: Str, label: Str) -> Result[Unit, Error] {
+  identifier(conn.profileName)
+  need(conn.protocol == protocol, f"Invalid XFX {label} protocol: {conn.protocol}")
+  need(conn.baseUrl == baseUrl, f"Invalid XFX {label} endpoint: {conn.baseUrl}")
+  need(conn.keyPath == keyPath, f"Invalid XFX {label} key path: {conn.keyPath}")
+  Ok()
+}
+
+pure check_xfx_pins(tiers: Map[data.XfxPin], provider: data.XfxProvider, label: Str, runtime: Str, pins: data.Pins) -> Result[Unit, Error] {
+  need(tiers.keys() == pins.xfxWorker.tiers.keys(), f"XFX {label} tiers must cover the configured XFX tiers")
+  let efforts: List[data.Effort] = [.Low, .High, .Max]
+  for tier in data.role_order(tiers.keys()) {
+    let pin = tiers[tier]
+    need(pin.provider == provider, f"XFX {label} tier provider must be {provider}")
+    need(pin.model == data.CHECKPOINT, f"XFX {label} model must be the single approved checkpoint {data.CHECKPOINT}")
+    need(pin.effort in efforts, f"Unsupported XFX {label} effort for {tier}: {pin.effort}")
+    need(pin.runtimeVersion == runtime, f"XFX {label} runtime must match the XFX worker runtime")
+    model(pin.model, pins)
+  }
+  Ok()
+}
+
+pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
+  let xfx = pins.xfx
+  let worker = pins.xfxWorker
+  need(regex.compile("^http://127\\.0\\.0\\.1:[1-9][0-9]{0,4}/v1$")?.matches(xfx.endpoint), f"Invalid XFX endpoint: {xfx.endpoint}")
+  need(xfx.profileDir == data.XFX_PROFILE_DIR, f"Invalid XFX profile directory: {xfx.profileDir}")
+  need(xfx.openRouter.projected and xfx.openRouter.reason.trim().byte_len() > 0, "XFX OpenRouter route must be projected with a recorded reason")
+  check_xfx_connection(xfx.connections.gateway, data.XFX_GATEWAY_PROTOCOL, data.XFX_GATEWAY_URL, data.XFX_TOKEN_PASS_KEY_PATH, "gateway")?
+  check_xfx_connection(xfx.connections.openRouter, data.XFX_OPENROUTER_PROTOCOL, data.XFX_OPENROUTER_URL, data.XFX_OPENROUTER_KEY_PATH, "openrouter")?
+  let broker = xfx.connections.subscription
+  identifier(broker.profileName)
+  need(broker.protocol == data.XFX_SUBSCRIPTION_PROTOCOL and broker.baseUrl == data.XFX_SUBSCRIPTION_URL, f"Invalid XFX subscription connection: {broker.baseUrl}")
+  let extra = [xfx.connections.gateway.profileName, xfx.connections.openRouter.profileName, broker.profileName]
+  for name in extra {
+    need(name in xfx.profiles and name not in pins.xfxWorker.tiers, f"Missing XFX profile: {name}")
+  }
+  need(!repeated(extra) and "interactive" not in extra, "XFX provider profiles must be distinct")
+  let allowed = [@pins.xfxWorker.tiers.keys(), "interactive", @extra]
+  for name in xfx.profiles.keys() { need(name in allowed, "XFX profiles must cover configured tiers, interactive and typed routes only") }
+  for tier in pins.xfxWorker.tiers.keys() { need(tier in xfx.profiles, f"Missing XFX profile: {tier}") }
+  need("interactive" in xfx.profiles, "Missing XFX profile: interactive")
+  for name in xfx.profiles.keys() {
+    let profile = xfx.profiles[name]
+    need(profile.interactive == (name == "interactive"), f"XFX interactive flag disagrees for profile: {name}")
+    need(profile.tools != [] and !repeated(profile.tools), f"Invalid XFX profile tools: {name}")
+    for tool in profile.tools { need(tool in data.XFX_TOOL_NAMES, f"Unknown XFX tool: {tool}") }
+    need(("toolbox" in profile.tools) == profile.interactive, f"XFX profile toolbox scope disagrees for {name}")
+    need(name != "scout" or [tool for tool in profile.tools if tool in FX_WRITE_TOOLS or tool == "toolbox"] == [], "XFX scout profile must stay read-only")
+    let expected: data.XfxProvider = if name == xfx.connections.gateway.profileName { .XfxGateway } else if name == xfx.connections.openRouter.profileName { .XfxOpenRouter } else if name == broker.profileName { .XfxSubscriptionProvider } else { .XfxGo }
+    need(profile.provider == expected, f"XFX profile {name} provider disagrees with its connection")
+    let tier = if name in pins.xfxWorker.tiers { name } else { "worker" }
+    need(tier in pins.xfxWorker.tiers, f"Missing XFX pin: {tier}")
+  }
+  for tier in data.role_order(pins.xfxWorker.tiers.keys()) {
+    let pin = pins.xfxWorker.tiers[tier]
+    model(pin.model, pins)
+    need(pin.provider == .XfxGo, f"Unsupported XFX provider: {pin.provider}")
+    need(f"{pin.effort}" in ["low", "medium", "high", "xhigh", "max"], f"Unsupported XFX effort: {pin.effort}")
+    identifier(pin.runtimeVersion)
+  }
+  check_xfx_pins(pins.xfxWorker.gatewayTiers, .XfxGateway, "gateway", worker.runtimeVersion, pins)?
+  check_xfx_pins(pins.xfxWorker.openRouterTiers, .XfxOpenRouter, "openrouter", worker.runtimeVersion, pins)?
+  let sub = worker.subscription
+  need(sub.provider == .XfxSubscriptionProvider, "XFX subscription provider must be subscription")
+  model(sub.model, pins)
+  let subscription_efforts: List[data.Effort] = [.Low, .Medium, .High, .XHigh]
+  need(sub.effort in subscription_efforts, f"Unsupported XFX subscription effort: {sub.effort}")
+  need(sub.runtimeVersion == worker.runtimeVersion, "XFX subscription runtime must match the XFX worker runtime")
+  let budgets = sub.budgets
+  need(budgets.maxAgentSteps >= 1 and budgets.maxAgentSteps <= 2000, "Invalid XFX subscription maxAgentSteps budget")
+  need(budgets.wallMs >= 1, "Invalid XFX subscription wallMs budget")
+  need(budgets.maxToolCalls >= 1, "Invalid XFX subscription maxToolCalls budget")
+  need(budgets.maxOutputTokens >= 1, "Invalid XFX subscription maxOutputTokens budget")
+  need(budgets.maxAttempts >= 1 and budgets.maxAttempts <= 2, "Invalid XFX subscription maxAttempts budget")
+  need(budgets.maxContinuations >= 1, "Invalid XFX subscription maxContinuations budget")
+  Ok()
+}
+
 pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
   for tier in policy.pins.tiers {
     identifier(tier)
@@ -235,6 +314,7 @@ export pure check_policy(policy: data.Policy) -> Result[List[Profile], Error] {
   check_copilot(pins)
   check_native(pins)
   check_fx(pins)
+  check_xfx(pins)
   Ok(all)
 }
 

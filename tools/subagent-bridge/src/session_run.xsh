@@ -65,6 +65,11 @@ export proc run_id(directory: Path, stored: Stored) -> Result[Str, Error] {
       member("kind", "pi")?, Member(name: "selection", value: selection(session.target)?), member("session_id", id)?,
       Member(name: "pi_run", value: pi_run(directory, id)?), attempts, continuations,
     ]
+    session_record.Xd(turn) => [
+      member("kind", "xd")?, member("executor", f"{session.target.executor}")?, Member(name: "selection", value: selection(session.target)?),
+      member("store", turn.store)?, member("session", turn.session)?, member("generation", turn.generation)?,
+      member("status", turn.status)?, member("submitted", turn.submitted)?, attempts, continuations, steers,
+    ]
     session_record.Transition(admitting) => {
       let destination = [member("executor", f"{session.target.executor}")?, Member(name: "selection", value: selection(session.target)?)]
       let to = if admitting { [@destination, member("admitting", true)?] } else { destination }

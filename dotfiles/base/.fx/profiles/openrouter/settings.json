@@ -1,0 +1,40 @@
+{
+  "effort": "max",
+  "interactive": false,
+  "models": {
+    "openrouter": "deepseek/deepseek-v4.1-flash-1214"
+  },
+  "permission": {
+    "*": "deny",
+    "bash": "ask",
+    "edit": "allow",
+    "mcp_goal_create_goal": "allow",
+    "mcp_goal_get_goal": "allow",
+    "mcp_goal_update_goal": "allow",
+    "read": "allow",
+    "shell": "ask",
+    "subagent": "deny",
+    "terminal": "ask",
+    "toolbox": "deny",
+    "web_fetch": "deny",
+    "web_search": "deny"
+  },
+  "provider": "openrouter",
+  "providers": {
+    "openrouter": {
+      "auth": {
+        "path": "/xfx/trusted/.openrouter-key",
+        "type": "file"
+      },
+      "base_url": "https://openrouter.ai/api/v1",
+      "protocol": "openai-chat-completions"
+    }
+  },
+  "schema": "xfx.settings.generate/v1",
+  "tools": [
+    "read_file",
+    "write_file",
+    "edit_file",
+    "shell"
+  ]
+}

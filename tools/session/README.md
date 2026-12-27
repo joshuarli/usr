@@ -44,6 +44,7 @@ session-inspect handoff xfx <ID> --output ~/handoff.md
 session-inspect scan claude --since 2026-12-20T16:54:58Z --match '"is_error":true' '.timestamp'
 session-inspect scan xfx --since 2026-12-20T16:54:58Z '.usage[] | select(.purpose == "aborted")'
 session-inspect cost claude --since 2026-12-21T00:00:00Z
+session-inspect cost codex --since 2026-12-21T00:00:00Z
 session-inspect cost xfx --since 2026-12-21T00:00:00Z --json
 ```
 
@@ -113,7 +114,9 @@ not paste it into a shared channel; use `handoff` for the redacted draft.
 overwrite an existing path, or prints the draft to stdout. It redacts common
 credential shapes, but it is still a local session export: review it before
 sharing. The draft follows the `session-handoff` sections; source claims are
-labeled as claims, and no workspace check is implied.
+labeled as claims, and no workspace check is implied. Text that Claude Code
+records as a user message but writes itself, such as hook output, skill bodies
+and compaction summaries, is a system event and never the user's goal.
 
 ## Normalized record
 
@@ -183,6 +186,21 @@ SQLite databases are opened read-only through the runtime's `sqlite` module. JSO
 one record at a time, so a malformed line is counted and skipped instead of
 hiding the rest of the session.
 
+`cost codex` reads rollout transcripts under `$CODEX_HOME/sessions` and
+`$CODEX_HOME/archived_sessions` (default `~/.codex`), in the same window as
+`scan codex` and read-only: no `codex` binary is invoked. Each `event_msg`
+`token_count` record with a timestamp in the window counts one model call,
+keyed by session and record `ordinal` (falling back to record position), so a
+copied or archived duplicate is skipped. Token fields come from
+`info.last_token_usage`: `input_tokens`, `output_tokens`,
+`reasoning_output_tokens`, `cached_input_tokens` as cache-read, and
+`cache_write_input_tokens` as cache-write. The model is the most recent
+`turn_context` record's `model`, else `unknown`. A `token_count` without
+`info.last_token_usage` still counts as a call with all token fields unknown and
+increments `missing_usage_calls`; records without a timestamp are counted in
+`unknown_timestamp_calls` outside the window. A missing `sessions` and
+`archived_sessions` store exits 1.
+
 `cost pi` reads Pi assistant `message.usage` records (`input`, `output`,
 `cacheRead`, `cacheWrite`, `reasoning`) from `$PI_CODING_AGENT_SESSION_DIR`,
 `$PI_CODING_AGENT_DIR/sessions`, then `~/.pi/agent/sessions`, in the same window
@@ -216,3 +234,11 @@ The tool is XSH on the runtime pinned in `bootstrap/xsh-runtime.lock`; the tests
 The XFX and XD tests serve the shared golden fixtures from `fixtures/observe-v1` and
 `fixtures/xd` through scratch `xfx` and `xd.xsh` executables, so the consumer
 boundary is exercised without a live harness binary.
+
+## Legacy FX adoption
+
+`xfx-adopt` ([tools/xfx-adopt](../xfx-adopt/README.md)) performs the explicit
+copy-on-first-use adoption of `$FX_HOME/sessions/v2` sessions into the
+canonical `$XFX_STATE_HOME/sessions/v2`, leaving `$FX_HOME` in place and
+read-only; `session-inspect` stays read-only and keeps reading the legacy
+store. See [XFX and XD state](../../docs/xfx-xd-state.md) for the boundary.

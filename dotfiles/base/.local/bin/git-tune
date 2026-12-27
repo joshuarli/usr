@@ -165,7 +165,7 @@ confirm() {
   printf "\n  Proceed? [y/N] "
   IFS= read -r answer
   case "$answer" in
-    [Yy]) ;;
+    [Yy]|[Yy][Ee][Ss]) ;;
     *) printf "Aborted.\n"; exit 0 ;;
   esac
 }

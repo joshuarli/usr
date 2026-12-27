@@ -40,7 +40,7 @@ Exit status is 0 for no `error` findings, 1 for at least one, and 2 for a usage,
 
 ## Bounds
 
-Audit commands write nothing and use no network. Their only subprocess is read-only `git`. Outside Git the tool walks the root and skips `.git`, `.work`, `target`, `node_modules`, and other dot-directories. It skips files over 2 MiB or with a NUL byte in the first 8 KiB, never reads outside the root, and reads an in-root symlink once without recursing. An unreadable or missing file is an `IO01` note.
+Audit commands write nothing and use no network. Their only subprocess is read-only `git`. Outside Git the tool walks the root and skips `.git`, `.work`, `target`, `node_modules`, and other dot-directories. It skips files over 2 MiB or with a NUL byte in the first 8 KiB, never reads outside the root, and reads an in-root symlink once without recursing. An unreadable or missing file, or a document that isn't UTF-8 text, is an `IO01` note.
 
 ## Findings
 

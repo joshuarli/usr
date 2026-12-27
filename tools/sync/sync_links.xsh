@@ -27,7 +27,7 @@ type Ledger = {path: Path, entries: Set[Str], proofs: Map[sync_ownership.Claim]}
 
 ## The harness and bridge switches `harnesses.json` must name exactly.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free",
-                    "fx", "fx-worker", "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass", "xfx", "xfx-worker"]
+                    "fx", "fx-worker", "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass", "xfx", "xfx-subscription", "xfx-worker"]
 ## Each home context prefix beside the harness switch that owns it.
 export const CONTEXT_HARNESSES = [
   [".claude", "claude"], [".codex", "codex"], [".pi", "pi"],
@@ -308,6 +308,7 @@ export proc read_switches(root: Path) -> Result[Map[Bool], Error] {
 
 ## Whether a home-relative context location belongs to an enabled harness.
 export proc context_enabled(relative: Str, switches: Map[Bool]) -> Result[Bool, Error] {
+  if relative.starts_with(".fx/profiles/") { return Ok(switches.get("xfx")?) }
   for pair in CONTEXT_HARNESSES {
     if relative == pair[0] or relative.starts_with(pair[0] + "/") {
       if !switches.get(pair[1])? { return Ok(false) }

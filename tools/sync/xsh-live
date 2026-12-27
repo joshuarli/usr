@@ -6,10 +6,9 @@
 ## or VM: it installs git and curl, creates the user q, installs the provisioned
 ## host's packages from host/alpine/packages.txt except tailscale, links
 ## /usr/local/libexec/mold/ld to the mold sync installs for q, as the Alpine
-## provisioner does, gives q rustup in ~/.cargo, grants q
-## password-less doas, marks OpenRC started,
-## replaces a bind-mounted /etc/resolv.conf with a regular file, and lets
-## `apply` install packages and rewrite /etc as host/setup-linux does.
+## provisioner does, gives q rustup in ~/.cargo, marks OpenRC started,
+## replaces a bind-mounted /etc/resolv.conf with a regular file, and runs
+## host/setup-linux explicitly before taking the baseline snapshot.
 ##
 ## As q, in a clone of REPOSITORY at REVISION, it runs `sh sync list`, `plan`,
 ## `apply` (repeated up to three times while it fails, as a user would rerun
@@ -42,12 +41,13 @@ mkdir -p "$out" || die "cannot create $out"
 [ -z "$(ls -A "$out")" ] || die "OUT is not empty: $out"
 
 if grep -q ' /etc/resolv.conf ' /proc/mounts; then
-  cp /etc/resolv.conf /root/resolv.conf && umount /etc/resolv.conf && install -m 644 /root/resolv.conf /etc/resolv.conf || die 'cannot replace the mounted /etc/resolv.conf'
+  cp /etc/resolv.conf /root/resolv.conf || die 'cannot copy /etc/resolv.conf'
+  umount /etc/resolv.conf || die 'cannot unmount /etc/resolv.conf'
+  install -m 644 /root/resolv.conf /etc/resolv.conf || die 'cannot replace the mounted /etc/resolv.conf'
 fi
-apk add -q git curl strace doas openrc e2fsprogs-extra > "$out/prepare.log" 2>&1 || die "cannot install the harness packages (see $out/prepare.log)"
+apk add -q git curl strace openrc e2fsprogs-extra > "$out/prepare.log" 2>&1 || die "cannot install the harness packages (see $out/prepare.log)"
 adduser -D q || die 'cannot create q'
 [ "${XSH_LIVE_CLEAR_SETGID:-}" != yes ] || chmod g-s /home/q || die 'cannot clear the set-group-ID bit on /home/q'
-printf 'permit nopass q\n' > /etc/doas.d/xsh-live.conf
 mkdir -p /run/openrc && touch /run/openrc/softlevel
 home=/home/q
 chown q:q "$out"
@@ -60,14 +60,15 @@ unset GITHUB_TOKEN GH_TOKEN
 as_q() {
   env -i HOME="$home" USER=q LOGNAME=q PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     TMPDIR="$home/usr/.work/tmp" ${github_token:+GITHUB_TOKEN="$github_token"} ${gh_token:+GH_TOKEN="$gh_token"} \
-    $profile "$@"
+    ${profile:+"$profile"} "$@"
 }
 
 su q -c "git -c safe.directory='*' clone -q '$repository' '$home/usr' && git -C '$home/usr' -c advice.detachedHead=false checkout -q '$revision' && mkdir -p '$home/usr/.work/tmp'" ||
   die "cannot clone $repository at $revision"
 grep -vx tailscale "$home/usr/host/alpine/packages.txt" | xargs apk add -q >> "$out/prepare.log" 2>&1 ||
   die "cannot install host/alpine/packages.txt (see $out/prepare.log)"
-mkdir -p /usr/local/libexec/mold && ln -s "$home/.local/bin/mold" /usr/local/libexec/mold/ld ||
+mkdir -p /usr/local/libexec/mold || die 'cannot create the mold directory'
+ln -s "$home/.local/bin/mold" /usr/local/libexec/mold/ld ||
   die "cannot provide /usr/local/libexec/mold/ld"
 su q -c 'rustup-init -y -q --profile minimal --default-toolchain none --no-modify-path' > "$out/rustup.log" 2>&1 || die "cannot install rustup (see $out/rustup.log)"
 printf 'usr %s\n' "$(git -c safe.directory='*' -C "$home/usr" rev-parse HEAD)" > "$out/revisions"
@@ -78,7 +79,7 @@ step() {
   set -- env "$@"
   if [ "$st_trace" = trace ]; then
     as_q strace -u q -f -qq -e trace=execve,execveat -o "$out/$st_name.strace" \
-      sh -c 'cd "$HOME/usr" && "$@"; echo "$?" > "$0"' "$out/$st_name.status" "$@" > "$out/$st_name.out" 2> "$out/$st_name.err" &
+      sh -c "cd \"\$HOME/usr\" && \"\$@\"; echo \"\$?\" > \"\$0\"" "$out/$st_name.status" "$@" > "$out/$st_name.out" 2> "$out/$st_name.err" &
     st_tracer=$!
     until [ -s "$out/$st_name.status" ] || ! kill -0 "$st_tracer" 2>/dev/null; do sleep 2; done
     kill "$st_tracer" 2>/dev/null
@@ -122,6 +123,7 @@ snapshot() {
   printf 'unbound status rc=%s\n' "$?" >> "$sn_dir/unbound"
 }
 
+sh "$home/usr/host/setup-linux" >> "$out/prepare.log" 2>&1 || die "cannot configure Alpine DNS (see $out/prepare.log)"
 snapshot before
 step list plain sh sync list
 step plan-1 plain sh sync plan --json
@@ -141,7 +143,7 @@ step doctor-text plain sh sync doctor
 step bridge plain sh sync bridge --json
 step plan-3 plain sh sync plan --json
 snapshot applied
-as_q su q -s /bin/sh -c 'cd "$HOME/usr" && sh sync launchers $(cat "$0")' "$out/list.out" > "$out/launchers.out" 2> "$out/launchers.err"
+as_q su q -s /bin/sh -c "cd \"\$HOME/usr\" && sh sync launchers \$(cat \"\$0\")" "$out/list.out" > "$out/launchers.out" 2> "$out/launchers.err"
 printf '%s\n' "$?" > "$out/launchers.rc"
 printf 'STEP launchers rc=%s\n' "$(cat "$out/launchers.rc")"
 : > "$out/smoke.tsv"
@@ -151,7 +153,7 @@ while IFS= read -r line; do
   names=${line#"$tool"}
   for name in $names; do
     smoke_out=$out/smoke-launcher-$name.out
-    if as_q su q -s /bin/sh -c 'cd "$HOME/usr" && PATH="$HOME/.local/bin:$PATH" timeout 15 "$1" --version < /dev/null' sh "$home/.local/bin/$name" > "$smoke_out" 2>&1; then
+    if as_q su q -s /bin/sh -c "cd \"\$HOME/usr\" && PATH=\"\$HOME/.local/bin:\$PATH\" timeout 15 \"\$1\" --version < /dev/null" sh "$home/.local/bin/$name" > "$smoke_out" 2>&1; then
       smoke_rc=0
     else
       smoke_rc=$?

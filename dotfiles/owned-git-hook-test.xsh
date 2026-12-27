@@ -257,6 +257,12 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       }
       Ok()
     }
+    "github-is-read-over-https-and-pushed-over-ssh" => {
+      let rig = rig_at(root, "https://github.com/joshuarli/x")?
+      git_ok(rig, ["config", "--unset", "remote.origin.pushurl"])?
+      xsh_test.same("fetch", git(rig, ["remote", "get-url", "origin"])?.out, "https://github.com/joshuarli/x\n")?
+      xsh_test.same("push", git(rig, ["remote", "get-url", "--push", "origin"])?.out, "git@github.com:joshuarli/x\n")
+    }
     "every-owned-remote-form-is-checked" => {
       let remotes = ["git@github.com:joshuarli/x", "git@github.com:laputa-systems/x.git", "https://github.com/joshuarli/x", "https://user@GitHub.com:443/laputa-systems/x.git", "ssh://git@github.com/joshuarli/x"]
       for index in range(remotes.len()) {
@@ -337,7 +343,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = ["subjects-are-checked", "each-check-refuses-its-files", "valid-and-excluded-files-pass", "any-file-name-is-checked", "deleted-renamed-and-missing-files-pass",
              "the-working-tree-is-read-and-left-alone", "names-that-differ-in-case-conflict", "markers-are-refused-only-while-merging", "linked-detached-and-partial-clones-are-checked",
-             "a-repository-lists-its-own-exclusions", "other-repositories-are-left-alone", "every-owned-remote-form-is-checked", "configured-forge-host-activates-owned-hooks",
+             "a-repository-lists-its-own-exclusions", "other-repositories-are-left-alone", "github-is-read-over-https-and-pushed-over-ssh", "every-owned-remote-form-is-checked", "configured-forge-host-activates-owned-hooks",
              "a-missing-runtime-lets-the-commit-through", "a-check-that-does-not-finish-refuses-the-commit"]
 var failed = 0
 for name in if args.len() == 0 { cases } else { args } {

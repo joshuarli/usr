@@ -153,8 +153,8 @@ proc graph_shape(rig: Rig) -> Result[Unit, Error] {
 proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   let old: Map[Str] = {SYNC_CPU: "portable"}
   for case in [
-    {mode: "server", dropped: ["ctrs", "mold-link", "tools"], added: []},
-    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge"], added: ["terminal"]},
+    {mode: "server", dropped: ["ctrs", "mold-link"], added: []},
+    {mode: "desktop", dropped: ["ctrs", "mold-link", "ghostty", "helium", "bridge"], added: ["terminal"]},
     {mode: "control-plane", dropped: [], added: []},
   ] {
     let c = context(rig, rig.scratch, case.mode, "x86_64")?
@@ -224,6 +224,7 @@ proc recognizes_a_checkout(rig: Rig) -> Result[Unit, Error] {
     {shadow: "", mode: "control-plane", says: "has an empty password"},
     {shadow: "!", mode: "control-plane", says: "sshd refuses its keys too"},
     {shadow: "*", mode: "desktop", says: "no usable password"},
+    {shadow: "$fixture", mode: "desktp", says: "not desktp"},
   ] {
     put(box, "/etc/shadow", f"josh:{case.shadow}:\n")?
     let said = match preflight_in(box, host, case.mode) {
@@ -393,7 +394,7 @@ proc tool_launchers(rig: Rig) -> Result[Unit, Error] {
   let silent = fp"{box.dir}/silent-sh"
   silent.mkdir()?
   fp"{silent}/sh".write("#!/bin/sh\nexit 0\n", 0o755)?
-  let base = {HOME: home.display(), XDG_STATE_HOME: fp"{box.dir}/state".display(), SYNC_XSH_CACHE: cache_dir()?, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"}
+  let base = {HOME: home.display(), XDG_DATA_HOME: fp"{home}/.local/share".display(), XDG_CONFIG_HOME: fp"{home}/.config".display(), XDG_STATE_HOME: fp"{box.dir}/state".display(), SYNC_XSH_CACHE: cache_dir()?, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"}
   env (base) {
     let tools = prov_sys.as_user(ctx, prov_tasks.sync_cmd(ctx, "list", true))?.stdout.fields()
     expect(!tools.is_empty(), "sync list printed no tools")?
@@ -1365,10 +1366,16 @@ proc reserving_control_plane(rig: Rig) -> Result[Unit, Error] {
   let {box, c} = reserving_host(rig, "reserving", "small")?
   let here = path_with(box)?
   let names = env (here) { [t.name for t in prov_tasks.graph(c)?] }?
-  expect("experimental-cgroup" in names and "launcher" in names and "ctrs" not in names, f"a reserving control-plane host has {names.join(", ")}")?
+  expect("experimental-cgroup" in names and "launcher" not in names and "ctrs" not in names, f"a reserving control-plane host has {names.join(", ")}")?
+  let left = env (here) { prov_tasks.left_out(c)? }?
+  same_list("what a host without the private launcher skips", [line.name for line in left], ["launcher"])?
+  contains("the skipped launcher", left[0].detail, "set LAUNCHER_FILE")?
+  let delivered = env (merged(here, {LAUNCHER_FILE: f"{box.dir}/launcher"})) { [t.name for t in prov_tasks.graph(c)?] }?
+  expect("launcher" in delivered, f"a host with LAUNCHER_FILE has {delivered.join(", ")}")?
   let unreserved = reserving_host(rig, "unreserved", "large")?
   let plain = env (path_with(unreserved.box)?) { [t.name for t in prov_tasks.graph(unreserved.c)?] }?
   expect("experimental-cgroup" not in plain and "launcher" not in plain, f"a control-plane host without a reserve has {plain.join(", ")}")?
+  expect(env (path_with(unreserved.box)?) { prov_tasks.left_out(unreserved.c)? }?.is_empty(), "a host without a reserve skips a launcher")?
 
   let task = dag.task("experimental-cgroup", [], "experimental-cgroup", [])
   let conf = fp"{box.root}/etc/conf.d/experimental-cgroup"
@@ -1382,7 +1389,7 @@ proc reserving_control_plane(rig: Rig) -> Result[Unit, Error] {
   same("a changed reserve", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
   same("the new reserve", conf.read_text()?, want)?
   expect("experimental-cgroup restart" in log.read_text()?, "a changed reserve must reach the live tree")?
-  print "ok: a control-plane host has a tree and a launcher only when the registry reserves its memory"
+  print "ok: a control-plane host has a tree only when the registry reserves its memory, and skips a launcher that nobody delivered"
   Ok()
 }
 

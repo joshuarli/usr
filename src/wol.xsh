@@ -10,7 +10,7 @@ error WolError = InvalidMac(message: Str) | UnreadableFile(filename: Str) | NoVa
 ## Broadcast address and interface chosen from positional CLI arguments.
 export type Target = {broadcast_address: Str?, interface: Str?}
 
-type Options = {file_name: Str?, positionals: List[Str]}
+type Options = {file_name: Str?, positionals: List[Str], help: Bool = false}
 
 pure hex_digit(code: Int) -> Int? {
   if code >= 48 and code <= 57 { return code - 48 }
@@ -116,6 +116,16 @@ export pure target_from_positionals(from_file: Bool, positionals: List[Str]) -> 
   Target(broadcast_address: broadcast_address, interface: interface)
 }
 
+# Names a word that target_from_positionals would ignore, so a packet never goes somewhere else unnoticed.
+pure unused_word(from_file: Bool, positionals: List[Str]) -> Str? {
+  let rest = if from_file { positionals } else { positionals[1..] }
+  if rest.is_empty() { return null }
+  let address_first = is_ipv4(rest[0])
+  if !address_first and !from_file { return f"Not a broadcast address: {rest[0]}" }
+  let used = if address_first { 2 } else { 1 }
+  if rest.len() > used { f"Unexpected argument: {rest[used]}" } else { null }
+}
+
 ## Sends one magic packet to UDP port 9 through a broadcast-enabled socket.
 export proc send_magic_packet(packet: Bytes, broadcast_address: Str? = null, interface: Str? = null) -> Result[Unit, Error] {
   if packet.len() == 0 { return Err(WolError.InvalidPacket("Invalid packet.")) }
@@ -184,6 +194,7 @@ proc parse_cli_args(argv: List[Str]) -> Result[Options, Str] {
       index += 1
       continue
     }
+    if options and word in ["-h", "--help"] { return Ok(Options(file_name: null, positionals: [], help: true)) }
     if options and word == "-f" {
       if index + 1 >= argv.len() { return Err("error: argument -f: expected one argument") }
       file_name = argv[index + 1]
@@ -230,9 +241,18 @@ proc run_cli(program: Str, argv: List[Str]) -> Int {
       return 2
     }
   }
+  if parsed.help {
+    print usage(program)
+    return 0
+  }
   if parsed.file_name == null and parsed.positionals.len() == 0 {
     eprint usage(program)
     return 1
+  }
+  if let problem = unused_word(parsed.file_name != null, parsed.positionals) {
+    eprint $problem
+    eprint usage(program)
+    return 2
   }
   var mac_addresses: List[Bytes] = []
   var target = Target(broadcast_address: null, interface: null)

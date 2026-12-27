@@ -185,13 +185,16 @@ proc handle(message: Map[Any], workspace: Path, log_path: Path?) -> Result[Unit,
   let has_id = "id" in message
   let id_value = get_any(message, "id")
   if method == "initialize" {
+    let params = map_or_empty(get_any(message, "params"))
+    let requested = text_or(get_any(params, "protocolVersion"), PROTOCOL_VERSION)
+    let negotiated = if requested == "2025-11-25" { requested } else { PROTOCOL_VERSION }
     var capabilities: Map[Any] = {}
     capabilities["tools"] = {}
     var server_info: Map[Any] = {}
     server_info["name"] = "code-mode-fixture"
     server_info["version"] = "1.0.0"
     var result: Map[Any] = {}
-    result["protocolVersion"] = PROTOCOL_VERSION
+    result["protocolVersion"] = negotiated
     result["capabilities"] = capabilities
     result["serverInfo"] = server_info
     result["instructions"] = "Filter tool data in the shell before returning to the model."

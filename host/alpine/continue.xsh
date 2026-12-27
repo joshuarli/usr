@@ -1,4 +1,4 @@
-##! continue.xsh check | next PHASE [ROOT] | resume | finish: carry a single setup invocation across restarts.
+##! continue.xsh check | prepare-boot | next PHASE [ROOT] | resume | finish: carry a single setup invocation across restarts.
 
 use continue_state
 use prov_cli
@@ -206,11 +206,16 @@ proc resume_phase() -> Result[Unit, Error] {
 }
 
 proc main() -> Result[Unit, Error] {
-  if args.is_empty() { return Err(failed("usage: continue.sh check | next PHASE [ROOT] | resume | finish")) }
+  if args.is_empty() { return Err(failed("usage: continue.sh check | prepare-boot | next PHASE [ROOT] | resume | finish")) }
   match args[0] {
     "check" => {
       let _ = prov_cli.login_account(prov_cli.real_host()?, env.get_or("USER_NAME", "josh")?, env.get_or("INSTALL_MODE", "server")?)?
       Ok()
+    }
+    "prepare-boot" => {
+      if args.len() != 1 { return Err(failed("usage: continue.sh prepare-boot")) }
+      let context = prov_cli.preflight(prov_cli.real_host()?, env.get("INSTALL_MODE")?, env.get("USER_NAME")?)?
+      prov_tasks.prepare_edge_boot(context)
     }
     "next" => {
       if args.len() < 2 or args.len() > 3 { return Err(failed("usage: continue.sh next PHASE [ROOT]")) }
@@ -225,7 +230,7 @@ proc main() -> Result[Unit, Error] {
       if args.len() != 1 { return Err(failed("usage: continue.sh finish")) }
       finish_all()
     }
-    else => Err(failed(f"unknown command {args[0]}; usage: continue.sh check | next PHASE [ROOT] | resume | finish")),
+    else => Err(failed(f"unknown command {args[0]}; usage: continue.sh check | prepare-boot | next PHASE [ROOT] | resume | finish")),
   }
 }
 

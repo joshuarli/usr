@@ -26,6 +26,7 @@ export type Extension = {attempts: Int, reason: Str}
 
 const EXTENSION_LIMIT = 2
 const END_LIMIT_MS = 2000
+const STOP_LIMIT_MS = 15000
 const LIMIT_LEAD = "CONTINUE THE SAME TASK FROM WHERE THE TURN LIMIT STOPPED IT: "
 const UNFINISHED_LEAD = "CONTINUE THE SAME TASK FROM WHERE THE PREVIOUS TURN ENDED WITHOUT AN ACCEPTANCE LINE: "
 const CORRECTION_LEAD = "SAME-SCOPE CORRECTION ONLY: "
@@ -126,7 +127,7 @@ proc ended(job: worker_record.Job, ran: process_table.Run) -> Result[Unit, Error
   if !ask_to_end(job, ran) {
     return Err(worker_session.Refusal.NotOwned("Worker run is not owned by this bridge process; refusing to signal an unverified PID"))
   }
-  let deadline = time.now() + END_LIMIT_MS
+  let deadline = time.now() + STOP_LIMIT_MS
   while process_table.alive(ran) {
     if time.now() >= deadline {
       return Err(worker_session.Refusal.AlreadyRunning("Worker process did not terminate after interruption; inspect it before retrying"))
@@ -200,6 +201,7 @@ export proc steer(given: Str, id: Str, note: Str, effect: worker_session.Effect?
   match session.execution {
     session_record.PiSession(pi_id) => steer_pi(job, pi_id, note, effect)
     session_record.Process(ran) => steer_process(job, ran, note, effect)
+    session_record.Xd(_) => Err(worker_session.Refusal.Invalid("A durable XD task is driven by xd-drive; steering is unavailable"))
     session_record.Transition(_) => Err(worker_session.Refusal.Interrupted("Worker transition interrupted; inspect the session before you steer it"))
   }
 }
@@ -296,6 +298,7 @@ proc settle_unclear(job: worker_record.Job) -> Result[Map[Any], Error] {
 
 proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[Any], Error] {
   let session = job.session
+  return Err(worker_session.Refusal.Invalid("A durable XD task is driven by xd-drive; cancel it in the XD store (xd.xsh cancel STORE ...) and reconcile it with xd-drive")) when session.execution is session_record.Xd(_)
   worker_session.announce(effect)?
   let interrupted = match session.execution {
     session_record.PiSession(pi_id) => pi_worker.cancel(session.cwd, pi_id, session.target)?
@@ -305,6 +308,7 @@ proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[
       if !asked { let _ = worker_record.save(job)? }
       asked
     }
+    session_record.Xd(_) => false
     session_record.Transition(_) => false
   }
   Ok({session_id: session.id, interrupted, note: "A run is signaled only while its recorded PID identity still matches; an unverified or reused PID is never signaled."})

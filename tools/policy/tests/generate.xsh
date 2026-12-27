@@ -5,6 +5,7 @@ use policy_cli
 use policy_data as data
 use policy_fixture as fixture
 use policy_text
+use xfx_profiles
 use xsh_test
 
 type Fixture = {root: Path, paths: List[Str]}
@@ -17,6 +18,48 @@ const MODELS = "dotfiles/base/.pi/agent/models.json"
 const MODELS_TEMPLATE = "tools/policy/templates/pi-models.json"
 const OPENCODE = "dotfiles/base/.config/opencode/opencode.json"
 const FX_SETTINGS = "tools/sync/fx-settings.json"
+const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
+const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
+const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "expert", "interactive"]
+const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "subscription"]
+const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES]
+const XFX_HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
+const XFX_HOOK_COUNTS: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 2}
+type XfxHookCase = {event: Str, index: Int, matcher: Str, argv: Str, timeout: Int, command: Str, payload: Str, output: Str}
+const XFX_HOOK_CASES: List[XfxHookCase] = [
+  XfxHookCase(event: "PreToolUse", index: 0, matcher: "shell", argv: "shellrule", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true",
+    payload: "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"action\":\"run\",\"command\":\"git reset --hard HEAD\"},\"tool_use_id\":\"t1\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"permissionDecision\":\"deny\""),
+  XfxHookCase(event: "PostToolUse", index: 0, matcher: "shell|edit_file|write_file", argv: "disk", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook",
+    payload: "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"action\":\"run\",\"command\":\"ls\"},\"tool_use_id\":\"t2\",\"tool_response\":{\"text\":\"ok\",\"success\":true},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: ""),
+  XfxHookCase(event: "PostToolUse", index: 1, matcher: "edit_file|write_file", argv: "standards", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" standards; exec \"$HOME/.local/bin/standards\" hook",
+    payload: "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"edit_file\",\"tool_input\":{\"path\":\"a.txt\"},\"tool_use_id\":\"t3\",\"tool_response\":{\"text\":\"ok\",\"success\":true},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"additionalContext\":\"standards fixture\""),
+  XfxHookCase(event: "PostToolUse", index: 2, matcher: "", argv: "mail PostToolUse", timeout: 10,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail PostToolUse; exec agent-mail hook PostToolUse",
+    payload: "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"read_file\",\"tool_input\":{\"path\":\"a.txt\"},\"tool_use_id\":\"t4\",\"tool_response\":{\"text\":\"ok\",\"success\":true},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"mail fixture\""),
+  XfxHookCase(event: "UserPromptSubmit", index: 0, matcher: "", argv: "mail UserPromptSubmit", timeout: 10,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit",
+    payload: "{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"check mail\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"mail fixture\""),
+  XfxHookCase(event: "SessionStart", index: 0, matcher: "", argv: "disk", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook",
+    payload: "{\"hook_event_name\":\"SessionStart\",\"source\":\"startup\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: ""),
+  XfxHookCase(event: "Stop", index: 0, matcher: "", argv: "mail Stop", timeout: 10,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail Stop; exec agent-mail hook Stop",
+    payload: "{\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"done\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"hookEventName\":\"Stop\",\"additionalContext\":\"mail fixture\""),
+  XfxHookCase(event: "Stop", index: 1, matcher: "", argv: "hook", timeout: 10,
+    command: "h=\"$HOME/.local/bin/agent-goal\"; [ -x \"$h\" ] && exec \"$h\" hook; exec true",
+    payload: "{\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"done\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1,\"total_tokens\":2},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"decision\":\"block\""),
+]
 const LOWER = ["scout", "mechanic", "worker"]
 const HISTORY = "dotfiles/base/.agents/skills/resume-session/references/locate.md"
 const CONTEXT = ["dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md",
@@ -31,6 +74,7 @@ const CASES = [
   "fx-settings-and-profiles-derive-from-the-go-pins",
   "the-fx-worker-route-comes-first-with-its-pinned-runtime",
   "the-xfx-worker-route-comes-first-when-enabled",
+  "xfx-settings-and-profiles-match-the-typed-policy",
   "check-mode-reports-stale-content-and-writes-nothing",
   "generation-preserves-authored-prose-and-settings",
   "opencode-failover-agents-mirror-their-tier",
@@ -312,16 +356,20 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
   for tier in LOWER {
     let order = [executor(route) for route in policy.routes[tier]]
-    xsh_test.expect(order == ["xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
+    xsh_test.expect(order == ["xfx", "xfx", "xfx", "xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
     same_json(tier, at(document, ["rootRoutes", tier, 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"| {tier} | XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`) |")?
   }
-  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker, ahead of the existing ladder; expert has no XFX route.")?
+  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts XFX routes first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes.")?
   xsh_test.lacks("readme", readme, "The FX worker runtime puts an FX route first")?
   xsh_test.has("export", exported, "\"executor\": \"xfx\"")?
   same_json("runtime", at(document, ["xfxWorker", "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
-  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
-  xsh_test.expect(at(document, ["rootRoutes", "expert", 0, "executor"]) == "pi", "expert has an XFX route")?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["xfx", "xfx", "xfx", "opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
+  xsh_test.has("readme", readme, "| expert | XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`) |")?
+  same_json("expert XFX OpenCode Go", at(document, ["rootRoutes", "expert", 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert XFX gateway", at(document, ["rootRoutes", "expert", 1]), {executor: "xfx", provider: "gateway", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert XFX OpenRouter", at(document, ["rootRoutes", "expert", 2]), {executor: "xfx", provider: "openrouter", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert Pi OpenCode Go", at(document, ["rootRoutes", "expert", 3]), {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"})?
   let offs: List[List[data.Switch]] = [[.XfxWorker], [.Xfx]]
   for off in offs {
     let disabled = render(f, fixture.without(off))?
@@ -331,6 +379,269 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
     xsh_test.lacks(f"disabled {off[0]}", fixture.content(disabled, fixture.JSON_PATH)?, "\"executor\": \"xfx\"")?
   }
   Ok(())
+}
+
+proc xfx_binary(raw: Str, root: Path) -> Result[Path, Error] {
+  let given = fp"{raw}".resolve()?
+  let stat = match fs.stat(given, follow_symlinks: true) {
+    Ok(found) => found
+    Err(_) => { return Err(xsh_test.TestError.Failed(f"XFX_ARTIFACT is missing: {given}")) }
+  }
+  if stat.kind == "dir" { return Ok(given / "xfx") }
+  if given.display().ends_with(".tar.xz") {
+    let out = root / "xfx-artifact"
+    out.mkdir(parents: true)?
+    let ran = xsh_test.exec(["tar", "-xJf", given.display(), "-C", out.display()], root)?
+    xsh_test.same_int(f"tar -xJf {given}: {ran.err}", ran.code, 0)?
+    return Ok(out / "xfx")
+  }
+  Ok(given)
+}
+
+proc xfx_generated(binary: Path, policy: Path, endpoint: Str, name: Str) -> Result[Any, Error] {
+  let tier = if name == "interactive" { "worker" } else { name }
+  var argv = [binary.display(), "settings", "generate", "--tier", tier, "--policy", policy.display(), "--endpoint", endpoint, "--json"]
+  if name == "interactive" { argv = argv.push("--interactive") }
+  let ran = xsh_test.exec(argv, policy.parent(), limit: 30s)?
+  xsh_test.same_int(f"xfx settings generate {name}: {ran.err}", ran.code, 0)?
+  json.decode(ran.out.trim())?
+}
+
+proc xfx_hooks(f: Fixture) -> Result[Unit, Error] {
+  let hooks = json.decode(xfx_profiles.hooks_json()?)?
+  let table = json.get(hooks, ["hooks"], {}).require(Map[Any])?
+  xsh_test.same("XFX hook events", ([name for name in table.keys()] |> sort).join(","), ([@XFX_HOOK_EVENTS] |> sort).join(","))?
+  let golden = json.decode(fp"{source}/{XFX_HOOKS}".read_text()?)?
+  xsh_test.has("XFX hook golden source", at(golden, ["recorded_from"]).require(Str)?, "912f626")?
+  let trust = json.decode(xfx_profiles.hooks_trust(f.root)?)?
+  xsh_test.same_int("XFX hook trust version", at(trust, ["version"]).require(Int)?, 1)?
+  xsh_test.same("XFX hook trust path", at(trust, ["approved", 0, "path"]).require(Str)?, f"{f.root}/hooks.json")?
+  xsh_test.same("XFX hook trust digest", at(trust, ["approved", 0, "hooks_sha256"]).require(Str)?, at(golden, ["hooks_sha256"]).require(Str)?)?
+  let bin = f.root / ".local/bin"
+  bin.mkdir(parents: true)?
+  let recorded = f.root / "hook-log.txt"
+  let body = "#!/bin/sh\ninput=$(cat)\nprintf '%s|%s\\n' \"$*\" \"$input\" >> '" + recorded.display() + "'\n" +
+    "case \"$1\" in\n" +
+    "  shellrule) printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"fixture\"}}\\n' ;;\n" +
+    "  standards) printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"standards fixture\"}}\\n' ;;\n" +
+    "  mail) printf '{\"hookSpecificOutput\":{\"hookEventName\":\"%s\",\"additionalContext\":\"mail fixture\"}}\\n' \"$2\" ;;\n" +
+    "esac\n"
+  (bin / "usr-hook").write(body, mode: 0o755)?
+  let goal_body = "#!/bin/sh\ninput=$(cat)\nprintf '%s|%s\\n' \"$*\" \"$input\" >> '" + recorded.display() + "'\nprintf '{\"decision\":\"block\",\"reason\":\"goal fixture\"}\\n'\n"
+  (bin / "agent-goal").write(goal_body, mode: 0o755)?
+  same_json("XFX mcp servers", json.decode(xfx_profiles.mcp_json()?)?, {mcp: {"agent-mail": {command: "agent-mail", args: ["mcp"]}, goal: {command: "agent-goal", args: ["mcp"]}}})?
+  for expected in XFX_HOOK_CASES {
+    let groups = json.get(hooks, ["hooks", expected.event], []).require(List[Any])?
+    xsh_test.same_int(f"{expected.event} hook groups", groups.len(), XFX_HOOK_COUNTS.get(expected.event) ?? 0)?
+    let group = groups[expected.index]
+    xsh_test.same(f"{expected.event} hook matcher", at(group, ["matcher"]).require(Str)?, expected.matcher)?
+    let handlers = at(group, ["hooks"]).require(List[Any])?
+    xsh_test.same_int(f"{expected.event} hook handlers", handlers.len(), 1)?
+    xsh_test.same("XFX hook handler type", at(handlers[0], ["type"]).require(Str)?, "command")?
+    xsh_test.same_int(f"{expected.event} hook timeout", at(handlers[0], ["timeout"]).require(Int)?, expected.timeout)?
+    let command = at(handlers[0], ["command"]).require(Str)?
+    xsh_test.same(f"{expected.event} hook command", command, expected.command)?
+    let ran = xsh_test.exec(["sh", "-c", command], f.root, overlay: {HOME: f.root.display()}, input: expected.payload)?
+    xsh_test.same_int(f"{expected.event} hook exit: {ran.err}", ran.code, 0)?
+    if !expected.output.is_empty() {
+      xsh_test.has(f"{expected.event} hook output", ran.out, expected.output)?
+    } else {
+      xsh_test.same(f"{expected.event} hook output", ran.out, "")?
+    }
+  }
+  let lines = [f"{expected.argv}|{expected.payload}" for expected in XFX_HOOK_CASES]
+  xsh_test.same("XFX hook invocations", recorded.read_text()?, lines.join("\n") + "\n")?
+  Ok()
+}
+
+pure xfx_writer_permission() -> Map[Str] {
+  {"*": "deny", read: "allow", edit: "allow", bash: "ask", shell: "ask", terminal: "ask", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+}
+
+## XFX settings generate owns the tier permission map; usr adds the goal MCP tool allows on non-scout profiles.
+pure xfx_goal_extension(settings: Any, name: Str) -> Result[Any, Error] {
+  if name == "scout" { return Ok(settings) }
+  var updated = settings
+  for tool in xfx_profiles.GOAL_MCP_TOOLS {
+    updated = json.set(updated, ["permission", tool], "allow")?
+  }
+  Ok(updated)
+}
+
+proc xfx_run(binary: Path, home: Path, argv: List[Str]) -> Result[xsh_test.Run, Error] {
+  xsh_test.exec([binary.display(), @argv], home, overlay: {FX_HOME: home.display()}, limit: 30s)
+}
+
+proc xfx_status_json(binary: Path, home: Path) -> Result[Any, Error] {
+  let ran = xfx_run(binary, home, ["status", "--json"])?
+  xsh_test.same_int(f"xfx status {home.name()}: {ran.err}", ran.code, 0)?
+  json.decode(ran.out.trim())?
+}
+
+proc xfx_doctor_run(binary: Path, home: Path) -> Result[xsh_test.Run, Error] {
+  xfx_run(binary, home, ["doctor", "--json"])
+}
+
+proc private_fixture(path: Path, text: Str, mode: Int = 0o600) -> Result[Unit, Error] {
+  path.write(text)?
+  path.chmod(mode)?
+  Ok()
+}
+
+proc xfx_file_route(binary: Path, root: Path, name: Str, text: Str, provider: Str, key_file: Str) -> Result[Unit, Error] {
+  let home = root / f"xfx-route-{name}"
+  home.mkdir(parents: true)?
+  let key = home / key_file
+  let decided = json.decode(text)?
+  let next = json.set(decided, ["providers", provider, "auth", "path"], key.display())?
+  private_fixture(key, "fixture-dedicated-key-0123456789\n")?
+  (home / "settings.json").write(json.encode(next, pretty: true)? + "\n")?
+  let status = xfx_status_json(binary, home)?
+  xsh_test.same(f"{name} status auth", at(status, ["auth"]).require(Str)?, "file")?
+  xsh_test.same(f"{name} status provider", at(status, ["provider"]).require(Str)?, provider)?
+  xsh_test.expect(at(status, ["valid"]) == true and at(status, ["connection_ok"]) == true, f"{name} status: {json.encode(status)?}")?
+  let doctor = xfx_doctor_run(binary, home)?
+  xsh_test.same_int(f"{name} doctor: {doctor.err}", doctor.code, 0)?
+  xsh_test.expect(at(json.decode(doctor.out.trim())?, ["ok"]) == true, f"{name} doctor json: {doctor.out}")?
+  for argv in [["ask", "--provider", provider, "--model", "other/model", "--effort", "high", "--json", "--", "hi"],
+               ["ask", "--provider", provider, "--model", data.CHECKPOINT, "--effort", "medium", "--json", "--", "hi"]] {
+    let refused = xfx_run(binary, home, argv)?
+    xsh_test.same_int(f"{name} refusal {argv[4]} {argv[6]}: {refused.err}", refused.code, 2)?
+  }
+  key.remove()?
+  let missing = xfx_status_json(binary, home)?
+  xsh_test.same(f"{name} missing auth", at(missing, ["auth"]).require(Str)?, "file")?
+  xsh_test.expect(at(missing, ["valid"]) == false and at(missing, ["connection_ok"]) == false, f"{name} missing key: {json.encode(missing)?}")?
+  let missing_doctor = xfx_doctor_run(binary, home)?
+  xsh_test.expect(missing_doctor.code != 0 and at(json.decode(missing_doctor.out.trim())?, ["ok"]) == false, f"{name} missing doctor: {missing_doctor.out}")?
+  private_fixture(key, "fixture-dedicated-key-0123456789\n", mode: 0o644)?
+  let shared = xfx_status_json(binary, home)?
+  xsh_test.expect(at(shared, ["valid"]) == false and at(shared, ["connection_ok"]) == false, f"{name} shared key: {json.encode(shared)?}")?
+  let shared_doctor = xfx_doctor_run(binary, home)?
+  xsh_test.expect(shared_doctor.code != 0 and at(json.decode(shared_doctor.out.trim())?, ["ok"]) == false, f"{name} shared doctor: {shared_doctor.out}")?
+  Ok()
+}
+
+proc xfx_subscription_route(binary: Path, root: Path, text: Str) -> Result[Unit, Error] {
+  let home = root / "xfx-route-subscription"
+  home.mkdir(parents: true)?
+  (home / "settings.json").write(text)?
+  let placeholder = xfx_status_json(binary, home)?
+  xsh_test.same("subscription placeholder auth", at(placeholder, ["auth"]).require(Str)?, "broker")?
+  xsh_test.expect(at(placeholder, ["valid"]) == false and at(placeholder, ["connection_ok"]) == false, f"subscription placeholder: {json.encode(placeholder)?}")?
+  let loopback = "http://127.0.0.1:4101/v1"
+  let next = json.set(json.decode(text)?, ["providers", "subscription", "base_url"], loopback)?
+  (home / "settings.json").write(json.encode(next, pretty: true)? + "\n")?
+  let status = xfx_status_json(binary, home)?
+  for field in [["auth", "broker"], ["provider", "subscription"], ["protocol", "openai-responses"], ["endpoint", loopback]] {
+    xsh_test.same(f"subscription {field[0]}", at(status, [field[0]]).require(Str)?, field[1].require(Str)?)?
+  }
+  xsh_test.expect(at(status, ["valid"]) == true and at(status, ["connection_ok"]) == true, f"subscription status: {json.encode(status)?}")?
+  let doctor = xfx_doctor_run(binary, home)?
+  xsh_test.same_int(f"subscription doctor: {doctor.err}", doctor.code, 0)?
+  xsh_test.expect(at(json.decode(doctor.out.trim())?, ["ok"]) == true, f"subscription doctor json: {doctor.out}")?
+  let refused = xfx_run(binary, home, ["ask", "--provider", "subscription", "--model", "other-model", "--effort", "high", "--json", "--", "hi"])?
+  xsh_test.same_int(f"subscription model refusal: {refused.err}", refused.code, 2)?
+  Ok()
+}
+
+proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
+  xfx_hooks(f)?
+  let policy = fixture.enabled()
+  let outputs = render(f, policy)?
+  let xfx = policy.pins.xfx
+  let golden = json.decode(fp"{source}/{XFX_GOLDEN}".read_text()?)?
+  let paths = [output.path for output in outputs if output.path.starts_with("dotfiles/base/.fx/profiles/")] |> sort()
+  let expected_paths = [f"dotfiles/base/.fx/profiles/{name}/settings.json" for name in XFX_PROFILES] |> sort()
+  xsh_test.expect(paths == expected_paths, f"XFX profile outputs: {paths.join(", ")}")?
+  same_json("endpoint", at(golden, ["endpoint"]), xfx.endpoint)?
+  for name in XFX_GO_PROFILES {
+    let path = f"dotfiles/base/.fx/profiles/{name}/settings.json"
+    let text = fixture.content(outputs, path)?
+    let document = json.decode(text)?
+    same_json(f"{name} golden", document, at(golden, ["profiles", name]))?
+    same_json(f"{name} checked in", json.decode(fp"{source}/{path}".read_text()?)?, document)?
+    let tier = if name == "interactive" { "worker" } else { name }
+    let pin = policy.pins.xfxWorker.tiers[tier]
+    let profile = xfx.profiles[name]
+    let provider = f"{pin.provider}"
+    let expected: Map[Any] = {
+      schema: "xfx.settings.generate/v1", provider: provider, models: {[provider]: pin.model},
+      providers: {[provider]: {protocol: "openai-chat-completions", base_url: xfx.endpoint, auth: {type: "none"}}},
+      effort: f"{pin.effort}", tools: profile.tools,
+      permission: if profile.interactive {
+        {"*": "deny", read: "allow", edit: "ask", bash: "ask", shell: "ask", terminal: "ask", subagent: "deny", toolbox: "allow", web_fetch: "deny", web_search: "deny"}
+      } else if tier == "scout" {
+        {"*": "deny", read: "allow", edit: "deny", bash: "deny", shell: "deny", terminal: "deny", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+      } else {
+        {"*": "deny", read: "allow", edit: "allow", bash: "ask", shell: "ask", terminal: "ask", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+      },
+      interactive: profile.interactive,
+    }
+    xsh_test.same(f"{name} typed", json.encode(document)?, json.encode(xfx_goal_extension(expected, name)?)?)?
+    xsh_test.expect(!rx"(?i)openrouter|sk-[A-Za-z0-9]".matches(text), f"{name} names OpenRouter or a credential")?
+  }
+  for name in ["gateway", "openrouter"] {
+    let path = f"dotfiles/base/.fx/profiles/{name}/settings.json"
+    let text = fixture.content(outputs, path)?
+    let document = json.decode(text)?
+    same_json(f"{name} golden", document, at(golden, ["profiles", name]))?
+    same_json(f"{name} checked in", json.decode(fp"{source}/{path}".read_text()?)?, document)?
+    let profile = xfx.profiles[name]
+    let gateway = name == "gateway"
+    let pin = if gateway { policy.pins.xfxWorker.gatewayTiers["worker"] } else { policy.pins.xfxWorker.openRouterTiers["worker"] }
+    let connection = if gateway { xfx.connections.gateway } else { xfx.connections.openRouter }
+    let expected: Map[Any] = {
+      schema: "xfx.settings.generate/v1", provider: name, models: {[name]: pin.model},
+      providers: {[name]: {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "file", path: connection.keyPath}}},
+      effort: f"{pin.effort}", tools: profile.tools, permission: xfx_writer_permission(), interactive: profile.interactive,
+    }
+    xsh_test.same(f"{name} typed", json.encode(document)?, json.encode(xfx_goal_extension(expected, name)?)?)?
+    xsh_test.same(f"{name} provider", f"{profile.provider}", name)?
+    xsh_test.expect(connection.keyPath.starts_with("/") and ".." not in connection.keyPath and connection.keyPath.ends_with(if gateway { data.XFX_TOKEN_PASS_KEY_FILE } else { data.XFX_OPENROUTER_KEY_FILE }), f"{name} key path shape: {connection.keyPath}")?
+    xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer ".matches(text), f"{name} holds a credential")?
+    xsh_test.expect(connection.baseUrl == (if gateway { "https://ai-gateway.vercel.sh/v1" } else { "https://openrouter.ai/api/v1" }), f"{name} endpoint: {connection.baseUrl}")?
+  }
+  let subscription_text = fixture.content(outputs, "dotfiles/base/.fx/profiles/subscription/settings.json")?
+  let subscription = json.decode(subscription_text)?
+  same_json("subscription golden", subscription, at(golden, ["profiles", "subscription"]))?
+  same_json("subscription checked in", json.decode(fp"{source}/dotfiles/base/.fx/profiles/subscription/settings.json".read_text()?)?, subscription)?
+  let sub = policy.pins.xfxWorker.subscription
+  let expected_subscription: Map[Any] = {
+    schema: "xfx.settings.generate/v1", provider: "subscription", models: {subscription: sub.model},
+    providers: {subscription: {protocol: "openai-responses", base_url: "http://127.0.0.1:0/v1", auth: {type: "broker"}}},
+    effort: f"{sub.effort}", tools: xfx.profiles["subscription"].tools, permission: xfx_writer_permission(),
+    interactive: false, max_agent_steps: sub.budgets.maxAgentSteps,
+  }
+  xsh_test.same("subscription typed", json.encode(subscription)?, json.encode(xfx_goal_extension(expected_subscription, "subscription")?)?)?
+  xsh_test.expect(sub.model == data.XFX_SUBSCRIPTION_MODEL and f"{sub.effort}" == f"{data.XFX_SUBSCRIPTION_EFFORT}", "subscription pin disagrees with the typed constants")?
+  xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer |access_token|refresh_token".matches(subscription_text), "subscription profile holds a credential")?
+  let exported = json.decode(fixture.content(outputs, fixture.JSON_PATH)?)?
+  same_json("profile dir", at(exported, ["xfx", "profileDir"]), data.XFX_PROFILE_DIR)?
+  same_json("OpenRouter projected", at(exported, ["xfx", "openRouter", "projected"]), true)?
+  let reason = at(exported, ["xfx", "openRouter", "reason"]).require(Str)?
+  for word in ["zdr", "data_collection", "require_parameters", "allow_fallbacks", "max_price"] { xsh_test.has("OpenRouter reason", reason, word)? }
+  same_json("gateway key path", at(exported, ["xfx", "connections", "gateway", "keyPath"]), data.XFX_TOKEN_PASS_KEY_PATH)?
+  same_json("openrouter key path", at(exported, ["xfx", "connections", "openRouter", "keyPath"]), data.XFX_OPENROUTER_KEY_PATH)?
+  same_json("subscription budget", at(exported, ["xfxWorker", "subscription", "budgets"]), {
+    maxAgentSteps: 1000, wallMs: 14400000, maxToolCalls: 256, maxOutputTokens: 128000, maxAttempts: 2, maxContinuations: 2,
+  })?
+  same_json("subscription profile provider", at(exported, ["xfx", "profiles", "subscription", "provider"]), "subscription")?
+  let artifact = env.get_or("XFX_ARTIFACT", "") ?? ""
+  if artifact != "" {
+    let binary = xfx_binary(artifact, f.root)?
+    xsh_test.expect(fs.access(binary, execute: true) ?? false, f"XFX_ARTIFACT has no executable xfx: {binary}")?
+    let policy_document = fp"{f.root}/{fixture.JSON_PATH}".resolve()?
+    for name in XFX_GO_PROFILES {
+      let text = fixture.content(outputs, f"dotfiles/base/.fx/profiles/{name}/settings.json")?
+      let generated = xfx_generated(binary, policy_document, xfx.endpoint, name)?
+      same_json(f"{name} xfx generate", json.decode(text)?, xfx_goal_extension(generated, name)?)?
+    }
+    xfx_file_route(binary, f.root, "gateway", fixture.content(outputs, "dotfiles/base/.fx/profiles/gateway/settings.json")?, "gateway", data.XFX_TOKEN_PASS_KEY_FILE)?
+    xfx_file_route(binary, f.root, "openrouter", fixture.content(outputs, "dotfiles/base/.fx/profiles/openrouter/settings.json")?, "openrouter", data.XFX_OPENROUTER_KEY_FILE)?
+    xfx_subscription_route(binary, f.root, subscription_text)?
+  }
+  Ok()
 }
 
 proc check_mode(f: Fixture) -> Result[Unit, Error] {
@@ -452,7 +763,8 @@ proc mechanic_retired() -> Result[data.Policy, Error] {
   let maps: List[List[Any]] = [["rootRoutes"], ["nativePi", "goModels"], ["nativePi", "tools"], ["nativePi", "delegation"], ["nativePi", "openRouterModels"],
     ["nativePi", "openRouterAgentNames"], ["nativePi", "openRouterDelegation"], ["nativePi", "tokenPassModels"], ["nativePi", "tokenPassAgentNames"],
     ["nativePi", "tokenPassDelegation"], ["opencode", "models"], ["opencode", "efforts"], ["opencode", "failover"], ["nativeFallback", "claudeModels"],
-    ["nativeFallback", "codexModels"], ["nativeFallback", "codexEfforts"], ["codexNative"], ["claudeNative"], ["fx", "profiles"]]
+    ["nativeFallback", "codexModels"], ["nativeFallback", "codexEfforts"], ["codexNative"], ["claudeNative"], ["fx", "profiles"],
+    ["xfxWorker", "tiers"], ["xfxWorker", "gatewayTiers"], ["xfxWorker", "openRouterTiers"], ["xfx", "profiles"]]
   for path in maps { doc = json.remove(doc, [@path, "mechanic"])? }
   let tier_lists: List[List[Any]] = [["tiers"], ["nativeFallback", "tiers"]]
   for path in tier_lists {
@@ -488,9 +800,11 @@ proc retired_roles(f: Fixture) -> Result[Unit, Error] {
   save_json(f, OPENCODE, opencode)?
   fixture.refused("fx", render(f, policy), "Retired FX native profile mechanic: explicitly remove dotfiles/base/.fx/agents/mechanic/profile.json")?
   fp"{f.root}/dotfiles/base/.fx/agents/mechanic/profile.json".unlink()?
+  fixture.refused("xfx", render(f, policy), "Retired XFX native profile mechanic: explicitly remove dotfiles/base/.fx/profiles/mechanic/settings.json")?
+  fp"{f.root}/dotfiles/base/.fx/profiles/mechanic/settings.json".unlink()?
   let outputs = render(f, policy)?
   for output in outputs {
-    xsh_test.expect(!output.path.ends_with("agents/mechanic.md") and "/.fx/agents/mechanic/" not in output.path, f"still renders {output.path}")?
+    xsh_test.expect(!output.path.ends_with("agents/mechanic.md") and "/.fx/agents/mechanic/" not in output.path and "/.fx/profiles/mechanic/" not in output.path, f"still renders {output.path}")?
     if output.path == fixture.PINS_PATH {
       xsh_test.has("pins", output.content, "| mechanic | `usr-mechanic` |")?
     } else {
@@ -876,6 +1190,7 @@ proc dispatch(name: Str, f: Fixture) -> Result[Unit, Error] {
     "fx-settings-and-profiles-derive-from-the-go-pins" => fx_projection(f)
     "the-fx-worker-route-comes-first-with-its-pinned-runtime" => fx_worker_route(f)
     "the-xfx-worker-route-comes-first-when-enabled" => xfx_worker_route(f)
+    "xfx-settings-and-profiles-match-the-typed-policy" => xfx_projection(f)
     "check-mode-reports-stale-content-and-writes-nothing" => check_mode(f)
     "generation-preserves-authored-prose-and-settings" => authored_content(f)
     "opencode-failover-agents-mirror-their-tier" => opencode_failover(f)

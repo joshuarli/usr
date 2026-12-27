@@ -11,13 +11,18 @@ export error RecordError = Invalid
 export enum Executor: Str { Codex = "codex", Pi = "pi", Fx = "fx", Xfx = "xfx" }
 ## An executor with its pinned model. Codex has no provider, and only FX pins a runtime version.
 export type Target = {executor: Executor, provider: Str?, model: Str, effort: Str, runtime: Str?}
-## How far a session has come: a started process, a Pi session, or an interrupted change of executor.
-export enum Execution { Process(process_table.Run), PiSession(Str), Transition(Bool) }
+## One durable XD driver task: its store, XFX session and latest Report.
+export type XdTurn = {
+  store: Str, home: Str, session: Str, task: Str, status: Str, generation: Int, submitted: Bool, report: Str,
+  verdict: Str?, due: Int?, point: Str?, owner_pid: Int?, owner_start: Str?, error: Str?,
+}
+## How far a session has come: a started process, a Pi session, an interrupted change of executor, or a durable XD task.
+export enum Execution { Process(process_table.Run), PiSession(Str), Transition(Bool), Xd(XdTurn) }
 ## The scope a session was admitted with.
 export type Scope = {base_revision: Str, writable_paths: List[Str], stop_on: Str}
 ## The routes a session was admitted with. An fx-fallback plan starts on FX and ends with every Pi route, a codex-last plan starts on Pi and may
 ## end on a terminal route, a pi-only plan never leaves Pi, and a leaf plan has one process route.
-export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, xfx: Target?, terminal: Target?}
+export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, xfx: Target?, xfxGateway: Target?, xfxOpenRouter: Target?, subscription: Target?, terminal: Target?}
 ## The owner process that manages a session.
 export type Owner = {id: Str, generation: Int}
 ## A decoded session record.
@@ -29,6 +34,9 @@ export type Session = {
 }
 
 const SESSION_ID = rx"^usrw_[a-f0-9-]{36}$"
+const XD_SESSION = rx"^[A-Za-z0-9_-]{1,128}$"
+const XD_STATUSES = ["running", "idle", "crashed", "done", "failed"]
+const XD_VERDICTS = ["completed", "failed", "cancelled", "faulted"]
 const OWNER_ID = rx"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 const REVISION = rx"^[a-f0-9]{40}$"
 const FX_VERSION = rx"^\d{1,4}\.\d{1,4}\.\d{1,4}$"
@@ -36,6 +44,7 @@ const LINE_BREAKING = rx"[\x00-\x1F\x7F-\x9F\x{2028}\x{2029}]"
 const PATTERN = rx"[*?\[\]\\\x00]"
 const EFFORTS = ["off", "low", "medium", "high", "xhigh", "max"]
 const FX_WORKER_PROVIDERS = ["opencode-go", "gateway"]
+const XFX_WORKER_PROVIDERS = ["opencode-go", "gateway", "openrouter", "subscription"]
 const LIFECYCLE = "Invalid persisted worker lifecycle; manual reconciliation required"
 const SCOPE_FIELDS = ["base_revision", "writable_paths", "acceptance_proof", "attempt_limit", "stop_on"]
 const EXPECTATIONS: Map[Str] = {
@@ -113,7 +122,7 @@ export pure xfx_target(value: Any) -> Result[Target, Error] {
   let model = model_of(records.field(pin, "model"))?
   let effort = effort_of(records.field(pin, "effort"))?
   let provider = required(records.field(pin, "provider"), "XFX provider", limit: 128)?
-  return Err(invalid("Unsupported persisted XFX worker provider")) when provider != "opencode-go"
+  return Err(invalid("Unsupported persisted XFX worker provider")) when provider not in XFX_WORKER_PROVIDERS
   Ok(Target(executor: Xfx, provider:, model:, effort:, runtime:))
 }
 
@@ -157,26 +166,36 @@ export pure plan_of(value: Any) -> Result[Plan, Error] {
       let target = target_of(records.field(plan, "target"))?
       return Err(invalid("A leaf plan requires a subprocess runtime")) when target.executor == Pi
       let on_fx = target.executor == Fx
-      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, xfx: null, terminal: null))
+      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, xfx: null,
+              xfxGateway: null, xfxOpenRouter: null, subscription: null, terminal: null))
     }
     "fx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
       Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
-              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, xfx: null, terminal: null))
+              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, xfx: null, xfxGateway: null, xfxOpenRouter: null,
+              subscription: null, terminal: null))
     }
     "xfx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
-      Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: fx_target(records.field(plan, "fxGateway"))?,
-              xfx: xfx_target(records.field(plan, "xfx"))?, codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?,
-              terminal: null))
+      Ok(Plan(kind:, fx: if "fx" in plan { fx_target(plan["fx"])? } else { null },
+              gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
+              xfx: xfx_target(records.field(plan, "xfx"))?,
+              xfxGateway: if "xfxGateway" in plan { xfx_target(plan["xfxGateway"])? } else { null },
+              xfxOpenRouter: if "xfxOpenRouter" in plan { xfx_target(plan["xfxOpenRouter"])? } else { null },
+              subscription: if "subscription" in plan { xfx_target(plan["subscription"])? } else { null },
+              codex: if "codex" in plan { codex_target(plan["codex"])? } else { null }, pi: pi_targets(records.field(plan, "pi"))?, terminal: null))
     }
     "codex-last" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
       Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: codex_target(records.field(plan, "codex"))?,
               fx: if "fx" in plan { fx_worker_target(plan["fx"])? } else { null }, gateway: if "fxGateway" in plan { fx_worker_target(plan["fxGateway"])? } else { null },
-              xfx: if "xfx" in plan { xfx_target(plan["xfx"])? } else { null }, terminal: terminal_of(plan)?))
+              xfx: if "xfx" in plan { xfx_target(plan["xfx"])? } else { null },
+              xfxGateway: if "xfxGateway" in plan { xfx_target(plan["xfxGateway"])? } else { null },
+              xfxOpenRouter: if "xfxOpenRouter" in plan { xfx_target(plan["xfxOpenRouter"])? } else { null },
+              subscription: if "subscription" in plan { xfx_target(plan["subscription"])? } else { null }, terminal: terminal_of(plan)?))
     }
-    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, xfx: null, terminal: terminal_of(plan)?))
+    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, xfx: null, xfxGateway: null, xfxOpenRouter: null,
+                         subscription: null, terminal: terminal_of(plan)?))
     else => Err(invalid("Invalid persisted worker plan"))
   }
 }
@@ -187,7 +206,7 @@ pure terminal_of(plan: Map[Any]) -> Result[Target?, Error] {
 
 pure destinations(plan: Plan) -> List[Target] {
   var found = plan.pi
-  for target in [plan.codex, plan.fx, plan.gateway, plan.xfx, plan.terminal] {
+  for target in [plan.codex, plan.fx, plan.gateway, plan.xfx, plan.xfxGateway, plan.xfxOpenRouter, plan.subscription, plan.terminal] {
     if target != null { found += [target] }
   }
   found
@@ -207,6 +226,49 @@ export pure run_of(value: Any) -> Result[process_table.Run, Error] {
 
 type Course = {target: Target, execution: Execution}
 
+pure nullable_text(record: Map[Any], key: Str, label: Str, limit: Int) -> Result[Str?, Error] {
+  if key not in record { return Ok(null) }
+  let value = record[key]
+  if value == null { return Ok(null) }
+  let text = value.require(Str) ?? { |_| return Err(invalid(f"Invalid persisted {label}")) }
+  return Err(invalid(f"Invalid persisted {label}")) when records.units(text) > limit
+  Ok(text)
+}
+
+pure nullable_int(record: Map[Any], key: Str, label: Str) -> Result[Int?, Error] {
+  if key not in record { return Ok(null) }
+  let value = record[key]
+  if value == null { return Ok(null) }
+  Ok(value.require(Int) ?? { |_| return Err(invalid(f"Invalid persisted {label}")) })
+}
+
+pure xd_turn_of(value: Any) -> Result[XdTurn, Error] {
+  const REFUSAL = "Invalid persisted XD task"
+  let details = object(value, REFUSAL)?
+  let store = records.text(details, "store") ?? ""
+  let home = records.text(details, "home") ?? ""
+  let session = records.text(details, "session") ?? ""
+  let task = records.text(details, "task") ?? ""
+  let report = records.text(details, "report") ?? ""
+  if store == "" or records.units(store) > 4096 or home == "" or records.units(home) > 4096 or report == "" or records.units(report) > 4096 {
+    return Err(invalid(REFUSAL))
+  }
+  if task == "" or records.units(task) > 128 or !XD_SESSION.matches(session) { return Err(invalid(REFUSAL)) }
+  let status = records.text(details, "status") ?? ""
+  return Err(invalid("Invalid persisted XD status")) when status not in XD_STATUSES
+  let generation = records.integer(details, "generation") ?? -1
+  return Err(invalid("Invalid persisted XD generation")) when generation < 0
+  let submitted = (details.get("submitted") ?? null).require(Bool) ?? { |_| return Err(invalid("Invalid persisted XD submission state")) }
+  let verdict = nullable_text(details, "verdict", "XD verdict", 64)?
+  if let found = verdict { return Err(invalid("Invalid persisted XD verdict")) when found not in XD_VERDICTS }
+  let point = nullable_text(details, "point", "XD crash point", 64)?
+  let error = nullable_text(details, "error", "XD error", 4000)?
+  let due = nullable_int(details, "due", "XD due time")?
+  let owner_pid = nullable_int(details, "owner_pid", "XD owner pid")?
+  let owner_start = nullable_text(details, "owner_start", "XD owner start", 128)?
+  Ok(XdTurn(store:, home:, session:, task:, status:, generation:, submitted:, report:, verdict:, due:, point:, owner_pid:, owner_start:, error:))
+}
+
 pure course_of(value: Any) -> Result[Course, Error] {
   let record = object(value, LIFECYCLE)?
   match records.text(record, "kind") {
@@ -225,6 +287,11 @@ pure course_of(value: Any) -> Result[Course, Error] {
       let destination = records.object(records.field(record, "to")) ?? {}
       let target = target_of(destination)?
       Ok(Course(target:, execution: Transition(target.executor == Pi and records.field(destination, "admitting") == true)))
+    }
+    "xd" => {
+      let target = target_of(value)?
+      return Err(invalid("XD execution requires an XFX target")) when target.executor != Xfx
+      Ok(Course(target:, execution: Xd(xd_turn_of(records.field(record, "xd"))?)))
     }
     else => Err(invalid(LIFECYCLE))
   }
@@ -409,6 +476,7 @@ export pure backend(session: Session) -> Str {
   match session.execution {
     Transition(true) => "pi-admitting"
     Transition(false) => f"{session.target.executor}-transition"
+    Xd(_) => "xd"
     else => f"{session.target.executor}"
   }
 }

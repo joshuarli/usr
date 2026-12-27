@@ -9,6 +9,7 @@ use policy_data as data
 use policy_json
 use policy_text as text
 use sync_json_text as json_text
+use xfx_profiles
 
 ## A projection that cannot be rendered or written safely.
 export error GenerateError = Failed
@@ -28,6 +29,7 @@ type Staged = {path: Path, target: Path}
 const JSON_PATH = "tools/policy/policy.generated.json"
 const FX_SETTINGS_PATH = "tools/sync/fx-settings.json"
 const FX_PROFILE = "dotfiles/base/.fx/agents"
+const XFX_PROFILE = data.XFX_PROFILE_DIR
 const PROFILE = "dotfiles/base/.pi/agent"
 const OPENCODE_PATH = "dotfiles/base/.config/opencode/opencode.json"
 const PI_SETTINGS_SOURCE = "tools/policy/templates/pi-settings.json"
@@ -417,6 +419,7 @@ proc settings_outputs(root: Path, policy: data.Policy, all: List[check.Profile],
     Output(path: OPENCODE_PATH, content: opencode_settings(opencode, pins.opencode)?, previous: opencode),
     rewritten(root, FX_SETTINGS_PATH, fx_settings(pins)?)?,
     @[rewritten(root, f"{FX_PROFILE}/{tier}/profile.json", fx_profile(pins, tier)?)? for tier in pins.tiers],
+    @[rewritten(root, f"{XFX_PROFILE}/{name}/settings.json", xfx_profiles.settings(pins, name)?)? for name in pins.xfx.profiles.keys()],
     rewritten(root, JSON_PATH, policy_json.policy_json(policy, caps.capabilities())?)?,
   ])
 }
@@ -436,6 +439,13 @@ pure member_names(names: List[Str]) -> Result[List[Str], Error] {
   Ok(names)
 }
 
+pure previous_xfx_profiles(snapshot: Any) -> Result[List[Str], Error] {
+  let value = json.get(snapshot, ["xfx", "profiles"], null)
+  if value == null { return Ok([]) }
+  guard let table = value.require(Map[Any]) else { return Err(failed("Expected object: previous XFX profiles")) }
+  member_names(table.keys())
+}
+
 # The previous snapshot is the only record of what the generator used to own, so a renamed or removed profile is
 # refused until its file and settings are gone rather than left behind as a live agent.
 proc refuse_retired(root: Path, pins: data.Pins, all: List[check.Profile]) -> Result[Unit, Error] {
@@ -447,6 +457,7 @@ proc refuse_retired(root: Path, pins: data.Pins, all: List[check.Profile]) -> Re
   let tiers = member_names(names_at(previous, ["opencode", "efforts"], "previous OpenCode efforts")?.keys())?
   let failover = member_names([json.get(pin, ["agent"], "").require(Str)? for pin in names_at(previous, ["opencode", "failover"], "previous OpenCode failover")?.values()])?
   let fx = member_names(names_at(previous, ["fx", "profiles"], "previous FX profiles")?.keys())?
+  let xfx = previous_xfx_profiles(previous)?
 
   let current = [profile.name for profile in all]
   let settings = json.decode(read(root, f"{PROFILE}/settings.json")?)?
@@ -471,6 +482,12 @@ proc refuse_retired(root: Path, pins: data.Pins, all: List[check.Profile]) -> Re
     let path = f"{FX_PROFILE}/{name}/profile.json"
     if name not in pins.tiers and read_if_present(root, path)? != null {
       return Err(failed(f"Retired FX native profile {name}: explicitly remove {path}, then regenerate"))
+    }
+  }
+  for name in xfx {
+    let path = f"{XFX_PROFILE}/{name}/settings.json"
+    if name not in pins.xfx.profiles.keys() and read_if_present(root, path)? != null {
+      return Err(failed(f"Retired XFX native profile {name}: explicitly remove {path}, then regenerate"))
     }
   }
   Ok()

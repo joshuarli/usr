@@ -188,10 +188,10 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   lay_usr(fp"{c.root}/usr")
 }
 
-proc switch_text(claude: Bool, pi: Bool, bridge: Bool) -> Result[Str, Error] {
+proc switch_text(claude: Bool, pi: Bool, bridge: Bool, xfx: Bool = false) -> Result[Str, Error] {
   let base = json.decode(fp"{xp.repository()?}/harnesses.json".read_text()?)?.require(Map[Any])?
   let one = base.set("claude", claude).set("pi", pi)
-  Ok(json.encode(one.set(BRIDGE, bridge))?)
+  Ok(json.encode(one.set(BRIDGE, bridge).set("xfx", xfx))?)
 }
 
 proc next_round(c: xp.Case) -> Int {
@@ -301,7 +301,7 @@ proc normalized_tokens(text: Str, home_token: Str, usr_token: Str) -> Result[Str
 type Played = {outcomes: List[Outcome]}
 
 proc play(c: xp.Case, ops: List[Op], steps: List[List[Str]], service: Str = "stopped", variables: Map[Str] = {}, unchecked: List[Str] = [], crash: Bool = false,
-          claude: Bool = true, pi: Bool = true, bridge: Bool = false, checkout: Bool = false, fixture: xp.Fixture? = null) -> Result[List[Outcome], Error] {
+          claude: Bool = true, pi: Bool = true, bridge: Bool = false, xfx: Bool = false, checkout: Bool = false, fixture: xp.Fixture? = null) -> Result[List[Outcome], Error] {
   let shared = fp"{c.root}/usr"
   let number = next_round(c)
   let round = fp"{c.root}/round{number}"
@@ -309,7 +309,7 @@ proc play(c: xp.Case, ops: List[Op], steps: List[List[Str]], service: Str = "sto
   let h = Home(path: fp"{round}/home", usr: usr, checkout: checkout)
   h.path.mkdir(parents: true)?
   if checkout { lay_usr(usr)? }
-  fp"{usr}/harnesses.json".write(switch_text(claude, pi, bridge)?, 0o644)?
+  fp"{usr}/harnesses.json".write(switch_text(claude, pi, bridge, xfx)?, 0o644)?
   if service != "" {
     fp"{h.path}/bin".mkdir(parents: true)?
     fp"{h.path}/bin/opencode".write(service_script(service)?, 0o755)?
@@ -757,6 +757,21 @@ proc mail_switches_select_the_harnesses(c: xp.Case) -> Result[Unit, Error] {
   for index in range(claude.len()) {
     let _ = play(c, [], [["mail", "check"], ["mail", "install"], ["mail", "check"], ["mail", "remove"]], claude: claude[index], pi: pi[index])?
   }
+  Ok()
+}
+
+proc mail_xfx_profile_registration(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  let foreign = put(".fx/profiles/interactive/mcp.json", "{\n  \"mcp\": {\n    \"other\": {\n      \"command\": \"other\",\n      \"args\": []\n    }\n  }\n}\n", 0o644)
+  let outcomes = play(c, [foreign], [["mail", "check"], ["mail", "install"], ["mail", "check"], ["mail", "install"], ["mail", "remove"]], claude: false, pi: false, xfx: true)?
+  exits("xfx", outcomes, [1, 0, 0, 0, 0])?
+  xp.has("registered", outcomes[1].out, "registered agent-mail MCP server for XFX")?
+  xp.same("second install", outcomes[3].out, "")
+  let off = play(c, [], [["mail", "check"], ["mail", "install"]], claude: false, pi: false, xfx: false)?
+  exits("off", off, [0, 0])?
+  let conflict_entry = [put(".fx/profiles/interactive/mcp.json", "{\n  \"mcp\": {\n    \"agent-mail\": {\n      \"command\": \"someone-elses-mail\",\n      \"args\": [\n        \"serve\"\n      ]\n    }\n  }\n}\n", 0o644)]
+  let conflict = play(c, conflict_entry, [["mail", "check"], ["mail", "install"]], claude: false, pi: false, xfx: true)?
+  exits("conflict", conflict, [1, 1])?
   Ok()
 }
 
@@ -1630,6 +1645,7 @@ const RECORDED = [
   "test_mail_retired_intercom_registrations",
   "test_mail_remove_only_retired_entries_drops_empty_servers",
   "test_mail_switches_select_the_harnesses",
+  "test_mail_xfx_profile_registration",
   "test_mail_malformed_and_misshapen_configurations",
   "test_mail_byte_order_marks_are_accepted_in_configurations",
   "test_mail_symlinked_and_unreadable_configurations_are_refused",
@@ -1711,6 +1727,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_mail_retired_intercom_registrations" => mail_retired_intercom_registrations(c)
     "test_mail_remove_only_retired_entries_drops_empty_servers" => mail_remove_only_retired_entries_drops_empty_servers(c)
     "test_mail_switches_select_the_harnesses" => mail_switches_select_the_harnesses(c)
+    "test_mail_xfx_profile_registration" => mail_xfx_profile_registration(c)
     "test_mail_malformed_and_misshapen_configurations" => mail_malformed_and_misshapen_configurations(c)
     "test_mail_byte_order_marks_are_accepted_in_configurations" => mail_byte_order_marks_are_accepted_in_configurations(c)
     "test_mail_symlinked_and_unreadable_configurations_are_refused" => mail_symlinked_and_unreadable_configurations_are_refused(c)
