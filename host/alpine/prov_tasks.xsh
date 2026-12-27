@@ -49,7 +49,6 @@ const FOOT = ["foot", "foot-extra-terminfo"]
 const NEEDS_V3 = [
   ["ctrs", "ctrs and its microVM guests are x86-64-v3 builds"],
   ["mold-link", "sync's mold is an x86-64-v3 build; clang links with lld"],
-  ["tools", "sync's tools are x86-64-v3 builds or run on Bun; Alpine packages provide the shell tools"],
   ["ghostty", "ghostty-custom is an x86-64-v3 build and needs a newer OpenGL; foot takes its place"],
   ["helium", "helium is an x86-64-v3 build"],
   ["bridge", "the bridge serves coding agents, which run on Bun or Node"],
@@ -610,7 +609,8 @@ proc tools_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
 
 proc tools_verify(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   let result = tools_probe(c)?
-  if !result.current { return Ok(result) }
+  # Alpine's own python3 serves a CPU older than x86-64-v3.
+  if !result.current or sync_net.portable()? { return Ok(result) }
   let python = fp"{c.user.home}/.local/bin/python3"
   if !prov_sys.user_ok(c, f"'{python}' -c 'import sqlite3, ssl'")? {
     return Ok(prov_sys.verdict(false, f"{python} cannot import sqlite3 and ssl"))
@@ -1274,14 +1274,21 @@ pure managed_task(name: Str, needs: List[Str], location: Str, mode: Int, source:
   dag.task(name, needs, "managed", file_item(location, mode, source))
 }
 
-## The tasks a CPU older than x86-64-v3 leaves out of a mode, one skipped line each.
+## What this host goes without, one skipped line each: declined steps, a launcher nobody delivered, and what its CPU cannot run.
 export proc left_out(c: prov_sys.Context) -> Result[List[sync_report.TaskLine], Error] {
   let declined = [step for step in c.skipped if mode_has_step(c.mode, step)]
   var lines = [sync_report.TaskLine(name: step, state: "skipped", detail: "skipped optional step; add it later by rerunning setup.sh and answering y for it")
                for step in declined]
+  if memory_reserved(c)? != "" and !launcher_wanted(c)? {
+    lines += [sync_report.TaskLine(name: "launcher", state: "skipped", detail: f"its release is private; set LAUNCHER_FILE to the program of {launcher_pin(c)?.tag} (docs/host-admission.md)")]
+  }
   if c.mode == "control-plane" or !sync_net.portable()? { return Ok(lines) }
   Ok(lines + [sync_report.TaskLine(name: row[0], state: "skipped", detail: f"this CPU is older than x86-64-v3: {row[1]}")
       for row in NEEDS_V3 if c.mode == "desktop" or row[0] in DEVELOPMENT])
+}
+
+proc launcher_wanted(c: prov_sys.Context) -> Result[Bool, Error] {
+  Ok(launcher_file()? != "" or prov_sys.present(prov_sys.at(c, LAUNCHER))?)
 }
 
 ## The task graph for a mode.
@@ -1312,7 +1319,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("boot-config", ["packages"], "boot-config", []),
   ]
   if !development { tasks = [t for t in tasks if t.name not in DEVELOPMENT or (reserving and t.name == "experimental-cgroup")] }
-  if reserving or launcher_file()? != "" or prov_sys.present(prov_sys.at(c, LAUNCHER))? { tasks += [dag.task("launcher", [], "launcher", [])] }
+  if launcher_wanted(c)? { tasks += [dag.task("launcher", [], "launcher", [])] }
   if c.mode == "desktop" {
     tasks += [
       dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),

@@ -4,7 +4,7 @@
 #	signingkey = /Users/josh/.ssh/github.pub
 
 [url "git@github.com:"]
-    insteadOf = https://github.com/
+    pushInsteadOf = https://github.com/
 
 [core]
     # pager = diff-pretty

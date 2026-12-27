@@ -208,7 +208,7 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   `INSTALL_MODE=control-plane`. The user may do without a password here, but must
   have `*` and not `!` in its place, because `sshd` refuses even the keys of a
   locked account. When `tools/sync/hosts.json` declares `memory_reserved` for the host, it also gets the
-  budget tree below and the pinned launcher, whose file `LAUNCHER_FILE` must name the first time
+  budget tree below and, once `LAUNCHER_FILE` has named its file, the pinned launcher
   ([delivery](../../docs/host-admission.md#the-launcher)).
 
 Each mode offers optional steps as `NAME: what it does [Y/n]`, default yes:
@@ -367,9 +367,10 @@ The `setup.sh` bootstrap logs in with `gh` when needed and uploads the public
 key as an authentication key, unless the `github` step is skipped or the mode is
 `control-plane`. Set `GH_TOKEN` to a token with the `admin:public_key` scope to
 skip the device login; with `GH_TOKEN` set, a rejected token or a skipped upload
-fails the run instead of printing the login command. Without a credential, a
-device login nobody completes is reported, bounded in time, and does not fail or
-repeat provisioning. GitHub CLI stores its token in `~/.config/gh/hosts.yml`
+fails the run instead of printing the login command. Provisioning needs no GitHub
+account: everything it downloads is public, and the linked Git configuration reads
+github.com over HTTPS and only pushes over SSH. A device login that is declined or
+not finished is reported with the command that finishes it, and setup goes on. GitHub CLI stores its token in `~/.config/gh/hosts.yml`
 with mode `0600`; without a credential store, the token is plain text. A setup
 run without a terminal prints the login command instead.
 

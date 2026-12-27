@@ -469,6 +469,7 @@ key_upload() {
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         PATH=$tmp/packages:$PATH
+        have_tty() { [ "${FAKE_TTY:-}" = 1 ]; }
         id() { if [ "${1:-}" = -u ]; then printf '%s\n' "$FAKE_UID"; else command id "$@"; fi; }
         getent() { printf 'josh:x:%s:%s::%s:/bin/sh\n' "$(command id -u)" "$(command id -g)" "$tmp/ghhome"; }
         su() {
@@ -502,6 +503,12 @@ status=0
 key_upload FAKE_UID=0 || status=$?
 [ "$status" -eq 0 ] || fail "unattended run without GH_TOKEN failed: $(cat "$tmp/key.out")"
 ! uploaded || fail 'a run without credentials registered the key'
+
+status=0
+key_upload FAKE_UID=0 FAKE_TTY=1 || status=$?
+[ "$status" -eq 0 ] || fail "a login that did not finish stopped setup: $(cat "$tmp/key.out")"
+grep -q 'continuing without the GitHub SSH key' "$tmp/key.out" || fail "an unfinished login was not reported: $(cat "$tmp/key.out")"
+! uploaded || fail 'an unfinished login registered the key'
 
 status=0
 key_upload FAKE_UID=1 GH_TOKEN=good-token || status=$?

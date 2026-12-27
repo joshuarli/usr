@@ -46,42 +46,34 @@ as_setup_user() {
 }
 
 github_login() {
-    if auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1"); then
-        :
-    else
-        if [ ! -r /dev/tty ] || [ ! -t 2 ]; then
-            say 'GitHub is not authenticated. Run: gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key'
-            say 'then rerun setup.sh'
-            return 1
+    login="'$gh' auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key"
+    refresh="'$gh' auth refresh --hostname github.com --scopes admin:public_key"
+    if ! auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1"); then
+        if have_tty; then
+            say 'log in to GitHub and approve public-key access'
+            as_setup_user "$login" </dev/tty || :
         fi
-        say 'log in to GitHub and approve public-key access'
-        as_setup_user "'$gh' auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key" </dev/tty ||
-            die 'GitHub login failed'
-        auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") ||
-            die 'GitHub login did not complete'
+        auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") || {
+            login_later "$login"
+            return 1
+        }
     fi
 
-    case $auth_status in
-        *admin:public_key*) ;;
-        *)
-            if [ ! -r /dev/tty ] || [ ! -t 2 ]; then
-                say 'GitHub login needs admin:public_key. Run: gh auth refresh --hostname github.com --scopes admin:public_key'
-                say 'then rerun setup.sh'
-                return 1
-            fi
-            say 'refresh GitHub access to allow SSH-key upload'
-            as_setup_user "'$gh' auth refresh --hostname github.com --scopes admin:public_key" </dev/tty ||
-                die 'could not grant GitHub public-key access'
-            auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") ||
-                die 'GitHub authentication is unavailable'
-            case $auth_status in
-                *admin:public_key*) ;;
-                *) die 'GitHub login lacks admin:public_key access' ;;
-            esac
-            ;;
-    esac
+    case $auth_status in *admin:public_key*) return 0 ;; esac
+    if have_tty; then
+        say 'refresh GitHub access to allow SSH-key upload'
+        as_setup_user "$refresh" </dev/tty || :
+        auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") || :
+        case $auth_status in *admin:public_key*) return 0 ;; esac
+    fi
+    login_later "$refresh"
+    return 1
+}
 
-    return 0
+login_later() {
+    say 'continuing without the GitHub SSH key; public repositories need none'
+    say "to register it, run: $1"
+    say 'then rerun setup.sh'
 }
 
 installed_mode() { cat /etc/home/install-mode; }
