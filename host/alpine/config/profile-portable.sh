@@ -2,7 +2,7 @@
 case $- in *i*)
 	hook=/etc/profile.d/home-session.sh
 	[ ! -r "$HOME/.config/sh/config.sh" ] || . "$HOME/.config/sh/config.sh"
-	[ -x "${EDITOR:-}" ] || EDITOR=vi
+	[ -x "${EDITOR:-}" ] || EDITOR='vi'
 	export EDITOR CARGO_BUILD_RUSTC_WRAPPER=
 	if [ "${ENV:-}" != "$hook" ]; then
 		export ENV="$hook"

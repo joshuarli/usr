@@ -22,8 +22,10 @@ target=/usr/local/bin/dwl
 
 case ${1:-} in
 	--version) printf 'dwl %s\n' "$build_version"; exit 0 ;;
-	# shellcheck disable=SC2086
-	--packages) printf '%s\n' $packages; exit 0 ;;
+	--packages)
+		# shellcheck disable=SC2086
+		printf '%s\n' $packages
+		exit 0 ;;
 	--urls) printf '%s\n' "$source"; exit 0 ;;
 	'') ;;
 	*) echo "usage: $0 [--version|--packages|--urls]" >&2; exit 2 ;;
