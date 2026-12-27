@@ -704,12 +704,12 @@ proc docs_render_is_deterministic_and_check_detects_drift() -> Result[Unit, Erro
   let root = fresh("checks-docs")?
   let doc = fp"{root}/docs/development.md"
   doc.parent().mkdir(parents: true)?
-  doc.write("intro\n\n<!-- checks:begin -->\nstale\n<!-- checks:end -->\n\noutro\n")?
+  doc.write("intro — café\n\n<!-- checks:begin -->\nstale\n<!-- checks:end -->\n\noutro\n")?
   xsh_test.same_int("stale check", driver.docs(root, registry, true, quiet)?, 1)?
   xsh_test.expect("stale" in doc.read_text()?, "the check rewrote the file")?
   xsh_test.same_int("rewrite", driver.docs(root, registry, false, quiet)?, 0)?
   let first = doc.read_text()?
-  xsh_test.expect(first.starts_with("intro\n") and first.ends_with("\noutro\n"), "the prose around the table changed")?
+  xsh_test.expect(first.starts_with("intro — café\n\n<!-- checks:begin -->\n") and first.ends_with("\noutro\n"), "the prose around the table changed")?
   xsh_test.same_int("current check", driver.docs(root, registry, true, quiet)?, 0)?
   xsh_test.same("idempotent", driver.render_doc(first, registry)?, first)
 }

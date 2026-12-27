@@ -103,7 +103,7 @@ proc parse(repo: Path, root: Path) -> Result[List[Skill], Error] {
     let raw = fields.get("description") ?? ""
     var description = raw
     if raw.starts_with("\"") and raw.ends_with("\"") { description = json.decode(raw)?.require(Str)? }
-    if raw.starts_with("'") and raw.ends_with("'") { description = raw[1..raw.byte_len() - 1].replace("''", with: "'") }
+    if raw.starts_with("'") and raw.ends_with("'") { description = raw.byte_slice(1, raw.byte_len() - 2).replace("''", with: "'") }
     let flag = fields.get("disable-model-invocation") ?? ""
     if flag != "" and flag != "true" { return Err(fail(f"{relative(repo, file)}: invalid disable-model-invocation")) }
     if (fields.get("name") ?? "") != id { return Err(fail(f"{relative(repo, file)}: name does not match directory: {id}")) }
