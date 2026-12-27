@@ -1,4 +1,4 @@
-##! The pinned XFX installer on disposable homes: pin validation, archive verification, install, repeat, plan and doctor, auth probe, rollback and uninstall over served fixture archives, plus an installed closure running with FX/Pi/Codex denied and native Claude Code coordination intact, offline.
+##! The pinned XFX installer on disposable homes: pin validation, archive verification, install, repeat, plan and doctor, auth probe, rollback and uninstall over served fixture archives, plus an installed closure running with FX/Pi/Codex denied and native Claude Code coordination intact, offline. XFX_REAL_ARTIFACT adds the case that installs the real pinned archive and runs it with FX/Pi/Codex denied and the native Claude Code binary.
 
 use sync_auth
 use sync_locked
@@ -705,6 +705,192 @@ proc installed_closure_denies_fx_pi_codex(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+const REAL_CASE = "real-installed-closure-denies-fx-pi-codex"
+
+proc host_claude() -> Result[Path, Error] {
+  let home = env.get("HOME") ?? ""
+  let inherited = env.get("PATH") ?? "/usr/bin:/bin"
+  let search = if home != "" { f"{home}/.local/bin:{inherited}" } else { inherited }
+  let ran = match process.capture(process.command_argv("/usr/bin/env", ["/usr/bin/env", f"PATH={search}", "/bin/sh", "-c", "command -v claude"], stdin: b"", timeout: 10s)) {
+    Ok(found) => found
+    Err(failure) => { return Err(xp.TestError.Failed(f"cannot look up claude on PATH: {failure.message}")) }
+  }
+  let found = ran.stdout.decode_lossy().trim()
+  if !ran.status.ok or found == "" {
+    return Err(xp.TestError.Failed(f"no claude on PATH; set CLAUDE_REAL_BINARY to the real Claude Code binary: {ran.stderr.decode_lossy().trim()}"))
+  }
+  Ok(fp"{found}")
+}
+
+proc real_claude_binary() -> Result[Path, Error] {
+  let given = env.get_or("CLAUDE_REAL_BINARY", "") ?? ""
+  let candidate = if given != "" { fp"{given}" } else { host_claude()? }
+  let resolved = match candidate.resolve() {
+    Ok(found) => found
+    Err(failure) => { return Err(xp.TestError.Failed(f"cannot resolve the real claude binary {candidate.display()}: {failure.message}")) }
+  }
+  xp.expect(xp.has_file(resolved), f"the real claude binary is not a regular file: {resolved.display()}")?
+  Ok(resolved)
+}
+
+proc real_closure_archive(repo: Path, target: Str) -> Result[Bytes, Error] {
+  let given = env.get_or("XFX_REAL_ARTIFACT", "") ?? ""
+  xp.expect(given != "", "XFX_REAL_ARTIFACT is not set")?
+  let archive_path = fp"{given}"
+  xp.expect(xp.has_file(archive_path), f"XFX_REAL_ARTIFACT is not a file: {given}")?
+  let archive = archive_path.read_bytes()?
+  let digest = rig.digest(archive)
+  let read = sync_xfx.read_pin(fp"{repo}/tools/sync/xfx.pin.json")?
+  xp.same("committed xfx pin problem", read.problem, "")?
+  guard let pin = read.pin else { return Err(xp.TestError.Failed("the committed xfx pin did not read")) }
+  let asset = pin.assets.get(target)?
+  xp.same_int(f"real {target} archive size", archive.len(), asset.size)?
+  xp.same(f"real {target} archive sha256", digest, asset.sha256)?
+  Ok(archive)
+}
+
+proc real_installed_closure_denies_fx_pi_codex(c: xp.Case) -> Result[Unit, Error] {
+  rig.setup(c, true)?
+  rig.clear_urls(c)?
+  rig.setenv(c, "SYNC_JOBS", "1")?
+  let repo = xp.repository()?
+  let target = host_target()?
+  let archive = real_closure_archive(repo, target)?
+  let digest = rig.digest(archive)
+  let committed = sync_xfx.read_pin(fp"{repo}/tools/sync/xfx.pin.json")?
+  guard let committed_pin = committed.pin else { return Err(xp.TestError.Failed("the committed xfx pin did not read")) }
+  let root_pin = fp"{c.root}/tools/sync/xfx.pin.json"
+  root_pin.write(fp"{repo}/tools/sync/xfx.pin.json".read_text()?)?
+  let copied = sync_xfx.read_pin(root_pin)?
+  xp.same("copied xfx pin problem", copied.problem, "")?
+  guard let pin = copied.pin else { return Err(xp.TestError.Failed("the copied xfx pin did not read")) }
+  xp.same("copied xfx pin tag", pin.tag, committed_pin.tag)?
+  let pinned = pin.assets.get(target)?
+  xp.same_int("copied xfx pin size", pinned.size, archive.len())?
+  xp.same("copied xfx pin sha256", pinned.sha256, digest)?
+  let map = serve(c.root, target, archive, tag: committed_pin.tag)?
+
+  let home = fp"{c.root}/home"
+  let site = site_for(home)?
+  let launcher = fp"{site.dest}/xfx"
+  let state = fp"{site.state}/xfx"
+  let payload = fp"{site.cache}/xfx/{digest}"
+  let claude_settings = fp"{home}/.claude/settings.json"
+  claude_settings.parent().mkdir(parents: true)?
+  (fp"{repo}/dotfiles/base/.claude/settings.json").copy(to: claude_settings)?
+  let settings_text = claude_settings.read_text()?
+  for name in ["fx", "pi", "codex"] {
+    xp.lacks(f"claude settings reference {name}", settings_text, f".local/bin/{name}")?
+  }
+  let settings_before = claude_settings.read_bytes()?.sha256().hex()
+  let claude_json = fp"{home}/.claude.json"
+  let claude_mcp: Map[Any] = {"agent-mail": {type: "stdio", command: "agent-mail", args: ["mcp"]}}
+  claude_json.write(json.encode({mcpServers: claude_mcp})? + "\n")?
+
+  let closure = fp"{c.root}/closure"
+  let deny = fp"{closure}/deny-bin"
+  let tools_bin = fp"{closure}/tools-bin"
+  let deny_log = fp"{closure}/denied.log"
+  for name in ["fx", "pi", "codex"] {
+    rig.script(c, f"closure/deny-bin/{name}", DENY_STUB.replace("DENY_NAME", with: name).replace("DENY_LOG", with: deny_log.display()))?
+  }
+  let real_claude = real_claude_binary()?
+  tools_bin.mkdir(parents: true)?
+  fp"{tools_bin}/claude".symlink(to: real_claude)?
+  let run_tmp = fp"{closure}/tmp"
+  run_tmp.mkdir(parents: true)?
+  let denied_path = f"{deny}:{tools_bin}:/usr/bin:/bin"
+  let clean = ["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", f"PATH={denied_path}"]
+  let absent = ["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", "PATH=/usr/bin:/bin"]
+
+  let warm_version = xp.exec(clean + [f"{tools_bin}/claude", "--version"], {}, c.root)?
+  xp.same_int("real claude version status: " + warm_version.err, warm_version.code, 0)?
+  xp.expect(regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+ \\(Claude Code\\)\n$")?.matches(warm_version.out), f"real claude version: {json.encode(warm_version.out)?}")?
+  let warm_list = xp.exec(clean + [f"{tools_bin}/claude", "mcp", "list"], {}, c.root)?
+  xp.same_int("real claude mcp list status: " + warm_list.err, warm_list.code, 0)?
+  xp.has("real claude mcp list registration", warm_list.out, "agent-mail: agent-mail mcp")?
+  let warm_get = xp.exec(clean + [f"{tools_bin}/claude", "mcp", "get", "agent-mail"], {}, c.root)?
+  xp.same_int("real claude mcp get status: " + warm_get.err, warm_get.code, 0)?
+  xp.has("real claude mcp get command", warm_get.out, "Command: agent-mail")?
+  xp.has("real claude mcp get args", warm_get.out, "Args: mcp")?
+  xp.same("claude settings after warmup", claude_settings.read_bytes()?.sha256().hex(), settings_before)?
+  let warm_doc = json.decode(claude_json.read_text()?)?.require(Map[Any])?
+  xp.same_json("agent-mail registration after warmup", warm_doc.get("mcpServers")?.require(Map[Any])?, claude_mcp)?
+  let json_before = claude_json.read_text()?
+  let warm_denied = if xp.has_file(deny_log) { deny_log.read_text()? } else { "" }
+  xp.same("denied fx/pi/codex invocations during claude warmup", warm_denied, "")?
+
+  apply_xfx(site, c.root, map)?
+  xp.expect(xp.has_dir(payload), "payload missing after real install")?
+  xp.same("real installed digest record", state.read_text()?.trim(), digest)?
+  xp.same("real installed launcher", launcher.read_text()?, f"#!/bin/sh\nexec '{payload}/xfx' \"$@\"\n")?
+  for file in ["xfx", "bin/xsh", "src/main.xsh", "modules/mcp.xsh", "xsht-config.ini"] {
+    xp.expect(xp.has_file(fp"{payload}/{file}"), f"real installed payload lacks {file}")?
+  }
+  let observed_state = sync_xfx.observe(site, c.root)?
+  xp.same("real observe state", observed_state.state, "current")?
+  xp.same("real observe detail", observed_state.detail, "xfx 0.0.21 is current")?
+  xp.same("real observe record", observed_state.record, digest)?
+  xp.same("claude settings after install", claude_settings.read_bytes()?.sha256().hex(), settings_before)?
+  xp.same("claude.json after install", claude_json.read_text()?, json_before)?
+
+  let version = xp.exec(clean + [launcher.display(), "--version"], {}, c.root)?
+  xp.same("real closure version", version.out, "0.0.21\n")?
+  xp.same_int("real closure version status: " + version.err, version.code, 0)?
+  let status = xp.exec(clean + [launcher.display(), "status", "--json"], {}, c.root)?
+  xp.same_int("real closure status status: " + status.err, status.code, 0)?
+  let status_doc = json.decode(status.out)?.require(Map[Any])?
+  xp.same("real closure status version", status_doc.get("version")?.require(Str)?, "0.0.21")?
+  xp.expect(status_doc.get("present")?.require(Bool)? == false, "real closure status present")?
+  let session_dir = fp"{home}/.fx/sessions/v2/closure-fixture"
+  session_dir.mkdir(parents: true)?
+  fp"{session_dir}/log.jsonl".write("{\"v\":1,\"seq\":1,\"ts\":1,\"kind\":\"session_created\",\"id\":\"closure-fixture\",\"workspace\":\".\",\"role\":\"root\",\"provider\":\"omlx\",\"model\":\"fixture\"}\n", 0o600)?
+  let observed_run = xp.exec(clean + [launcher.display(), "observe", "--json"], {}, c.root)?
+  xp.same_int("real closure observe status: " + observed_run.err, observed_run.code, 0)?
+  let observe_doc = json.decode(observed_run.out)?.require(Map[Any])?
+  xp.same("real closure observe schema", observe_doc.get("schema")?.require(Str)?, "session.observe/v1")?
+  let session_doc = observe_doc.get("session")?.require(Map[Any])?
+  xp.same("real closure observe session", session_doc.get("id")?.require(Str)?, "closure-fixture")?
+  let producer = session_doc.get("producer")?.require(Map[Any])?
+  xp.same("real closure observe harness", producer.get("harness")?.require(Str)?, "xfx")?
+  xp.same("real closure observe version", producer.get("version")?.require(Str)?, "0.0.21")?
+  let absent_version = xp.exec(absent + [launcher.display(), "--version"], {}, c.root)?
+  xp.same("real closure version with fx/pi/codex absent", absent_version.out, "0.0.21\n")?
+  xp.same_int("real closure version absent status: " + absent_version.err, absent_version.code, 0)?
+  let denied = if xp.has_file(deny_log) { deny_log.read_text()? } else { "" }
+  xp.same("denied fx/pi/codex invocations", denied, "")?
+
+  let claude_version = xp.exec(clean + [f"{tools_bin}/claude", "--version"], {}, c.root)?
+  xp.same_int("native claude version status: " + claude_version.err, claude_version.code, 0)?
+  xp.expect(regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+ \\(Claude Code\\)\n$")?.matches(claude_version.out), f"native claude version: {json.encode(claude_version.out)?}")?
+  let claude_list = xp.exec(clean + [f"{tools_bin}/claude", "mcp", "list"], {}, c.root)?
+  xp.same_int("native claude mcp list status: " + claude_list.err, claude_list.code, 0)?
+  xp.has("native claude mcp list registration", claude_list.out, "agent-mail: agent-mail mcp")?
+  let claude_get = xp.exec(clean + [f"{tools_bin}/claude", "mcp", "get", "agent-mail"], {}, c.root)?
+  xp.same_int("native claude mcp get status: " + claude_get.err, claude_get.code, 0)?
+  xp.has("native claude mcp get command", claude_get.out, "Command: agent-mail")?
+  xp.has("native claude mcp get args", claude_get.out, "Args: mcp")?
+  let runtime = xp.runtime()?
+  let event = json.encode({tool_name: "Agent", tool_input: {model: "opus", prompt: "x"}, cwd: repo.display()})?
+  let guard_words = ["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", f"PATH={denied_path}",
+                     f"XSH_MODULE_PATH={runtime.library}:{repo}/tools/subagent-bridge/src:{repo}/tools/policy"]
+  let guarded = xp.exec(guard_words + [runtime.exe, f"{repo}/tools/subagent-bridge/src/native_guard.xsh"], {}, repo, input: event)?
+  xp.same_int("native claude agent guard status: " + guarded.err, guarded.code, 0)?
+  xp.same("native claude agent guard output", guarded.out, "")?
+  xp.same("altered claude settings", claude_settings.read_bytes()?.sha256().hex(), settings_before)?
+  xp.same("altered claude.json", claude_json.read_text()?, json_before)?
+
+  env ({XFX_PIN: f"{c.root}/absent.pin.json"}) { apply_xfx(site, c.root, map) }?
+  xp.expect(!xp.has_entry(launcher), "real uninstall kept the launcher")?
+  xp.expect(!xp.has_entry(payload), "real uninstall kept the payload")?
+  xp.expect(!xp.has_entry(state), "real uninstall kept the record")?
+  xp.same("uninstall altered claude settings", claude_settings.read_bytes()?.sha256().hex(), settings_before)?
+  xp.same("uninstall altered claude.json", claude_json.read_text()?, json_before)?
+  let final_denied = if xp.has_file(deny_log) { deny_log.read_text()? } else { "" }
+  xp.same("denied invocations after uninstall", final_denied, "")?
+  Ok()
+}
+
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "pin-validation-and-target-mapping" => pin_validation_and_target_mapping(c)
@@ -715,8 +901,10 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "quoted-launcher-path" => quoted_launcher_path(c)
     "absent-launcher-and-foreign-state" => absent_launcher_and_foreign_state(c)
     "installed-closure-denies-fx-pi-codex" => installed_closure_denies_fx_pi_codex(c)
+    "real-installed-closure-denies-fx-pi-codex" => real_installed_closure_denies_fx_pi_codex(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
 
-exit xp.suite(MODULE, CASES, [], dispatch, args)
+let cases = if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" or REAL_CASE in args { CASES + [REAL_CASE] } else { CASES }
+exit xp.suite(MODULE, cases, [], dispatch, args)
