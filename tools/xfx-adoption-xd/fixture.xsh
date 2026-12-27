@@ -432,10 +432,6 @@ proc main() -> Result[Unit, Error] {
     let detail = async_err.read_text() ?? ""
     return Err(failed(f"the held xd-run did not claim the worktree: {detail}"))
   }
-  let taken = bridge(checkout, repository, run_words, overlay, drop)?
-  if taken.code != 1 { return Err(failed(f"a concurrent xd-run on a leased worktree must exit 1, got {taken.code}: {taken.out}{taken.err}")) }
-  expect("Worktree already has active worker" in taken.err, f"the concurrent refusal must name the lease: {taken.err}")?
-  same_int("sessions after refused duplicate", sessions_in(state)?.len() ?? -1, 2)?
   let held_names = [name for name in sessions_in(state) ?? [] if name != f"{id}.json"]
   if held_names.len() != 1 {
     let _ = child.cancel(signal: "KILL", kill_after: 2s)
@@ -454,6 +450,10 @@ proc main() -> Result[Unit, Error] {
     return Err(failed(f"cancel on an XD lane must refuse, got {refused_cancel.code}: {refused_cancel.out}{refused_cancel.err}"))
   }
   expect("durable XD task is driven by xd-drive" in refused_cancel.err, f"the XD cancel refusal: {refused_cancel.err}")?
+  let taken = bridge(checkout, repository, run_words, overlay, drop)?
+  if taken.code != 1 { return Err(failed(f"a concurrent xd-run on a leased worktree must exit 1, got {taken.code}: {taken.out}{taken.err}")) }
+  expect("Worktree already has active worker" in taken.err, f"the concurrent refusal must name the lease: {taken.err}")?
+  same_int("sessions after refused duplicate", sessions_in(state)?.len() ?? -1, 2)?
   let release = ns / "hold"
   release.remove()?
   let waited = process.wait_timeout([child], time.millis(180000))?

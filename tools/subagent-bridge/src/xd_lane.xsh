@@ -497,7 +497,8 @@ export proc start(request: Start) -> Result[Map[Any], Error] {
   let xd_session = random.secure_bytes(16)?.hex()
   let task = f"usr-{xd_session}"
   let report = directory / f"{id}.xd.json"
-  let turn = xd_turn(store, home, xd_session, task, report, "running", 0, false, null, null, null, null, null, null)
+  let admitting = process.current_pid()?
+  let turn = xd_turn(store, home, xd_session, task, report, "running", 0, false, null, null, null, admitting, process_table.start_time(admitting), null)
   var record: Map[Any] = {
     schema_version: 5, id, cwd: lane.worktree, tier: request.tier, title: request.title, scope: request.scope, task: request.brief,
     lane_branch: lane_git.current_branch(cwd)?, plan, attempts: 1, execution: xd_execution(target, turn),
