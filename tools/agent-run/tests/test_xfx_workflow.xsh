@@ -1,4 +1,4 @@
-##! Operator workflow fixture: a qwen4-layout FX_HOME and a harness-independent helper run through the pinned XFX archive's `xfx ask` against a scripted loopback provider with codex, pi and fx denied.
+##! Operator workflow fixture: a qwen4-layout FX_HOME and a harness-independent helper run through the pinned XFX archive's `xfx ask` against a scripted loopback provider with codex, pi and fx denied; also the native XFX subagent child path (pinned child model/effort, leaf tools, no MCP child server, spawn/resume/list retained sessions, scope-ceiling refusals and subagent settings validation).
 
 use fx_harness
 use xfx_harness
@@ -345,17 +345,592 @@ proc test_qwen4_workflow(root: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
+const SUBAGENT_PARENT_MODEL = "parent-model"
+const SUBAGENT_CHILD_MODEL = "child-model"
+const SUBAGENT_PARENT_EFFORT = "low"
+const SUBAGENT_CHILD_EFFORT = "high"
+const SUBAGENT_MAX_STEPS = 6
+const SUBAGENT_TIMEOUT_SECONDS = 30
+const SUBAGENT_CHILD_ID = rx"^[0-9a-f]{32}$"
+
+proc subagent_host_triple() -> Result[Str, Error] {
+  let kernel = (run.text uname -s).trim()
+  let machine = (run.text uname -m).trim()
+  match [kernel, machine] {
+    ["Darwin", "arm64"] => Ok("aarch64-apple-darwin")
+    ["Linux", "x86_64"] => Ok("x86_64-unknown-linux-musl")
+    ["Linux", "aarch64"] => Ok("aarch64-unknown-linux-musl")
+    ["Linux", "arm64"] => Ok("aarch64-unknown-linux-musl")
+    else => Err(xsh_test.TestError.Failed(f"unsupported host: {kernel} {machine}"))
+  }
+}
+
+proc subagent_permission(subagent_rule: Str) -> Map[Any] {
+  var permission: Map[Any] = {}
+  permission["*"] = "deny"
+  permission["read"] = "allow"
+  permission["toolbox"] = "allow"
+  permission["subagent"] = subagent_rule
+  permission
+}
+
+proc subagent_ask_permission() -> Map[Any] {
+  var permission = subagent_permission("allow")
+  permission["shell"] = "ask"
+  permission
+}
+
+proc subagent_block() -> Map[Any] {
+  {
+    model: SUBAGENT_CHILD_MODEL,
+    effort: SUBAGENT_CHILD_EFFORT,
+    max_steps: SUBAGENT_MAX_STEPS,
+    timeout_seconds: SUBAGENT_TIMEOUT_SECONDS,
+  }
+}
+
+proc subagent_settings(port: Int, tools: List[Any], permission: Map[Any], block: Any) -> Map[Any] {
+  var provider: Map[Any] = {
+    protocol: "openai-chat-completions",
+    base_url: f"http://127.0.0.1:{port}/v1",
+    auth: {type: "none"},
+  }
+  var providers: Map[Any] = {}
+  providers["omlx"] = provider
+  var models: Map[Any] = {}
+  models["omlx"] = SUBAGENT_PARENT_MODEL
+  {
+    provider: "omlx",
+    models: models,
+    providers: providers,
+    effort: SUBAGENT_PARENT_EFFORT,
+    tools: tools,
+    permission: permission,
+    subagent: block,
+    auto_upgrade: false,
+    cache_warming: false,
+    session_titles: false,
+    max_agent_steps: 30,
+    context: false,
+  }
+}
+
+proc subagent_parent_tools() -> List[Any] {
+  var tools: List[Any] = ["read_file", "toolbox", "subagent"]
+  tools
+}
+
+proc subagent_parent_builder(port: Int, workspace: Path) -> Result[Map[Any], Error] {
+  let _ = workspace
+  Ok(subagent_settings(port, subagent_parent_tools(), subagent_permission("allow"), subagent_block()))
+}
+
+proc subagent_denied_builder(port: Int, workspace: Path) -> Result[Map[Any], Error] {
+  let _ = workspace
+  Ok(subagent_settings(port, subagent_parent_tools(), subagent_permission("deny"), subagent_block()))
+}
+
+proc subagent_no_tool_builder(port: Int, workspace: Path) -> Result[Map[Any], Error] {
+  let _ = workspace
+  var tools: List[Any] = ["read_file"]
+  Ok(subagent_settings(port, tools, subagent_permission("allow"), subagent_block()))
+}
+
+proc subagent_child_ask_builder(port: Int, workspace: Path) -> Result[Map[Any], Error] {
+  let _ = workspace
+  var tools: List[Any] = ["read_file", "shell", "subagent"]
+  Ok(subagent_settings(port, tools, subagent_ask_permission(), subagent_block()))
+}
+
+proc subagent_setup(ctx: xfx_harness.SetupContext) -> Result[Unit, Error] {
+  let repo = fx_harness.repo_root()?
+  let triple = subagent_host_triple()?
+  let starts = ctx.dir / "mcp-starts.log"
+  let wrapper = ctx.dir / "subagent-mcp-fixture.sh"
+  let text = "#!/bin/sh\n" +
+    "printf 'start\\n' >> " + shell_quote(starts.display()) + "\n" +
+    "exec /bin/sh " + shell_quote(f"{repo}/bootstrap/xsh-run") + " " + shell_quote(triple) + " " +
+    shell_quote(f"{repo}/bootstrap/xsh-runtime.lock") + " " +
+    shell_quote(f"{repo}/tools/code-mode/bench/fx_mcp_fixture.xsh") + "\n"
+  xsh_test.write_exec(wrapper, text)?
+  var server: Map[Any] = {command: wrapper.display()}
+  var servers: Map[Any] = {}
+  servers["subagent_fixture"] = server
+  var configuration: Map[Any] = {mcp: servers}
+  (ctx.profile / "mcp.json").write(json.encode(configuration)? + "\n")?
+  Ok(())
+}
+
+proc nonempty_lines(text: Str) -> Int {
+  var count = 0
+  for line in text.lines() {
+    if line.trim() != "" {
+      count += 1
+    }
+  }
+  count
+}
+
+proc session_ids(profile: Path) -> Result[List[Str], Error] {
+  let directory = profile / "sessions/v2"
+  if !(directory.exists() ?? false) {
+    return Ok([])
+  }
+  let entries = fs.children(directory, ordered: true)?
+  var ids: List[Str] = []
+  for entry in entries {
+    ids = ids.push(entry.name)
+  }
+  Ok(ids)
+}
+
+proc log_kinds(text: Str) -> Result[List[Str], Error] {
+  var kinds: List[Str] = []
+  for line in text.lines() {
+    if line.trim() == "" {
+      continue
+    }
+    let decoded = json.decode(line)?
+    let record = decoded.require(Map[Any])?
+    kinds = kinds.push((record.get("kind") ?? null).require(Str)?)
+  }
+  Ok(kinds)
+}
+
+proc last_tool_result(body: Map[Any]) -> Result[Map[Any], Error] {
+  let messages = (body.get("messages") ?? null).require(List[Any])?
+  if messages.len() == 0 {
+    return Err(xsh_test.TestError.Failed("provider request has no messages"))
+  }
+  let last = messages[messages.len() - 1].require(Map[Any])?
+  let role = (last.get("role") ?? null).require(Str)?
+  if role != "tool" {
+    return Err(xsh_test.TestError.Failed("expected a tool result message, got role " + role))
+  }
+  let content = (last.get("content") ?? null).require(Str)?
+  Ok(json.decode(content)?.require(Map[Any])?)
+}
+
+proc message_texts(body: Map[Any]) -> Result[List[Str], Error] {
+  var texts: List[Str] = []
+  for item in (body.get("messages") ?? null).require(List[Any])? {
+    let message = item.require(Map[Any])?
+    texts = texts.push((message.get("content") ?? null).require(Str)?)
+  }
+  Ok(texts)
+}
+
+proc request_model(body: Map[Any]) -> Result[Str, Error] {
+  Ok(fx_harness.text_or(fx_harness.get_any(body, "model"), ""))
+}
+
+proc subagent_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let model = request_model(ctx.body)?
+  let index = ctx.requests.len()
+  if model == SUBAGENT_CHILD_MODEL {
+    if index == 2 {
+      return Ok(fx_harness.text_step("child reply one"))
+    }
+    if index == 4 {
+      return Ok(fx_harness.text_step("child reply two"))
+    }
+    return Err(xsh_test.TestError.Failed(f"unexpected child request {index}"))
+  }
+  if index == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "spawn", prompt: "child task"})]))
+  }
+  if index == 3 {
+    let spawn_result = last_tool_result(ctx.body)?
+    let child_id = fx_harness.text_or(spawn_result.get("session") ?? null, "")
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "resume", session: child_id, prompt: "follow up"})]))
+  }
+  if index == 5 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "list"})]))
+  }
+  if index == 6 {
+    return Ok(fx_harness.text_step("parent done"))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected provider request {index}"))
+}
+
+proc subagent_grandchild_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let model = request_model(ctx.body)?
+  let index = ctx.requests.len()
+  if model == SUBAGENT_CHILD_MODEL {
+    if index == 2 {
+      return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "spawn", prompt: "child task"})]))
+    }
+    return Err(xsh_test.TestError.Failed(f"unexpected child request {index}"))
+  }
+  if index == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "spawn", prompt: "child task"})]))
+  }
+  if index == 3 {
+    return Ok(fx_harness.text_step("parent saw grandchild refusal"))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected provider request {index}"))
+}
+
+proc subagent_denied_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let index = ctx.requests.len()
+  if index == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "spawn", prompt: "child task"})]))
+  }
+  if index == 2 {
+    return Ok(fx_harness.text_step("parent denied subagent"))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected provider request {index}"))
+}
+
+proc subagent_spawn_only_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let index = ctx.requests.len()
+  if index == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "spawn", prompt: "child task"})]))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected provider request {index}"))
+}
+
+proc subagent_child_ask_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let model = request_model(ctx.body)?
+  let index = ctx.requests.len()
+  if model == SUBAGENT_CHILD_MODEL {
+    if index == 2 {
+      return Ok(fx_harness.calls_step([fx_harness.call("shell", {action: "run", command: "printf blocked > subagent-shell-marker", timeout_ms: 5000})]))
+    }
+    if index == 3 {
+      return Ok(fx_harness.text_step("child survived denied shell"))
+    }
+    return Err(xsh_test.TestError.Failed(f"unexpected child request {index}"))
+  }
+  if index == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "spawn", prompt: "child task"})]))
+  }
+  if index == 4 {
+    return Ok(fx_harness.text_step("parent done after ask denial"))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected provider request {index}"))
+}
+
+proc exit_code_of(outcome: xfx_harness.Outcome) -> Int {
+  if let exit = outcome.exit {
+    if let code = exit.code {
+      return code
+    }
+  }
+  -1
+}
+
+proc test_subagent_fixture_settings() -> Result[Unit, Error] {
+  let settings = subagent_settings(8000, subagent_parent_tools(), subagent_permission("allow"), subagent_block())
+  xsh_test.same("provider", settings.get("provider")?.require(Str)?, "omlx")?
+  xsh_test.same("parent model", settings.get("models")?.require(Map[Any])?.get("omlx")?.require(Str)?, SUBAGENT_PARENT_MODEL)?
+  xsh_test.same("parent effort", settings.get("effort")?.require(Str)?, SUBAGENT_PARENT_EFFORT)?
+  xsh_test.same("parent tools", text_list(settings.get("tools")?).join(","), "read_file,toolbox,subagent")?
+  let permission = settings.get("permission")?.require(Map[Any])?
+  xsh_test.same("subagent permission", permission.get("subagent")?.require(Str)?, "allow")?
+  let block = settings.get("subagent")?.require(Map[Any])?
+  xsh_test.same("child model", block.get("model")?.require(Str)?, SUBAGENT_CHILD_MODEL)?
+  xsh_test.same("child effort", block.get("effort")?.require(Str)?, SUBAGENT_CHILD_EFFORT)?
+  xsh_test.same_int("child max_steps", block.get("max_steps")?.require(Int)?, SUBAGENT_MAX_STEPS)?
+  xsh_test.same_int("child timeout_seconds", block.get("timeout_seconds")?.require(Int)?, SUBAGENT_TIMEOUT_SECONDS)?
+  Ok(())
+}
+
+proc test_subagent_child_workflow(root: Str) -> Result[Unit, Error] {
+  let _ = root
+  let artifact_path = env.get("XFX_REAL_ARTIFACT") ?? ""
+  xsh_test.expect(artifact_path != "", "XFX_REAL_ARTIFACT is not set")?
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let base = scratch.host_path()?
+  let artifact = xfx_harness.extract_artifact(artifact_path, base / "xfx-artifact")?
+  let harness = xfx_harness.create_harness(artifact.binary, base)?
+  defer { let _ = xfx_harness.close_harness(harness) }
+  let outcome = xfx_harness.run_session(harness,
+    prompt: "parent task",
+    next: subagent_next,
+    setup: subagent_setup,
+    settings_builder: subagent_parent_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "60"],
+    use_mcp: false,
+    timeout_ms: 60000)?
+  xsh_test.expect(!outcome.timedOut, "xfx subagent session timed out")?
+  xsh_test.expect(exit_code_zero(outcome), "xfx subagent session failed: " + outcome.stderr.trim())?
+  xsh_test.same_int("provider errors", outcome.providerErrors.len(), 0)?
+  let receipt = outcome.result.require(Map[Any])?
+  xsh_test.same("receipt output", receipt.get("output")?.require(Str)?, "parent done")?
+  xsh_test.same("receipt model", receipt.get("model")?.require(Str)?, SUBAGENT_PARENT_MODEL)?
+  let parent_calls = receipt.get("tool_calls")?.require(List[Any])?
+  xsh_test.same_int("parent tool call count", parent_calls.len(), 3)?
+  for index in range(parent_calls.len()) {
+    let call = parent_calls[index].require(Map[Any])?
+    xsh_test.same(f"parent tool call {index} name", call.get("name")?.require(Str)?, "subagent")?
+    xsh_test.same(f"parent tool call {index} status", call.get("status")?.require(Str)?, "success")?
+  }
+  xsh_test.same_int("provider requests", outcome.requests.len(), 6)?
+  let parent_request_1 = outcome.requests[0].require(Map[Any])?
+  let child_request_1 = outcome.requests[1].require(Map[Any])?
+  let parent_request_2 = outcome.requests[2].require(Map[Any])?
+  let child_request_2 = outcome.requests[3].require(Map[Any])?
+  let parent_request_3 = outcome.requests[4].require(Map[Any])?
+  let parent_request_4 = outcome.requests[5].require(Map[Any])?
+  xsh_test.same("parent request 1 model", request_model(parent_request_1)?, SUBAGENT_PARENT_MODEL)?
+  xsh_test.same("parent request 1 effort", parent_request_1.get("reasoning_effort")?.require(Str)?, SUBAGENT_PARENT_EFFORT)?
+  xsh_test.same("parent offered tools", (offered_tool_names(parent_request_1) |> sort()).join(","),
+    "mcp_subagent_fixture_data,mcp_subagent_fixture_echo,mcp_subagent_fixture_files,mcp_subagent_fixture_touch,read_file,subagent,toolbox")?
+  xsh_test.same("child request 1 model", request_model(child_request_1)?, SUBAGENT_CHILD_MODEL)?
+  xsh_test.same("child request 1 effort", child_request_1.get("reasoning_effort")?.require(Str)?, SUBAGENT_CHILD_EFFORT)?
+  xsh_test.same("child offered tools", offered_tool_names(child_request_1).join(","), "read_file")?
+  let child_messages_1 = message_texts(child_request_1)?
+  xsh_test.same("child request 1 messages", child_messages_1.join("|"), "child task")?
+  let spawn_result = last_tool_result(parent_request_2)?
+  let child_id = spawn_result.get("session")?.require(Str)?
+  xsh_test.expect(SUBAGENT_CHILD_ID.matches(child_id), "spawn session must be a 32-hex child id")?
+  xsh_test.same("spawn status", spawn_result.get("status")?.require(Str)?, "completed")?
+  xsh_test.same("spawn text", spawn_result.get("text")?.require(Str)?, "child reply one")?
+  let spawn_steps = spawn_result.get("steps") ?? null
+  xsh_test.expect(spawn_steps is Int, "spawn steps must be an Int")?
+  let spawn_usage = spawn_result.get("usage")?.require(Map[Any])?
+  xsh_test.same_int("spawn input tokens", spawn_usage.get("input_tokens")?.require(Int)?, 1)?
+  xsh_test.same_int("spawn output tokens", spawn_usage.get("output_tokens")?.require(Int)?, 1)?
+  xsh_test.same("child request 2 model", request_model(child_request_2)?, SUBAGENT_CHILD_MODEL)?
+  xsh_test.same("child request 2 effort", child_request_2.get("reasoning_effort")?.require(Str)?, SUBAGENT_CHILD_EFFORT)?
+  xsh_test.same("child request 2 tools", offered_tool_names(child_request_2).join(","), "read_file")?
+  let child_messages_2 = message_texts(child_request_2)?
+  xsh_test.same("child retained history", child_messages_2.join("|"), "child task|child reply one|follow up")?
+  let resumed = last_tool_result(parent_request_3)?
+  xsh_test.same("resume session", resumed.get("session")?.require(Str)?, child_id)?
+  xsh_test.same("resume status", resumed.get("status")?.require(Str)?, "completed")?
+  xsh_test.same("resume text", resumed.get("text")?.require(Str)?, "child reply two")?
+  let resumed_usage = resumed.get("usage")?.require(Map[Any])?
+  xsh_test.same_int("resume input tokens", resumed_usage.get("input_tokens")?.require(Int)?, 1)?
+  xsh_test.same_int("resume output tokens", resumed_usage.get("output_tokens")?.require(Int)?, 1)?
+  let listed = last_tool_result(parent_request_4)?
+  let children = listed.get("children")?.require(List[Any])?
+  xsh_test.same_int("listed children", children.len(), 1)?
+  let listed_child = children[0].require(Map[Any])?
+  xsh_test.same("listed child session", listed_child.get("session")?.require(Str)?, child_id)?
+  xsh_test.same("listed child prompt", listed_child.get("prompt")?.require(Str)?, "child task")?
+  xsh_test.expect((listed_child.get("created_at") ?? null) is Int, "listed child created_at must be an Int")?
+  let starts_path = outcome.dir / "mcp-starts.log"
+  xsh_test.expect((starts_path.exists() ?? false), "parent MCP server start was not logged")?
+  xsh_test.same_int("MCP server starts for parent and child", nonempty_lines(starts_path.read_text()?), 1)?
+  let child_directory = outcome.profile / f"sessions/v2/{child_id}"
+  xsh_test.expect((child_directory / "log.jsonl").exists() ?? false, "child log.jsonl missing")?
+  xsh_test.expect((child_directory / "child.json").exists() ?? false, "child child.json missing")?
+  let child_meta = json.decode((child_directory / "child.json").read_text()?)?.require(Map[Any])?
+  let child_parent = child_meta.get("parent")?.require(Str)?
+  xsh_test.expect(SUBAGENT_CHILD_ID.matches(child_parent), "child.json parent must be a 32-hex session id")?
+  xsh_test.same("child.json prompt", child_meta.get("prompt")?.require(Str)?, "child task")?
+  xsh_test.expect((child_meta.get("created_at") ?? null) is Int, "child.json created_at must be an Int")?
+  let kinds = log_kinds((child_directory / "log.jsonl").read_text()?)?
+  xsh_test.same("child log kinds", kinds.join(","), "session_created,turn_pending,turn_committed,turn_pending,turn_committed")?
+  let observe_env: Map[Str] = {
+    HOME: outcome.home.display(),
+    FX_HOME: outcome.profile.display(),
+    XFX_STATE_HOME: outcome.state.display(),
+    PATH: harness.shellPath,
+    TMPDIR: outcome.dir.display(),
+    SHELL: "/bin/sh",
+  }
+  let observed_run = xfx_harness.run_isolated(base, observe_env, [artifact.binary, "observe", "--json"])?
+  xsh_test.same_int("observe exit: " + observed_run.err, observed_run.code, 0)?
+  let observed = json.decode(observed_run.out.trim())?.require(Map[Any])?
+  xsh_test.same("observe schema", observed.get("schema")?.require(Str)?, "session.observe/v1")?
+  let observed_session = observed.get("session")?.require(Map[Any])?
+  xsh_test.same("observe child session", observed_session.get("id")?.require(Str)?, child_id)?
+  xsh_test.same("observe producer", observed_session.get("producer")?.require(Map[Any])?.get("harness")?.require(Str)?, "xfx")?
+  let lineage = observed_session.get("lineage")?.require(Map[Any])?
+  let lineage_parent = lineage.get("parent_id") ?? null
+  xsh_test.expect(lineage_parent == null, "XFX child lineage parent_id must stay null")?
+  let usage_rows = observed.get("usage")?.require(List[Any])?
+  xsh_test.same_int("observe usage rows", usage_rows.len(), 2)?
+  for row in usage_rows {
+    let usage_row = row.require(Map[Any])?
+    xsh_test.same("observe usage model", usage_row.get("model")?.require(Str)?, SUBAGENT_CHILD_MODEL)?
+    xsh_test.same("observe usage effort", usage_row.get("effort")?.require(Str)?, SUBAGENT_CHILD_EFFORT)?
+    xsh_test.same("observe usage purpose", usage_row.get("purpose")?.require(Str)?, "primary")?
+    xsh_test.same("observe usage status", usage_row.get("status")?.require(Str)?, "completed")?
+  }
+  let observed_text = json.encode(observed)?
+  xsh_test.has("observe child prompt", observed_text, "child task")?
+  xsh_test.has("observe child reply one", observed_text, "child reply one")?
+  xsh_test.has("observe child reply two", observed_text, "child reply two")?
+  Ok(())
+}
+
+proc test_subagent_scope_ceiling(root: Str) -> Result[Unit, Error] {
+  let _ = root
+  let artifact_path = env.get("XFX_REAL_ARTIFACT") ?? ""
+  xsh_test.expect(artifact_path != "", "XFX_REAL_ARTIFACT is not set")?
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let base = scratch.host_path()?
+  let artifact = xfx_harness.extract_artifact(artifact_path, base / "xfx-artifact")?
+  let harness = xfx_harness.create_harness(artifact.binary, base)?
+  defer { let _ = xfx_harness.close_harness(harness) }
+  let grandchild = xfx_harness.run_session(harness,
+    prompt: "parent task",
+    next: subagent_grandchild_next,
+    setup: subagent_setup,
+    settings_builder: subagent_parent_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "60"],
+    use_mcp: false,
+    timeout_ms: 60000)?
+  xsh_test.expect(exit_code_zero(grandchild), "grandchild session failed: " + grandchild.stderr.trim())?
+  xsh_test.same_int("grandchild provider errors", grandchild.providerErrors.len(), 0)?
+  xsh_test.same_int("grandchild provider requests", grandchild.requests.len(), 3)?
+  let grandchild_child_request = grandchild.requests[1].require(Map[Any])?
+  xsh_test.same("grandchild child model", request_model(grandchild_child_request)?, SUBAGENT_CHILD_MODEL)?
+  xsh_test.same("grandchild child effort", grandchild_child_request.get("reasoning_effort")?.require(Str)?, SUBAGENT_CHILD_EFFORT)?
+  xsh_test.same("grandchild child tools", offered_tool_names(grandchild_child_request).join(","), "read_file")?
+  let grandchild_result = last_tool_result(grandchild.requests[2].require(Map[Any])?)?
+  xsh_test.same("grandchild result status", grandchild_result.get("status")?.require(Str)?, "failed")?
+  xsh_test.has("grandchild refusal", grandchild_result.get("error")?.require(Str)?, "unsupported tool request")?
+  xsh_test.same("grandchild output", grandchild.result.require(Map[Any])?.get("output")?.require(Str)?, "parent saw grandchild refusal")?
+  let grandchild_calls = grandchild.result.require(Map[Any])?.get("tool_calls")?.require(List[Any])?
+  xsh_test.same_int("grandchild parent tool calls", grandchild_calls.len(), 1)?
+  xsh_test.same("grandchild parent call status", grandchild_calls[0].require(Map[Any])?.get("status")?.require(Str)?, "error")?
+  let grandchild_sessions = session_ids(grandchild.profile)?
+  xsh_test.same_int("grandchild sessions", grandchild_sessions.len(), 1)?
+  xsh_test.expect(SUBAGENT_CHILD_ID.matches(grandchild_sessions[0]), "child session id must be 32 hex")?
+
+  let denied = xfx_harness.run_session(harness,
+    prompt: "parent task",
+    next: subagent_denied_next,
+    setup: subagent_setup,
+    settings_builder: subagent_denied_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "60"],
+    use_mcp: false,
+    timeout_ms: 60000)?
+  xsh_test.expect(exit_code_zero(denied), "denied session failed: " + denied.stderr.trim())?
+  xsh_test.same_int("denied provider errors", denied.providerErrors.len(), 0)?
+  xsh_test.same_int("denied provider requests", denied.requests.len(), 2)?
+  let denied_refusal = last_tool_result(denied.requests[1].require(Map[Any])?)?
+  let denied_error = denied_refusal.get("error")?.require(Map[Any])?
+  xsh_test.same("denied error type", denied_error.get("type")?.require(Str)?, "tool_permission_denied")?
+  xsh_test.same("denied error reason", denied_error.get("reason")?.require(Str)?, "policy_denied")?
+  xsh_test.expect((denied_error.get("denied") ?? null) == true, "denied flag must be true")?
+  xsh_test.same("denied error tool", denied_error.get("tool_name")?.require(Str)?, "subagent")?
+  let denied_sessions = session_ids(denied.profile)?
+  xsh_test.same_int("denied child sessions", denied_sessions.len(), 0)?
+  xsh_test.same("denied output", denied.result.require(Map[Any])?.get("output")?.require(Str)?, "parent denied subagent")?
+
+  let absent = xfx_harness.run_session(harness,
+    prompt: "parent task",
+    next: subagent_spawn_only_next,
+    setup: subagent_setup,
+    settings_builder: subagent_no_tool_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "60"],
+    use_mcp: false,
+    timeout_ms: 60000)?
+  xsh_test.same_int("absent tool exit", exit_code_of(absent), 1)?
+  xsh_test.same_int("absent tool provider errors", absent.providerErrors.len(), 0)?
+  xsh_test.same_int("absent tool provider requests", absent.requests.len(), 1)?
+  xsh_test.has("absent tool diagnostic", absent.stderr, "unsupported tool request")?
+  let absent_sessions = session_ids(absent.profile)?
+  xsh_test.same_int("absent tool sessions", absent_sessions.len(), 0)?
+
+  let ask_denied = xfx_harness.run_session(harness,
+    prompt: "parent task",
+    next: subagent_child_ask_next,
+    setup: subagent_setup,
+    settings_builder: subagent_child_ask_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "60"],
+    use_mcp: false,
+    timeout_ms: 60000)?
+  xsh_test.expect(exit_code_zero(ask_denied), "child ask session failed: " + ask_denied.stderr.trim())?
+  xsh_test.same_int("child ask provider errors", ask_denied.providerErrors.len(), 0)?
+  xsh_test.same_int("child ask provider requests", ask_denied.requests.len(), 4)?
+  let ask_child_request_1 = ask_denied.requests[1].require(Map[Any])?
+  let ask_child_request_2 = ask_denied.requests[2].require(Map[Any])?
+  xsh_test.same("child ask model", request_model(ask_child_request_1)?, SUBAGENT_CHILD_MODEL)?
+  xsh_test.same("child ask effort", ask_child_request_1.get("reasoning_effort")?.require(Str)?, SUBAGENT_CHILD_EFFORT)?
+  xsh_test.same("child ask tools", (offered_tool_names(ask_child_request_1) |> sort()).join(","), "read_file,shell")?
+  let ask_denial = last_tool_result(ask_child_request_2)?
+  let ask_error = ask_denial.get("error")?.require(Map[Any])?
+  xsh_test.same("child ask error type", ask_error.get("type")?.require(Str)?, "tool_permission_denied")?
+  xsh_test.same("child ask error reason", ask_error.get("reason")?.require(Str)?, "policy_denied")?
+  xsh_test.expect((ask_error.get("denied") ?? null) == true, "child ask denied flag")?
+  xsh_test.same("child ask error tool", ask_error.get("tool_name")?.require(Str)?, "shell")?
+  xsh_test.expect(!((ask_denied.workspace / "subagent-shell-marker").exists() ?? false), "child shell command must not run")?
+  let ask_result = last_tool_result(ask_denied.requests[3].require(Map[Any])?)?
+  xsh_test.same("child ask status", ask_result.get("status")?.require(Str)?, "completed")?
+  xsh_test.same("child ask text", ask_result.get("text")?.require(Str)?, "child survived denied shell")?
+  xsh_test.same("child ask output", ask_denied.result.require(Map[Any])?.get("output")?.require(Str)?, "parent done after ask denial")?
+  let ask_sessions = session_ids(ask_denied.profile)?
+  xsh_test.same_int("child ask sessions", ask_sessions.len(), 1)?
+  Ok(())
+}
+
+proc validate_invalid_subagent(base: Path, binary: Str, label: Str, block: Map[Any], expected: Str) -> Result[Unit, Error] {
+  let home = base / f"validate-{label}"
+  home.mkdir(parents: true)?
+  let settings = subagent_settings(1, subagent_parent_tools(), subagent_permission("allow"), block)
+  (home / "settings.json").write(json.encode(settings)? + "\n")?
+  let env_words: Map[Str] = {
+    HOME: home.display(),
+    FX_HOME: home.display(),
+    XFX_STATE_HOME: (base / "validate-state").display(),
+    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+    TMPDIR: base.display(),
+    SHELL: "/bin/sh",
+  }
+  let ran = xfx_harness.run_isolated(base, env_words, [binary, "ask", "--json", "--no-save", "--timeout", "5", "hi"])?
+  xsh_test.same_int(label + " exit", ran.code, 2)?
+  xsh_test.has(label + " diagnostic", ran.err, expected)?
+  xsh_test.has(label + " settings diagnostic", ran.err, "invalid ask options or settings.json")?
+  let receipt = json.decode(ran.out.trim())?.require(Map[Any])?
+  xsh_test.same_int(label + " receipt exit", receipt.get("exit_code")?.require(Int)?, 2)?
+  xsh_test.same(label + " receipt error", receipt.get("error")?.require(Str)?, "InvalidRequest")?
+  let sessions = session_ids(home)?
+  xsh_test.same_int(label + " child sessions", sessions.len(), 0)?
+  Ok(())
+}
+
+proc test_subagent_settings_validation(root: Str) -> Result[Unit, Error] {
+  let _ = root
+  let artifact_path = env.get("XFX_REAL_ARTIFACT") ?? ""
+  xsh_test.expect(artifact_path != "", "XFX_REAL_ARTIFACT is not set")?
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let base = scratch.host_path()?
+  let artifact = xfx_harness.extract_artifact(artifact_path, base / "xfx-artifact")?
+  var unknown_key: Map[Any] = {bogus: true}
+  validate_invalid_subagent(base, artifact.binary, "unknown-key", unknown_key, "unknown subagent setting")?
+  var bad_effort: Map[Any] = {effort: "nope"}
+  validate_invalid_subagent(base, artifact.binary, "bad-effort", bad_effort, "unknown --effort")?
+  var bad_steps: Map[Any] = {max_steps: 0}
+  validate_invalid_subagent(base, artifact.binary, "bad-max-steps", bad_steps, "invalid subagent max_steps")?
+  Ok(())
+}
+
 let root = args[0]
 var failures = 0
 if !xsh_test.report("qwen4-layout-and-helper", test_qwen4_layout_and_helper(root)) {
+  failures += 1
+}
+if !xsh_test.report("subagent-fixture-settings", test_subagent_fixture_settings()) {
   failures += 1
 }
 if (env.get("XFX_REAL_ARTIFACT") ?? "") != "" {
   if !xsh_test.report("qwen4-operator-workflow-in-pinned-xfx", test_qwen4_workflow(root)) {
     failures += 1
   }
+  if !xsh_test.report("subagent-child-spawn-resume-list-in-pinned-xfx", test_subagent_child_workflow(root)) {
+    failures += 1
+  }
+  if !xsh_test.report("subagent-scope-ceiling-in-pinned-xfx", test_subagent_scope_ceiling(root)) {
+    failures += 1
+  }
+  if !xsh_test.report("subagent-settings-validation-in-pinned-xfx", test_subagent_settings_validation(root)) {
+    failures += 1
+  }
 } else {
   print "SKIP qwen4-operator-workflow-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
+  print "SKIP subagent-child-spawn-resume-list-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
+  print "SKIP subagent-scope-ceiling-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
+  print "SKIP subagent-settings-validation-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
 }
 if failures > 0 {
   exit 1
