@@ -251,7 +251,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/subagent-bridge/test/xfx-subscription-fixture.xsh", "tools/policy/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "harnesses.json", "tools/sync/xfx.pin.json", "dotfiles/base/.local/bin/subagent-bridge", "dotfiles/base/.fx/hooks.json",
       "dotfiles/base/.fx/profiles/", "dotfiles/base/.agents/instructions/",
-      "dotfiles/base/.pi/", "dotfiles/xfx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_pi.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+      "dotfiles/base/.pi/", "tools/agent-goal/", "dotfiles/base/.local/bin/agent-goal", "dotfiles/xfx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_pi.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-fx", [BRIDGE], xt("bridge-fx", []), ["tools/subagent-bridge/src/fx_acp_supervisor.xsh", "tools/subagent-bridge/src/fx_worker.xsh", "tools/subagent-bridge/src/fx_run.xsh", "tools/subagent-bridge/src/session_record.xsh",
       "tools/subagent-bridge/experiment/fx/", "tools/policy/policy_json.xsh", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-fx-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh"], tmpdir: true, needs: ["fx"], xsh: true, slow: true, note: "uses the installed FX release; no provider requests"),
     chk("bridge-pi-worker", [BRIDGE], xt("pi-worker", []), ["tools/subagent-bridge/src/", "tools/policy/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
