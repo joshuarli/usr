@@ -107,7 +107,7 @@ The parent independently reviews `git diff --check`, the diff against `base_revi
 **Nesting:** On the bridge path, grant one level of Pi fanout in the brief only when the slice needs it; the bridge's guard enforces the rest. Codex workers are leaves.
 <!-- policy:end nesting -->
 
-**Clef-flash advice** (per the global contract): only for meaningful tier uncertainty and safely shareable verified evidence, build the `TaskBrief`, call `decide route --guide`, then `decide route --baseline worker` once. Skip for direct work, obvious tiers or a single eligible route. On failure, choose the tier yourself without retrying.
+**Clef-flash advice** (per the global contract): only when the tier is uncertain and evidence is safe to share, use `decide route --guide` to build a `TaskBrief` from verified facts. Call `decide route --baseline worker` once. Skip for direct work, obvious tiers or a single eligible route. On failure, choose the tier yourself without retrying.
 
 ## Delegation
 

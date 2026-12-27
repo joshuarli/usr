@@ -4,7 +4,7 @@ Use [`sbx`](sbx-spec.md) when running coding agents in a native macOS Seatbelt p
 
 ## Advisory decision routing
 
-`orchestrate` consults the local `decide route` CLI by default when a nontrivial delegated task has evidence suitable for safe external inference. **Reuse your existing `cf auth login` session:** create a structured, validated JSON `TaskBrief` using `decide route --guide`, then pipe it into `decide route --baseline worker`. With no explicit REST credentials, it runs `cf ai run @cf/cloudflare/clef-flash --body @/dev/stdin`. cf resolves the OAuth profile and account, and refreshes tokens without exposing them to `decide`. Check sign-in with `cf auth whoami`. `decide doctor` checks local config and CLI presence, not live OAuth validity.
+`orchestrate` consults the local `decide route` CLI only when the delegation tier is genuinely uncertain and verified evidence is safe to share. Skip advice for direct work, an obvious tier or a single eligible route. **Reuse your existing `cf auth login` session:** create a structured, validated JSON `TaskBrief` using `decide route --guide`, then pipe it into `decide route --baseline worker`. With no explicit REST credentials, it runs `cf ai run @cf/cloudflare/clef-flash --body @/dev/stdin`. cf resolves the OAuth profile and account, and refreshes tokens without exposing them to `decide`. Check sign-in with `cf auth whoami`. `decide doctor` checks local config and CLI presence, not live OAuth validity.
 
 Explicit `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` still take priority for the direct REST client. This does not create credentials or change Cloudflare settings. Use a recent cf CLI with the `ai run` command. Live `decide eval --live` still uses direct REST credentials.
 
