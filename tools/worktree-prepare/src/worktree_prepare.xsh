@@ -256,7 +256,7 @@ proc check_ignored(root: Path, paths: List[Str]) -> Result[List[Str], Error] {
 
 pure trim_slashes(entry: Str) -> Str {
   var text = entry
-  while text.ends_with("/") { text = text[0..text.byte_len() - 1] }
+  while text.ends_with("/") { text = text.byte_slice(0, text.byte_len() - 1) }
   text
 }
 
