@@ -16,6 +16,12 @@
 {"name":"expert Token Pass route effort","changes":[["other-effort","rootRoutes.expert.vercel-ai-gateway.effort"]]}
 {"name":"expert OpenRouter route model","changes":[["set","rootRoutes.expert.openrouter.model","fixture-model"]]}
 {"name":"expert OpenRouter route effort","changes":[["other-effort","rootRoutes.expert.openrouter.effort"]]}
+{"name":"expert XFX OpenCode Go route model","changes":[["set","rootRoutes.expert.xfx.model","fixture-model"]]}
+{"name":"expert XFX OpenCode Go route effort","changes":[["other-effort","rootRoutes.expert.xfx.effort"]]}
+{"name":"expert XFX OpenCode Go route provider","changes":[["set","rootRoutes.expert.xfx.provider","gateway"]]}
+{"name":"expert XFX OpenCode Go route runtime","changes":[["set","rootRoutes.expert.xfx.runtimeVersion","9.9.9"]]}
+{"name":"expert XFX gateway route model","changes":[["set","rootRoutes.expert.1.model","fixture-model"]]}
+{"name":"expert XFX openrouter route model","changes":[["set","rootRoutes.expert.2.model","fixture-model"]]}
 {"name":"terminal scout model","changes":[["set","rootRoutes.scout.openrouter.model","fixture-model"]]}
 {"name":"terminal scout effort","changes":[["other-effort","rootRoutes.scout.openrouter.effort"]]}
 {"name":"terminal mechanic model","changes":[["set","rootRoutes.mechanic.openrouter.model","fixture-model"]]}
@@ -177,18 +183,31 @@
 {"name":"XFX interactive profile flag","changes":[["set","xfx.profiles.interactive.interactive",false]],"rejects":"XFX interactive flag disagrees"}
 {"name":"XFX profile unknown tool","changes":[["append","xfx.profiles.worker.tools","subagent"]],"rejects":"Unknown XFX tool"}
 {"name":"XFX profile missing","changes":[["remove","xfx.profiles.worker"]],"rejects":"Missing XFX profile: worker"}
+{"name":"XFX expert profile missing","changes":[["remove","xfx.profiles.expert"]],"rejects":"Missing XFX profile: expert"}
+{"name":"XFX expert profile provider","changes":[["set","xfx.profiles.expert.provider","gateway"]],"rejects":"XFX profile expert provider disagrees with its connection"}
+{"name":"XFX expert profile unknown tool","changes":[["append","xfx.profiles.expert.tools","subagent"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX expert profile interactive flag","changes":[["set","xfx.profiles.expert.interactive",true]],"rejects":"XFX interactive flag disagrees for profile: expert"}
 {"name":"XFX OpenRouter profile","changes":[["set","xfx.profiles.openrouter-scout",{"tools":["read_file"],"interactive":false,"provider":"openrouter"}]],"rejects":"XFX profiles must cover"}
 {"name":"XFX OpenRouter projected","changes":[["set","xfx.openRouter.projected",false]],"rejects":"XFX OpenRouter route must be projected"}
 {"name":"XFX OpenRouter reason missing","changes":[["set","xfx.openRouter.reason",""]],"rejects":"XFX OpenRouter route must be projected"}
+{"name":"XFX expert tier model","changes":[["set","xfxWorker.tiers.expert.model","fixture-model"]]}
+{"name":"XFX expert tier effort","changes":[["other-effort","xfxWorker.tiers.expert.effort"]]}
 {"name":"XFX worker tier model","changes":[["set","xfxWorker.tiers.worker.model","fixture-model"]]}
 {"name":"XFX worker tier effort","changes":[["other-effort","xfxWorker.tiers.worker.effort"]]}
 {"name":"XFX gateway tier unsupported effort","changes":[["set","xfxWorker.gatewayTiers.scout.effort","medium"]],"rejects":"Unsupported XFX gateway effort"}
 {"name":"XFX gateway tier unsupported model","changes":[["set","xfxWorker.gatewayTiers.worker.model","deepseek/deepseek-v4.1-flash-1017"]],"rejects":"XFX gateway model must be the single approved checkpoint"}
 {"name":"XFX gateway tier wrong provider","changes":[["set","xfxWorker.gatewayTiers.scout.provider","openrouter"]],"rejects":"XFX gateway tier provider must be gateway"}
 {"name":"XFX gateway worker effort","changes":[["other-effort","xfxWorker.gatewayTiers.worker.effort"]]}
+{"name":"XFX gateway expert unsupported effort","changes":[["set","xfxWorker.gatewayTiers.expert.effort","medium"]],"rejects":"Unsupported XFX gateway effort"}
+{"name":"XFX gateway expert unsupported model","changes":[["set","xfxWorker.gatewayTiers.expert.model","deepseek/deepseek-v4.1-flash-1017"]],"rejects":"XFX gateway model must be the single approved checkpoint"}
+{"name":"XFX gateway expert wrong provider","changes":[["set","xfxWorker.gatewayTiers.expert.provider","openrouter"]],"rejects":"XFX gateway tier provider must be gateway"}
+{"name":"XFX gateway expert missing tier","changes":[["remove","xfxWorker.gatewayTiers.expert"]],"rejects":"XFX gateway tiers must cover the configured XFX tiers"}
 {"name":"XFX openrouter tier unsupported effort","changes":[["set","xfxWorker.openRouterTiers.scout.effort","medium"]],"rejects":"Unsupported XFX openrouter effort"}
 {"name":"XFX openrouter tier unsupported model","changes":[["set","xfxWorker.openRouterTiers.worker.model","deepseek/deepseek-v4.1-flash-1017"]],"rejects":"XFX openrouter model must be the single approved checkpoint"}
 {"name":"XFX openrouter worker effort","changes":[["other-effort","xfxWorker.openRouterTiers.worker.effort"]]}
+{"name":"XFX openrouter expert unsupported effort","changes":[["set","xfxWorker.openRouterTiers.expert.effort","medium"]],"rejects":"Unsupported XFX openrouter effort"}
+{"name":"XFX openrouter expert unsupported model","changes":[["set","xfxWorker.openRouterTiers.expert.model","deepseek/deepseek-v4.1-flash-1017"]],"rejects":"XFX openrouter model must be the single approved checkpoint"}
+{"name":"XFX openrouter expert missing tier","changes":[["remove","xfxWorker.openRouterTiers.expert"]],"rejects":"XFX openrouter tiers must cover the configured XFX tiers"}
 {"name":"XFX subscription unsupported effort","changes":[["set","xfxWorker.subscription.effort","max"]],"rejects":"Unsupported XFX subscription effort"}
 {"name":"XFX subscription wildcard model","changes":[["set","xfxWorker.subscription.model","gpt-*"]],"rejects":"Invalid policy identifier"}
 {"name":"XFX subscription banned model","changes":[["set","xfxWorker.subscription.model","gemini-4-carbon"]],"rejects":"Prohibited model in active policy"}

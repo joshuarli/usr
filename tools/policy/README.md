@@ -17,10 +17,9 @@ with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX on OpenCode 
 terminal OpenRouter route. It is on by
 default; with `fx-worker: false` (and `xfx-worker` off), generated routes match the Codex/Pi ladder.
 `xfx-worker` is an independent, off-by-default feature switch for the opt-in XFX worker runtime:
-with `xfx`, `opencode-go` and `xfx-worker` enabled, admission puts an XFX route first on
-`scout`, `mechanic` and `worker`, ahead of the existing ladder, and the FX-first description above then applies only to the routes after it; `expert` has no XFX route. The XFX routes are ordered OpenCode Go, then the dedicated-key `gateway` (while `vercel-token-pass` is on), then the dedicated-key `openrouter` ZDR route (while `openrouter` is on), then the opt-in `subscription` broker route (while the off-by-default `xfx-subscription` is on). The XFX worker path itself is carried by the xfx-worker bridge PR, which
-consumes these pins and switches.
-`expert` is always Pi-only: it admits OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
+with `xfx`, `opencode-go` and `xfx-worker` enabled, admission puts XFX routes first on
+`scout`, `mechanic`, `worker` and `expert`, ahead of the existing ladder, and the FX-first description above then applies only to the routes after them. The XFX routes are ordered OpenCode Go, then the dedicated-key `gateway` (while `vercel-token-pass` is on), then the dedicated-key `openrouter` ZDR route (while `openrouter` is on), then, on `scout`, `mechanic` and `worker` only, the opt-in `subscription` broker route (while the off-by-default `xfx-subscription` is on). `expert` never admits the subscription route, whose single pinned effort is High. With any of `xfx`, `opencode-go` or `xfx-worker` off, `expert` keeps its Pi-only routes unchanged: OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order; with them on, the XFX OpenCode Go Max, gateway Max and OpenRouter Max routes precede those Pi routes. The XFX worker path itself is carried by the xfx-worker bridge PR, which
+consumes these pins and switches. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
 The [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) adds independent `xfx`, `xfx-worker` and `xfx-subscription` switches, all off by default; the `xfx` capability row and resume command are generated now, and the opt-in XFX worker routes are projected from the same typed policy when `xfx`, `opencode-go` and `xfx-worker` are enabled. `xfx-subscription` gates the Sign in with ChatGPT subscription provider route (XFX X6), keeping usr policy as the authority over the single pinned model, single effort and local `XfxSubscriptionBudgets`; the generated subscription profile uses broker auth and a loopback placeholder, so trusted credentials never appear in config. Until the principal approves a production default change, `fx`, `fx-worker`, `pi`, `codex` and `codex-bridge-worker` keep their current defaults and enabling `xfx`, `xfx-worker` or the subscription route is opt-in only.
@@ -71,7 +70,7 @@ Root admission plans and native exceptions are authored in
 [`policy_data.xsh`](policy_data.xsh): `plan_of` gives one typed
 `AdmissionPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` routes and the opt-in `xfx-worker` routes for OpenCode Go, the dedicated-key `gateway` and `openrouter` connections and the opt-in `subscription` broker, and the terminal OpenRouter route), and `routes_of` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
-the harness switches. `expert` has three exact SDK Max routes (OpenCode Go, Token Pass, then the terminal OpenRouter route) and admission-only provider fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
+the harness switches. `expert` carries the opt-in XFX OpenCode Go, gateway and OpenRouter pins ahead of its three exact SDK Max routes (OpenCode Go, Token Pass, then the terminal OpenRouter route), with no subscription route, and admission-only provider fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
 descendant ceilings are authored in the same module, and `policy_for` composes
 everything into one pure `Policy` value. The bridge loads that module; it never
 parses Markdown.
@@ -102,13 +101,13 @@ cannot select a provider connection: all five request constraints (`zdr`, `data_
 fragment, but that applies only to the configured connection and does not bind a profile to
 OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight;
 the `fx.openRouter` field of the export records the reason. XFX profiles are generated from the same typed
-policy at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,interactive}/settings.json` using
+policy at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,expert,interactive}/settings.json` using
 `xfxWorker.tiers` and the typed `xfx` profiles and loopback endpoint: scout is read-only at low effort,
-mechanic and worker are writers at high, and interactive adds `toolbox` with ask/allow permissions.
+mechanic and worker are writers at high, expert is a writer at max, and interactive adds `toolbox` with ask/allow permissions.
 The worker bridge substitutes its per-run proxy on `providers.opencode-go.base_url`. The typed routes
 also generate `gateway` and `openrouter` writer profiles from `xfxWorker.gatewayTiers`,
 `xfxWorker.openRouterTiers` and `xfx.connections`: both pin the single approved
-`deepseek/deepseek-v4.1-flash-1214` checkpoint and authenticate with `auth: {type: file}` at the
+`deepseek/deepseek-v4.1-flash-1214` checkpoint at the worker pin (max, also the expert pin) and authenticate with `auth: {type: file}` at the
 absolute placeholder key paths `XFX_TOKEN_PASS_KEY_PATH` and `XFX_OPENROUTER_KEY_PATH` (the launcher must
 substitute a private mode-0600 file; generated config never carries key material; the bridge does
 not yet admit these two routes or write their key files). The

@@ -72,7 +72,7 @@ pure plan_fields(plan: data.AdmissionPlan) -> Result[Any, Error] {
   match plan {
     data.CodexLast(ladder) => plain({kind: "codex-last", pi: ladder.pi, codex: ladder.codex, fx: ladder.fx, fxGateway: ladder.fxGateway,
       xfx: ladder.xfx, xfxGateway: ladder.xfxGateway, xfxOpenRouter: ladder.xfxOpenRouter, xfxSubscription: ladder.xfxSubscription, terminal: ladder.terminal})
-    data.PiOnly(only) => plain({kind: "pi-only", pi: only.pi, terminal: only.terminal})
+    data.PiOnly(only) => plain({kind: "pi-only", pi: only.pi, xfx: only.xfx, xfxGateway: only.xfxGateway, xfxOpenRouter: only.xfxOpenRouter, terminal: only.terminal})
   }
 }
 

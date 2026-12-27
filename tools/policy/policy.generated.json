@@ -569,6 +569,12 @@
         "model": "deepseek-v4.1-flash",
         "effort": "high",
         "runtimeVersion": "0.0.21"
+      },
+      "expert": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "max",
+        "runtimeVersion": "0.0.21"
       }
     },
     "gatewayTiers": {
@@ -589,6 +595,12 @@
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "max",
         "runtimeVersion": "0.0.21"
+      },
+      "expert": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "max",
+        "runtimeVersion": "0.0.21"
       }
     },
     "openRouterTiers": {
@@ -605,6 +617,12 @@
         "runtimeVersion": "0.0.21"
       },
       "worker": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "max",
+        "runtimeVersion": "0.0.21"
+      },
+      "expert": {
         "provider": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "max",
@@ -658,6 +676,16 @@
         "provider": "opencode-go"
       },
       "worker": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ],
+        "provider": "opencode-go"
+      },
+      "expert": {
         "interactive": false,
         "tools": [
           "read_file",
