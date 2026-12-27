@@ -2,6 +2,7 @@
 
 use sync_auth
 use sync_links
+use sync_locked
 use xsh_prepared as xp
 
 const MODULE = "test_xsh_auth"
@@ -130,7 +131,7 @@ proc portable_probes(c: xp.Case) -> Result[Unit, Error] {
   let switches = everything_on()?
   let lines = env (found) { sync_auth.login_lines(home, switches)? }?
   xp.same_json("portable", [line.name for line in lines], ["auth:opencode"])?
-  xp.expect(!fp"{home}/opencode.db".exists()?, "auth probe started OpenCode and wrote its database")?
+  xp.expect(!sync_locked.lexists(fp"{home}/opencode.db"), "auth probe started OpenCode and wrote its database")?
   xp.expect(lines[0].state == "skipped", "portable auth status was guessed")?
   xp.has("optional login", lines[0].detail, "opencode auth list --standalone")?
   let off = env (found) { sync_auth.login_lines(home, switches.set("opencode", false))? }?
