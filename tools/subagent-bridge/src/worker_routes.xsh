@@ -40,8 +40,9 @@ export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any]
   let pinned = match data.plan_of(tier) {
     data.PiOnly(only) => json.encode({kind: "pi-only", pi: only.pi, terminal: only.terminal})?
     data.CodexLast(ladder) => if data.xfx_worker_enabled(switches) {
-      json.encode({kind: "xfx-fallback", xfx: ladder.xfx, subscription: ladder.xfxSubscription, fx: ladder.fx, fxGateway: ladder.fxGateway,
-                   codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]})?
+      var fields: Map[Any] = {kind: "xfx-fallback", xfx: ladder.xfx, fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]}
+      if data.on(switches, .XfxSubscription) { fields["subscription"] = ladder.xfxSubscription }
+      json.encode(fields)?
     } else if data.fx_worker_enabled(switches) {
       json.encode({kind: "fx-fallback", fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]})?
     } else {

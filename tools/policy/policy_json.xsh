@@ -25,9 +25,9 @@ const KEY_ORDER = [
   "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "openRouterTiers", "subscription", "budgets",
   "maxAgentSteps", "wallMs", "maxToolCalls", "maxAttempts", "maxContinuations", "gateway", "xfxWorker", "manualCarbon",
   "claudeModels", "codexModels", "codexEfforts",
-  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx",
+  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription",
 ]
-const PLAN_ORDER = ["kind", "pi", "codex", "fx", "fxGateway", "xfx", "terminal", "provider", "model", "effort", "runtimeVersion", "providerID", "id", "variant"]
+const PLAN_ORDER = ["kind", "pi", "codex", "fx", "fxGateway", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription", "subscription", "terminal", "provider", "model", "effort", "runtimeVersion", "providerID", "id", "variant"]
 
 ## Prints a value as JSON indented by two spaces, with every object's keys in the given order.
 export pure ordered(value: Any, order: List[Str], indent: Str) -> Result[Str, Error] {
