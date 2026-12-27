@@ -1,4 +1,4 @@
-##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl and the tmux keys, with the input they meet in everyday use.
+##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl, safari-cloud-tabs and the tmux keys, with the input they meet in everyday use.
 
 use xsh_test
 
@@ -120,6 +120,14 @@ proc vdl_asks_for_the_original_subtitles(f: Fixture) -> Result[Unit, Error] {
   xsh_test.expect(!wanted.matches("en") and !wanted.matches("de"), "translations are asked for")
 }
 
+# sqlite3 3.41 and later can be built to take "http%" for a column name.
+proc safari_cloud_tabs_quotes_text_as_text(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "sqlite3", r"""printf '%s\n' "$2" """)?
+  let asked = invoke(f, fp"{source}/dotfiles/darwin/.local/bin/safari-cloud-tabs")?
+  xsh_test.same_int(asked.err, asked.code, 0)?
+  xsh_test.has("the pattern", asked.out, "LIKE 'http%'")
+}
+
 # Without tmux only the bindings' text is checked.
 proc tmux_takes_any_window_name(f: Fixture) -> Result[Unit, Error] {
   let config = fp"{source}/dotfiles/base/.config/tmux/tmux.conf".read_text()?
@@ -158,6 +166,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "stream-shows-names-and-cleans-up" => stream_shows_names_and_cleans_up(f)
     "freeport-leaves-clients-alone" => freeport_leaves_clients_alone(f)
     "vdl-asks-for-the-original-subtitles" => vdl_asks_for_the_original_subtitles(f)
+    "safari-cloud-tabs-quotes-text-as-text" => safari_cloud_tabs_quotes_text_as_text(f)
     "tmux-takes-any-window-name" => tmux_takes_any_window_name(f)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -166,6 +175,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 let cases = if args.len() > 0 { args } else {[
   "review-goes-on-after-the-pager-is-left", "ecount-reads-only-file-names", "stream-shows-names-and-cleans-up",
   "freeport-leaves-clients-alone", "vdl-asks-for-the-original-subtitles", "tmux-takes-any-window-name",
+  "safari-cloud-tabs-quotes-text-as-text",
 ]}
 var failures = 0
 for name in cases {
