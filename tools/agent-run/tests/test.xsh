@@ -1894,6 +1894,7 @@ proc accept_fixture(scratch: Path, name: Str, usr_root: Path) -> Result[AcceptRi
   let _ = git_checked(env_git, ["-C", repo.display(), "config", "user.email", "test@example.com"])?
   let _ = git_checked(env_git, ["-C", repo.display(), "remote", "set-url", "origin", "https://github.com/owner/repo.git"])?
   let _ = git_checked(env_git, ["-C", repo.display(), "config", "url." + origin.display() + ".insteadOf", "https://github.com/owner/repo.git"])?
+  let _ = git_checked(env_git, ["-C", repo.display(), "remote", "set-url", "--push", "origin", origin.display()])?
   let _ = git_checked(env_git, ["-C", repo.display(), "worktree", "add", "-q", "-b", "feat/lane", lane.display(), "origin/main"])?
   fp"{lane}/feature.txt".write("feature\n")?
   let _ = git_checked(env_git, ["-C", lane.display(), "add", "feature.txt"])?
