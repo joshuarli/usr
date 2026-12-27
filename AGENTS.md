@@ -4,7 +4,7 @@ This repository is the source of truth for my home configuration and machine set
 
 Use the [README](README.md) to install. Shared instructions, standards, and tools work without membership in a particular software portfolio. Repository-specific operating policy stays in the repository or the shared policy it explicitly adopts. Personal host configuration and pinned usr dependencies remain in this tree.
 
-`sh sync plan` previews home sync. Do not run `sh sync`, `host/macos/*`, `host/setup-*`, or reset scripts unless asked; they can alter the host or remove agent state. Run `sh sync links` only with `TARGET` set to a scratch home under `.work/`, and `sync tools` only with `HOME` set to a scratch directory under `.work/`. For checks, use the narrow commands in [development checks](docs/development.md). Fix a link-reconciliation bug with a failing numbered case in `tools/sync/test_links.xsh` first.
+`sh sync plan` previews home sync. Do not run `sh sync`, `host/macos/*`, `host/setup-*`, or reset scripts unless asked; they can alter the host or remove agent state. Run `sh sync links` only with `TARGET` set to a scratch home under `.work/`, and `sync tools` only with `HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME` set inside a scratch directory under `.work/`. For checks, use the narrow commands in [development checks](docs/development.md). Fix a link-reconciliation bug with a failing numbered case in `tools/sync/test_links.xsh` first.
 
 ## Owned automation: XSH first
 

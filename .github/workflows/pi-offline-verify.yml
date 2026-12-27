@@ -48,7 +48,7 @@ jobs:
         run: |
           printf '/.work/\n' >> .git/info/exclude
           mkdir -p .work/tmp .work/ci-home
-          HOME="$PWD/.work/ci-home" TMPDIR="$PWD/.work/tmp" sh sync tools usr-hook
+          HOME="$PWD/.work/ci-home" XDG_CONFIG_HOME="$PWD/.work/ci-home/.config" TMPDIR="$PWD/.work/tmp" sh sync tools usr-hook
           printf '%s\n' "$PWD/.work/ci-home/.local/bin" >> "$GITHUB_PATH"
       - name: Offline Pi package and sync acceptance
         shell: bash
