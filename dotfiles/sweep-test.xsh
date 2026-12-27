@@ -235,6 +235,20 @@ proc recent_worktree_caches_are_removed(s: Scratch) -> Result[Unit, Error] {
   exists_all("active", active, caches, true)
 }
 
+proc accented_repository_is_cleaned(s: Scratch) -> Result[Unit, Error] {
+  stub(fp"{s.tools}/lsof", "#!/bin/sh\nexit 0\n")?
+  let project = fp"{s.home}/dépôt/.work/wt/lane"
+  project.mkdir(parents: true)?
+  git(["init", "-q", project.display()])?
+  fp"{project}/.gitignore".write("target/\n")?
+  fp"{project}/Cargo.toml".write("")?
+  fp"{project}/target".mkdir()?
+  let plan = run_sweep(s, ["--dry-run"], {GOCACHE: "off"})?
+  xsh_test.same("planned gc", planned_gc(plan.out).join("\n"), project.display())?
+  xsh_test.same_int("sweep", run_sweep(s, [], {GOCACHE: "off"})?.code, 0)?
+  exists_all("accented", project, ["target"], false)
+}
+
 proc macos_privacy_directories_are_skipped_only_on_macos(s: Scratch) -> Result[Unit, Error] {
   let protected = ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures"]
   for name in protected + ["Projects"] {
@@ -896,6 +910,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "build-caches-are-found-and-removed-in-parallel" => build_caches_are_found_and_removed_in_parallel(s)
     "recent-worktree-caches-are-removed" => recent_worktree_caches_are_removed(s)
+    "accented-repository-is-cleaned" => accented_repository_is_cleaned(s)
     "macos-privacy-directories-are-skipped-only-on-macos" => macos_privacy_directories_are_skipped_only_on_macos(s)
     "git-garbage-collection" => git_garbage_collection(s)
     "gc-auto-zero-keeps-a-repository" => gc_auto_zero_keeps_a_repository(s)
@@ -920,7 +935,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "help-names-the-maintainer",
-  "build-caches-are-found-and-removed-in-parallel", "recent-worktree-caches-are-removed",
+  "build-caches-are-found-and-removed-in-parallel", "recent-worktree-caches-are-removed", "accented-repository-is-cleaned",
   "macos-privacy-directories-are-skipped-only-on-macos", "git-garbage-collection", "gc-auto-zero-keeps-a-repository",
   "git-checks-share-enclosing-lookups",
   "unreadable-enclosing-index-protects-nested-repositories", "go-build-cache-only",

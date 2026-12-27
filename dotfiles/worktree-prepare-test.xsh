@@ -113,6 +113,15 @@ proc seeds_only_paths_that_are_both_ignored_and_listed(rig: Rig) -> Result[Unit,
   absent(fp"{destination}/listed-only")
 }
 
+proc listed_directories_may_have_accented_names(rig: Rig) -> Result[Unit, Error] {
+  let _ = write(rig, ".gitignore", ".work/\ncafé/\n")?
+  policy(rig, "café/données/\n")?
+  let _ = write(rig, "café/données/f", "data\n")?
+  let destination = worktree(rig, "accented")?
+  succeeded(prepare(rig, destination, ["--copy-fallback", "always"])?)?
+  content(fp"{destination}/café/données/f", "data\n")
+}
+
 proc tracked_files_and_existing_destinations_are_never_replaced(rig: Rig) -> Result[Unit, Error] {
   let _ = write(rig, ".gitignore", ".work/\ncache/*\n!cache/keep.txt\n")?
   policy(rig, "cache/\n")?
@@ -499,6 +508,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   let rig = setup(temp.host_path()?.resolve()?)?
   match name {
     "seeds-only-paths-that-are-both-ignored-and-listed" => seeds_only_paths_that_are_both_ignored_and_listed(rig)
+    "listed-directories-may-have-accented-names" => listed_directories_may_have_accented_names(rig)
     "tracked-files-and-existing-destinations-are-never-replaced" => tracked_files_and_existing_destinations_are_never_replaced(rig)
     "other-registered-worktrees-are-not-seeded" => other_registered_worktrees_are_not_seeded(rig)
     "interrupted-leftover-is-removed-even-when-the-destination-exists" => interrupted_leftover_is_removed_even_when_the_destination_exists(rig)
@@ -530,7 +540,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else {[
-  "seeds-only-paths-that-are-both-ignored-and-listed", "tracked-files-and-existing-destinations-are-never-replaced",
+  "seeds-only-paths-that-are-both-ignored-and-listed", "listed-directories-may-have-accented-names", "tracked-files-and-existing-destinations-are-never-replaced",
   "other-registered-worktrees-are-not-seeded", "interrupted-leftover-is-removed-even-when-the-destination-exists",
   "retry-fills-the-rest-of-a-directory", "post-checkout-runs-before-preparation", "create-resumes-an-interrupted-clean-worktree",
   "create-refuses-an-existing-worktree-with-changes", "create-refuses-an-existing-worktree-at-a-different-base",

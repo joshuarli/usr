@@ -493,7 +493,7 @@ export pure stopped(failure: Error) -> Bool {
 
 proc git_path(result: Out) -> Path {
   let text = result.out.utf8() ?? ""
-  let line = if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text }
+  let line = if text.ends_with("\n") { text.byte_slice(0, text.byte_len() - 1) } else { text }
   soft_resolve(Path(line))
 }
 
@@ -509,7 +509,7 @@ proc git_facts(root: Path, home: Path, questions: List[Str]) -> Result[List[Str]
   let result = git(root, home, ["rev-parse", "--path-format=absolute"] + questions)?
   if result.code != 0 { return Ok(null) }
   let text = result.out.utf8()?
-  let answers = (if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text }).split("\n")
+  let answers = (if text.ends_with("\n") { text.byte_slice(0, text.byte_len() - 1) } else { text }).split("\n")
   Ok(if answers.len() == questions.len() { answers } else { null })
 }
 
@@ -1060,7 +1060,7 @@ proc sweep_go_cache(settings: Settings) -> Result[Bool, Error] {
     return Ok(true)
   }
   let text = located.out.utf8()?
-  let location = Path(if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text })
+  let location = Path(if text.ends_with("\n") { text.byte_slice(0, text.byte_len() - 1) } else { text })
   if !is_dir(location) { return Ok(false) }
   if cache_redirected(settings, location)? {
     print f"Skip redirected cache: {location}"

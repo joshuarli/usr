@@ -74,7 +74,7 @@ proc git_feed(cwd: Path, args: List[Str], input: Str) -> Result[Run, Error] {
 }
 
 pure chomp(text: Str) -> Str {
-  if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text }
+  if text.ends_with("\n") { text.byte_slice(0, text.byte_len() - 1) } else { text }
 }
 
 pure drop_prefix(text: Str, prefix: Str) -> Str {

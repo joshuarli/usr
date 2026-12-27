@@ -255,12 +255,13 @@ export proc codex(root: Path, identifier: Str) -> Result[transcript.Transcript, 
   let parent = view.string(meta.get("parent_thread_id") ?? null)
   var events: List[transcript.Event] = []
   for record in read.records {
-    let record_type = view.text_member(record, "type")
-    if record_type != "response_item" and record_type != "event_msg" { continue }
+    let record_type = view.text_member(record, "type") ?? ""
+    if record_type not in ["response_item", "event_msg", "compacted"] { continue }
     let payload = view.fields(record.get("payload") ?? null)
     if payload == null { continue }
-    let timestamp = view.text_member(payload, "timestamp")
-    let kind = view.text_member(payload, "type") ?? ""
+    # Codex writes the time, and the type of a compaction, on the line around the payload.
+    let timestamp = either(view.text_member(payload, "timestamp"), view.string(record.get("timestamp") ?? null))
+    let kind = if record_type == "compacted" { "compacted" } else { view.text_member(payload, "type") ?? "" }
     if kind == "message" {
       events = events + [transcript.event(view.text_member(payload, "role") ?? "assistant", .Message,
                                           view.text_of(view.member(payload, "content")), timestamp: timestamp)]

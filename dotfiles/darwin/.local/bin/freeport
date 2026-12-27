@@ -42,11 +42,19 @@ fi
 command -v lsof >/dev/null 2>&1 || die "lsof not found"
 command -v ps >/dev/null 2>&1 || die "ps not found"
 
+# Print the processes that hold the port itself. lsof -i also lists clients of a
+# server elsewhere on the same port number, such as a browser on port 443.
+holders() {
+    lsof -nP -i :"$port" -Fpn 2>/dev/null | awk -v port="$port" '
+        /^p/ { pid = substr($0, 2) }
+        /^n/ { sub(/->.*/, ""); n = split($0, part, ":"); if (part[n] + 0 == port + 0) print pid }' | sort -n -u
+}
+
 # Prefer TCP listeners (matches "listen tcp ... bind: address already in use").
 # Fall back to any socket on the port (e.g. UDP) if nothing is listening.
 pids=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | sort -n -u) || pids=""
 if [ -z "$pids" ]; then
-    pids=$(lsof -nP -i :"$port" -t 2>/dev/null | sort -n -u) || pids=""
+    pids=$(holders)
 fi
 
 if [ -z "$pids" ]; then
@@ -118,14 +126,14 @@ fi
 tries=0
 remaining=""
 while [ "$tries" -lt 5 ]; do
-    remaining=$(lsof -nP -i :"$port" -t 2>/dev/null | sort -n -u) || remaining=""
+    remaining=$(holders)
     if [ -z "$remaining" ]; then
         break
     fi
     sleep 1
     tries=$((tries + 1))
 done
-remaining=$(lsof -nP -i :"$port" -t 2>/dev/null | sort -n -u) || remaining=""
+remaining=$(holders)
 if [ -z "$remaining" ]; then
     printf 'Port %s is free.\n' "$port"
 else

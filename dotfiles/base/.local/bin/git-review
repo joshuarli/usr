@@ -62,8 +62,9 @@ i=1
 while [ "$i" -ge 1 ] && [ "$i" -le "$total" ]; do
     sha=$(echo "$commits" | sed -n "${i}p")
     echo "--- commit $i/$total ---"
-    git show "$sha"
-    printf '\n[j/Enter/\xe2\x86\x92] next  [k/\xe2\x86\x90] prev  [0-9] jump  [q] quit: '
+    # Quitting the pager before the end of a long commit ends git with SIGPIPE.
+    git show "$sha" || [ "$?" -eq 141 ]
+    printf '\n[j/Enter/\342\206\222] next  [k/\342\206\220] prev  [0-9] jump  [q] quit: '
     input=$(read_key)
     echo
     case "$input" in

@@ -34,12 +34,19 @@ proc git_text(repo: Path, args: List[Str]) -> Str {
   }
 }
 
-proc lines_of(text: Str) -> List[Str] {
-  [line for line in text.split("\n") if line.trim() != ""]
+proc default_base(repo: Path, upstream: Str, branch: Str) -> Str {
+  for name in [git_text(repo, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]), "origin/main", "origin/master", "main", "master", upstream, branch] {
+    return name when name != "" and git_text(repo, ["rev-parse", "--verify", "--quiet", name + "^{commit}"]) != ""
+  }
+  ""
 }
 
-proc ends_with(text: Str, suffix: Str) -> Bool {
-  text.byte_len() >= suffix.byte_len() and text[text.byte_len() - suffix.byte_len()..text.byte_len()] == suffix
+proc branches(repo: Path, args: List[Str]) -> List[Str] {
+  lines_of(git_text(repo, ["for-each-ref", "--format=%(refname:short)"] + args))
+}
+
+proc lines_of(text: Str) -> List[Str] {
+  [line for line in text.split("\n") if line.trim() != ""]
 }
 
 proc dir_size(location: Path) -> Int {
@@ -102,16 +109,14 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
       behind = counts[1].parse_int() ?? 0
     }
   }
-  let dirty = lines_of(git_text(repo, ["status", "--short"]))
-  let default_branch = git_text(repo, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
-  var base = if default_branch != "" { default_branch } else { if upstream != "" { upstream } else { branch } }
-  if base != "" and !ends_with(base, "/" + base) and base != branch {
-    let local_default = git_text(repo, ["rev-parse", "--verify", "--quiet", base])
-    if local_default == "" { base = "" }
-  }
+  # The first line of the status can start with a space, so it is not trimmed.
+  let status = git_ran(repo, ["-c", "core.quotePath=false", "status", "--short"])?
+  if status.code != 0 { return Err(StatusError.Command(f"git status failed in {repo.display()}: {status.err.trim()}")) }
+  let dirty = lines_of(status.out)
+  let base = default_base(repo, upstream, branch)
   let worktrees = worktree_rows(repo, base)?
-  let unmerged = [name.trim() for name in lines_of(git_text(repo, ["branch", "--no-merged", base]))]
-  let parked = [name.trim() for name in lines_of(git_text(repo, ["branch", "--list", "parked/**"]))]
+  let unmerged = if base == "" { [] } else { branches(repo, [f"--no-merged={base}", "refs/heads"]) }
+  let parked = branches(repo, ["refs/heads/parked"])
   let submodules = lines_of(git_text(repo, ["submodule", "status"]))
   let work_dir = fp"{repo}/.work"
   print json.encode({

@@ -33,9 +33,14 @@ else
 	exit 1
 fi
 
-listing_file=$(mktemp "${TMPDIR:-/tmp}/stream-listing.XXXXXX")
-links_file=$(mktemp "${TMPDIR:-/tmp}/stream-links.XXXXXX")
-trap 'rm -f "$listing_file" "$links_file"' EXIT HUP INT TERM
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/stream.XXXXXX")
+trap 'rm -rf "$scratch"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+listing_file=$scratch/listing
+links_file=$scratch/links
+choices_file=$scratch/choices
 
 listing_url=${stream_root%/}/
 if ! curl -sS --max-time 3 -- "$listing_url" >/dev/null 2>&1; then
@@ -79,26 +84,26 @@ if [ ! -s "$links_file" ]; then
 	exit 1
 fi
 
-display_name() {
-	printf '%s\n' "$1" |
-		sed \
-			-e 's#^/##' \
-			-e 's/%20/ /g' \
-			-e 's/%28/(/g' \
-			-e 's/%29/)/g' \
-			-e 's/%5B/[/g' \
-			-e 's/%5D/]/g'
+# Print the link names with their percent escapes decoded, apart from control characters.
+display_names() {
+	names=$(LC_ALL=C awk '
+	{
+		sub(/^\//, "")
+		gsub(/\\/, "%5C")
+		text = ""
+		while (match($0, /%[0-9A-Fa-f][0-9A-Fa-f]/)) {
+			code = tolower(substr($0, RSTART + 1, 2))
+			value = 16 * (index("0123456789abcdef", substr(code, 1, 1)) - 1) + index("0123456789abcdef", substr(code, 2)) - 1
+			text = text substr($0, 1, RSTART - 1) (value < 32 || value == 127 ? "%" code : sprintf("\\0%03o", value))
+			$0 = substr($0, RSTART + 3)
+		}
+		print text $0
+	}' "$links_file")
+	printf '%b\n' "$names"
 }
 
 if command -v fz >/dev/null 2>&1; then
-	choices_file=$(mktemp "${TMPDIR:-/tmp}/stream-choices.XXXXXX")
-	trap 'rm -f "$listing_file" "$links_file" "$choices_file"' EXIT HUP INT TERM
-	number=1
-	while IFS= read -r link; do
-		name=$(display_name "$link")
-		printf '%s\t%s\n' "$number" "$name" >>"$choices_file"
-		number=$((number + 1))
-	done <"$links_file"
+	display_names | awk '{ print NR "\t" $0 }' >"$choices_file"
 
 	terminal_lines=$(tput lines 2>/dev/null || printf '24\n')
 	choice_lines=$((terminal_lines * 80 / 100 - 1))
@@ -111,14 +116,9 @@ if command -v fz >/dev/null 2>&1; then
 	selected_number=$(printf '%s\n' "$selected_line" | awk -F '\t' '{ print $1 }')
 	selected_link=$(sed -n "${selected_number}p" "$links_file")
 else
-	number=1
-	while IFS= read -r link; do
-		name=$(display_name "$link")
-		printf '%s) %s\n' "$number" "$name"
-		number=$((number + 1))
-	done <"$links_file"
+	display_names | awk '{ print NR ") " $0 }'
 
-	printf 'Select a movie [1-%s]: ' $((number - 1)) >&2
+	printf 'Select a movie [1-%s]: ' "$(awk 'END { print NR }' "$links_file")" >&2
 	IFS= read -r selected_number
 	case "$selected_number" in
 		''|*[!0-9]*)
@@ -139,4 +139,5 @@ case "$selected_link" in
 	*) movie_url=${stream_root%/}/$selected_link ;;
 esac
 
+rm -rf "$scratch"
 exec "$mpv_command" "$movie_url"
