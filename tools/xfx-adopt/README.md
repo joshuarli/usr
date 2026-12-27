@@ -16,7 +16,7 @@ TMPDIR="$PWD/.work/tmp" sh tools/xfx-adopt/run.sh --json
 must not be the filesystem root, and the two homes may not overlap. A missing
 legacy store is a no-op and creates no state home. Relative, overlapping,
 symlinked or non-directory roots are refused. Each legacy session directory
-must have a safe ID (`[A-Za-z0-9_-]{1,128}`), a non-truncated JSON-lines
+must have a safe ID (`[A-Za-z0-9_-]{1,128}`) — other directory names are ignored, not copied — a non-truncated JSON-lines
 `log.jsonl` starting with `session_created` for that same ID, and only regular
 files or directories; symlinks, active writer locks (`lock` or
 `writer-<id>.lock` in either home) and malformed, foreign or truncated logs are
