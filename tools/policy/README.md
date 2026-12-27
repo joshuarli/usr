@@ -109,12 +109,13 @@ The worker bridge substitutes its per-run proxy on `providers.opencode-go.base_u
 also generate `gateway` and `openrouter` writer profiles from `xfxWorker.gatewayTiers`,
 `xfxWorker.openRouterTiers` and `xfx.connections`: both pin the single approved
 `deepseek/deepseek-v4.1-flash-1214` checkpoint and authenticate with `auth: {type: file}` at the
-absolute placeholder key paths `XFX_TOKEN_PASS_KEY_PATH` and `XFX_OPENROUTER_KEY_PATH` (the launcher
-substitutes a private mode-0600 file; generated config never carries key material). The
+absolute placeholder key paths `XFX_TOKEN_PASS_KEY_PATH` and `XFX_OPENROUTER_KEY_PATH` (the launcher must
+substitute a private mode-0600 file; generated config never carries key material; the bridge does
+not yet admit these two routes or write their key files). The
 `subscription` profile pins `XFX_SUBSCRIPTION_MODEL` at `XFX_SUBSCRIPTION_EFFORT`, uses broker auth
 with the `http://127.0.0.1:0/v1` loopback placeholder and emits `max_agent_steps` from
-`XfxSubscriptionBudgets`; the bridge enforces the wall, attempt and continuation budgets and records
-the tool-call and output bounds. `xfx.openRouter` records that the dedicated route is projected with
+`XfxSubscriptionBudgets`; the bridge enforces the step limit and wall deadline and records the
+remaining typed bounds (tool calls, output tokens, attempts, continuations) as policy data only. `xfx.openRouter` records that the dedicated route is projected with
 producer-side ZDR and spend gates. The `xfx-settings-and-profiles-match-the-typed-policy` fixture
 compares every schema field with the recorded `xfx settings generate` output for OpenCode Go and the
 typed route goldens in `tools/policy/tests/fixtures/xfx-settings-generate.json`, and runs a real

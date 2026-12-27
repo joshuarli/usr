@@ -122,9 +122,10 @@ entitlement is expired or has no models, or the status shape is invalid. The
 trusted-side broker (`xfx subscription broker --key-file ABS --port N`) runs as
 a child of the launch in a mode-0700 directory beside the job record, outside
 the worker `FX_HOME`; the broker writes its fresh per-launch key there with
-mode 0600, usr passes the absolute key-file path and a free loopback port, and
-the key file is removed and the broker stopped at turn teardown and on launch
-failure. The key reaches the `xfx acp` child only as `XFX_BROKER_KEY` through
+mode 0600, usr passes the absolute key-file path and a free loopback port, the
+supervisor unlinks the key file as soon as it has read it into the child
+environment (before the worker starts), and the broker is stopped at turn
+teardown and on launch failure. The key reaches the `xfx acp` child only as `XFX_BROKER_KEY` through
 the supervisor's `env_files` secret mapping, so it is absent from settings, the
 job record, session record, supervisor receipt, logs, events, FX_HOME and
 transcripts; XFX scrubs `XFX_BROKER_KEY` from shell, MCP and editor tool
@@ -132,9 +133,10 @@ children (`src/composition/environment.xsh` `scrubbed_env`). Workers keep the
 same permission profile as OpenCode Go: scouts get `read_file` only and deny
 shell and edit; writers get `read_file`, `write_file`, `edit_file` and `shell`.
 Admission and resume pin provider, model (`XFX_SUBSCRIPTION_MODEL`), effort
-(`XFX_SUBSCRIPTION_EFFORT`), runtime, account subject and host id in the job
-record, supervisor receipt and session record under `subscription` (`account`,
-`host_id`, `entitlement` outcome `cached` or explicit `unknown`), with the
+(`XFX_SUBSCRIPTION_EFFORT`), account subject and host id in the job record, the
+supervisor receipt and the session record under `subscription` (`account`,
+`host_id`, `entitlement` outcome `cached` or explicit `unknown`); the runtime
+stays in the job `selection` and the resume token, with the
 declared budgets recorded (`maxAgentSteps` enforced as `max_agent_steps` and
 `wallMs` as the run deadline, the remaining tool-call, output-token, attempt
 and continuation bounds kept as policy data). A resume with a changed account
