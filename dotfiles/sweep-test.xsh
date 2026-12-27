@@ -546,6 +546,55 @@ proc project_cleanup(s: Scratch) -> Result[Unit, Error] {
   Ok()
 }
 
+# Makes a project whose node_modules sweep may remove once it is old enough; returns that directory.
+proc installed(project: Path) -> Result[Path, Error] {
+  project.mkdir()?
+  git(["init", "-q", project.display()])?
+  fp"{project}/.gitignore".write("node_modules/\n")?
+  fp"{project}/package.json".write("{}")?
+  fp"{project}/package-lock.json".write("{}")?
+  let modules = fp"{project}/node_modules"
+  modules.mkdir()?
+  fp"{modules}/file".write("dependency")?
+  Ok(modules)
+}
+
+# lsof names a file after "f" and its descriptor or, on Linux, on a line of its own, and escapes what the C locale lacks.
+proc open_projects_are_kept(s: Scratch) -> Result[Unit, Error] {
+  let accented = installed(fp"{s.home}/caf\u{e9}")?
+  let slashed = installed(fp"{s.home}/back\\slash")?
+  let same_line = installed(fp"{s.home}/same line")?
+  let idle = installed(fp"{s.home}/idle")?
+  fp"{s.home}/names".write(f"p1\0\nn/\0\nn{s.home}/caf\\xc3\\xa9\0\nn{s.home}/back\\\\slash\0\np2\0\nfcwd\0n{s.home}/same line\0\n")?
+  stub(fp"{s.tools}/lsof", f"#!/bin/sh\ncat '{s.home}/names'\n")?
+  let kept = run_sweep(s, [], {GOCACHE: "off"}, runner: "week")?
+  xsh_test.same_int(kept.err, kept.code, 0)?
+  for modules in [accented, slashed, same_line] {
+    xsh_test.has("stdout", kept.out, f"Skip active project: {modules}")?
+    xsh_test.expect(modules.exists()?, f"{modules} was removed under a running program")?
+  }
+  xsh_test.expect(!idle.exists()?, "the unused dependency directory remains")
+}
+
+# The same with the machine's own lsof, whose output no stub can stand in for.
+proc open_projects_are_kept_by_the_real_lsof(s: Scratch) -> Result[Unit, Error] {
+  match process.which("lsof") {
+    Ok(_) => {}
+    Err(_) => {
+      print "SKIP lsof unavailable"
+      return Ok()
+    }
+  }
+  let accented = installed(fp"{s.home}/caf\u{e9}")?
+  let idle = installed(fp"{s.home}/idle")?
+  let program = spawn process.command_argv("sleep", ["sleep", "60"], cwd: accented.parent())?
+  defer { program.cancel()? }
+  let result = run_sweep(s, [], {GOCACHE: "off", LC_ALL: "C"}, runner: "week")?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.expect(accented.exists()?, "dependencies were removed under a running program")?
+  xsh_test.expect(!idle.exists()?, "the unused dependency directory remains")
+}
+
 proc project_cleanup_finds_system_lsof_off_path(s: Scratch) -> Result[Unit, Error] {
   if shell("uname -s")?.out.trim() != "Darwin" or !p"/usr/sbin/lsof".exists()? {
     print "SKIP macOS system lsof unavailable"
@@ -921,6 +970,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "interrupt-stops-git-gc-child" => interrupt_stops_git_gc_child(s)
     "project-cleanup" => project_cleanup(s)
     "help-names-the-maintainer" => help_names_the_maintainer(s)
+    "open-projects-are-kept" => open_projects_are_kept(s)
+    "open-projects-are-kept-by-the-real-lsof" => open_projects_are_kept_by_the_real_lsof(s)
     "project-cleanup-finds-system-lsof-off-path" => project_cleanup_finds_system_lsof_off_path(s)
     "second-sweep-is-refused-while-one-holds-the-home" => second_sweep_is_refused_while_one_holds_the_home(s)
     "merged-branches-are-consolidated-before-gc" => merged_branches_are_consolidated_before_gc(s)
@@ -940,6 +991,7 @@ let cases = if args.len() > 0 { args } else {[
   "git-checks-share-enclosing-lookups",
   "unreadable-enclosing-index-protects-nested-repositories", "go-build-cache-only",
   "interrupt-stops-package-cache-child", "interrupt-stops-git-gc-child", "project-cleanup",
+  "open-projects-are-kept", "open-projects-are-kept-by-the-real-lsof",
   "project-cleanup-finds-system-lsof-off-path", "second-sweep-is-refused-while-one-holds-the-home",
   "merged-branches-are-consolidated-before-gc", "branch-consolidation-requires-matching-default-and-clean-state",
   "branch-consolidation-honors-upstream-and-concurrent-changes", "branch-consolidation-covers-bare-detached-and-linked-worktrees",
