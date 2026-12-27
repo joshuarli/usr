@@ -191,6 +191,12 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       xsh_test.same_int("bad interval", run_watch(["once", "--interval", "x"])?.code, 2)?
       xsh_test.same_int("kill with value", run_watch(["once", "--kill=1"])?.code, 2)
     }
+    # systemd counts OnUnitActiveSec from the service's last run, so alone it never starts a service that has not run since boot.
+    "the-timer-starts-the-first-run" => {
+      let timer = fp"{source}/dotfiles/linux/.config/systemd/user/cpu-watch.timer".read_text()?
+      xsh_test.has("again after each run", timer, "\nOnUnitActiveSec=60s\n")?
+      xsh_test.has("from the timer's own start", timer, "\nOnActiveSec=60s\n")
+    }
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -199,7 +205,7 @@ let cases = if args.len() > 0 { args } else {[
   "thresholds-scale-with-host-cores", "first-sample-only-baselines", "observe-fires-after-a-sustained-streak",
   "streak-resets-below-half-threshold", "allowlisted-and-own-processes-are-exempt", "act-requires-an-old-orphan",
   "help-examples-and-bare-invocation", "help-names-the-maintainer-and-support-route",
-  "once-writes-a-snapshot-status-reads-it", "missing-state-and-bad-options",
+  "once-writes-a-snapshot-status-reads-it", "missing-state-and-bad-options", "the-timer-starts-the-first-run",
 ]}
 var failures = 0
 for name in cases {

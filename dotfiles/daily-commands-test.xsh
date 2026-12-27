@@ -1,4 +1,4 @@
-##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl, safari-cloud-tabs and the tmux keys, with the input they meet in everyday use.
+##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl, safari-cloud-tabs, optimize-epub, git-bench, git-tune, git push and the tmux keys, with the input they meet in everyday use.
 
 use xsh_test
 
@@ -17,7 +17,7 @@ proc fixture(root: Path) -> Result[Fixture, Error] {
 
 pure environment(f: Fixture) -> Map[Str] {
   {PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f"{f.root}/tmp", MPV: "", PAGER: "", GIT_PAGER: "head -n 1",
-   GIT_CONFIG_NOSYSTEM: "1", TERM: "xterm"}
+   GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: f"{f.root}/.gitconfig", TERM: "xterm"}
 }
 
 proc stub(f: Fixture, name: Str, body: Str) -> Result[Unit, Error] {
@@ -128,13 +128,9 @@ proc safari_cloud_tabs_quotes_text_as_text(f: Fixture) -> Result[Unit, Error] {
   xsh_test.has("the pattern", asked.out, "LIKE 'http%'")
 }
 
-# Without tmux only the bindings' text is checked.
-proc tmux_takes_any_window_name(f: Fixture) -> Result[Unit, Error] {
+# Types `keys` into tmux with the tracked configuration, waits for `shown`, and returns what `query` prints.
+proc tmux_typing(f: Fixture, keys: Str, shown: Str, query: List[Str]) -> Result[Str, Error] {
   let config = fp"{source}/dotfiles/base/.config/tmux/tmux.conf".read_text()?
-  let named = [line for line in config.lines() if "command-prompt" in line and ("rename-window" in line or "new-window" in line)]
-  xsh_test.same_int("prompts for a window name", named.len(), 2)?
-  for line in named { xsh_test.has("the name with its quotes escaped", line, r"""\"%%%\" """.trim())? }
-  if process.which("tmux") is Err(_) { return Ok() }
   # tmux before 3.5 stops at this option.
   fp"{f.root}/tmux.conf".write([line + "\n" for line in config.lines() if !line.starts_with("set -g extended-keys-format")].join(""))?
   let base = ["tmux", "-S", "s", "-f", "tmux.conf"]
@@ -147,13 +143,108 @@ proc tmux_takes_any_window_name(f: Fixture) -> Result[Unit, Error] {
   defer { let _ = xsh_test.exec(base + ["kill-server"], f.root, overlay: environment(f))? }
   xsh_test.has("tmux", xsh_test.pty_read(pty.master, "1:sleep", 200)?.text, "1:sleep")?
   # tmux takes keys that come all at once for a paste.
-  for key in "\u{1}rjosh's \"box\"\r\u{1}nit's 2\r" {
+  for key in keys {
     let _ = unix.write_fd(pty.master, bytes.from_text(key))?
     time.sleep(20ms)
   }
-  let _ = xsh_test.pty_read(pty.master, "2:it's 2", 200)?
-  let listed = xsh_test.exec(base + ["list-windows", "-F", "#W"], f.root, overlay: environment(f))?
-  xsh_test.same("window names", listed.out, "josh's \"box\"\nit's 2\n")
+  let _ = xsh_test.pty_read(pty.master, shown, 200)?
+  Ok(xsh_test.exec(base + query, f.root, overlay: environment(f))?.out)
+}
+
+pure tmux_prompts(config: Str, commands: List[Str]) -> List[Str] {
+  [line for line in config.lines() if "command-prompt" in line and ([command for command in commands if command in line].len() > 0)]
+}
+
+# Without tmux only the bindings' text is checked.
+proc tmux_takes_any_window_name(f: Fixture) -> Result[Unit, Error] {
+  let named = tmux_prompts(fp"{source}/dotfiles/base/.config/tmux/tmux.conf".read_text()?, ["rename-window", "new-window"])
+  xsh_test.same_int("prompts for a window name", named.len(), 2)?
+  for line in named { xsh_test.has("the name with its quotes escaped", line, r"""\"%%%\" """.trim())? }
+  if process.which("tmux") is Err(_) { return Ok() }
+  let listed = tmux_typing(f, "\u{1}rjosh's \"box\"\r\u{1}nit's 2\r", "2:it's 2", ["list-windows", "-F", "#W"])?
+  xsh_test.same("window names", listed, "josh's \"box\"\nit's 2\n")
+}
+
+# A bare number names a pane of the current window before it names a window, so with two panes "1" was the pane itself.
+proc tmux_moves_a_pane_to_the_window(f: Fixture) -> Result[Unit, Error] {
+  let moves = tmux_prompts(fp"{source}/dotfiles/base/.config/tmux/tmux.conf".read_text()?, ["join-pane"])
+  xsh_test.same_int("prompts for a window number", moves.len(), 1)?
+  xsh_test.has("the number as a window", moves[0], r"""-t ':%%'""")?
+  if process.which("tmux") is Err(_) { return Ok() }
+  let listed = tmux_typing(f, "\u{1}nwork\r\u{1}-\u{1}m1\r\u{1}2", "#[fg=green]2:work", ["list-panes", "-s", "-F", "#I"])?
+  xsh_test.same("the windows of the panes", listed, "1\n1\n2\n")
+}
+
+# With branch.autoSetupMerge=always a branch made from the local master had this repository as its remote: git push
+# answered "Everything up-to-date" and sent nothing.
+proc a_new_branch_is_pushed_to_origin(f: Fixture) -> Result[Unit, Error] {
+  # git before 2.44 does not know this value.
+  fp"{f.root}/.gitconfig".write(fp"{source}/dotfiles/base/.config/git/config".read_text()?.replace("allowPackReuse = multi", with: "allowPackReuse = true"))?
+  git(f, ["init", "-q", "--bare", "-b", "master", "origin.git"])?
+  git(f, ["init", "-q", "-b", "master", "."])?
+  git(f, ["remote", "add", "origin", "origin.git"])?
+  commit(f, "base", "base\n")?
+  git(f, ["push", "-q"])?
+  for {name, start} in [{name: "from-local", start: "master"}, {name: "from-origin", start: "origin/master"}] {
+    git(f, ["checkout", "-q", "-b", name, start])?
+    commit(f, name, name)?
+    git(f, ["push", "-q"])?
+    git(f, ["--git-dir=origin.git", "cat-file", "-e", f"{name}:{name}"])?
+  }
+  # The default branch stays where it was.
+  let base = xsh_test.exec(["git", "--git-dir=origin.git", "log", "--format=%s", "master"], f.root, overlay: environment(f))?
+  xsh_test.same("master on origin", base.out, "base\n")
+}
+
+# unzip takes the name of the archive for a pattern: "Dune [1].epub" is also "Dune 1.epub", another book.
+proc optimize_epub_reads_the_named_book(f: Fixture) -> Result[Unit, Error] {
+  for name in ["zip", "unzip"] {
+    if process.which(name) is Err(_) {
+      print f"SKIP {name} unavailable"
+      return Ok()
+    }
+  }
+  fp"{f.root}/mimetype".write("application/epub+zip")?
+  for book in ["Dune 1", "Dune [1]", "-n"] {
+    fp"{f.root}/title".write(book)?
+    let made = xsh_test.exec(["zip", "-q", "-X", f"./{book}.epub", "mimetype", "title"], f.root, overlay: environment(f))?
+    xsh_test.same_int(made.err, made.code, 0)?
+  }
+  for book in ["Dune [1]", "-n"] {
+    let done = invoke(f, fp"{tools}/optimize-epub", argv: [f"{book}.epub"])?
+    xsh_test.same_int(f"{book}: {done.err}", done.code, 0)?
+    fp"{f.root}/{book}-optimized.epub".copy(to: fp"{f.root}/result.zip", overwrite: true)?
+    xsh_test.same("the title inside", xsh_test.exec(["unzip", "-p", "result.zip", "title"], f.root, overlay: environment(f))?.out, book)?
+  }
+  Ok()
+}
+
+# git names files from the top of the repository, but a path after "--" counts from the working directory.
+proc git_bench_measures_the_file_it_names(f: Fixture) -> Result[Unit, Error] {
+  git(f, ["init", "-q", "-b", "main", "."])?
+  fp"{f.root}/sub".mkdir()?
+  for n in range(101) { commit(f, "sub/hot file", f"{n}\n")? }
+  let found = process.which("git")?
+  stub(f, "hyperfine", r"""for command; do :; done
+case $command in *" -- "*) sh -c "${command%>*}" > "$HOME/measured" ;; esac""")?
+  let script = fp"{f.root}/git-bench"
+  script.write(fp"{tools}/git-bench".read_text()?.replace("/opt/homebrew/bin/git", with: found.display()))?
+  let done = xsh_test.exec(["/bin/sh", script.display()], fp"{f.root}/sub", overlay: environment(f))?
+  xsh_test.same_int(done.err, done.code, 0)?
+  xsh_test.has("the file", done.out, "hot path: sub/hot file (101 edits")?
+  xsh_test.same_int("commits measured", fp"{f.root}/measured".read_text()?.lines().len(), 101)
+}
+
+proc git_tune_takes_yes(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "git", f"""[ "$1" != --version ] || {{ echo 'git version 2.56.0'; exit 0; }}
+exec {process.which("git")?} "$@" """)?
+  let environment = environment(f).set("GIT", f"{f.bin}/git")
+  for {answer, applied} in [{answer: "no", applied: false}, {answer: "yes", applied: true}] {
+    let done = xsh_test.exec(["/bin/sh", fp"{tools}/git-tune".display(), "--globals-only"], f.root, overlay: environment, input: answer + "\n")?
+    xsh_test.same_int(done.err, done.code, 0)?
+    xsh_test.expect(fp"{f.root}/.gitconfig".exists()? == applied, f"after {answer}: {done.out}")?
+  }
+  Ok()
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {
@@ -168,6 +259,11 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "vdl-asks-for-the-original-subtitles" => vdl_asks_for_the_original_subtitles(f)
     "safari-cloud-tabs-quotes-text-as-text" => safari_cloud_tabs_quotes_text_as_text(f)
     "tmux-takes-any-window-name" => tmux_takes_any_window_name(f)
+    "tmux-moves-a-pane-to-the-window" => tmux_moves_a_pane_to_the_window(f)
+    "a-new-branch-is-pushed-to-origin" => a_new_branch_is_pushed_to_origin(f)
+    "optimize-epub-reads-the-named-book" => optimize_epub_reads_the_named_book(f)
+    "git-bench-measures-the-file-it-names" => git_bench_measures_the_file_it_names(f)
+    "git-tune-takes-yes" => git_tune_takes_yes(f)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -175,7 +271,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 let cases = if args.len() > 0 { args } else {[
   "review-goes-on-after-the-pager-is-left", "ecount-reads-only-file-names", "stream-shows-names-and-cleans-up",
   "freeport-leaves-clients-alone", "vdl-asks-for-the-original-subtitles", "tmux-takes-any-window-name",
-  "safari-cloud-tabs-quotes-text-as-text",
+  "safari-cloud-tabs-quotes-text-as-text", "tmux-moves-a-pane-to-the-window", "a-new-branch-is-pushed-to-origin",
+  "optimize-epub-reads-the-named-book", "git-bench-measures-the-file-it-names", "git-tune-takes-yes",
 ]}
 var failures = 0
 for name in cases {
