@@ -14,7 +14,7 @@ In Claude Code and Codex, a PostToolUse hook (`standards hook`) names each stand
    - **consider:** a subjective improvement, or a violation in nearby code the change did not touch.
    - **skip:** the rule does not apply here, with the reason.
 
-   A delegated worker, a review-only session, or a harness without delegation reads the listed standards and checks the diff directly instead, using the same complexity criterion. Do not select extra standards, commission another review, or run a separate simplification pass for this.
+   A delegated worker, a review-only session, or a harness without delegation reads the listed standards and checks the diff directly instead, using the same complexity criterion. Do not select extra standards, commission another review, or run the full `simplify` workflow for this; its short pre-commit checklist is separate and runs once per session.
 3. **Apply.** Fix must-fix findings that are low-risk and in scope, then rerun the narrowest check that covers the edit. Report consider findings and any must-fix you did not apply, with the reason; do not widen the task to fix code the change did not touch.
 
 A standard binds only the code or contract a change touches. The `executable-contracts` standard also covers removal of a contract or its enforcement; ordinary editorial changes are a skip, not an adoption run. A repository's own instructions win where they are more specific.
