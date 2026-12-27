@@ -363,7 +363,7 @@ proc travel(test: Test) -> Result[Unit, Error] {
   guest.must(away.rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
   say(f"{seconds_since(started)?}s to sync without a network")?
   if test.mode == .Desktop {
-    guest.must(away.rig, "su -l josh -c 'cd ~/usr/.work/tmp && mkdir -p .work/tmp && BUN_BE_BUN=1 opencode journey.ts $HOME/.opencode/bin/opencode'", 30 * MINUTE)?
+    guest.must(away.rig, "su -l josh -c 'cd ~/usr/.work/tmp && mkdir -p .work/tmp && BUN_BE_BUN=1 ~/.local/bin/opencode journey.ts ~/.opencode/bin/opencode'", 30 * MINUTE)?
   }
   no_missing_instruction(away.rig)?
   guest.poweroff(away.rig, running)
