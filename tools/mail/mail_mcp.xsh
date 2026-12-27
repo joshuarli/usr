@@ -274,7 +274,8 @@ export proc run_mcp(client: mail_lib.Client) -> Result[Unit, Error] {
   var initialized = false
   var after_value: Any = 0
   var next_poll = 0.0
-  var buffer = ""
+  # Kept as bytes, because a read can end inside a character.
+  var buffer = b""
   loop {
     let signals = unix.take_signals()?
     if signals.len() > 0 {
@@ -350,14 +351,13 @@ export proc run_mcp(client: mail_lib.Client) -> Result[Unit, Error] {
       if chunk.len() == 0 {
         eof = true
       } else {
-        let text = chunk.utf8()?
-        buffer += text
+        buffer = bytes.concat([buffer, chunk])
       }
     }
     var continuing = true
     while continuing {
-      if let at = buffer.find("\n") {
-        let line = buffer[0..at]
+      if let at = buffer.find(b"\n") {
+        let line = buffer[0..at].decode_lossy()
         buffer = buffer[at + 1..]
         let did_initialize = handle_line(client, line)?
         if did_initialize {
@@ -369,8 +369,8 @@ export proc run_mcp(client: mail_lib.Client) -> Result[Unit, Error] {
       }
     }
     if eof {
-      if buffer != "" {
-        let did_initialize = handle_line(client, buffer)?
+      if buffer != b"" {
+        let did_initialize = handle_line(client, buffer.decode_lossy())?
         if did_initialize {
           initialized = true
           next_poll = mail_lib.monotonic_seconds()
