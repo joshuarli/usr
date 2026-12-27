@@ -334,6 +334,20 @@ proc codex_records_tool_calls_and_extent() -> Result[Unit, Error] {
   expect(view.text_member(events_of(found)[1], "text") == "{\"cmd\": \"ls\"}", "tool input rendering")
 }
 
+# The lines as Codex writes them: the time, and the type of a compaction, stand beside the payload.
+proc codex_keeps_times_and_compactions() -> Result[Unit, Error] {
+  let home = fresh("codex-lines")?
+  jsonl(fp"{home}/.codex/sessions/2026/01/01/rollout-2026-01-01-codex2.jsonl", [
+    r"""{"timestamp": "2026-01-01T00:00:00.000Z", "type": "session_meta", "payload": {"id": "codex2", "cwd": "/repo"}}""",
+    r"""{"timestamp": "2026-01-01T00:00:01.000Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Fix"}]}}""",
+    r"""{"timestamp": "2026-01-01T00:00:02.000Z", "type": "compacted", "payload": {"message": "Fixed so far"}}"""
+  ])?
+  let found = inspect(home, "codex", "codex2")?
+  expect(kinds(found) == ["message", "summary"], "kinds " + kinds(found).join(separator: ","))?
+  expect(view.text_member(events_of(found)[0], "timestamp") == "2026-01-01T00:00:01.000Z", "message time")?
+  expect(view.text_member(events_of(found)[1], "text") == "Fixed so far", "compaction text")
+}
+
 proc pi_records_tool_parts() -> Result[Unit, Error] {
   let home = fresh("pi")?
   jsonl(fp"{home}/.pi/agent/sessions/p/2026-01-01_pi1.jsonl", [
@@ -1632,6 +1646,7 @@ let results = [
   report("code mode inner calls are marked as script calls", code_mode_inner_calls_are_marked_as_script_calls()),
   report("real code mode transcript with interrupted and completed scripts", real_code_mode_transcript_with_interrupted_and_completed_scripts()),
   report("codex records tool calls and extent", codex_records_tool_calls_and_extent()),
+  report("codex keeps times and compactions", codex_keeps_times_and_compactions()),
   report("pi records tool parts", pi_records_tool_parts()),
   report("opencode reads sqlite messages and parent", opencode_reads_sqlite_messages_and_parent()),
   report("devin uses transcript and database metadata", devin_uses_transcript_and_database_metadata()),
