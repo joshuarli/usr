@@ -1,5 +1,6 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
+use sync_net
 use sync_report
 
 const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
@@ -36,7 +37,7 @@ export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] 
 export proc install_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {
     if pair[0] == tool {
-      return Ok(switches.get(pair[1])? or (tool == "opencode" and switches.get("pi")? and switches.get("opencode-go")?))
+      return Ok(switches.get(pair[1])? or (tool == "opencode" and !sync_net.portable()? and switches.get("pi")? and switches.get("opencode-go")?))
     }
   }
   Ok(true)
@@ -123,8 +124,13 @@ export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
   [[row[2], row[1]] for row in ALPINE_TOOLS if row[0] in tools]
 }
 
-## Owned tools whose plain x86-64 build runs on a CPU older than x86-64-v3.
-export const PORTABLE_TOOLS = ["zzz"]
+## Tools whose x86-64 build runs on a CPU older than x86-64-v3.
+export const PORTABLE_TOOLS = ["codex", "opencode", "zzz"]
+
+## Those of `tools` that sync installs on a CPU older than x86-64-v3.
+export pure portable(tools: List[Str]) -> List[Str] {
+  [tool for tool in tools if tool in PORTABLE_TOOLS]
+}
 
 ## What sync leaves out on a CPU older than x86-64-v3 of the `tools` it would install elsewhere, and why.
 export pure left_out(tools: List[Str]) -> List[sync_report.TaskLine] {

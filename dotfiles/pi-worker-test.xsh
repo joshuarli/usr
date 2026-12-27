@@ -204,6 +204,7 @@ proc keys() -> Result[Unit, Error] {
   let lab = new_lab("keys")?
   let changes: Map[Str] = {VERCEL_TOKEN_PASS_API_KEY: "token-pass-fixture", USR_BRIDGE_PARENT_ID: "parent"}
   let id = started(lab, "finish", given: {provider: "vercel-ai-gateway", model: CHECKPOINT}, changes:)?
+  let _ = ended(lab, id)?
   let variables = written(lab.root / "env")?.lines()
   for line in ["AI_GATEWAY_API_KEY=token-pass-fixture", "PI_OFFLINE=1", "PI_SUBAGENT_MAX_DEPTH=2", "USR_SCOPED_WORKER=1", "USR_BRIDGE_PI_AGENT=token-pass-worker"] {
     xsh_test.expect(line in variables, f"missing {line}")?
@@ -211,7 +212,6 @@ proc keys() -> Result[Unit, Error] {
   for name in ["OPENROUTER_API_KEY=", "OPENCODE_API_KEY=", "USR_BRIDGE_PARENT_ID=", "XSH_MODULE_PATH="] {
     xsh_test.expect(!(variables |> any { |line| line.starts_with(name) }), f"unexpected {name}")?
   }
-  let _ = ended(lab, id)?
   for entry in fs.children(lab.state)? {
     continue when entry.kind != "file"
     xsh_test.lacks(entry.name, entry.path.read_text()?, "token-pass-fixture")?

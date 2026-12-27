@@ -195,7 +195,8 @@ proc standard_tools() -> Result[List[Str], Error] {
 }
 
 proc tool_list() -> Result[List[Str], Error] {
-  if sync_net.portable()? { Ok([]) } else { standard_tools() }
+  let tools = standard_tools()?
+  Ok(if sync_net.portable()? { sync_inventory.portable(tools) } else { tools })
 }
 
 proc left_out() -> Result[List[sync_report.TaskLine], Error] {
@@ -341,7 +342,6 @@ proc appliable(name: Str) -> Bool {
 }
 
 proc auth_lines() -> List[sync_report.TaskLine] {
-  if sync_net.portable() ?? false { return [] }
   let switches = match sync_links.read_switches(root) {
     Ok(found) => found
     Err(failure) => { return [sync_report.TaskLine(name: "auth:error", state: "login", detail: f"could not check — {python_class(failure)}: {failure.message}")] }
@@ -377,22 +377,23 @@ proc home_command() -> Result[Int, Error] {
     return Err(DispatchError.Failed(f"{command} cannot mutate host tools with TARGET different from HOME; use sync links")) when !same_home()?
     settle_state()?
   }
-  if command == "bridge" and sync_net.portable()? { return sync_tools.left_out(command, arguments, left_out()?) }
+  let portable = sync_net.portable()?
+  if command == "bridge" and portable { return sync_tools.left_out(command, arguments, left_out()?) }
   let setup = command in ["apply", "plan", "doctor"]
   let switches = sync_links.read_switches(root)?
   let host = sync_inventory.host(platform, arch, home()?)?
   var chosen = if setup { tool_list()? } else { [] }
   let zig_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/zig"
-  let inspect_zig = command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
+  let inspect_zig = !portable and command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
   if inspect_zig { chosen = chosen.push("zig") }
   let xfx_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/xfx"
   let xfx_launcher = fp"{home()?}/.local/bin/xfx"
-  let inspect_xfx = command in ["plan", "doctor"] and (sync_locked.lexists(xfx_state) or sync_locked.lexists(xfx_launcher))
+  let inspect_xfx = !portable and command in ["plan", "doctor"] and (sync_locked.lexists(xfx_state) or sync_locked.lexists(xfx_launcher))
   if inspect_xfx { chosen = chosen.push("xfx") }
   let shape = sync_home.shape(platform, switches)?
   let full = sync_home.declare(shape, chosen, setup, false)?
-  var goals = if sync_net.portable()? {
-    ["links"]
+  var goals = if portable {
+    ["links"] + [f"tool:{name}" for name in chosen]
   } else if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
   if inspect_zig { goals = goals.push("tool:zig") }
   if inspect_xfx { goals = goals.push("tool:xfx") }

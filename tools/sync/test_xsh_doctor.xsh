@@ -587,6 +587,22 @@ proc codex_bridge_needs_its_launcher(c: xp.Case) -> Result[Unit, Error] {
   xp.lacks("launcher", present.out, "Codex MCP bridge launcher")
 }
 
+proc portable_codex_skips_bridge(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  only(c, {"subagent-bridge": true, codex: true, opencode: false})?
+  let _ = put(c, "home/.codex/config.toml", BRIDGE_TABLE + MAIL_TABLE)?
+  setenv(c, "SYNC_CPU", "portable")?
+  let portable = doctor(c)?
+  xp.lacks("portable bridge", portable.out, "Codex MCP bridge launcher")?
+  says("portable instructions", portable, "canonical agent instructions are available or not declared")?
+  stub(c, ["opencode"])?
+  xp.lacks("disabled", doctor(c)?.out, "OpenCode bridge is not registered")?
+  switch(c, {opencode: true})?
+  says("portable OpenCode", doctor(c)?, "OpenCode bridge is not registered")?
+  let _ = put(c, "home/.config/opencode/opencode.json", "{\"mcp\":{\"servers\":{\"subagent-bridge\":{\"type\":\"local\",\"command\":[\"subagent-bridge\",\"mcp\"]}}}}")?
+  says("stale portable bridge", doctor(c)?, "problem: OpenCode MCP bridge is registered")
+}
+
 proc grok_isolation_reads_the_configured_values(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   switch(c, {grok: true})?
@@ -874,7 +890,7 @@ proc cases() -> Result[List[Str], Error] {
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
-const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK, RIVER]
+const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK, RIVER, "XshDoctorTests.test_portable_codex_skips_bridge"]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -896,6 +912,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_core_follows_the_pi_switch" => core_follows_the_pi_switch(c)
     "XshDoctorTests.test_codex_configuration_tables" => codex_configuration_tables(c)
     "XshDoctorTests.test_codex_bridge_needs_its_launcher" => codex_bridge_needs_its_launcher(c)
+    "XshDoctorTests.test_portable_codex_skips_bridge" => portable_codex_skips_bridge(c)
     "XshDoctorTests.test_grok_isolation_reads_the_configured_values" => grok_isolation_reads_the_configured_values(c)
     "XshDoctorTests.test_river_settings_and_daemon_shell_are_checked" => river_settings_and_daemon_shell_are_checked(c)
     "XshDoctorTests.test_mail_registered_and_unregistered" => mail_registered_and_unregistered(c)

@@ -138,8 +138,14 @@ export proc login_account(host: Host, name: Str, mode: Str) -> Result[prov_sys.A
   Ok(account)
 }
 
+pure valid_mode(mode: Str) -> Result[Str, Error] {
+  if mode not in prov_sys.MODES { refuse(f"INSTALL_MODE must be server, desktop or control-plane, not {mode}")? }
+  Ok(mode)
+}
+
 ## Check every precondition and describe the host, changing nothing. SKIPPED names the optional steps this run declines.
 export proc preflight(host: Host, mode: Str, user_name: Str, skipped: List[Str] = []) -> Result[prov_sys.Context, Error] {
+  let _ = valid_mode(mode)?
   let root = host.root
   if host.euid != 0 { refuse("run as root, for example: doas sh usr/host/alpine/install.sh")? }
   if (os_release(root)?.get("ID") ?? "") != "alpine" { refuse("this provisioner supports only Alpine Linux")? }
@@ -309,10 +315,7 @@ proc ask_mode() -> Result[Str, Error] {
 
 ## The install mode: the given one when valid, otherwise asked for on the terminal.
 export proc choose_mode(given: Str) -> Result[Str, Error] {
-  if given != "" {
-    if given not in prov_sys.MODES { refuse(f"INSTALL_MODE must be server, desktop or control-plane, not {given}")? }
-    return Ok(given)
-  }
+  if given != "" { return valid_mode(given) }
   ask_mode()
 }
 

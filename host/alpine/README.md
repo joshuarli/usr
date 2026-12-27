@@ -144,7 +144,8 @@ instead of provisioning (above). On an installed system it asks once for
 `USER_NAME`, `INSTALL_MODE` and the optional steps before changing anything,
 requires an XFS root, or prepares the conversion you asked for. On a stable
 release it switches the repositories to edge, upgrades the system, replaces
-`linux-lts` with `linux-stable` where needed, records the boundary and restarts
+`linux-lts` with `linux-stable` where needed, applies the boot options before
+starting the new kernel, records the boundary and restarts
 itself, then continues provisioning without another command. It installs `git`
 if missing, clones this repository over HTTPS to `~/usr` (or updates and reuses
 that checkout), and runs `install.sh` as root through `doas` or `sudo`. Run as
@@ -208,7 +209,7 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   `INSTALL_MODE=control-plane`. The user may do without a password here, but must
   have `*` and not `!` in its place, because `sshd` refuses even the keys of a
   locked account. When `tools/sync/hosts.json` declares `memory_reserved` for the host, it also gets the
-  budget tree below and the pinned launcher, whose file `LAUNCHER_FILE` must name the first time
+  budget tree below and, once `LAUNCHER_FILE` has named its file, the pinned launcher
   ([delivery](../../docs/host-admission.md#the-launcher)).
 
 Each mode offers optional steps as `NAME: what it does [Y/n]`, default yes:
@@ -367,9 +368,10 @@ The `setup.sh` bootstrap logs in with `gh` when needed and uploads the public
 key as an authentication key, unless the `github` step is skipped or the mode is
 `control-plane`. Set `GH_TOKEN` to a token with the `admin:public_key` scope to
 skip the device login; with `GH_TOKEN` set, a rejected token or a skipped upload
-fails the run instead of printing the login command. Without a credential, a
-device login nobody completes is reported, bounded in time, and does not fail or
-repeat provisioning. GitHub CLI stores its token in `~/.config/gh/hosts.yml`
+fails the run instead of printing the login command. Provisioning needs no GitHub
+account: everything it downloads is public, and the linked Git configuration reads
+github.com over HTTPS and only pushes over SSH. A device login that is declined or
+not finished is reported with the command that finishes it, and setup goes on. GitHub CLI stores its token in `~/.config/gh/hosts.yml`
 with mode `0600`; without a credential store, the token is plain text. A setup
 run without a terminal prints the login command instead.
 
@@ -455,10 +457,11 @@ starts the desktop.
 ### A CPU older than x86-64-v3
 
 `bootstrap/xsh-run` finds such a CPU by its features; there is nothing to set. The
-server and desktop installs then leave out ctrs, the sync tools and their mold link,
+server and desktop installs then leave out ctrs, most sync tools, their mold link,
 ghostty-custom, helium and the agent bridge, and `plan`, `apply` and `verify` list each as
-`skipped` with the reason. Lid close still works: the lid step installs the plain x86-64
-`zzz` release on its own. `packages-portable.txt` adds Alpine's builds of the shell tools
+`skipped` with the reason. Sync still installs the plain x86-64 `zzz` release and, on the
+desktop, `codex`; on a server run `sh sync tools codex`. Lid close works even when the
+`tools` step is skipped, because the lid step installs `zzz` itself. `packages-portable.txt` adds Alpine's builds of the shell tools
 that sync would install, without `jaq`, which only edge testing has. Logins start bash with
 ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
 place and name.
@@ -653,6 +656,24 @@ refuses `--from`; the helper tests fail if the workflow stops watching a journey
 input, stops passing `--fresh`, or caches a checkpoint. It also runs
 `tests/continue-vm.sh` and `tests/xfs-root-vm.sh`, each with UEFI and with a BIOS.
 
+### Free OpenCode models on a portable desktop
+
+The shared OpenCode configuration defaults to OpenCode Go. For a free session,
+check `opencode models --standalone` and [Zen's current free models](https://opencode.ai/docs/zen/#free-models).
+Use a clean account without provider credentials and select the free model explicitly.
+While Big Pickle is listed as free, try this in an empty directory.
+
+```sh
+printf '%s\n' paper-kite-6049 >sample.txt
+opencode run --standalone --model opencode/big-pickle --title 'Read fixture' \
+  'Use the read tool exactly once on sample.txt and reply with the text it contains. Do not use other tools.'
+```
+
+Stop if the free offer is unavailable. Avoid paid agents and private files.
+Free providers may retain prompts and tool results for training. To check logins,
+run `opencode auth list --standalone`. Portable sync skips this command because
+it writes to the OpenCode database.
+
 ### An emulated ThinkPad X200
 
 `sh tests/vm-x200.sh` proves that the public setup command works on a processor older
@@ -672,7 +693,12 @@ sync there. An instruction that
 the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
 
 `--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
-of the graphical session. The screen is a virtio one without 3D, where wlroots draws in software.
+of the graphical session, and starts the installed Codex and OpenCode. The screen is a virtio one without 3D, where wlroots draws in software.
+The test replaces an old OpenCode installation record through sync. After the home
+snapshot checks it stages a digest-checked fixture from opencode-build and installs
+OpenSSL in the guest if needed. On the offline boot, OpenCode's embedded runtime
+runs the fixture against a loopback HTTPS provider. It checks model discovery,
+shell output, reads, edits, session resume and keyboard input in tmux.
 
 By default everything comes from what is published. `--revision HEAD` tests the committed
 checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and

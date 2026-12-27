@@ -57,8 +57,10 @@ case ${1:-} in
 		printf '%s\n' "$tag"
 		exit 0
 		;;
-	# shellcheck disable=SC2086
-	--packages) printf '%s\n' $runtime_packages $build_packages; exit 0 ;;
+	--packages)
+		# shellcheck disable=SC2086
+		printf '%s\n' $runtime_packages $build_packages
+		exit 0 ;;
 	--urls)
 		tag=$(latest_tag)
 		[ -n "$tag" ] || fail 'no helium release found'

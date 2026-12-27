@@ -1,6 +1,7 @@
 ##! Advisory, read-only login probes for the installed harness CLIs.
 
 use sync_inventory
+use sync_net
 use sync_report
 
 const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi", "xfx"]
@@ -234,9 +235,13 @@ proc xfx(home: Path) -> Answer {
   answer(true, "configured — valid XFX profile")
 }
 
-type Request = {name: Str, home: Path}
+type Request = {name: Str, home: Path, portable: Bool}
 
 proc probe(request: Request) -> sync_report.TaskLine {
+  # Even standalone auth list in OpenCode 2.6.7 starts a server and writes its database.
+  if request.portable and request.name == "opencode" {
+    return sync_report.TaskLine(name: "auth:opencode", state: "skipped", detail: "optional login — check with opencode auth list --standalone")
+  }
   let home = request.home
   let found = match request.name {
     "agy" => agy(home)
@@ -255,9 +260,11 @@ proc probe(request: Request) -> sync_report.TaskLine {
 ## One advisory line per enabled, installed harness, probed in parallel; probes never fail the run.
 export proc login_lines(home: Path, switches: Map[Bool]) -> Result[List[sync_report.TaskLine], Error] {
   var pending: List[Request] = []
+  let portable = sync_net.portable()?
   for name in HARNESSES {
+    continue when portable and name not in sync_inventory.PORTABLE_TOOLS
     if sync_inventory.tool_enabled(name, switches)? and sync_inventory.runnable(fp"{home}/.local/bin/{name}") {
-      pending = pending.push(Request(name: name, home: home))
+      pending = pending.push(Request(name: name, home: home, portable: portable))
     }
   }
   return Ok([]) when pending.len() == 0

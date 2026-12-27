@@ -27,8 +27,8 @@ const COMPLETE = "setup: provisioning is complete"
 const STOPPED = ["will be tried again at the next start", "the continuation service is disabled"]
 # A screen with kernel mode setting and no 3D, in place of the laptop's.
 const SCREEN = ["-device", "virtio-gpu-pci"]
-# What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. The linked Git
-# configuration sends github.com over SSH, which needs the account that this person does not have.
+# What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. They have no
+# GitHub account, so github.com is read over HTTPS.
 const USES = [
   "test -L ~/.config/git/config || test -L ~/.config/git",
   "for tool in rg fd jq python3 uv gh curl git clang shellcheck less; do printf '%s: ' $tool; $tool --version 2>&1 | head -1 | grep . || exit 1; done; tmux -V && ssh -V",
@@ -36,15 +36,17 @@ const USES = [
   "python3 -c 'import ssl, sqlite3, lzma; print(ssl.OPENSSL_VERSION)' && uv venv -q --clear /tmp/venv && /tmp/venv/bin/python -c 'print(1)'",
   "tmux new-session -d -s x200 'sleep 60' && tmux list-sessions && tmux kill-session -t x200",
   "printf 'int main(void) { return 0; }' > /tmp/one.c && clang -o /tmp/one /tmp/one.c && /tmp/one",
-  "rm -rf /tmp/clone && GIT_CONFIG_GLOBAL=/dev/null git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
+  "rm -rf /tmp/clone && git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
   "cd /tmp/clone && git commit -q --allow-empty -m 'fix(test): accept a good subject'",
   "cd /tmp/clone && ! git commit -q --allow-empty -m 'Bad subject.'",
   "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new git@github.com 2>&1 | grep 'Permission denied (publickey)'",
 ]
 # What a processor that cannot run it must not get, as programs or as their libraries.
-const OMITTED = ["bun", "bunx", "opencode", "codex", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
+const OMITTED = ["bun", "bunx", "claude", "devin", "pi", "omp", "fx", "xfx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
+const JOURNEY = "https://raw.githubusercontent.com/joshuarli/opencode-build/03660063fd6b3cece820fa01d9eff05002de56c8/journey.ts"
+const JOURNEY_SHA256 = "c159bc7e086d73b4fd29056af1870e0825b39f7882f57e3953d22de83f47f6be"
 # Every file and link of the home and what it holds, without what programs keep for themselves.
-const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
+const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './.local/share/opencode/log/*' ! -path './.codex/tmp/arg0-linux/codex-arg0*/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
 type Test = {rig: guest.Rig, revision: Str, mode: Mode}
@@ -216,7 +218,7 @@ proc plant_checkout(rig: guest.Rig) -> Result[Unit, Error] {
   guest.mount_share(rig)?
   guest.must(rig, "cp /media/share/usr.bundle /opt && umount /media/share && { command -v git || apk add -q git; }", 15 * MINUTE)?
   guest.must(rig, f"test -d {CHECKOUT} || su josh -c 'git init -q -b under-test {CHECKOUT} && cd {CHECKOUT} && git remote add origin https://github.com/joshuarli/usr && git remote add bundle /opt/usr.bundle && git config remote.bundle.fetch +{UNDER_TEST}:refs/remotes/bundle/under-test && git config branch.under-test.remote bundle && git config branch.under-test.merge {UNDER_TEST}'")?
-  guest.must(rig, f"su josh -c 'cd {CHECKOUT} && git fetch -q bundle && git reset -q --hard bundle/under-test'")
+  guest.must(rig, f"su josh -c 'cd {CHECKOUT} && git fetch -q bundle && git reset -q --hard bundle/under-test'", 15 * MINUTE)
 }
 
 proc install(test: Test) -> Result[Unit, Error] {
@@ -259,7 +261,9 @@ proc provision(test: Test) -> Result[Unit, Error] {
   if converse(rig, offset, answers, [COMPLETE, "ENDED"] + STOPPED, 240)? != 0 { return Err(failed(f"setup.sh did not finish\n{guest.failure_tail(heard(rig)?)}")) }
   let transcript = heard(rig)?[offset..]
   let before = transcript.split(COMPLETE)[0]
-  say(f"{seconds_since(started)?}s and {before.split("Linux version").len() - 1} restarts from the setup command to a provisioned {test.mode}")?
+  let restarts = before.split("Linux version").len() - 1
+  say(f"{seconds_since(started)?}s and {restarts} restarts from the setup command to a provisioned {test.mode}")?
+  if restarts > 3 { return Err(failed("setup restarted again after converting the root and starting edge")) }
   if f"home: provisioned {test.mode}" not in before { return Err(failed("setup.sh completed without provisioning")) }
   if "invalid opcode" in transcript { return Err(failed("a program used an instruction that this processor lacks")) }
   let _ = converse(rig, offset + before.count_chars(), [], ["homevm login:"], 15)?
@@ -327,15 +331,24 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   let _ = by_ssh(rig, f"doas sh ~/usr/host/alpine/verify.sh {test.mode}")?
   if test.mode == .Desktop { use_screen(rig)? }
   for command in USES { let _ = by_ssh(rig, command)? }
+  if test.mode == .Desktop {
+    let _ = by_ssh(rig, "codex --version && codex exec --help > /dev/null && opencode --version")?
+    let _ = by_ssh(rig, "cd ~/usr && state=$HOME/.local/state/dl/opencode && cp $state /tmp/pin && echo opencode-older > $state && sh sync tools opencode && cmp /tmp/pin $state")?
+  }
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync doctor")?
   let _ = by_ssh(rig, f"{HOME_STATE}.before")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, f"{HOME_STATE}.after && diff /tmp/home.before /tmp/home.after")?
-  let names = [f"-name '{name}'" for name in OMITTED].join(" -o ")
+  let omitted = if test.mode == .Desktop { OMITTED } else { OMITTED.push("opencode") }
+  let names = [f"-name '{name}'" for name in omitted].join(" -o ")
   guest.must(rig, f"! find / -xdev -path {CHECKOUT} -prune -o -type f -size +100k \\( {names} \\) -print | grep .")?
   guest.must(rig, "! find / -xdev -type f \\( -name '*.rlib' -o -name '*.rmeta' \\) | grep . && ! ls -d /home/josh/.rustup/toolchains/* 2>/dev/null | grep .")?
   no_missing_instruction(rig)?
+  if test.mode == .Desktop {
+    guest.must(rig, "command -v openssl || apk add -q openssl", 10 * MINUTE)?
+    let _ = by_ssh(rig, f"mkdir -p ~/usr/.work/tmp && cd ~/usr/.work/tmp && curl -fsSL {JOURNEY} -o journey.ts && echo '{JOURNEY_SHA256}  journey.ts' | sha256sum -c -")?
+  }
   guest.poweroff(rig, running)
 }
 
@@ -349,6 +362,9 @@ proc travel(test: Test) -> Result[Unit, Error] {
   let started = time.monotonic()?
   guest.must(away.rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
   say(f"{seconds_since(started)?}s to sync without a network")?
+  if test.mode == .Desktop {
+    guest.must(away.rig, "su -l josh -c 'cd ~/usr/.work/tmp && mkdir -p .work/tmp && BUN_BE_BUN=1 ~/.local/bin/opencode journey.ts ~/.opencode/bin/opencode'", 30 * MINUTE)?
+  }
   no_missing_instruction(away.rig)?
   guest.poweroff(away.rig, running)
 }
