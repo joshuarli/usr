@@ -38,17 +38,19 @@ The [Opus 5.6 playbook](https://claude.dev/blog/getting-the-most-out-of-opus-5-6
 
 ## Astra 6.3 model baseline
 
-Reviewed December 11, 2026 against the [GPT-6.3 system card](https://deploymentsafety.openai.com/gpt-6-3-astra), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [migration and prompting guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra), and [Codex release documentation](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra). The Codex coordinator is `gpt-6.3-astra` at `medium` effort and `default` service tier. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/policy/policy_data.xsh) into [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md); `god` is Astra 6.3 high and Codex-native only. The Codex tier allocation is recorded in the next section. Astra 6, 6.1 and 6.2, Terra 6.1, Carbon and Fable are prohibited, including every effort variant. The metered API worker guards continue to reject every Astra version, so the API-credit expert lane stays Sol 6.2 medium.
+Reviewed December 11 and refreshed December 27, 2026 against the [GPT-6.3 system card](https://deploymentsafety.openai.com/gpt-6-3-astra), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [migration and prompting guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra), and [Codex release documentation](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra). The Codex coordinator is `gpt-6.3-astra` at `medium` effort and `default` service tier. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/policy/policy_data.xsh) into [orchestrate's pin reference](../dotfiles/base/.agents/skills/orchestrate/references/pins.md); `god` is Astra 6.3 high and Codex-native only. The current native allocation is below. Astra 6, 6.1 and 6.2, Carbon and Fable remain prohibited, including every effort variant; Terra 6.1 was restored December 15. The metered API worker guards continue to reject every Astra version, so the API-credit expert lane stays Sol 6.2 medium.
 
 The API card retains a 1.05M-token context window, 922K maximum input, 128K maximum output, and fixed low/medium/high/xhigh/max efforts. Codex supplies its own native context limit and instructions: leave the context-window override unset. Retain the owner's 400000-token total compaction trigger; it is not a context-window override. Keep standard fixed reasoning: the new optional Persistent mode can consume substantially more tokens and needs an explicit bounded task and verification criteria. Astra 6.3 supports Fast but not Ultrafast or API Pro mode. Do not infer local client support from API availability.
 
-The migration guidance favors removing generic prompting while preserving actual project conventions, independent judgment, acceptance checks, and authorized work completion. Keep the lean profile; its execution rule now distinguishes recoverable implementation failures from explicit warnings, stop conditions and permission boundaries. The system card reports more persistence in both useful and unwanted situations, including a rise from 17.4% to 29.3% on its warning-respect misbehavior evaluation. The prompt reinforces existing scope and reporting rules, not a security boundary. Do not broaden permissions or substitute different deliverables merely to complete a task.
+The model card emphasizes project conventions, checking work and adapting after a failed check. The migration guide recommends removing generic prompting incrementally and comparing matched tasks at production reasoning settings. The shared lean contract retains owner preferences, makes direct execution the baseline, and distinguishes recoverable failures from binding stops. Orchestrate conditions delegation on expected critical-path or quality benefit and skips advisory routing for obvious tiers. The system card's warning-respect misbehavior rate rose from 17.4% to 29.3%; persistence is not permission. Never bypass provider refusals or binding warnings, broaden authority or substitute a different deliverable without approval. The prompt is not a security boundary.
 
 Use a fresh Astra 6.3 conversation when migrating. Keep the startup-only selection mechanism, native Codex instructions, and exact-model/effort attestation. Evaluate on representative work before attributing improved compliance or throughput to the profile.
 
-## Codex tier allocation (owner decision 2026-12-12)
+## Codex tier allocation
 
-Scout is Luna medium, mechanic Luna high, worker Sol 6.2 medium, expert Astra 6.3 medium and god Astra 6.3 high. The worker was Terra 6.1 high and the expert Sol 6.2 medium. Terra 6.1 and Astra 6.2 join the prohibited families in `BANNED_MODELS`; the API-credit Pi worker lane and the Codex memory consolidation model moved from Terra to Sol 6.2.
+Current native policy: scout Luna medium, mechanic Luna high, worker Terra 6.1 high, expert Astra 6.3 medium, god Astra 6.3 high. The bridge is enabled but Codex bridge workers are disabled; expert/god use native Codex and lower native tiers follow the configured fallback or native-only policy. The API-credit Pi worker and memory consolidation remain Sol 6.2.
+
+History: the December 12 owner decision (`eeacd41a`) moved worker to Sol 6.2 medium and expert to Astra 6.3 medium and banned Terra 6.1. December 15 (`fb50865b`) restored Terra high for worker; the typed policy no longer bans Terra. The old checker comparison below is historical evidence, not a justification for a fresh pin change.
 
 Evidence, same briefs on two zxsh checker tickets (BPOZ-184 and BPOZ-193) plus lane behaviour that day:
 
@@ -60,6 +62,23 @@ Evidence, same briefs on two zxsh checker tickets (BPOZ-184 and BPOZ-193) plus l
 | Terra 6.1 high | No commit | not recorded | 61 min |
 
 Four Terra 6.1 high campaign lanes the same day stopped early with work remaining and no real blocker. The comparison is one pair of tickets, so it does not rank the models in general.
+
+For a controlled Astra refresh, compare fresh sessions with identical repository revision, task, harness build, tool surface and effort before varying the instruction contract. Include a cohesive code fix, a cross-component implementation with disjoint work, a difficult investigation, a recoverable verification failure, and a binding stop with independently finishable work. Judge the final diff and executable acceptance independently. Reuse session inspection, usage and model attestation; record accepted results, scope/stop violations, unverified or incomplete work, parent review time, quota deltas where observable, cached/uncached tokens, tool calls, retries, compactions and wall time. Unknown quota is not zero. Compare direct vs delegated separately from prompt changes, and low vs medium vs high separately from both. Do not change default effort, permissions, model bans, service tier or context settings on the strength of a static prompt edit. Persistent mode is a separate bounded experiment: verify installed client support, specify the objective, acceptance oracle, time/quota budget and stops, and reuse XD for lifecycle ownership if applicable. API support is not proof of CLI support or subscription entitlement.
+
+### Astra 6.3 qualification on 2026-12-27
+
+In a six-session ChatGPT pilot on Codex 0.180.0, all four direct runs and
+one parent with a fresh expert child returned the same three tested repairs
+and deferred real provisioning. The shorter project instructions coincided
+with 1,582 fewer first-input tokens at Medium. One MCP server missed the
+first run, and the subscription meter lacked enough resolution to compare
+cost. Keep the existing pins. For this small investigation, direct Medium
+took 29 seconds and delegation took 44 seconds including parent review.
+
+A fresh child still loaded 19,199 first-input tokens. Keep the shared contract
+until the native hook can distinguish a leaf from a coordinator reliably.
+Keep persistent execution opt-in under the existing
+[XD adoption campaign](roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement).
 
 ## Loading
 

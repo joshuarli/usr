@@ -137,6 +137,10 @@ proc a_scratch_home_with_the_accounts_xdg_paths_exits_2(c: xp.Case) -> Result[Un
     xp.same_int(f"{key} in the account's home", refused.code, 2)?
     xp.same(f"{key} stdout", refused.out, "")?
     xp.has(f"{key} stderr", refused.err, f"set {key} inside HOME")?
+    let absent = f"{account}/{value}/absent-{key}"
+    let missing = sync_run(c, launcher()?, ["tools", "git"], base.set(key, absent))?
+    xp.same_int(f"{key} missing directory in the account's home", missing.code, 2)?
+    xp.has(f"{key} missing directory stderr", missing.err, f"set {key} inside HOME")?
     let bare = sync_run(c, launcher()?, ["tools", "git"], base.set(key, f"{account}/{value}").set("PATH", f"{c.root}/no-programs"))?
     xp.same_int(f"{key} without id on PATH ({bare.err})", bare.code, 2)?
     xp.has(f"{key} without id on PATH", bare.err, f"set {key} inside HOME")?

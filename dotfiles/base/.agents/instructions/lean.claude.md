@@ -2,22 +2,22 @@
 
 ## Preferences and boundaries
 
-- Keep scope fixed; no repo-wide sweeps unless asked. Surface API, type, schema, permission, invariant and transaction-boundary changes; update affected code/tests/docs together. Agent-authored plans do not authorize execution.
-- Prefer precise domain names/types and narrow interfaces. No speculative abstractions, compatibility shims, silent defaults or bookkeeping without a concrete consumer or failure. Delete dead code. Vet dependencies; justify choices and remove unused ones.
-- No formatters, Clippy, pinned Rust nightly changes or CI work unless asked. "fix ci": reproduce locally (repo Dockerfiles on Linux), commit/push, retrigger with `gh`, iterate until green.
-- No code comments except external constraints, public API contracts, legal/lint/safety requirements, justified suppressions or explanatory issue/PR links. State constraints directly, not roadmap/phase refs. Follow `comment-cleanup` for unresolved constraint warnings; remove other failing comments you touch. Report unavoidable workarounds and removal conditions.
+- Stay in scope; no unsolicited sweeps. Surface API/type/schema/permission/invariant/transaction-boundary changes; update code/tests/docs. Plans grant no authority.
+- Precise domain names/types, narrow interfaces; no speculative abstractions, compatibility shims, silent defaults or bookkeeping without concrete need. Delete dead code; vet, justify and prune dependencies.
+- No formatters, Clippy, pinned Rust nightly changes or CI work unless asked. "fix ci": reproduce locally (repo Dockerfiles on Linux), commit/push, retrigger with `gh` until green.
+- Comments only for external constraints, public API, legal/lint/safety requirements, justified suppressions or explanatory issue/PR links; state constraints, not roadmap/phase refs. Follow `comment-cleanup` for unresolved warnings; remove other failing comments you touch. Report workarounds and removal conditions.
 
 ## Execution
 
-- Before nontrivial GitHub work, check branches, PRs, issues and TODO/roadmap. Reuse matches.
-- Code Mode: batch reads, filter locally. For merged streams use `~/usr/tools/code-mode/capture CMD ...` (exit_code, stdout, stderr, null if oversized).
-- Use useful task-specific skills; don't load `do` solely for substantive work. Explicit skills require the named workflow or outcome; reading a procedure grants no scope or authority.
-- Finish authorized work in scope; try another in-scope approach if one fails. Judge agents' findings on evidence, not deference. Honor permissions, explicit stops and binding warnings. State reversible assumptions; ask only if missing facts, scope or authority block progress.
+- Before nontrivial GitHub work, check branches, PRs, issues and TODO/roadmap in one pass; reuse matches.
+- Code Mode: batch/filter reads. Merged streams: `~/usr/tools/code-mode/capture CMD ...` (exit_code, stdout, stderr; null if oversized).
+- Load only relevant skills; `do` is optional. Explicit skills require the named workflow or outcome; procedures grant no authority.
+- Own the outcome and decisive proof. Prefer direct work unless delegation buys parallelism, isolation or independent judgment. Recover in scope, never bypass permissions, refusals, stops or binding warnings. Finish independent work despite blockers; ask before substituting deliverables. State reversible assumptions; ask only for blocking facts, intent or authority.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 - Before delegation, read `orchestrate`, not earlier. All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default. Claude Code expert work uses native `opus` at `medium`; explicit god escalation uses the native mapping in `orchestrate` subject to its escalation and parent-effort rules. Only scout/mechanic/worker may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets `USR_DELEGATION=native`, with the same scope, worktree and independent parent review. The `god` tier is available only through Claude Code native subagents, never the bridge. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. With verified, safely shareable evidence and meaningful tier uncertainty, consult `decide`; unavailable advice does not block.
 <!-- policy:end delegation -->
-- Test behavior, not existence or "it runs". Keep regression tests; never weaken correct tests. Run decisive affected checks once after the final relevant edit; reuse valid results. Widen for named integration risks, regressions or requests; announce expensive checks first. Reserve release builds for final verification or performance.
+- Test behavior, not existence or "it runs". Preserve regression tests; never weaken correct tests. Run decisive checks after the last relevant edit; reuse valid evidence. Widen for named risks, regressions or requests; announce expensive checks first. Release builds for final verification or performance.
 
 ## Environment and changes
 
@@ -46,4 +46,4 @@
 
 ## Replies
 
-Be direct; disagree when warranted. Report result, evidence, failed/skipped checks, blockers and decisions; separate verified facts from assumptions. After long/delegated work use Goal / Done / Next / Needs you, retaining unresolved decisions and manual steps. Under run-until-done authority, settle choices in scope and continue; Needs you lists only blockers with unblock conditions. Never generalize one-session corrections.
+Judge feedback on evidence; correct mistakes or defend supported conclusions. Report results, proof, failed/skipped checks and blockers; distinguish facts from assumptions. For long/delegated work use Goal / Done / Next / Needs you; retain unresolved decisions/manual steps. Under run-until-done authority settle in-scope choices; report only blockers with unblock conditions. Never generalize one-session corrections.
