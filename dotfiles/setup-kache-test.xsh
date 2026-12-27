@@ -383,6 +383,22 @@ proc cargo_config_is_never_half_written(rig: Rig) -> Result[Unit, Error] {
   xsh_test.same_int("files beside it", [entry for entry in fs.children(rig.root)? if entry.name.starts_with("linked.toml")].len(), 1)
 }
 
+# A second [build] table stops cargo everywhere: "duplicate key".
+proc a_header_with_a_comment_is_the_same_section(rig: Rig) -> Result[Unit, Error] {
+  let config = fp"{rig.home}/.cargo/config.toml"
+  config.parent().mkdir(parents: true)?
+  let original = "[build] # this Mac\njobs = 4\n[env]  # for build scripts\nCFLAGS = \"-O2\"\n[net] # offline\noffline = true\n"
+  config.write(original)?
+  let _ = setup_kache(rig)?
+  let written = config.read_text()?
+  let headers = [line for line in written.lines() if line.starts_with("[")]
+  same_words("the sections", headers, ["[build] # this Mac", "[env]  # for build scripts", "[net] # offline"])?
+  xsh_test.has("the wrapper", written, f"rustc-wrapper = \"{rig.cargo_bin}/kache\"\n")?
+  let result = run_script(rig, ["uninstall"])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("after uninstall", config.read_text()?, original)
+}
+
 proc mode_of(location: Path) -> Result[Int, Error] {
   Ok(fs.stat(location)?.mode.bit_and(0o777))
 }
@@ -710,6 +726,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "failed-strip-preserves-config-and-reports-failure" => failed_strip_preserves_config_and_reports_failure(rig)
     "strip-preserves-unrelated-config" => strip_preserves_unrelated_config(rig)
     "cargo-config-is-never-half-written" => cargo_config_is_never_half_written(rig)
+    "a-header-with-a-comment-is-the-same-section" => a_header_with_a_comment_is_the_same_section(rig)
     "help-examples" => help_examples(rig)
     "record-lists-installed-digests-and-detects-replacement" => record_lists_installed_digests_and_detects_replacement(rig)
     "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it" => cargo_shim_links_only_cargo_to_kache_and_uninstall_removes_it(rig)
@@ -731,6 +748,7 @@ let cases = if args.len() > 0 { args } else {[
   "failed-installed-version-does-not-publish-record", "failed-later-version-calls-stop-setup", "failed-key-insertion-stops-setup",
   "failed-version-does-not-remove-binary", "failed-checksum-does-not-publish-record",
   "failed-strip-preserves-config-and-reports-failure", "strip-preserves-unrelated-config", "cargo-config-is-never-half-written",
+  "a-header-with-a-comment-is-the-same-section",
   "help-examples",
   "record-lists-installed-digests-and-detects-replacement", "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it",
   "tar-xz-install", "newest-release-without-this-platform-is-skipped", "release-without-checksums-yet-is-skipped",

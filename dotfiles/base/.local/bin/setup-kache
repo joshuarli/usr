@@ -259,11 +259,11 @@ ensure_toml_key() {
     if grep -Eq "^[[:space:]]*${key}[[:space:]]*=" "$file"; then
         return 0
     fi
-    if grep -Eq "^[[:space:]]*\\[${section}\\][[:space:]]*$" "$file"; then
+    if grep -Eq "^[[:space:]]*\\[${section}\\][[:space:]]*(#.*)?$" "$file"; then
         tmp=$(mktemp "${TMPDIR:-/tmp}/setup-kache.toml.XXXXXX")
         awk -v line="$key = $value" '
             { print }
-            !done && /^[[:space:]]*\['"$section"'\][[:space:]]*$/ { print line; done = 1 }
+            !done && /^[[:space:]]*\['"$section"'\][[:space:]]*(#.*)?$/ { print line; done = 1 }
         ' "$file" > "$tmp" || die "cannot update $file"
         replace_file "$tmp" "$file" || die "cannot write $file"
     else
@@ -281,7 +281,7 @@ refresh_kache_key() {
             /^[[:space:]]*\[/ {
                 header = $0
                 sub(/^[[:space:]]*\[/, "", header)
-                sub(/\][[:space:]]*$/, "", header)
+                sub(/\][[:space:]]*(#.*)?$/, "", header)
             }
             header == section && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" && $0 ~ /kache/ {
                 print key " = " value
@@ -326,10 +326,10 @@ strip_cargo_config() {
             if (has_key) { print header; printf "%s", buf }
             pending = 0; buf = ""
         }
-        /^[[:space:]]*\[(build|env)\][[:space:]]*$/ {
+        /^[[:space:]]*\[(build|env)\][[:space:]]*(#.*)?$/ {
             flush(); header = $0; pending = 1; has_key = 0; next
         }
-        pending && /^[[:space:]]*\[.*\][[:space:]]*$/ { flush(); print; next }
+        pending && /^[[:space:]]*\[.*\][[:space:]]*(#.*)?$/ { flush(); print; next }
         pending { if ($0 ~ /=/) has_key = 1; buf = buf $0 "\n"; next }
         { flush(); print }
         END { flush() }
