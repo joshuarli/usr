@@ -17,7 +17,7 @@ proc fixture(root: Path) -> Result[Fixture, Error] {
 
 pure environment(f: Fixture) -> Map[Str] {
   {PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f"{f.root}/tmp", MPV: "", PAGER: "", GIT_PAGER: "head -n 1",
-   GIT_CONFIG_NOSYSTEM: "1", TERM: "xterm"}
+   GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: f"{f.root}/.gitconfig", TERM: "xterm"}
 }
 
 proc stub(f: Fixture, name: Str, body: Str) -> Result[Unit, Error] {
