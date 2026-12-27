@@ -575,7 +575,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("backlog", [BACKLOG], ["sh", "dotfiles/base/.local/bin/todo", "check"], ["TODO.md", "tools/todo/src/", "dotfiles/base/.local/bin/todo"]),
     chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json",
-      "tools/code-mode/bench/xfx_harness.xsh", "tools/code-mode/bench/fx_harness.xsh", "tools/sync/xfx.pin.json"], tmpdir: true),
+      "tools/code-mode/bench/xfx_harness.xsh", "tools/code-mode/bench/fx_harness.xsh", "tools/sync/xfx.pin.json", "dotfiles/xsh_test.xsh"], tmpdir: true),
     chk("swarm", [SWARM], ["sh", "tools/swarm/tests/test.sh"], ["tools/swarm/", "tools/agent-run/src/", "dotfiles/base/.local/bin/swarm",
       "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
     chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", "tools/session/observe.xsh",
