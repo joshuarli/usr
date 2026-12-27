@@ -969,6 +969,26 @@ proc ctrs_engine(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+# The agent's place is taken, so the install stops after the engine, as it would on a full disk.
+proc ctrs_half_installed(rig: Rig) -> Result[Unit, Error] {
+  let box = ctrs_box(rig, "ctrs-half")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let agent = fp"{libexec_of(box)}/ctrs-init"
+  same("the first install", ctrs_state(box, c)?, "ctrs:applied")?
+  release(box, "release-3333333333333333333333333333333333333333", "new engine\n", "new agent\n", "", "zip", false)?
+  agent.remove()?
+  fp"{agent}/taken".mkdir(parents: true)?
+  expect(env (ctrs_env(box)?) { prov_ctrs.install(c) }? is Err(_), "the install must fail")?
+  agent.remove()?
+  agent.write("agent\n", 0o755)?
+  let found = ctrs_probe_of(box, c)?
+  expect(!found.current and !found.conflict, f"a half-installed release must be installed again: {found.detail}")?
+  same("the rerun", ctrs_state(box, c)?, "ctrs:applied")?
+  same("the agent", agent.read_text()?, "new agent\n")?
+  print "ok: an install that stopped halfway is finished by the next run"
+  Ok()
+}
+
 proc ctrs_variants(rig: Rig) -> Result[Unit, Error] {
   let box = ctrs_box(rig, "ctrs-xz")?
   let c = context(rig, box.root, "server", "x86_64")?
@@ -1811,6 +1831,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "xfs root only", rootfs_is_xfs_only(rig))
   failed = note(failed, "ctrs engine", ctrs_engine(rig))
   failed = note(failed, "ctrs variants", ctrs_variants(rig))
+  failed = note(failed, "ctrs install stopped halfway", ctrs_half_installed(rig))
   failed = note(failed, "ctrs launcher and service", ctrs_launcher_and_service(rig))
   failed = note(failed, "experimental cgroup service", experimental_cgroup_service(rig))
   failed = note(failed, "experimental cgroup mount", experimental_cgroup_mount(rig))

@@ -256,10 +256,13 @@ export proc install(c: prov_sys.Context) -> Result[Unit, Error] {
   dir.mkdir(parents: true)?
   prov_sys.chown_root(c, dir)?
   dir.chmod(0o755)?
-  prov_sys.write_atomic(c, fp"{dir}/release", bytes.from_text(record_of(source) + "\n"), 0o644)?
+  # A binary with no record beside it counts as somebody else's. The record names the release only once both are in
+  # place, so a run that stops before that leaves one that the next run replaces.
+  prov_sys.write_atomic(c, fp"{dir}/release", bytes.from_text(f"unfinished:{source.tag}\n"), 0o644)?
   for i in range(source.assets.len()) {
     prov_sys.write_atomic(c, fp"{dir}/{source.assets[i].name}", payloads[i], 0o755)?
   }
+  prov_sys.write_atomic(c, fp"{dir}/release", bytes.from_text(record_of(source) + "\n"), 0o644)?
   print f"home: installed ctrs {source.tag} in {dir}"
   Ok()
 }
