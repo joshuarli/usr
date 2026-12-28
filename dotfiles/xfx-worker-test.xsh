@@ -3,7 +3,8 @@
 ##! the pinned `xfx ask` recipe over a scripted loopback provider.
 ##!
 ##! XFX_REAL_ARTIFACT=ARCHIVE.xz adds the cases that run the real pinned artifact: `xfx acp` killed mid-turn
-##! with `xfx observe --json`, the FX rollback, and the `xfx ask` goal continuation recipe.
+##! with `xfx observe --json`, the FX rollback, the `xfx ask` goal continuation recipe, and a persisted ACP
+##! worker session with the profile hooks and MCP children.
 
 use bridge_checkout
 use bridge_lab
@@ -33,6 +34,7 @@ const CASES = [
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const REAL_ROLLBACK_CASE = "a-real-xfx-session-rolls-back-to-fx"
 const REAL_GOAL_CASE = "a-real-xfx-goal-continuation"
+const REAL_ACP_CASE = "a-real-xfx-acp-persisted-workflow"
 const TOKEN = "opencode-go-token-canary-7f3a"
 const MODEL = "deepseek-v4.1-flash"
 const PROVIDER = "opencode-go"
@@ -170,6 +172,7 @@ proc serve() -> Result[Unit, Error] {
   let port_file = fp"{args[1]}"
   let requests = fp"{args[2]}"
   var goal_count = 0
+  var acp_count = 0
   let listener = net.listen("127.0.0.1", 0)?
   port_file.write(f"{listener.port}\n")?
   loop {
@@ -180,7 +183,19 @@ proc serve() -> Result[Unit, Error] {
     }
     let existing = requests.read_text() ?? ""
     requests.write(existing + json.encode(request)? + "\n")?
-    if mode == "goal" {
+    if mode == "acp-goal" {
+      acp_count += 1
+      var handled = false
+      if acp_count == 1 { handled = true; goal_tool(conn, "call_goal", "mcp_goal_create_goal", "{\"objective\":\"PROOF acp goal\",\"tokenBudget\":100}", 8, 2)? }
+      if acp_count == 2 { handled = true; goal_text(conn, "first answer", 10, 4)? }
+      if acp_count == 3 { handled = true; goal_tool(conn, "call_mail", "mcp_agent-mail_send", "{\"to\":\"host/recipient\",\"text\":\"acp hello\"}", 12, 4)? }
+      if acp_count == 4 { handled = true; goal_tool(conn, "call_update", "mcp_goal_update_goal", "{\"status\":\"complete\"}", 6, 2)? }
+      if acp_count == 5 { handled = true; goal_text(conn, "acp goal done\nACCEPTANCE: met", 4, 1)? }
+      if acp_count == 6 { handled = true; goal_text(conn, "resumed answer\nACCEPTANCE: met", 5, 2)? }
+      if !handled { respond(conn, 404, "Not Found", "text/plain", "unexpected acp request\n")? }
+    } else if mode == "mail-hub" {
+      respond(conn, 200, "OK", "application/json", "{\"result\":{\"id\":\"mail-1\",\"from\":\"host/worker\",\"to\":\"host/recipient\",\"type\":\"send\",\"text\":\"MAIL:acp hello\"}}")?
+    } else if mode == "goal" {
       goal_count += 1
       let scenario = ((requests.parent() / "goal-scenario").read_text() ?? "").trim()
       var handled = false
@@ -259,9 +274,7 @@ proc main() -> Result[Int, Error] {
   fp"{home}/settings.json".write(json.encode(settings, pretty: true)? + "\n", mode: 0o600)?
   fp"{home}/hooks.json".write(xfx_profiles.hooks_json()?, mode: 0o600)?
   fp"{home}/hooks-trust.json".write(xfx_profiles.hooks_trust(home)?, mode: 0o600)?
-  let rendered = json.decode(xfx_profiles.mcp_json()?)?
-  let goal_only = json.remove(rendered, ["mcp", "agent-mail"])?
-  fp"{home}/mcp.json".write(json.encode(goal_only, pretty: true)? + "\n", mode: 0o600)?
+  fp"{home}/mcp.json".write(xfx_profiles.mcp_json()?, mode: 0o600)?
   Ok(0)
 }
 
@@ -1402,7 +1415,22 @@ proc rollback_refusals() -> Result[Unit, Error] {
   Ok()
 }
 
-proc new_real_lab(name: Str, artifact: Path, mode: Str) -> Result[Lab, Error] {
+proc profile_launchers(root: Path, mail_url: Str) -> Result[Unit, Error] {
+  let cache = env.get("SYNC_XSH_CACHE") ?? f"{env.get("XDG_CACHE_HOME") ?? f"{env.get("HOME")?}/.cache"}/usr-xsh"
+  let bin_dir = root / ".local/bin"
+  let goal = source / "dotfiles/base/.local/bin/agent-goal"
+  let mail = source / "dotfiles/base/.local/bin/agent-mail"
+  xsh_test.write_exec(bin_dir / "agent-goal", "#!/bin/sh\nset -eu\nexport SYNC_XSH_CACHE='" + cache + "'\nexec '" + goal.display() + "' \"$@\"\n")?
+  xsh_test.write_exec(bin_dir / "agent-mail", "#!/bin/sh\nset -eu\nexport SYNC_XSH_CACHE='" + cache + "'\nexport XDG_CONFIG_HOME='" + (root / ".config").display() + "'\nexport XDG_STATE_HOME='" + (root / ".local/state").display() + "'\nexport AGENT_MAIL_SESSION='fixture'\nexec '" + mail.display() + "' \"$@\"\n")?
+  xsh_test.write_exec(bin_dir / "usr-hook", RULE)?
+  let config = root / ".config/agent-mail"
+  config.mkdir(parents: true)?
+  config.chmod(0o700)
+  (config / "host.json").write(json.encode({host: "host", token: "fixture-token", url: mail_url})? + "\n", mode: 0o600)?
+  Ok(())
+}
+
+proc new_real_lab(name: Str, artifact: Path, mode: Str, mail_url: Str = "http://127.0.0.1:1") -> Result[Lab, Error] {
   let host = system.uname()?
   let machine = if host.machine in ["arm64", "aarch64"] { "arm64" } else { "x64" }
   let target = f"{host.sysname.lower()}-{machine}"
@@ -1424,6 +1452,7 @@ proc new_real_lab(name: Str, artifact: Path, mode: Str) -> Result[Lab, Error] {
   (payload / "xfx").chmod(0o755)?
   write_launcher(root, payload)?
   xsh_test.write_exec(root / ".local/bin/opencode", OPENCODE)?
+  profile_launchers(root, mail_url)?
   bridge_checkout.install(source, checkout)?
   for id in ["xfx", "xfx-worker", "opencode-go"] { switched(lab, id, true)? }
   rewrite_base_url(checkout, upstream.port)?
@@ -1564,6 +1593,7 @@ proc real_bridge_rollback() -> Result[Unit, Error] {
   let upstream = start_upstream(lab.root, "sse")?
   defer { stop_upstream(upstream) }
   xsh_test.write_exec(lab.root / ".local/bin/opencode", OPENCODE)?
+  profile_launchers(lab.root, "http://127.0.0.1:1")?
   let pin = json.read(source / "tools/sync/xfx.pin.json")?
   let digest = json.get(pin, ["assets", target, "sha256"], null).require(Str)?
   xsh_test.same("the artifact digest", hash.digest_file(artifact, "sha256")?.hex(), digest)?
@@ -3033,7 +3063,6 @@ proc real_goal() -> Result[Unit, Error] {
   let extracted = xsh_test.exec(["tar", "-xJf", artifact.display(), "-C", payload.display()], temp, drop: bridge_checkout.MARKERS)?
   xsh_test.same_int(f"tar -xJf {artifact}: {extracted.err}", extracted.code, 0)?
   (payload / "xfx").chmod(0o755)?
-  let goal = source / "dotfiles/base/.local/bin/agent-goal"
   let xsh_cache = env.get("SYNC_XSH_CACHE") ?? f"{env.get("XDG_CACHE_HOME") ?? f"{env.get("HOME")?}/.cache"}/usr-xsh"
   for scenario in ["complete", "budget", "twice"] {
     let root = temp / f"goal-real-{scenario}"
@@ -3048,14 +3077,14 @@ proc real_goal() -> Result[Unit, Error] {
     home.chmod(0o700)?
     let home_root = root / "home"
     (home_root / ".local/bin").mkdir(parents: true)?
-    (home_root / ".local/bin/agent-goal").symlink(to: goal)?
+    profile_launchers(home_root, "http://127.0.0.1:1")?
     goal_profile(home, upstream.port, root)?
     let overlay: Map[Str] = {
       FX_HOME: home.display(), HOME: home_root.display(), TMPDIR: (root / "tmp").display(),
       PATH: f"{home_root}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin", SYNC_XSH_CACHE: xsh_cache,
     }
     let dropped = [name for name in [@bridge_checkout.MARKERS, @EXTRA_DROPS]]
-    let ran = xsh_test.exec([f"{payload}/xfx", "ask", "--provider", PROVIDER, "--model", MODEL, "--effort", "high", "--timeout", "300", "--no-save", "--json", "--", "pursue the fixture goal"],
+    let ran = xsh_test.exec([f"{payload}/xfx", "ask", "--provider", PROVIDER, "--model", MODEL, "--effort", "high", "--timeout", "300", "--json", "--", "pursue the fixture goal"],
                             root / "work", overlay: overlay, drop: dropped, limit: 320s)?
     xsh_test.same_int(f"goal {scenario} ask exit ({ran.err})", ran.code, 0)?
     let receipt = json.decode(ran.out.trim())?
@@ -3116,6 +3145,99 @@ proc real_goal() -> Result[Unit, Error] {
   Ok()
 }
 
+proc session_kinds(text: Str) -> Result[List[Str], Error] {
+  var kinds: List[Str] = []
+  for line in text.split("\n") {
+    if line.trim() == "" { continue }
+    kinds += [at(json.decode(line)?, ["kind"])]
+  }
+  Ok(kinds)
+}
+
+proc offered_names(request: Any) -> Result[List[Str], Error] {
+  let body = request_body(request)?
+  [at(tool, ["function", "name"]) for tool in json.get(body, ["tools"], []).require(List[Any])?]
+}
+
+proc real_acp_persisted() -> Result[Unit, Error] {
+  let given = env.get_or("XFX_REAL_ARTIFACT", "") ?? ""
+  xsh_test.expect(given != "", "XFX_REAL_ARTIFACT is not set")?
+  let artifact = fp"{given}".resolve()?
+  let lab = new_real_lab("real-acp-goal", artifact, "acp-goal")?
+  defer { stop_upstream(lab.upstream) }
+  let mail_hub = start_upstream(lab.root, "mail-hub")?
+  defer { stop_upstream(mail_hub) }
+  let config = lab.root / ".config/agent-mail"
+  (config / "host.json").write(json.encode({host: "host", token: "fixture-token", url: f"http://127.0.0.1:{mail_hub.port}"})? + "\n", mode: 0o600)?
+  let ran = probe(lab, "start")?
+  xsh_test.expect("refused" not in ran, ran)?
+  let outcome = ended(lab, ran)?
+  xsh_test.expect(at(outcome, ["state"]) == "succeeded" and at(outcome, ["text"]) == "acp goal done\nACCEPTANCE: met", json.encode(outcome)?)?
+  let output = at(json.decode(ran)?, ["output"])
+  let receipt = json.read(fp"{output}")?
+  let session_id = at(receipt, ["session_id"])
+  xsh_test.expect(session_id.count_chars() == 32, f"the acp session id is {session_id}")?
+  let home = at(job(ran)?, ["fxHome"])
+  let log_path = fp"{home}/sessions/v2/{session_id}/log.jsonl"
+  let log_text = log_path.read_text()?
+  let kinds = session_kinds(log_text)?
+  xsh_test.same("the persisted log kinds", kinds.join(","),
+    "session_created,turn_pending,effect_pending,turn_pending,effect_pending,turn_pending,effect_pending,turn_pending,effect_pending,turn_pending,turn_committed")?
+  xsh_test.has("the stop continuation", log_text, "[Stop hook: Continue pursuing the goal: PROOF acp goal.")?
+  xsh_test.has("the create goal result", log_text, "PROOF acp goal")?
+  xsh_test.has("the mail result", log_text, "MAIL:acp hello")?
+  xsh_test.has("the complete goal result", log_text, "\\\"status\\\":\\\"complete\\\"")?
+  let goal = json.read(fp"{home}/goal.json")?
+  xsh_test.same("the goal record objective", at(goal, ["objective"]), "PROOF acp goal")?
+  xsh_test.same("the goal record status", at(goal, ["status"]), "complete")?
+  xsh_test.same("the goal record budget", at(goal, ["token_budget"]), "100")?
+  xsh_test.same("the goal record used", at(goal, ["tokens_used"]), "24")?
+  xsh_test.same("the goal record accounted", at(goal, ["accounted_total"]), "24")?
+  xsh_test.same_int("the goal record mode", fs.stat(fp"{home}/goal.json", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  let requests = requests_of(lab.upstream)?
+  xsh_test.same_int("the provider requests", requests.len(), 5)?
+  let offered = offered_names(requests[0])?
+  for name in ["mcp_goal_create_goal", "mcp_goal_get_goal", "mcp_goal_update_goal", "mcp_agent-mail_send"] {
+    xsh_test.expect(name in offered, f"profile mcp tool {name} missing from {offered.join(" ")}")?
+  }
+  let bodies = [body_text(request)? for request in requests]
+  xsh_test.has("the create result", bodies[1], "PROOF acp goal")?
+  xsh_test.has("the continuation", bodies[2], "[Stop hook: Continue pursuing the goal: PROOF acp goal.")?
+  xsh_test.has("the continuation tokens", bodies[2], "Tokens used: 24")?
+  xsh_test.has("the mail result", bodies[3], "MAIL:acp hello")?
+  xsh_test.has("the update call", bodies[4], "mcp_goal_update_goal")?
+  let mail_requests = requests_of(mail_hub)?
+  var sends: List[Any] = []
+  for request in mail_requests {
+    let body = body_text(request)?
+    if body.trim() == "" { continue }
+    let decoded = match json.decode(body) {
+      Ok(found) => found
+      Err(_) => null
+    }
+    if decoded != null and at(decoded, ["op"]) == "send" { sends += [decoded] }
+  }
+  xsh_test.same_int("the mail send requests", sends.len(), 1)?
+  xsh_test.same("the mail send text", at(sends[0], ["text"]), "acp hello")?
+  xsh_test.same("the mail send identity", at(sends[0], ["identity"]), "host/fixture")?
+  let token = probe(lab, "token", ran:)?
+  xsh_test.expect(token.starts_with(f"xfx:{RUNTIME}:"), f"the token is {token}")?
+  let again = probe(lab, "start", given: {resume: token})?
+  xsh_test.expect("refused" not in again, again)?
+  let resumed = ended(lab, again, given: {resume: token})?
+  xsh_test.expect(at(resumed, ["state"]) == "succeeded" and at(resumed, ["text"]) == "resumed answer\nACCEPTANCE: met", json.encode(resumed)?)?
+  xsh_test.same("the resumed home", at(job(again)?, ["fxHome"]), home)?
+  let resumed_kinds = session_kinds(log_path.read_text()?)?
+  xsh_test.same("the resumed log kinds", resumed_kinds.join(","),
+    kinds.join(",") + ",turn_pending,turn_committed")?
+  let all_requests = requests_of(lab.upstream)?
+  xsh_test.same_int("the total provider requests", all_requests.len(), 6)?
+  let resumed_body = body_text(all_requests[5])?
+  xsh_test.has("the resumed committed history", resumed_body, "acp goal done")?
+  xsh_test.has("the resumed committed goal", resumed_body, "PROOF acp goal")?
+  Ok(())
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
@@ -3166,13 +3288,14 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-real-artifact-runs-and-recovers" => real_artifact()
     "a-real-xfx-session-rolls-back-to-fx" => real_bridge_rollback()
     "a-real-xfx-goal-continuation" => real_goal()
+    "a-real-xfx-acp-persisted-workflow" => real_acp_persisted()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 (temp / "probe.xsh").write(PROBE)?
 (temp / "upstream.xsh").write(SERVER)?
-let cases = if args.len() > 0 { args } else { if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" { CASES + [REAL_CASE, REAL_ROLLBACK_CASE, REAL_GOAL_CASE] } else { CASES } }
+let cases = if args.len() > 0 { args } else { if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" { CASES + [REAL_CASE, REAL_ROLLBACK_CASE, REAL_GOAL_CASE, REAL_ACP_CASE] } else { CASES } }
 var failures = 0
 for name in cases {
   if !xsh_test.report(name, run_case(name)) { failures += 1 }

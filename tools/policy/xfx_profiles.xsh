@@ -31,9 +31,20 @@ proc invalid(message: Str) -> Error {
 ## MCP goal tool names XFX exposes from the scoped `goal` server, allowed on non-scout profiles.
 export const GOAL_MCP_TOOLS = ["mcp_goal_create_goal", "mcp_goal_get_goal", "mcp_goal_update_goal"]
 
+## MCP agent-mail tool names XFX exposes from the scoped `agent-mail` server, allowed on non-scout profiles.
+export const MAIL_MCP_TOOLS = [
+  "mcp_agent-mail_send", "mcp_agent-mail_ask", "mcp_agent-mail_reply",
+  "mcp_agent-mail_pending", "mcp_agent-mail_whoami", "mcp_agent-mail_list",
+]
+
 # The goal MCP tool allows granted on non-scout profiles.
 pure goal_allows() -> Map[Str] {
   {[tool]: "allow" for tool in GOAL_MCP_TOOLS}
+}
+
+# The agent-mail MCP tool allows granted on non-scout profiles.
+pure mail_allows() -> Map[Str] {
+  {[tool]: "allow" for tool in MAIL_MCP_TOOLS}
 }
 
 pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
@@ -41,7 +52,7 @@ pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
     return {
       "*": "deny", read: "allow", edit: "ask", bash: "ask", shell: "ask", terminal: "ask",
       subagent: "deny", toolbox: "allow", web_fetch: "deny", web_search: "deny",
-      ...goal_allows(),
+      ...goal_allows(), ...mail_allows(),
     }
   }
   if tier == "scout" {
@@ -53,7 +64,7 @@ pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
   {
     "*": "deny", read: "allow", edit: "allow", bash: "ask", shell: "ask", terminal: "ask",
     subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny",
-    ...goal_allows(),
+    ...goal_allows(), ...mail_allows(),
   }
 }
 
