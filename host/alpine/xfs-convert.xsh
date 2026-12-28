@@ -137,10 +137,14 @@ proc commit(disk: Disk) -> Result[Unit, Error] {
   let menu = fp"{NEW}/boot/grub/grub.cfg".read_text()?
   starts_root(menu, disk.plan.root_uuid)?
   xfs_files.write_back(Path(NEW))?
-  xfs_files.say(REPLACING)?
   let built = fp"{boot}/EFI/{id}"
-  for loader in xfs_layout.efi_loaders(disk.plan.arch) { xfs_files.replace(fp"{built}/grub{names.file}.efi", fp"{boot}/{loader}")? }
+  let loader = p"/run/xfs-grub.efi"
+  let _ = xfs_files.must(["cp", f"{built}/grub{names.file}.efi", loader.display()])?
+  # Once either firmware path starts XFS, recovery may never run again.
   let _ = xfs_files.must(["rm", "-r", built.display()])?
+  xfs_files.write_back(Path(boot))?
+  xfs_files.say(REPLACING)?
+  for target in xfs_layout.efi_loaders(disk.plan.arch) { xfs_files.replace(loader, fp"{boot}/{target}")? }
   release()
 }
 
