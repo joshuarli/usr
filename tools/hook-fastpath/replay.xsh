@@ -50,7 +50,7 @@ proc parse_native_binary(args: List[Str], start: Int) -> Result[Path?, Error] {
 }
 
 proc help_text() -> Str {
-  "usage: replay.xsh [-h] {codex-trust,check,bench} ...\n\ncommands:\n  codex-trust  list Codex hook trust drift; --write re-trusts the checked-in hook definitions\n  check        offline conformance of the reference hooks; exit 1 on any mismatch\n               --slice disk --disk-candidate PATH also tests a controlled disk candidate\n               --real-disk compares the production XSH hook on the real system disk\n  bench        validated timings; JSON on stdout, table on stderr\n\nExamples:\n  replay.xsh check --reference\n  replay.xsh check --slice disk --disk-candidate /path/to/candidate\n  replay.xsh check --real-disk\n  replay.xsh bench --reference --rounds 5 --per-round 40\n\nCtrl-C stops the run, removes its scratch home and hub, and exits by SIGINT (130 in a shell).\nNothing is saved; rerun from the start.\n"
+  "usage: replay.xsh [-h] {codex-trust,check,bench} ...\n\ncommands:\n  codex-trust  list Codex hook trust drift; --write re-trusts the checked-in hook definitions\n  check        offline conformance of the reference hooks; exit 1 on any mismatch\n               --slice disk --disk-candidate PATH also tests a controlled disk candidate\n               --real-disk compares production XSH and optionally --disk-candidate PATH on real counters\n  bench        validated timings; JSON on stdout, table on stderr\n\nExamples:\n  replay.xsh check --reference\n  replay.xsh check --slice disk --disk-candidate /path/to/candidate\n  replay.xsh check --real-disk\n  replay.xsh bench --reference --rounds 5 --per-round 40\n\nCtrl-C stops the run, removes its scratch home and hub, and exits by SIGINT (130 in a shell).\nNothing is saved; rerun from the start.\n"
 }
 
 proc run_cli(argv: List[Str]) -> Result[Int, Error] {
@@ -149,8 +149,8 @@ proc run_cli(argv: List[Str]) -> Result[Int, Error] {
       }
     }
     if real_disk_requested {
-      if reference or all or native or harness != null or !components.is_empty() or shell_requested or disk_candidate != null {
-        return Err(rc.invalid("--real-disk accepts only --native-binary"))
+      if reference or all or native or harness != null or !components.is_empty() or shell_requested {
+        return Err(rc.invalid("--real-disk accepts only --native-binary and --disk-candidate"))
       }
       let binary = if native_binary != null { path.absolute(native_binary ?? p"")? } else { rc.build_native(false)? }
       let work = rc.work_path()
@@ -158,7 +158,7 @@ proc run_cli(argv: List[Str]) -> Result[Int, Error] {
       let scratch = fs.tempdir_in(work)?
       defer { scratch.close()? }
       let command = rc.production_command("disk", "PostToolUse")?
-      match real_disk.check(scratch.host_path()?, binary, command) {
+      match real_disk.check(scratch.host_path()?, binary, command, compiled: disk_candidate) {
         Ok(_) => {}
         Err(error) => {
           if rc.is_interrupted(error) { return Err(error) }
@@ -166,7 +166,11 @@ proc run_cli(argv: List[Str]) -> Result[Int, Error] {
           return Ok(1)
         }
       }
-      print "real disk: incumbent and production XSH agree"
+      if disk_candidate == null {
+        print "real disk: incumbent and production XSH agree"
+      } else {
+        print "real disk: incumbent, production XSH and compiled candidate agree"
+      }
       return Ok(0)
     }
     if harness != null {
