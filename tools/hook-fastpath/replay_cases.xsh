@@ -1335,7 +1335,7 @@ proc wrap_command(case: Case, command: Str) -> Str {
 
 ## Builds the hook command for a case and variant.
 export proc case_command(case: Case, variant: Str) -> Result[Str, Error] {
-  var command = if variant == "reference" {
+  var command = if variant in ["reference", "candidate"] {
     rc.reference_command(case.component, case.event)
   } else {
     rc.production_command(case.component, case.event)?
@@ -1482,7 +1482,7 @@ proc judge_case(case: Case, world: rc.World, result: rc.Outcome, before: Map[Byt
 }
 
 ## Runs one case variant and judges its observables.
-export proc run_case(case: Case, root: Path, hub: rc.Hub, mutation: Mutation?, variant: Str, native: Path?) -> Result[rc.Outcome, Error] {
+export proc run_case(case: Case, root: Path, hub: rc.Hub, mutation: Mutation?, variant: Str, native: Path?, candidate: Path? = null) -> Result[rc.Outcome, Error] {
   var binary = native
   if variant == "corrupt-binary" {
     let corrupt = root / "corrupt-usr-hook"
@@ -1517,8 +1517,22 @@ export proc run_case(case: Case, root: Path, hub: rc.Hub, mutation: Mutation?, v
   let before = rc.world_files(world)?
   let requests_before = rc.world_requests(world)
   let payload = case_payload(case, world)?
-  let env_map = case_environment(case, world)?
+  var env_map = case_environment(case, world)?
+  let witness = world.root / "candidate-starts"
+  if variant == "candidate" {
+    if case.component != "disk" or case.available == null or candidate == null {
+      return Err(rc.invalid("candidate requires a disk case and executable"))
+    }
+    let wrapper = world.root / "candidate-wrapper"
+    let executable = candidate ?? p""
+    wrapper.write("#!/bin/sh\nprintf x >> " + shlex.quote(witness.display()) + "\nexec " + shlex.quote(executable.display()) + " \"$@\"\n", mode: 0o755)?
+    env_map = env_map.set("HOOK_FASTPATH_DISK_REFERENCE", wrapper.display())
+  }
   let result = rc.execute_outcome(rc.shell_argv(command), payload, env_map, world.repo)?
+  if variant == "candidate" {
+    let starts = witness.read_text() ?? ""
+    if starts != "x" { return Err(rc.invalid(f"candidate started {starts.byte_len()} times, expected 1")) }
+  }
   if variant == "corrupt-binary" {
     if result.exit_code == 0 or result.stderr.len() == 0 or result.stdout.len() > 0 {
       return Err(rc.invalid(f"a corrupt usr-hook must fail loudly, got exit {result.exit_code}"))

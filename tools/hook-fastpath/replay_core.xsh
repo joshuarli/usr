@@ -291,12 +291,15 @@ proc covered_components() -> List[Str] {
 }
 
 ## Runs the conformance check for reference mode or selected component slices.
-export proc run_check(mutate: rcases.Mutation? = null, components: List[Str] = [], binary: Path? = null) -> Result[CheckReport, Error] {
+export proc run_check(mutate: rcases.Mutation? = null, components: List[Str] = [], binary: Path? = null, candidate: Path? = null) -> Result[CheckReport, Error] {
+  if candidate != null and components != ["disk"] {
+    return Err(rc.invalid("candidate requires the disk slice alone"))
+  }
   let started = time.monotonic()?
   var failures: List[Failure] = []
   let sliced = !components.is_empty()
   let selected = selected_cases(components)
-  let variants = if sliced { NATIVE_VARIANTS } else { ["reference"] }
+  let variants = if candidate != null { NATIVE_VARIANTS + ["candidate"] } else if sliced { NATIVE_VARIANTS } else { ["reference"] }
   var rows: List[rc.HarnessHooks] = []
   var inventory_failed = false
   match rc.inventory() {
@@ -360,7 +363,7 @@ export proc run_check(mutate: rcases.Mutation? = null, components: List[Str] = [
     for variant in variants {
       rc.check_interrupted()?
       runs += 1
-      match rcases.run_case(item, root, hub, mutate, variant, native) {
+      match rcases.run_case(item, root, hub, mutate, variant, native, candidate) {
         Ok(_) => {}
         Err(error) => {
           if rc.is_interrupted(error) { return Err(error) }
