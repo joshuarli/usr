@@ -17,6 +17,6 @@ export TMPDIR
 XSH_MODULE_PATH=$root/tools/hook-fastpath
 export XSH_MODULE_PATH
 cd "$root"
-for test in test_replay.xsh test_shell.xsh; do
+for test in test_replay.xsh test_real_disk.xsh test_shell.xsh; do
     /bin/sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/hook-fastpath/$test"
 done
