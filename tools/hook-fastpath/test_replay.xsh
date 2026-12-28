@@ -164,6 +164,30 @@ proc prepared_cache_outside_scratch_home() -> Result[Unit, Error] {
   Ok()
 }
 
+proc disk_candidate_must_run_and_do_the_work() -> Result[Unit, Error] {
+  let work = rc.work_path()
+  if !work.exists()? { work.mkdir(parents: true)? }
+  let scratch = fs.tempdir_in(work)?
+  defer { let _ = scratch.close() }
+  let root = scratch.host_path()?
+  let hub = rc.start_mail_hub(root)?
+  defer { rc.stop_mail_hub(hub) }
+  for item in rcases.cases() {
+    if item.name == "disk/low-first" {
+      let reference = Path(rc.disk_reference())
+      let _ = rcases.run_case(item, root / "good", hub, null, "candidate", null, reference)?
+      let noop = try { rcases.run_case(item, root / "noop", hub, null, "candidate", null, p"/bin/true")? }
+      if noop is Ok(_) { return Err(fail("a silent candidate passed the low-disk case")) }
+      let bypass = rcases.Mutation(component: "disk", mode: "replace", text: shlex.quote(reference.display()) + " hook")
+      let _ = rcases.run_case(item, root / "bypass-control", hub, bypass, "reference", null)?
+      let bypassed = try { rcases.run_case(item, root / "bypass", hub, bypass, "candidate", null, reference)? }
+      if bypassed is Ok(_) { return Err(fail("candidate dispatch bypass passed")) }
+      return Ok()
+    }
+  }
+  Err(fail("disk/low-first case missing"))
+}
+
 proc cargo_probe(script: Path, path_value: Str, root: Path) -> Result[Bool, Error] {
   let exe = rc.xsh_exe()?
   let out = root / "probe.out"
@@ -304,6 +328,7 @@ if rc.cargo_usable() {
   print "skip noop in place of shell rule fails only denials (cargo has no usable toolchain)"
 }
 record("prepared program cache stays out of the scratch home", prepared_cache_outside_scratch_home())
+record("disk candidate must run and do the work", disk_candidate_must_run_and_do_the_work())
 record("cargo without a toolchain is unusable", cargo_without_toolchain_is_unusable())
 record("codex trust matches hook definitions", codex_trust_matches_hook_definitions())
 record("unaccounted hook command fails inventory", unaccounted_hook_command_fails_inventory())
