@@ -46,6 +46,7 @@ proc observe(root: Path, executable: Path, arm: Arm, command: Str, low: Bool) ->
   let traced = rc.count_starts(world, "uname")?
   let status_env = if arm == Compiled { traced.env } else { world.env }
   let status = rc.execute_outcome([status_tool.display(), "status"], b"", status_env, world.repo)?
+  rc.check_interrupted()?
   if rc.python_spawns(traced) != 0 { return Err(rc.invalid("status used the reference launcher")) }
   let parsed = json.decode(status.stdout.utf8()?)?.require(DiskStatus)?
   let volume = if system.uname()?.sysname == "Darwin" { "/System/Volumes/Data" } else { "/" }
