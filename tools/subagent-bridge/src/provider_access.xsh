@@ -2,7 +2,6 @@
 ##! Every check fails closed. No key is logged, recorded or part of an error.
 
 use json_record as records
-use node_program
 use policy_data as data
 
 ## A provider that may not serve a worker now.
@@ -157,9 +156,19 @@ proc tool_path() -> Str {
   parts.join(":")
 }
 
+## The caller's environment without the module path of the bridge's own XSH programs, which a worker must not inherit.
+export proc base_environment() -> Result[Map[Bytes], Error] {
+  var variables: Map[Bytes] = {}
+  for entry in env.entries()? {
+    let name = entry.name.utf8() ?? ""
+    if name not in ["", "XSH_MODULE_PATH"] { variables[name] = entry.value }
+  }
+  Ok(variables)
+}
+
 ## The environment of a worker process, without the authority of the coordinator that starts it.
 export proc worker_environment() -> Result[Map[Bytes], Error] {
-  var variables = {name: value for {key: name, value} in node_program.environment()? if name != PARENT_ID}
+  var variables = {name: value for {key: name, value} in base_environment()? if name != PARENT_ID}
   variables["USR_SCOPED_WORKER"] = b"1"
   variables["PATH"] = bytes.from_text(tool_path())
   Ok(variables)

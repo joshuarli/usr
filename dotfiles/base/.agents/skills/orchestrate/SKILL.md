@@ -14,7 +14,7 @@ Every writer's brief includes the Conventional Commits check, regardless of harn
 
 <!-- policy:begin routing-intro -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default**, except top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse native parents described below. Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `opencode-go/deepseek-v4.1-flash` (`max`), Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), then the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+**All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default**, except top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse native parents described below. Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` bridge tier has no enabled route and is blocked. Devin is native-only and never supplies bridge workers. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-intro -->
 
 Native pins (agent names, models, efforts) and the per-harness exception rules are in [references/pins.md](references/pins.md). Read only the section for the harness you are running in.
@@ -45,18 +45,16 @@ On the bridge path, call `worker_model_check` for the tier you are about to assi
 <!-- policy:end pin-check -->
 
 <!-- policy:begin go-boundary -->
-<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Pi OpenCode Go boundary:** Pi fallbacks use pinned OpenCode Go models; Zen models are unusable from headless SDK workers (the gateway rejects non-opencode-client User-Agents with `429 FreeUsageLimitError` — see `docs/pi.md#why-zen-is-not-a-pin`). Other OpenCode Go models and custom endpoints are forbidden. The native Pi `expert` profile authorizes new expert dispatches from Pi sessions through the native subagent tool.
 <!-- policy:end go-boundary -->
 
 <!-- policy:begin expert-guidance -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Expert assignments:** The `expert` tier admits only Pi `opencode-go/deepseek-v4.1-flash` (`max`), Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), then the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Claude Code parents use native `opus` at `medium` for expert work. Codex expert work uses its native pin; Codex also has a native `god` lane above expert. Native-only OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their configured expert agent. Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. When the first pinned lane cannot be admitted before any edit, the next enabled pinned Max route may start the lane instead, with the terminal OpenRouter route last when enabled; never substitute any other model for a blocked expert lane.
+**Expert assignments:** The `expert` bridge tier has no enabled route and is blocked. Claude Code parents use native `opus` at `medium` for expert work. Native-only OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their configured expert agent. Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. Never substitute a weaker model for a blocked expert lane.
 <!-- policy:end expert-guidance -->
 
 <!-- policy:begin coordinator-lanes -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Coordinator-launched headless lanes:** When a coordinator launches external CLI lanes instead of native subagents, use Antigravity CLI (`agy`) with `gemini-helium-high` for workers and `gemini-helium-xhigh` for experts; use `gemini-4-neon-medium` only for a coordinator session and `gemini-4-neon-high` only for explicit `god` mode. If a Codex lane is stopped by its provider, preserve its work and report the blocker; do not route around a refusal. For security-sensitive changes, require an independent reviewer within the permitted scope. This is a routing rule for coordinator-launched lanes, not a change to any harness's native subagent pins. See [references/pins.md](references/pins.md) and `docs/antigravity-native.md`.
+**Coordinator-launched headless lanes:** When a coordinator launches external CLI lanes instead of native subagents, use Antigravity CLI (`agy`) with `gemini-helium-high` for workers and `gemini-helium-xhigh` for experts; use `gemini-4-neon-medium` only for a coordinator session and `gemini-4-neon-high` only for explicit `god` mode. This is a routing rule for coordinator-launched lanes, not a change to any harness's native subagent pins. See [references/pins.md](references/pins.md) and `docs/antigravity-native.md`.
 <!-- policy:end coordinator-lanes -->
 
 <!-- policy:begin native-scope -->
@@ -103,8 +101,6 @@ The parent independently reviews `git diff --check`, the diff against `base_revi
 <!-- policy:end devin-review -->
 
 <!-- policy:begin nesting -->
-<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Nesting:** On the bridge path, grant one level of Pi fanout in the brief only when the slice needs it; the bridge's guard enforces the rest. Codex workers are leaves.
 <!-- policy:end nesting -->
 
 **Clef-flash advice** (per the global contract): only when the tier is uncertain and evidence is safe to share, use `decide route --guide` to build a `TaskBrief` from verified facts. Call `decide route --baseline worker` once. Skip for direct work, obvious tiers or a single eligible route. On failure, choose the tier yourself without retrying.

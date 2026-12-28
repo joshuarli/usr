@@ -188,9 +188,9 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   lay_usr(fp"{c.root}/usr")
 }
 
-proc switch_text(claude: Bool, pi: Bool, bridge: Bool, xfx: Bool = false) -> Result[Str, Error] {
+proc switch_text(claude: Bool, bridge: Bool, xfx: Bool = false) -> Result[Str, Error] {
   let base = json.decode(fp"{xp.repository()?}/harnesses.json".read_text()?)?.require(Map[Any])?
-  let one = base.set("claude", claude).set("pi", pi)
+  let one = base.set("claude", claude)
   Ok(json.encode(one.set(BRIDGE, bridge).set("xfx", xfx))?)
 }
 
@@ -215,7 +215,7 @@ proc execute(c: xp.Case, h: Home, found: Map[Str], step: List[Str]) -> Result[Ou
   Ok(Outcome(code: ran.code, out: normalized(ran.out, h.path.display(), h.usr.display())?, err: normalized(ran.err, h.path.display(), h.usr.display())?))
 }
 
-const WORKER_HELPERS = ["claude", "pi"]
+const WORKER_HELPERS = ["claude"]
 
 proc worker_config(helper: Str) -> Str {
   if helper == "claude" { ".claude.json" } else { ".pi/agent/mcp.json" }
@@ -301,7 +301,7 @@ proc normalized_tokens(text: Str, home_token: Str, usr_token: Str) -> Result[Str
 type Played = {outcomes: List[Outcome]}
 
 proc play(c: xp.Case, ops: List[Op], steps: List[List[Str]], service: Str = "stopped", variables: Map[Str] = {}, unchecked: List[Str] = [], crash: Bool = false,
-          claude: Bool = true, pi: Bool = true, bridge: Bool = false, xfx: Bool = false, checkout: Bool = false, fixture: xp.Fixture? = null) -> Result[List[Outcome], Error] {
+          claude: Bool = true, bridge: Bool = false, xfx: Bool = false, checkout: Bool = false, fixture: xp.Fixture? = null) -> Result[List[Outcome], Error] {
   let shared = fp"{c.root}/usr"
   let number = next_round(c)
   let round = fp"{c.root}/round{number}"
@@ -309,7 +309,7 @@ proc play(c: xp.Case, ops: List[Op], steps: List[List[Str]], service: Str = "sto
   let h = Home(path: fp"{round}/home", usr: usr, checkout: checkout)
   h.path.mkdir(parents: true)?
   if checkout { lay_usr(usr)? }
-  fp"{usr}/harnesses.json".write(switch_text(claude, pi, bridge, xfx)?, 0o644)?
+  fp"{usr}/harnesses.json".write(switch_text(claude, bridge, xfx)?, 0o644)?
   if service != "" {
     fp"{h.path}/bin".mkdir(parents: true)?
     fp"{h.path}/bin/opencode".write(service_script(service)?, 0o755)?
@@ -753,9 +753,9 @@ proc mail_remove_only_retired_entries_drops_empty_servers(c: xp.Case) -> Result[
 proc mail_switches_select_the_harnesses(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   let claude: List[Bool] = [true, false, false]
-  let pi: List[Bool] = [false, true, false]
+  let xfx: List[Bool] = [false, false, true]
   for index in range(claude.len()) {
-    let _ = play(c, [], [["mail", "check"], ["mail", "install"], ["mail", "check"], ["mail", "remove"]], claude: claude[index], pi: pi[index])?
+    let _ = play(c, [], [["mail", "check"], ["mail", "install"], ["mail", "check"], ["mail", "remove"]], claude: claude[index], xfx: xfx[index])?
   }
   Ok()
 }
@@ -763,14 +763,14 @@ proc mail_switches_select_the_harnesses(c: xp.Case) -> Result[Unit, Error] {
 proc mail_xfx_profile_registration(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   let foreign = put(".fx/profiles/interactive/mcp.json", "{\n  \"mcp\": {\n    \"other\": {\n      \"command\": \"other\",\n      \"args\": []\n    }\n  }\n}\n", 0o644)
-  let outcomes = play(c, [foreign], [["mail", "check"], ["mail", "install"], ["mail", "check"], ["mail", "install"], ["mail", "remove"]], claude: false, pi: false, xfx: true)?
+  let outcomes = play(c, [foreign], [["mail", "check"], ["mail", "install"], ["mail", "check"], ["mail", "install"], ["mail", "remove"]], claude: false, xfx: true)?
   exits("xfx", outcomes, [1, 0, 0, 0, 0])?
   xp.has("registered", outcomes[1].out, "registered agent-mail MCP server for XFX")?
   xp.same("second install", outcomes[3].out, "")
-  let off = play(c, [], [["mail", "check"], ["mail", "install"]], claude: false, pi: false, xfx: false)?
+  let off = play(c, [], [["mail", "check"], ["mail", "install"]], claude: false, xfx: false)?
   exits("off", off, [0, 0])?
   let conflict_entry = [put(".fx/profiles/interactive/mcp.json", "{\n  \"mcp\": {\n    \"agent-mail\": {\n      \"command\": \"someone-elses-mail\",\n      \"args\": [\n        \"serve\"\n      ]\n    }\n  }\n}\n", 0o644)]
-  let conflict = play(c, conflict_entry, [["mail", "check"], ["mail", "install"]], claude: false, pi: false, xfx: true)?
+  let conflict = play(c, conflict_entry, [["mail", "check"], ["mail", "install"]], claude: false, xfx: true)?
   exits("conflict", conflict, [1, 1])?
   Ok()
 }
@@ -793,12 +793,11 @@ proc mail_malformed_and_misshapen_configurations(c: xp.Case) -> Result[Unit, Err
       "{\"a\": 1} {",
       "{\"mcpServers\": {\"agent-mail\": {\"command\": \"x\",}}}"
     ]
-  let targets: List[Str] = [".claude.json", ".pi/agent/mcp.json"]
   for text in texts {
-    for target in targets {
-      let outcomes = play(c, [put(target, text)], [["mail", "check"], ["mail", "install"], ["mail", "remove"]])?
-      xp.same_int("malformed", outcomes[1].code, 1)?
-    }
+    let claude = play(c, [put(".claude.json", text)], [["mail", "check"], ["mail", "install"], ["mail", "remove"]])?
+    xp.same_int("malformed", claude[1].code, 1)?
+    let pi = play(c, [put(".pi/agent/mcp.json", text)], [["mail", "check"], ["mail", "install"], ["mail", "remove"]])?
+    xp.same_int("malformed Pi configuration is left alone", pi[1].code, 0)?
   }
   Ok()
 }
@@ -814,7 +813,6 @@ proc mail_symlinked_and_unreadable_configurations_are_refused(c: xp.Case) -> Res
   start(c)?
   let variants: List[List[Op]] = [
     [put("elsewhere.json", "{}", 0o644), link(".claude.json", "<HOME>/elsewhere.json")],
-    [put("elsewhere.json", "{}", 0o644), link(".pi/agent/mcp.json", "<HOME>/elsewhere.json")],
     [put("elsewhere.json", "{}", 0o644), link(".config/opencode/opencode.jsonc", "<HOME>/elsewhere.json")],
     [folder(".claude.json")],
   ]
@@ -822,6 +820,8 @@ proc mail_symlinked_and_unreadable_configurations_are_refused(c: xp.Case) -> Res
     let outcomes = play(c, ops, [["mail", "check"], ["mail", "install"], ["mail", "remove"]])?
     xp.same_int("refused", outcomes[1].code, 1)?
   }
+  let pi = play(c, [put("elsewhere.json", "{}", 0o644), link(".pi/agent/mcp.json", "<HOME>/elsewhere.json")], [["mail", "check"], ["mail", "install"], ["mail", "remove"]])?
+  xp.same_int("symlinked Pi configuration is left alone", pi[1].code, 0)?
   Ok()
 }
 
@@ -922,6 +922,16 @@ proc mail_pi_configuration_variants(c: xp.Case) -> Result[Unit, Error] {
   for ops in variants {
     let _ = play(c, ops, [["mail", "install"], ["mail", "check"], ["mail", "remove"]])?
   }
+  let retired: List[List[Op]] = [
+    [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n", 0o644)],
+    [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    },\n    \"keep\": {\n      \"command\": \"keep\",\n      \"args\": []\n    }\n  }\n}\n", 0o600)],
+    [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"/opt/bin/agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644)],
+  ]
+  for ops in retired {
+    let outcomes = play(c, ops, [["mail", "check"], ["mail", "install"], ["mail", "check"], ["mail", "remove"]])?
+    xp.same_int("retiring Pi mail", outcomes[1].code, 0)?
+    xp.same_int("retired Pi mail stays absent", outcomes[2].code, 0)?
+  }
   Ok()
 }
 
@@ -1005,7 +1015,7 @@ proc mail_check_failure_modes(c: xp.Case) -> Result[Unit, Error] {
     [put(".claude.json", "{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    },\n    \"claude-intercom\": {\n      \"command\": \"cci\"\n    }\n  }\n}\n", 0o644), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n", 0o644)],
     [put(".claude.json", "{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n", 0o644)],
   ]
-  let expected: List[Int] = [1, 1, 1, 1, 0, 1, 0]
+  let expected: List[Int] = [0, 1, 1, 1, 1, 1, 1]
   for index in range(variants.len()) {
     let outcomes = play(c, variants[index], [["mail", "check"]])?
     xp.same_int(f"variant {index}", outcomes[0].code, expected[index])?
@@ -1015,37 +1025,12 @@ proc mail_check_failure_modes(c: xp.Case) -> Result[Unit, Error] {
 
 proc workers_install_check_plan_and_remove_cycle(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  let ops = [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")]
-  for helper in WORKER_HELPERS {
-    let outcomes = play(c, ops, [[helper, "check", "--core"], [helper, "plan", "--core"], [helper, "plan"], [helper, "check"], [helper, "install", "--core"], [helper, "check", "--core"], [helper, "plan", "--core"], [helper, "check"], [helper, "install"], [helper, "plan"], [helper, "check"], [helper, "install"], [helper, "remove"], [helper, "remove"], [helper, "check", "--core"]], service: "", checkout: true, bridge: true)?
-    exits(helper, outcomes, [1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1])?
-    xp.has(helper, outcomes[4].out, "sync: registered " + BRIDGE + " for " + (if helper == "claude" { "Claude Code" } else { "Pi" }))?
-    xp.has(helper, outcomes[2].out, "OFFLINE: link vendored Pi SDK and extensions")?
-    xp.same(helper, outcomes[10].out, "ok: " + BRIDGE + " MCP and dependency current\n")?
-    xp.has(helper, outcomes[12].out, "sync: unregistered " + BRIDGE)?
-    xp.same(helper, outcomes[13].out, "")?
-  }
-  Ok()
-}
-
-proc workers_refuse_a_missing_runtime(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  for helper in WORKER_HELPERS {
-    let outcomes = play(c, [put("bin/node", "#!/bin/sh\n", 0o755)], [[helper, "install"], [helper, "install", "--core"]], service: "", checkout: true, bridge: true)?
-    exits(helper, outcomes, [1, 0])?
-    xp.has(helper, outcomes[0].err, "Pi runtime is not installed; run sh sync tools pi")?
-  }
-  Ok()
-}
-
-proc workers_refuse_a_missing_node(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  for helper in WORKER_HELPERS {
-    let outcomes = play(c, [runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")], [[helper, "plan"], [helper, "install"], [helper, "install", "--core"], [helper, "check", "--core"]], service: "", checkout: true, bridge: true)?
-    exits(helper, outcomes, [0, 1, 1, 1])?
-    xp.has(helper, outcomes[1].err, "Node.js is missing")?
-  }
-  Ok()
+  let outcomes = play(c, [], [["claude", "check"], ["claude", "plan"], ["claude", "check"], ["claude", "install"], ["claude", "check"], ["claude", "plan"], ["claude", "install"], ["claude", "remove"], ["claude", "remove"], ["claude", "check"]], service: "", checkout: true, bridge: true)?
+  exits("claude", outcomes, [1, 0, 1, 0, 0, 0, 0, 0, 0, 1])?
+  xp.has("claude", outcomes[3].out, "sync: registered " + BRIDGE + " for Claude Code")?
+  xp.same("claude", outcomes[4].out, "ok: " + BRIDGE + " MCP registration current\n")?
+  xp.has("claude", outcomes[7].out, "sync: unregistered " + BRIDGE)?
+  xp.same("claude", outcomes[8].out, "")
 }
 
 proc workers_disabled_bridge_reports_and_unregisters(c: xp.Case) -> Result[Unit, Error] {
@@ -1094,7 +1079,7 @@ proc workers_migrate_an_owned_legacy_registration(c: xp.Case) -> Result[Unit, Er
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }
     for ops in variants {
-      let outcomes = play(c, ops, [[helper, "check", "--core"], [helper, "plan", "--core"], [helper, "install", "--core"], [helper, "check", "--core"], [helper, "install", "--core"]], service: "", checkout: true, bridge: true)?
+      let outcomes = play(c, ops, [[helper, "check"], [helper, "plan"], [helper, "install"], [helper, "check"], [helper, "install"]], service: "", checkout: true, bridge: true)?
       exits(helper, outcomes, [1, 0, 0, 0, 0])?
       xp.has(helper, outcomes[1].out, "MCP: migrate owned " + LEGACY + " to " + BRIDGE)?
     }
@@ -1147,7 +1132,7 @@ proc workers_leave_foreign_registrations_alone(c: xp.Case) -> Result[Unit, Error
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }
     for ops in variants {
-      exits(helper, play(c, ops, [[helper, "check", "--core"], [helper, "install", "--core"], [helper, "remove"]], service: "", checkout: true, bridge: true)?, [1, 1, 1])?
+      exits(helper, play(c, ops, [[helper, "check"], [helper, "install"], [helper, "remove"]], service: "", checkout: true, bridge: true)?, [1, 1, 1])?
       exits(helper, play(c, ops, [[helper, "plan"], [helper, "install"]], service: "", checkout: true, bridge: false)?, [1, 1])?
     }
   }
@@ -1254,7 +1239,7 @@ proc workers_record_ownership_of_a_current_registration(c: xp.Case) -> Result[Un
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }
     for index in range(variants.len()) {
-      let outcomes = play(c, variants[index], [[helper, "check", "--core"], [helper, "plan", "--core"], [helper, "install", "--core"], [helper, "check", "--core"]], service: "", checkout: true, bridge: true)?
+      let outcomes = play(c, variants[index], [[helper, "check"], [helper, "plan"], [helper, "install"], [helper, "check"]], service: "", checkout: true, bridge: true)?
       xp.same_int(f"{helper} {index}", outcomes[0].code, if index == 3 { 0 } else { 1 })?
     }
   }
@@ -1286,7 +1271,7 @@ proc workers_replace_owned_entries_that_differ_from_the_desired_one(c: xp.Case) 
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }
     for ops in variants {
-      let _ = play(c, ops, [[helper, "check", "--core"], [helper, "plan", "--core"], [helper, "install", "--core"], [helper, "check", "--core"], [helper, "plan", "--core"]], service: "", checkout: true, bridge: true)?
+      let _ = play(c, ops, [[helper, "check"], [helper, "plan"], [helper, "install"], [helper, "check"], [helper, "plan"]], service: "", checkout: true, bridge: true)?
     }
   }
   Ok()
@@ -1330,7 +1315,7 @@ proc workers_adopt_unrecognized_servers_through_the_owner_record(c: xp.Case) -> 
     let variants = if helper == "claude" { claude } else { pi }
     for index in range(variants.len()) {
       if index < variants.len() - 1 {
-        let _ = play(c, variants[index], [[helper, "remove"], [helper, "check", "--core"]], service: "", checkout: true, bridge: true)?
+        let _ = play(c, variants[index], [[helper, "remove"], [helper, "check"]], service: "", checkout: true, bridge: true)?
       } else {
         let outcomes = play(c, variants[index], [[helper, "remove"]], service: "", checkout: true, bridge: true)?
         xp.same_int(helper, outcomes[0].code, 1)?
@@ -1359,7 +1344,7 @@ proc workers_unreadable_owner_records(c: xp.Case) -> Result[Unit, Error] {
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }
     for ops in variants {
-      let _ = play(c, ops, [[helper, "check", "--core"], [helper, "install", "--core"], [helper, "remove"], [helper, "check", "--core"]], service: "", checkout: true, bridge: true)?
+      let _ = play(c, ops, [[helper, "check"], [helper, "install"], [helper, "remove"], [helper, "check"]], service: "", checkout: true, bridge: true)?
     }
   }
   Ok()
@@ -1391,14 +1376,14 @@ proc workers_reject_unreadable_or_misshapen_configurations(c: xp.Case) -> Result
   for helper in WORKER_HELPERS {
     let config = worker_config(helper)
     for text in texts {
-      exits(helper, play(c, [put(config, text)], [[helper, "check", "--core"], [helper, "install", "--core"], [helper, "remove"], [helper, "plan"]], service: "", checkout: true, bridge: true)?, [1, 1, 1, 1])?
+      exits(helper, play(c, [put(config, text)], [[helper, "check"], [helper, "install"], [helper, "remove"], [helper, "plan"]], service: "", checkout: true, bridge: true)?, [1, 1, 1, 1])?
     }
-    let _ = play(c, [folder(config)], [[helper, "install", "--core"], [helper, "remove"]], service: "", checkout: true, bridge: true)?
+    let _ = play(c, [folder(config)], [[helper, "install"], [helper, "remove"]], service: "", checkout: true, bridge: true)?
     let linked = [put("elsewhere.json", "{}"), link(config, "<HOME>/elsewhere.json")]
-    exits(helper, play(c, linked, [[helper, "install", "--core"], [helper, "check", "--core"], [helper, "remove"]], service: "", checkout: true, bridge: true)?, [1, 1, 1])?
+    exits(helper, play(c, linked, [[helper, "install"], [helper, "check"], [helper, "remove"]], service: "", checkout: true, bridge: true)?, [1, 1, 1])?
     let marked = [put(config, "\u{feff}" + "{\n  \"keep\": 1\n}\n")]
-    let _ = play(c, marked, [[helper, "install", "--core"], [helper, "check", "--core"], [helper, "remove"]], service: "", checkout: true, bridge: true)?
-    exits(helper, play(c, [], [[helper, "remove"], [helper, "check", "--core"]], service: "", checkout: true, bridge: true)?, [0, 1])?
+    let _ = play(c, marked, [[helper, "install"], [helper, "check"], [helper, "remove"]], service: "", checkout: true, bridge: true)?
+    exits(helper, play(c, [], [[helper, "remove"], [helper, "check"]], service: "", checkout: true, bridge: true)?, [0, 1])?
   }
   Ok()
 }
@@ -1419,7 +1404,7 @@ proc workers_rewrite_configurations_like_python(c: xp.Case) -> Result[Unit, Erro
     let config = worker_config(helper)
     for text in documents {
       for mode in modes {
-        let outcomes = play(c, [put("bin/node", NODE_STUB, 0o755), put(config, text, mode)], [[helper, "install", "--core"], [helper, "install", "--core"], [helper, "remove"], [helper, "remove"]], service: "", checkout: true, bridge: true)?
+        let outcomes = play(c, [put("bin/node", NODE_STUB, 0o755), put(config, text, mode)], [[helper, "install"], [helper, "install"], [helper, "remove"], [helper, "remove"]], service: "", checkout: true, bridge: true)?
         exits(helper, outcomes, [0, 0, 0, 0])?
       }
     }
@@ -1427,162 +1412,20 @@ proc workers_rewrite_configurations_like_python(c: xp.Case) -> Result[Unit, Erro
   Ok()
 }
 
-proc workers_resolve_node_like_python(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  let claude: List[List[Op]] = [
-      [put(".local/share/nodejs/current/bin/node", "#!/bin/sh\n", 0o755), put("bin/node", "#!/bin/sh\n", 0o755)],
-      [put(".local/share/nodejs/current/bin/node", "#!/bin/sh\n", 0o644), put("bin/node", "#!/bin/sh\n", 0o755)],
-      [folder(".local/share/nodejs/current/bin/node"), put("bin/node", "#!/bin/sh\n", 0o755)],
-      [put("bin/node", "#!/bin/sh\n", 0o755)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"<FP>{\\\"args\\\":[\\\"--experimental-strip-types\\\",\\\"<SERVER>\\\"],\\\"command\\\":\\\"<HOME>/bin/node\\\",\\\"type\\\":\\\"stdio\\\"}</FP>\"\n}\n", 0o644)]
-    ]
-  let pi: List[List[Op]] = [
-      [put(".local/share/nodejs/current/bin/node", "#!/bin/sh\n", 0o755), put("bin/node", "#!/bin/sh\n", 0o755)],
-      [put(".local/share/nodejs/current/bin/node", "#!/bin/sh\n", 0o644), put("bin/node", "#!/bin/sh\n", 0o755)],
-      [folder(".local/share/nodejs/current/bin/node"), put("bin/node", "#!/bin/sh\n", 0o755)],
-      [put("bin/node", "#!/bin/sh\n", 0o755)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"<FP>{\\\"args\\\":[\\\"--experimental-strip-types\\\",\\\"<SERVER>\\\"],\\\"command\\\":\\\"<HOME>/bin/node\\\"}</FP>\"\n}\n", 0o644)]
-    ]
-  for helper in WORKER_HELPERS {
-    let variants = if helper == "claude" { claude } else { pi }
-    for ops in variants {
-      let _ = play(c, ops, [[helper, "plan", "--core"], [helper, "check", "--core"], [helper, "install", "--core"], [helper, "check", "--core"], [helper, "plan", "--core"]], service: "", checkout: true, bridge: true)?
-    }
-  }
-  Ok()
-}
-
-proc workers_link_only_layouts_they_own(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  let variants: List[List[Op]] = [
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.1.0\"}", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.0.1\"}", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.9.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.1.0\"}", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.1.0\"}", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.1.0\"}", 0o644), folder("<PROJECT>/node_modules/.pnpm")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.1.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.1.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "[]", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules/@earendil-works/pi-coding-agent/package.json", "{\"version\": \"1.10.0\"}", 0o644), put("<PROJECT>/node_modules/pi-subagents/package.json", "{\"version\": \"0.90.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": \"0.1.0\"}", 0o644), put("<PROJECT>/node_modules/pi-muse-subscription/package.json", "{\"version\": 1}", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), link("<PROJECT>/node_modules", "<HOME>/.local/share/pi-runtime/current/node_modules")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put(".local/share/pi/.usr-pi-runtime.json", "{}", 0o644), put(".local/share/pi/bin/pi", "#!/bin/sh\n", 0o644), link("<PROJECT>/node_modules", "<HOME>/.local/share/pi/node_modules")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put(".local/share/pi/bin/pi", "#!/bin/sh\n", 0o644), link("<PROJECT>/node_modules", "<HOME>/.local/share/pi/node_modules")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), link("<PROJECT>/node_modules", "/elsewhere/node_modules")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), link("<PROJECT>/node_modules", "missing")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put("<PROJECT>/node_modules", "x", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), folder("<PROJECT>/node_modules")]
-    ]
-  for helper in WORKER_HELPERS {
-    for ops in variants {
-      let _ = play(c, ops, [[helper, "check"], [helper, "plan"], [helper, "install"], [helper, "check"], [helper, "install"]], service: "", checkout: true, bridge: true)?
-    }
-  }
-  Ok()
-}
-
-proc workers_judge_the_selected_runtime_like_python(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  let variants: List[List[Op]] = [
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "releases/xyz")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "/tmp/x")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "releases/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 2, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": true, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"x\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"zz\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"zz\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"ftp://x/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://x/?a=1\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": 3, \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"http://pi.example.test/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"http://127.0.0.1:8/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"x.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 0}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": true}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"other\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": [], \"target\": \"<HOSTKEY>\", \"files\": {}}", "")]
-    ]
-  for helper in WORKER_HELPERS {
-    for ops in variants {
-      let _ = play(c, ops, [[helper, "install", "--core"], [helper, "check"], [helper, "plan"], [helper, "install"], [helper, "check"]], service: "", checkout: true, bridge: true)?
-    }
-  }
-  Ok()
-}
-
-proc workers_require_the_selection_to_name_the_pinned_generation(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  let ops = [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), rename(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ".local/share/pi-runtime/releases/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"), remove(".local/share/pi-runtime/current"), link(".local/share/pi-runtime/current", "releases/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")]
-  for helper in WORKER_HELPERS {
-    exits(helper, play(c, ops, [[helper, "install", "--core"], [helper, "check"], [helper, "install"]], service: "", checkout: true, bridge: true)?, [0, 1, 1])?
-  }
-  Ok()
-}
-
-proc workers_judge_runtime_files_and_links_like_python(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  let variants: List[List[Op]] = [
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), remove(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json", "{", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json", "[]", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), put(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json", "null", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), rename(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json", ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/moved.json"), link(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json", "moved.json")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), rename(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ".local/share/pi-runtime/releases/moved"), link(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "moved")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), rename(".local/share/pi-runtime/releases", ".local/share/pi-runtime/moved"), link(".local/share/pi-runtime/releases", "moved")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), rename(".local/share/pi-runtime", ".local/share/moved"), link(".local/share/pi-runtime", "moved")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), remove(".local/share/pi-runtime/current"), folder(".local/share/pi-runtime/current")],
-      [put("bin/node", "#!/bin/sh\n", 0o755), runtime(".local/share", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", ""), remove(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json"), folder(".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json")]
-    ]
-  for helper in WORKER_HELPERS {
-    for ops in variants {
-      let _ = play(c, ops, [[helper, "install", "--core"], [helper, "check"], [helper, "install"], [helper, "check"]], service: "", checkout: true, bridge: true)?
-    }
-  }
-  Ok()
-}
-
-proc workers_honor_the_data_home(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  let ops = [put("bin/node", "#!/bin/sh\n", 0o755), runtime("custom/data", "{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<HOSTKEY>\": {\"archive\": \"pi-headless-usr-1.10.0-<HOSTTRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<HOSTKEY>\", \"files\": {}}", "")]
-  for helper in WORKER_HELPERS {
-    let absolute: Map[Str] = {XDG_DATA_HOME: "<HOME>/custom/data"}
-    let first = play(c, ops, [[helper, "check"], [helper, "install"], [helper, "check"], [helper, "plan"]], service: "", checkout: true, bridge: true, variables: absolute)?
-    exits(helper, first, [1, 0, 0, 0])?
-    let values: List[Str] = ["relative/data", "."]
-    for value in values {
-      let settings: Map[Str] = {XDG_DATA_HOME: value}
-      let outcomes = play(c, ops, [[helper, "check"], [helper, "install"], [helper, "check"], [helper, "plan"], [helper, "install", "--core"], [helper, "check", "--core"]], service: "", checkout: true, bridge: true, variables: settings)?
-      xp.has(value, outcomes[1].err, "XDG_DATA_HOME must be absolute")?
-      xp.same_int(value, outcomes[outcomes.len() - 1].code, 0)?
-    }
-  }
-  Ok()
-}
-
 proc workers_report_usage_like_python(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  for helper in WORKER_HELPERS {
-    let usage = "usage: " + helper + "-worker.py {plan|check|install|remove} [--core]"
-    let groups: List[List[Str]] = [[helper], [helper, "check", "--core", "extra"], [helper, "check", "--cor"], [helper, "frob"], [helper, "frob", "--core"]]
-    for step in groups {
-      let outcomes = play(c, [], [step], service: "", checkout: true, bridge: true)?
-      xp.same_int(helper, outcomes[0].code, 1)?
-      xp.has(helper, outcomes[0].err, usage)?
-    }
-    let disabled = play(c, [], [[helper, "frob"]], service: "", checkout: true, bridge: false)?
-    xp.same_int(helper, disabled[0].code, 1)?
-    xp.has(helper, disabled[0].err, usage)?
-    let broken = play(c, [put(worker_config(helper), "{")], [[helper, "frob"]], service: "", checkout: true, bridge: true)?
-    xp.lacks(helper, broken[0].err, "usage")?
+  let usage = "usage: claude-worker.py {plan|check|install|remove}"
+  let groups: List[List[Str]] = [["claude"], ["claude", "check", "extra"], ["claude", "check", "--cor"], ["claude", "frob"]]
+  for step in groups {
+    let outcomes = play(c, [], [step], service: "", checkout: true, bridge: true)?
+    xp.same_int("claude", outcomes[0].code, 1)?
+    xp.has("claude", outcomes[0].err, usage)?
   }
+  let disabled = play(c, [], [["claude", "frob"]], service: "", checkout: true, bridge: false)?
+  xp.same_int("claude", disabled[0].code, 1)?
+  xp.has("claude", disabled[0].err, usage)?
+  let broken = play(c, [put(worker_config("claude"), "{")], [["claude", "frob"]], service: "", checkout: true, bridge: true)?
+  xp.lacks("claude", broken[0].err, "usage")?
   Ok()
 }
 
@@ -1666,8 +1509,6 @@ const RECORDED = [
   "test_mail_home_with_extra_slashes_is_normalized",
   "test_mail_check_failure_modes",
   "test_workers_install_check_plan_and_remove_cycle",
-  "test_workers_refuse_a_missing_runtime",
-  "test_workers_refuse_a_missing_node",
   "test_workers_disabled_bridge_reports_and_unregisters",
   "test_workers_migrate_an_owned_legacy_registration",
   "test_workers_leave_foreign_registrations_alone",
@@ -1678,20 +1519,12 @@ const RECORDED = [
   "test_workers_unreadable_owner_records",
   "test_workers_reject_unreadable_or_misshapen_configurations",
   "test_workers_rewrite_configurations_like_python",
-  "test_workers_resolve_node_like_python",
-  "test_workers_link_only_layouts_they_own",
-  "test_workers_judge_the_selected_runtime_like_python",
-  "test_workers_require_the_selection_to_name_the_pinned_generation",
-  "test_workers_judge_runtime_files_and_links_like_python",
-  "test_workers_honor_the_data_home",
   "test_workers_report_usage_like_python",
 ]
 
-const NEEDS_NO_SYSTEM_NODE = "test_workers_refuse_a_missing_node"
 
 proc recorded_cases() -> List[Str] {
-  let system_node = xp.has_entry(p"/usr/bin/node") or xp.has_entry(p"/bin/node")
-  [OWNER + name for name in RECORDED if !system_node or name != NEEDS_NO_SYSTEM_NODE]
+  [OWNER + name for name in RECORDED]
 }
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1748,8 +1581,6 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_mail_home_with_extra_slashes_is_normalized" => mail_home_with_extra_slashes_is_normalized(c)
     "test_mail_check_failure_modes" => mail_check_failure_modes(c)
     "test_workers_install_check_plan_and_remove_cycle" => workers_install_check_plan_and_remove_cycle(c)
-    "test_workers_refuse_a_missing_runtime" => workers_refuse_a_missing_runtime(c)
-    "test_workers_refuse_a_missing_node" => workers_refuse_a_missing_node(c)
     "test_workers_disabled_bridge_reports_and_unregisters" => workers_disabled_bridge_reports_and_unregisters(c)
     "test_workers_migrate_an_owned_legacy_registration" => workers_migrate_an_owned_legacy_registration(c)
     "test_workers_leave_foreign_registrations_alone" => workers_leave_foreign_registrations_alone(c)
@@ -1760,12 +1591,6 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_workers_unreadable_owner_records" => workers_unreadable_owner_records(c)
     "test_workers_reject_unreadable_or_misshapen_configurations" => workers_reject_unreadable_or_misshapen_configurations(c)
     "test_workers_rewrite_configurations_like_python" => workers_rewrite_configurations_like_python(c)
-    "test_workers_resolve_node_like_python" => workers_resolve_node_like_python(c)
-    "test_workers_link_only_layouts_they_own" => workers_link_only_layouts_they_own(c)
-    "test_workers_judge_the_selected_runtime_like_python" => workers_judge_the_selected_runtime_like_python(c)
-    "test_workers_require_the_selection_to_name_the_pinned_generation" => workers_require_the_selection_to_name_the_pinned_generation(c)
-    "test_workers_judge_runtime_files_and_links_like_python" => workers_judge_runtime_files_and_links_like_python(c)
-    "test_workers_honor_the_data_home" => workers_honor_the_data_home(c)
     "test_workers_report_usage_like_python" => workers_report_usage_like_python(c)
     "test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")

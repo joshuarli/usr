@@ -649,20 +649,20 @@ proc t70(c: xp.Case) -> Result[Unit, Error] {
 
 proc t48(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
-  put(w, ".codex/AGENTS.md")?
-  let adapter = fp"{w.root}/dotfiles/base/.claude/AGENTS.md"
-  adapter.parent().mkdir()?
-  adapter.symlink(to: Path("../.codex/AGENTS.md"))?
+  put(w, ".claude/AGENTS.md")?
+  let adapter = fp"{w.root}/dotfiles/base/.config/devin/AGENTS.md"
+  adapter.parent().mkdir(parents: true)?
+  adapter.symlink(to: Path("../../.claude/AGENTS.md"))?
   track(w)?
   settle(w)?
-  let dest = home_file(w, ".claude/AGENTS.md")
-  xp.same("mirrored text", point(dest)?, "../.codex/AGENTS.md")?
+  let dest = home_file(w, ".config/devin/AGENTS.md")
+  xp.same("mirrored text", point(dest)?, "../../.claude/AGENTS.md")?
   adapter.unlink()?
   let plan = plan_of(w)?
   xp.same_json("actions", acts(plan), [f"prune {dest}"])?
   let _ = apply(w, plan)?
   xp.expect(!linked(dest), "the mirrored link was not pruned")?
-  xp.expect(linked(home_file(w, ".codex/AGENTS.md")), "the source link is gone")
+  xp.expect(linked(home_file(w, ".claude/AGENTS.md")), "the source link is gone")
 }
 
 proc t49(c: xp.Case) -> Result[Unit, Error] {
@@ -781,28 +781,28 @@ proc t59(c: xp.Case) -> Result[Unit, Error] {
 
 proc t60(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
-  put(w, ".pi/agent/agents/muse-scout.md")?
-  put(w, ".pi/agent/agents/scout.md")?
+  put(w, ".gemini/config/agents/muse-scout.md")?
+  put(w, ".gemini/config/agents/scout.md")?
   track(w)?
   settle(w)?
-  let stale = home_file(w, ".pi/agent/agents/muse-scout.md")
+  let stale = home_file(w, ".gemini/config/agents/muse-scout.md")
   xp.expect(linked(stale), "the mirror is not a link")?
-  fp"{w.root}/dotfiles/base/.pi/agent/agents/muse-scout.md".unlink()?
+  fp"{w.root}/dotfiles/base/.gemini/config/agents/muse-scout.md".unlink()?
   w.owned.unlink()?
   proof_path(w).unlink()?
   let plan = plan_of(w)?
   xp.expect(f"prune {stale}" in acts(plan), "the unrecorded stale mirror is not pruned")?
   let _ = apply(w, plan)?
   xp.expect(!linked(stale), "the stale mirror is still a link")?
-  xp.expect(linked(home_file(w, ".pi/agent/agents/scout.md")), "the live mirror is gone")
+  xp.expect(linked(home_file(w, ".gemini/config/agents/scout.md")), "the live mirror is gone")
 }
 
 proc t61(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
-  put(w, ".pi/agent/agents/scout.md")?
+  put(w, ".gemini/config/agents/scout.md")?
   track(w)?
   settle(w)?
-  let agents = home_file(w, ".pi/agent/agents")
+  let agents = home_file(w, ".gemini/config/agents")
   let foreign_elsewhere = fp"{agents}/elsewhere.md"
   foreign_elsewhere.symlink(to: fp"{w.root}/elsewhere")?
   let foreign_live = fp"{agents}/mirror.md"
@@ -856,27 +856,19 @@ proc t63(c: xp.Case) -> Result[Unit, Error] {
 
 proc t64(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
-  put(w, ".pi/agent/agents/devin-worker.md")?
   put(w, ".pi/agent/agents/worker.md")?
   put(w, ".pi/agent/settings.json")?
   put(w, ".agents/instructions/AGENTS.md")?
   put(w, ".codex/config.toml")?
-  var switches = every_switch(true).set("devin", false).set("codex", false)
-  switch_file(w, switches)?
+  switch_file(w, every_switch(true))?
   settle(w)?
-  xp.expect(!linked(home_file(w, ".pi/agent/agents/devin-worker.md")), "the devin worker stayed linked")?
-  xp.expect(linked(home_file(w, ".pi/agent/agents/worker.md")), "the worker was unlinked")?
+  xp.expect(!linked(home_file(w, ".pi/agent/agents/worker.md")), "the retired Pi worker was linked")?
+  xp.expect(!linked(home_file(w, ".pi/agent/settings.json")), "the retired Pi settings were linked")?
+  xp.expect(!linked(home_file(w, ".codex/config.toml")), "the retired codex config was linked")?
   xp.expect(linked(home_file(w, ".agents/instructions/AGENTS.md")), "the shared contract was unlinked")?
-  xp.expect(!linked(home_file(w, ".codex/config.toml")), "the codex config stayed linked")?
-  switches = switches.set("opencode-go", false)
-  switch_file(w, switches)?
+  switch_file(w, every_switch(false))?
   settle(w)?
-  xp.expect(!linked(home_file(w, ".pi/agent/agents/worker.md")), "the worker stayed linked")?
-  xp.expect(linked(home_file(w, ".pi/agent/settings.json")), "the Pi settings were unlinked")?
-  switches = switches.set("pi", false)
-  switch_file(w, switches)?
-  settle(w)?
-  xp.expect(!linked(home_file(w, ".pi/agent/settings.json")), "the Pi settings stayed linked")
+  xp.expect(linked(home_file(w, ".agents/instructions/AGENTS.md")), "the shared contract was unlinked with every switch off")
 }
 
 proc t65(c: xp.Case) -> Result[Unit, Error] {
@@ -1236,132 +1228,56 @@ proc t75(c: xp.Case) -> Result[Unit, Error] {
   xp.expect(converged_now(w)?, "a held application lock file broke convergence")
 }
 
-proc t76_darwin_generated_config_is_home_derived_owned_and_idempotent(c: xp.Case) -> Result[Unit, Error] {
-  let w = world(c)?
-  put(w, ".codex/config.toml", "model = \"x\"\nnotify = [\"/Users/josh/notify\"]\n")?
-  let plan = plan_in(w, w.root, w.home, "darwin")?
-  xp.expect(plan.conflicts.len() == 0, "conflicts: " + plan.conflicts.join(separator: "; "))?
-  xp.same_json("actions", kinds(plan), ["write"])?
-  let _ = apply(w, plan)?
-  let dest = home_file(w, ".codex/config.toml")
-  xp.same("generated kind", xp.kind_at(dest), "file")?
-  let text = dest.read_text()?
-  let home = w.home.display()
-  xp.has("relocated template", text, f"notify = [\"{home}/notify\"]")?
-  xp.has("node_repl", text, "[mcp_servers.node_repl]")?
-  xp.has("node_repl codex home", text, f"CODEX_HOME = \"{home}/.codex\"")?
-  xp.has("node_repl trusted paths", text, f"NODE_REPL_TRUSTED_CODE_PATHS = \"{home}/.codex:/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules\"")?
-  xp.has("node_repl trusted services", text, f"NODE_REPL_TRUSTED_SERVICES = \"{{\\\"browser\\\":\\\"{home}/.codex/plugins/cache/openai-bundled/browser/26.1209.32027/scripts/browser-service.mjs\\\"}}\"")?
-  xp.lacks("hard-coded codex home", text, "/Users/josh/.codex")?
-  xp.lacks("hard-coded notify", text, "/Users/josh/notify")?
-  let claims = claims(w)?
-  xp.expect(f"F\t{dest}" in claims, "the generated config is not claimed as a file")?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the generated config has no matching file proof")?
-  let again = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("repeat actions", kinds(again), [])?
-  xp.same_int("repeat current", again.current, 1)?
-  put(w, ".codex/config.toml", "model = \"y\"\nnotify = [\"/Users/josh/notify\"]\n")?
-  let update = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("update actions", kinds(update), ["replace"])?
-  let _ = apply(w, update)?
-  let changed = dest.read_text()?
-  xp.has("new template", changed, "model = \"y\"")?
-  xp.lacks("old template", changed, "model = \"x\"")?
-  xp.has("updated node_repl", changed, "[mcp_servers.node_repl]")?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the replaced config proof is stale")
-}
 
-proc t77_linux_links_common_config_without_node_repl(c: xp.Case) -> Result[Unit, Error] {
+
+
+
+proc t80_codex_context_is_retired(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
   put(w, ".codex/config.toml", "model = \"x\"\n")?
-  let plan = plan_in(w, w.root, w.home, "linux")?
-  xp.expect(plan.conflicts.len() == 0, "conflicts: " + plan.conflicts.join(separator: "; "))?
-  xp.same_json("actions", kinds(plan), ["link"])?
-  let _ = apply(w, plan)?
-  let dest = home_file(w, ".codex/config.toml")
-  xp.expect(linked(dest), "the Linux config is not a link")?
-  let text = dest.read_text()?
-  xp.same("linked template", text, "model = \"x\"\n")?
-  xp.lacks("Linux node_repl", text, "[mcp_servers.node_repl]")?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the Linux link proof is stale")
-}
-
-proc t78_generated_config_conflicts_with_a_foreign_file(c: xp.Case) -> Result[Unit, Error] {
-  let w = world(c)?
-  put(w, ".codex/config.toml", "model = \"x\"\n")?
-  home_file(w, ".codex").mkdir(parents: true)?
-  let dest = home_file(w, ".codex/config.toml")
-  dest.write("custom", mode: 0o644)?
-  let plan = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("conflicts", plan.conflicts, [f"{dest} already exists and is not the declared file"])?
-  apply_raises(w, plan, "LinkApplyError")?
-  xp.same("foreign file", dest.read_text()?, "custom")
-}
-
-proc t79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof(c: xp.Case) -> Result[Unit, Error] {
-  let w = world(c)?
-  put(w, ".codex/config.toml", "model = \"x\"\n")?
-  let linked_plan = plan_in(w, w.root, w.home, "linux")?
-  let _ = apply(w, linked_plan)?
-  let dest = home_file(w, ".codex/config.toml")
-  xp.expect(linked(dest), "the old config is not a link")?
-  let migrate = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("migrate actions", kinds(migrate), ["replace"])?
-  let _ = apply(w, migrate)?
-  xp.same("migrated kind", xp.kind_at(dest), "file")?
-  xp.has("migrated node_repl", dest.read_text()?, "[mcp_servers.node_repl]")?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the migrated config proof is stale")?
-  let manifest = proof_path(w)
-  let document = json.read(manifest)?.require(Map[Any])?
-  let entries = document.get("entries")?.require(Map[Any])?
-  let claim = entries.get(dest.display())?.require(Map[Any])?
-  let stale = claim.set("fingerprint", "stale")?
-  let updated = document.set("entries", entries.set(dest.display(), stale))?
-  manifest.write(json.encode(updated)? + "\n")?
-  let repair = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("repair actions", kinds(repair), ["prove"])?
-  let _ = apply(w, repair)?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the proof was not repaired")?
-  let final = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("final actions", kinds(final), [])
-}
-
-proc t80_disabled_codex_prunes_only_the_owned_generated_config(c: xp.Case) -> Result[Unit, Error] {
-  let w = world(c)?
-  put(w, ".codex/config.toml", "model = \"x\"\n")?
+  put(w, ".codex/AGENTS.override.md")?
   switch_file(w, every_switch(true))?
-  let created = plan_in(w, w.root, w.home, "darwin")?
-  let _ = apply(w, created)?
-  let dest = home_file(w, ".codex/config.toml")
-  xp.same("generated kind", xp.kind_at(dest), "file")?
-  switch_file(w, every_switch(true).set("codex", false))?
-  let disable = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("disable actions", kinds(disable), ["prune"])?
-  let _ = apply(w, disable)?
-  xp.expect(!xp.has_entry(dest), "the owned generated config survived disabling codex")?
-  xp.expect(f"F\t{dest}" not in claims(w)?, "the pruned config is still claimed")?
-  xp.expect(dest.display() not in proofs(w)?, "the pruned config still has a proof")?
-  switch_file(w, every_switch(true))?
-  let enable = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("enable actions", kinds(enable), ["write"])?
-  let _ = apply(w, enable)?
-  xp.same("restored kind", xp.kind_at(dest), "file")?
+  let fresh = plan_in(w, w.root, w.home, "darwin")?
+  xp.same_json("no links", kinds(fresh), [])?
+  let _ = apply(w, fresh)?
+  xp.expect(!xp.has_entry(home_file(w, ".codex")), "the retired codex context was linked")?
+  let owned = world(c)?
+  put(owned, ".codex/config.toml", "model = \"x\"\n")?
+  switch_file(owned, every_switch(true))?
+  let dest = home_file(owned, ".codex/config.toml")
+  dest.parent().mkdir(parents: true)?
+  dest.write("generated\n", mode: 0o644)?
+  sync_ownership.merge(owned.owned, [sync_ownership.Owned(kind: "F", path: dest)], [])?
+  let prune = plan_in(owned, owned.root, owned.home, "darwin")?
+  xp.same_json("prune owned config", kinds(prune), ["prune"])?
+  let _ = apply(owned, prune)?
+  xp.expect(!xp.has_entry(dest), "the owned codex config survived retirement")?
+  let linked_w = world(c)?
+  put(linked_w, ".codex/config.toml", "model = \"x\"\n")?
+  switch_file(linked_w, every_switch(true))?
+  let linked_dest = home_file(linked_w, ".codex/config.toml")
+  linked_dest.parent().mkdir(parents: true)?
+  linked_dest.symlink(to: Path("../../dotfiles/base/.codex/config.toml"))?
+  sync_ownership.merge(linked_w.owned, [sync_ownership.Owned(kind: "F", path: linked_dest)], [])?
+  let unlink = plan_in(linked_w, linked_w.root, linked_w.home, "darwin")?
+  xp.same_json("prune owned link", kinds(unlink), ["prune"])?
+  let _ = apply(linked_w, unlink)?
+  xp.expect(!xp.has_entry(linked_dest), "the owned codex link survived retirement")?
   let foreign = world(c)?
   put(foreign, ".codex/config.toml", "model = \"x\"\n")?
-  switch_file(foreign, every_switch(true).set("codex", false))?
+  switch_file(foreign, every_switch(true))?
   home_file(foreign, ".codex").mkdir(parents: true)?
   let kept = home_file(foreign, ".codex/config.toml")
   kept.write("foreign", mode: 0o644)?
   let preserve = plan_in(foreign, foreign.root, foreign.home, "darwin")?
   xp.same_json("foreign actions", kinds(preserve), [])?
-  xp.expect(preserve.conflicts.len() == 0, "a disabled unowned file conflicted")?
+  xp.expect(preserve.conflicts.len() == 0, "a retired unowned file conflicted")?
   let _ = apply(foreign, preserve)?
   xp.same("foreign file", kept.read_text()?, "foreign")
 }
 
 proc t81_work_mcps_are_host_scoped(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
-  let codex = ".codex/config.toml"
   let muse = ".config/muse/settings.json"
   let open = ".config/opencode/opencode.json"
   let claude = ".claude/settings.json"
@@ -1371,14 +1287,12 @@ proc t81_work_mcps_are_host_scoped(c: xp.Case) -> Result[Unit, Error] {
   let muse_source = "{\"model\": \"keep\", \"mcpServers\": {" + servers + "}}\n"
   let open_source = "{\"model\": \"keep\", \"mcp\": {\"servers\": {" + servers + "}}}\n"
   let claude_source = "{\"enabledPlugins\": {\"slack@claude-plugins-official\": true, \"clangd-lsp@claude-plugins-official\": true}}\n"
-  let codex_source = "model = \"keep\"\n\n[mcp_servers.sentry]\nurl = \"https://example.invalid/mcp\"\n\n[mcp_servers.notion]\nurl = \"https://example.invalid/mcp\"\n\n[mcp_servers.agent-mail]\ncommand = \"agent-mail\"\n"
-  put(w, codex, codex_source)?
   put(w, muse, muse_source)?
   put(w, open, open_source)?
   put(w, claude, claude_source)?
   track(w)?
   let plan = plan_in(w, w.root, w.home, "linux", host: "box")?
-  xp.same_json("non-work writes", kinds(plan), ["write", "write", "write", "write"])?
+  xp.same_json("non-work writes", kinds(plan), ["write", "write", "write"])?
   let _ = apply(w, plan)?
   for path in [muse, open] {
     let text = home_file(w, path).read_text()?
@@ -1388,11 +1302,6 @@ proc t81_work_mcps_are_host_scoped(c: xp.Case) -> Result[Unit, Error] {
     xp.has("agent mail", text, "\"agent-mail\"")?
     xp.has("model preserved", text, "\"keep\"")?
   }
-  let personal_codex = home_file(w, codex).read_text()?
-  xp.lacks("sentry table", personal_codex, "[mcp_servers.sentry]")?
-  xp.lacks("notion table", personal_codex, "[mcp_servers.notion]")?
-  xp.has("agent mail", personal_codex, "[mcp_servers.agent-mail]")?
-  xp.lacks("linux node repl", personal_codex, "[mcp_servers.node_repl]")?
   let plugins = json.decode(home_file(w, claude).read_text()?)?.require(Map[Any])?.get("enabledPlugins")?.require(Map[Any])?
   xp.expect(!plugins.get("slack@claude-plugins-official")?.require(Bool)?, "Slack plugin enabled off sentry")?
   xp.expect(plugins.get("clangd-lsp@claude-plugins-official")?.require(Bool)?, "unrelated plugin disabled")?
@@ -1402,68 +1311,14 @@ proc t81_work_mcps_are_host_scoped(c: xp.Case) -> Result[Unit, Error] {
   xp.same("muse work source", home_file(w, muse).read_text()?, muse_source)?
   xp.same("opencode work source", home_file(w, open).read_text()?, open_source)?
   xp.same("claude work source", home_file(w, claude).read_text()?, claude_source)?
-  xp.has("work Codex sentry", home_file(w, codex).read_text()?, "[mcp_servers.sentry]")?
-  xp.has("work Codex node repl", home_file(w, codex).read_text()?, "[mcp_servers.node_repl]")?
   xp.same_json("work repeat", kinds(plan_in(w, w.root, w.home, "darwin", host: "sentry.local")?), [])?
   let personal = plan_in(w, w.root, w.home, "darwin", host: "sentry-test")?
   let _ = apply(w, personal)?
-  xp.lacks("no prefix match", home_file(w, codex).read_text()?, "[mcp_servers.sentry]")?
-  xp.has("personal mac browser retained", home_file(w, codex).read_text()?, "[mcp_servers.node_repl]")?
   xp.same("tracked muse unchanged", fp"{w.root}/dotfiles/base/{Path(muse)}".read_text()?, muse_source)
 }
 
-proc t82_unproved_owned_generated_config_link_migrates(c: xp.Case) -> Result[Unit, Error] {
-  let w = world(c)?
-  let source_path = source(w, ".codex/config.toml", "model = \"x\"\n")?
-  let dest = home_file(w, ".codex/config.toml")
-  dest.parent().mkdir(parents: true)?
-  dest.symlink(to: source_path)?
-  w.owned.write(f"F\t{dest}\n")?
-  let plan = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("migrate actions", kinds(plan), ["replace"])?
-  let _ = apply(w, plan)?
-  xp.same("migrated kind", xp.kind_at(dest), "file")?
-  xp.has("migrated node_repl", dest.read_text()?, "[mcp_servers.node_repl]")?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the migrated config proof is stale")?
-  xp.same_json("repeat actions", kinds(plan_in(w, w.root, w.home, "darwin")?), [])
-}
 
-proc t83_unowned_source_symlink_migrates_to_generated_config(c: xp.Case) -> Result[Unit, Error] {
-  let w = world(c)?
-  let source_path = source(w, ".codex/config.toml", "model = \"x\"\n")?
-  let dest = home_file(w, ".codex/config.toml")
-  dest.parent().mkdir(parents: true)?
-  dest.symlink(to: source_path)?
-  let plan = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("migrate actions", kinds(plan), ["replace"])?
-  let _ = apply(w, plan)?
-  xp.same("migrated kind", xp.kind_at(dest), "file")?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the migrated config proof is stale")?
-  xp.same_json("repeat actions", kinds(plan_in(w, w.root, w.home, "darwin")?), [])
-}
 
-proc t84_restore_owned_codex_config(c: xp.Case) -> Result[Unit, Error] {
-  let w = world(c)?
-  put(w, ".codex/config.toml", "model = \"x\"\n")?
-  let dest = home_file(w, ".codex/config.toml")
-  let _ = apply(w, plan_in(w, w.root, w.home, "darwin")?)?
-  let original = dest.read_text()?
-  dest.remove()?
-  dest.write("model = \"local\"\n", mode: 0o600)?
-  let restore = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("restore", kinds(restore), ["replace"])?
-  let _ = apply(w, restore)?
-  xp.same("restored config", dest.read_text()?, original)?
-  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "stale config proof")?
-  xp.same_json("repeat", kinds(plan_in(w, w.root, w.home, "darwin")?), [])?
-  let claims = sync_ownership.load(w.owned)?
-  let intent = sync_ownership.Claim(kind: "F", fingerprint: "")
-  let manifest = json.read(proof_path(w))?.require(Map[Any])?
-  proof_path(w).write(json.encode(manifest.set("entries", claims.set(dest.display(), intent)))?)?
-  dest.write("custom")?
-  let refused = plan_in(w, w.root, w.home, "darwin")?
-  xp.same_json("uncompleted claim", refused.conflicts, [f"{dest} already exists and is not the declared file"])
-}
 
 # The state a run killed after journaling the replacement of `.tracked`, and before removing the old link, leaves behind.
 proc killed_replacement(w: World) -> Result[Interrupted, Error] {
@@ -1598,7 +1453,7 @@ const CASES = [
   "XshLinkTests.test_61_unrecorded_stale_prune_ignores_foreign_and_live_links",
   "XshLinkTests.test_62_unrecorded_live_home_relative_link_is_kept",
   "XshLinkTests.test_63_disabled_harness_unlinks_only_managed_context_and_restores_it",
-  "XshLinkTests.test_64_pi_profiles_follow_provider_switches_and_shared_contract_survives",
+  "XshLinkTests.test_64_retired_pi_and_codex_contexts_stay_unlinked",
   "XshLinkTests.test_65_all_disabled_harness_context_including_directory_links_is_absent",
   "XshLinkTests.test_66_declared_switchboard_must_validate_before_link_changes",
   "XshLinkTests.test_67_mirrored_layer_symlink_replaced_by_a_file_retargets_the_owned_link",
@@ -1610,15 +1465,8 @@ const CASES = [
   "XshLinkTests.test_73_a_link_directory_that_cannot_be_examined_gets_a_full_flush",
   "XshLinkTests.test_74_private_directories_refuse_a_symlink_or_a_file",
   "XshLinkTests.test_75_hidden_lock_files_are_never_linked",
-  "XshLinkTests.test_76_darwin_generated_config_is_home_derived_owned_and_idempotent",
-  "XshLinkTests.test_77_linux_links_common_config_without_node_repl",
-  "XshLinkTests.test_78_generated_config_conflicts_with_a_foreign_file",
-  "XshLinkTests.test_79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof",
-  "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config",
+  "XshLinkTests.test_80_codex_context_is_retired",
   "XshLinkTests.test_81_work_mcps_are_host_scoped",
-  "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates",
-  "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config",
-  "XshLinkTests.test_84_restore_owned_codex_config",
   "XshLinkTests.test_85_killed_replacement_is_finished",
   "XshLinkTests.test_86_killed_replacement_keeps_a_link_the_user_changed",
   "XshLinkTests.test_87_journal_without_its_stage_is_dropped_and_redone",
@@ -1689,7 +1537,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_61_unrecorded_stale_prune_ignores_foreign_and_live_links" => t61(c)
     "XshLinkTests.test_62_unrecorded_live_home_relative_link_is_kept" => t62(c)
     "XshLinkTests.test_63_disabled_harness_unlinks_only_managed_context_and_restores_it" => t63(c)
-    "XshLinkTests.test_64_pi_profiles_follow_provider_switches_and_shared_contract_survives" => t64(c)
+    "XshLinkTests.test_64_retired_pi_and_codex_contexts_stay_unlinked" => t64(c)
     "XshLinkTests.test_65_all_disabled_harness_context_including_directory_links_is_absent" => t65(c)
     "XshLinkTests.test_66_declared_switchboard_must_validate_before_link_changes" => t66(c)
     "XshLinkTests.test_67_mirrored_layer_symlink_replaced_by_a_file_retargets_the_owned_link" => t67(c)
@@ -1701,15 +1549,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_73_a_link_directory_that_cannot_be_examined_gets_a_full_flush" => t73(c)
     "XshLinkTests.test_74_private_directories_refuse_a_symlink_or_a_file" => t74(c)
     "XshLinkTests.test_75_hidden_lock_files_are_never_linked" => t75(c)
-    "XshLinkTests.test_76_darwin_generated_config_is_home_derived_owned_and_idempotent" => t76_darwin_generated_config_is_home_derived_owned_and_idempotent(c)
-    "XshLinkTests.test_77_linux_links_common_config_without_node_repl" => t77_linux_links_common_config_without_node_repl(c)
-    "XshLinkTests.test_78_generated_config_conflicts_with_a_foreign_file" => t78_generated_config_conflicts_with_a_foreign_file(c)
-    "XshLinkTests.test_79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof" => t79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof(c)
-    "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config" => t80_disabled_codex_prunes_only_the_owned_generated_config(c)
+    "XshLinkTests.test_80_codex_context_is_retired" => t80_codex_context_is_retired(c)
     "XshLinkTests.test_81_work_mcps_are_host_scoped" => t81_work_mcps_are_host_scoped(c)
-    "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates" => t82_unproved_owned_generated_config_link_migrates(c)
-    "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config" => t83_unowned_source_symlink_migrates_to_generated_config(c)
-    "XshLinkTests.test_84_restore_owned_codex_config" => t84_restore_owned_codex_config(c)
     "XshLinkTests.test_85_killed_replacement_is_finished" => t85_killed_replacement_is_finished(c)
     "XshLinkTests.test_86_killed_replacement_keeps_a_link_the_user_changed" => t86_killed_replacement_keeps_a_link_the_user_changed(c)
     "XshLinkTests.test_87_journal_without_its_stage_is_dropped_and_redone" => t87_journal_without_its_stage_is_dropped_and_redone(c)

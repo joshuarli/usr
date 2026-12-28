@@ -46,7 +46,7 @@ const YAML = Marks(open: "# policy:", close: "")
 
 ## The projected Working Contract of each harness that has one.
 export const NORMAL_CONTRACTS: List[Contract] = [
-  Contract(parent: .Codex, path: NORMAL_SOURCE),
+  Contract(parent: .Claude, path: NORMAL_SOURCE),
   Contract(parent: .Claude, path: "dotfiles/base/.agents/instructions/normal.claude.md"),
   Contract(parent: .Pi, path: "dotfiles/base/.pi/agent/AGENTS.md"),
   Contract(parent: .OpenCode, path: "dotfiles/base/.config/opencode/AGENTS.md"),
@@ -60,7 +60,7 @@ export const NORMAL_CONTRACTS: List[Contract] = [
 ]
 ## The projected lean contract of each harness that has one.
 export const LEAN_CONTRACTS: List[Contract] = [
-  Contract(parent: .Codex, path: LEAN_SOURCE),
+  Contract(parent: .Claude, path: LEAN_SOURCE),
   Contract(parent: .Claude, path: "dotfiles/base/.agents/instructions/lean.claude.md"),
 ]
 ## The contract every River Pilot thread reads. River has no harness switch: its app is installed by hand on macOS.

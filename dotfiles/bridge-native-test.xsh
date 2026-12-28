@@ -5,7 +5,7 @@ use bridge_lab
 use xsh_test
 
 const TRAPS = ["node", "nodejs", "bun", "bunx", "npm", "npx", "deno", "tsx", "tsrs"]
-const CASES = ["codex-works-without-javascript", "fx-works-without-javascript", "only-pi-reaches-the-trap"]
+const CASES = ["codex-works-without-javascript", "fx-works-without-javascript", "the-trap-is-live"]
 const ROUTES: Map[List[Str]] = {codex: ["codex", "codex-bridge-worker"], fx: ["fx", "fx-worker", "opencode-go"]}
 const DONE: Map[Str] = {codex: "say 'proof\\nACCEPTANCE: met'", fx: "end-turn"}
 
@@ -16,7 +16,6 @@ let temp = scratch.host_path()?.resolve()?
 
 proc new_lab(name: Str, runner: Str) -> Result[bridge_lab.Lab, Error] {
   let lab = bridge_lab.create(source, temp, name)?
-  (lab.checkout / "tools/subagent-bridge/node_modules").rename(to: lab.root / "pi")?
   for name in TRAPS { xsh_test.write_exec(lab.root / ".local/bin" / name, f"#!/bin/sh\necho \"${{0##*/}} $*\" >>'{lab.root}/trapped'\nexit 97\n")? }
   bridge_lab.routes(lab, ROUTES[runner])?
   bridge_lab.step(lab, runner, DONE[runner])?
@@ -82,13 +81,10 @@ proc journey(runner: Str) -> Result[Unit, Error] {
 }
 
 # A trap that nothing could reach would prove nothing.
-proc trapped() -> Result[Unit, Error] {
-  let lab = new_lab("trapped", "codex")?
-  bridge_lab.routes(lab, ["opencode-go"])?
-  bridge_lab.serve(lab, ["opencode-go"])?
-  bridge_lab.refuses(lab, "a Pi route without Pi", bridge_lab.start_words(lab, lab.work)?, "No enabled route could take the worker")?
-  (lab.root / "pi").rename(to: lab.checkout / "tools/subagent-bridge/node_modules")?
-  bridge_lab.shows("a Pi route on a trap", bridge_lab.ended(lab, bridge_lab.start(lab)?)?, {state: "failed", backend: "pi"})?
+proc trap_live() -> Result[Unit, Error] {
+  let lab = new_lab("trap-live", "codex")?
+  let ran = xsh_test.exec(["node", "--version"], lab.repository, overlay: bridge_lab.environment(lab)?, drop: bridge_lab.hidden()?)?
+  xsh_test.same_int("the trap exits", ran.code, 97)?
   xsh_test.has("the trap", (lab.root / "trapped").read_text()?, "node ")
 }
 
@@ -96,7 +92,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "codex-works-without-javascript" => journey("codex")
     "fx-works-without-javascript" => journey("fx")
-    "only-pi-reaches-the-trap" => trapped()
+    "the-trap-is-live" => trap_live()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }

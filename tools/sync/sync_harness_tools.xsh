@@ -1,4 +1,4 @@
-##! Install the claude, codex, devin and opencode harnesses and update installs they identify to the latest release.
+##! Install the claude, devin and opencode harnesses and update installs they identify to the latest release.
 
 use sync_fetch
 use sync_inventory
@@ -19,7 +19,7 @@ const CLAUDE_INSTALL_SHA256 = "23ad6997c294396990bdfefcfffdbbb15b7b58818f1abae32
 const VERSION_CORE = "[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}"
 
 ## The tools this module installs.
-export const TOOLS = ["claude", "codex", "devin", "opencode"]
+export const TOOLS = ["claude", "devin", "opencode"]
 
 ## A failure Python sync reports as an uncaught exception of the named class, carrying its full `Class: text` message.
 export error HarnessError = Crash
@@ -29,15 +29,6 @@ type GithubRelease = {version: Str, assets: List[Any]}
 
 pure opencode_shim() -> Str {
   f"#!/bin/sh\nexec \"${{HOME}}/.opencode/bin/opencode\" \"$@\""
-}
-
-pure codex_target(platform: Str, arch: Str) -> Str {
-  match f"{platform}/{arch}" {
-    "darwin/aarch64" => "aarch64-apple-darwin"
-    "linux/x86_64" => "x86_64-unknown-linux-musl"
-    "linux/aarch64" => "aarch64-unknown-linux-musl"
-    else => ""
-  }
 }
 
 pure opencode_target(platform: Str, arch: Str) -> Str {
@@ -190,9 +181,9 @@ proc api_latest_release(repo: Str, prefix: Str) -> Result[GithubRelease?, Error]
   Ok(release_document(text, tag[prefix.count_chars()..]))
 }
 
-proc github_release(tool: Str) -> Result[GithubRelease?, Error] {
-  let repo = if tool == "codex" { "openai/codex" } else { "anomalyco/opencode" }
-  let prefix = if tool == "codex" { "rust-v" } else { "v" }
+proc github_release() -> Result[GithubRelease?, Error] {
+  let repo = "anomalyco/opencode"
+  let prefix = "v"
   # Discover the newest release from the Atom feed, then read that
   # release's document by tag. The unauthenticated releases/latest
   # endpoint exhausts the shared API rate limit on fresh hosts.
@@ -207,7 +198,7 @@ proc github_release(tool: Str) -> Result[GithubRelease?, Error] {
 }
 
 proc latest_release(site: sync_locked.Site, tool: Str) -> Result[GithubRelease, Error] {
-  if let release = github_release(tool)? { return Ok(release) }
+  if let release = github_release()? { return Ok(release) }
   Err(sync_locked.skip(site, tool, "could not resolve the latest GitHub release"))
 }
 
@@ -279,7 +270,7 @@ export proc portable_opencode_needs_install(site: sync_locked.Site) -> Result[Bo
 proc recorded_version(site: sync_locked.Site, tool: Str) -> Result[Str, Error] {
   let record = sync_locked.state_text(site, tool)
   let arch = arch_of(site)
-  let target = if tool == "codex" { codex_target(site.platform, arch) } else { opencode_target(site.platform, arch) }
+  let target = opencode_target(site.platform, arch)
   let prefix = tool + "-"
   if target == "" or !record.starts_with(prefix) { return Ok("") }
   let suffix = if tool == "opencode" and record.ends_with(f"-{target}-musl") { f"-{target}-musl" } else { f"-{target}" }
@@ -306,14 +297,14 @@ proc claude_latest() -> Result[Str, Error] {
 }
 
 # The newest release's version, or empty when it is not known.
-proc github_version(tool: Str) -> Str {
-  match github_release(tool) {
+proc github_version() -> Str {
+  match github_release() {
     Ok(found) => if let release = found { release.version } else { "" }
     Err(_) => ""
   }
 }
 
-## Report the version of a runnable Claude Code, Codex or OpenCode launcher. Release lookup failures are informational.
+## Report the version of a runnable Claude Code or OpenCode launcher. Release lookup failures are informational.
 export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool) -> Str {
   if tool == "opencode" and (sync_net.portable() ?? false) {
     if opencode_managed(site) ?? false { return f"installed {PORTABLE_OPENCODE_VERSION} (portable)" }
@@ -322,12 +313,11 @@ export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool
   }
   let have = if tool == "claude" { claude_native_version(site) ?? "" } else {
     let recorded = recorded_version(site, tool) ?? ""
-    let prefix = if tool == "codex" { "codex-cli " } else { "" }
-    if recorded != "" { recorded } else { installed_version(site, fp"{site.dest}/{tool}", prefix) ?? "" }
+    if recorded != "" { recorded } else { installed_version(site, fp"{site.dest}/{tool}", "") ?? "" }
   }
   let detail = if have == "" { "installed (version unknown)" } else { f"installed {have}" }
   if !query_latest { return detail }
-  let latest = if tool == "claude" { claude_latest() ?? "" } else { github_version(tool) }
+  let latest = if tool == "claude" { claude_latest() ?? "" } else { github_version() }
   if latest == "" { return f"{detail}, latest release unknown" }
   if have == "" { return f"{detail}, latest {latest}" }
   if current_version(have, latest) { return f"{detail} (current)" }
@@ -501,124 +491,6 @@ proc install_claude(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     }
   }
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
-}
-
-proc codex_home(site: sync_locked.Site) -> Result[Path, Error] {
-  let custom = env.get_or("CODEX_HOME", "")?
-  Ok(if custom == "" { fp"{site.home}/.codex" } else { Path(custom) })
-}
-
-proc codex_legacy(site: sync_locked.Site) -> Bool {
-  let launcher = fp"{site.dest}/codex"
-  if !is_link(launcher) or !is_file(fp"{site.state}/codex") { return false }
-  sync_locked.link_text(launcher) == fp"{site.data}/codex/current/bin/codex".display() and kind_of(launcher) != ""
-}
-
-proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
-  let arch = arch_of(site)
-  let launcher = fp"{site.dest}/codex"
-  if is_dir(launcher) and !is_link(launcher) {
-    return Err(sync_locked.skip(site, "codex", f"{launcher} is a directory"))
-  }
-  let root = fp"{codex_home(site)?}/packages/standalone"
-  let releases = fp"{root}/releases"
-  let target = codex_target(site.platform, arch)
-  let launcher_target = if is_link(launcher) { sync_locked.link_text(launcher) } else { "" }
-  let release_prefix = releases.display() + "/"
-  let slot = if launcher_target.starts_with(release_prefix) and launcher_target.ends_with("/bin/codex") {
-    launcher_target[release_prefix.count_chars()..launcher_target.count_chars() - 10]
-  } else { "" }
-  let direct = target != "" and regex.compile(f"^{VERSION_CORE}(-[A-Za-z0-9.-]+)?-{target}$")?.matches(slot)
-  let upstream = launcher_target in [fp"{root}/current/bin/codex".display(), fp"{root}/current/codex".display()]
-  let legacy = codex_legacy(site)
-  let previous = sync_locked.state_text(site, "codex")
-  let present = installed(site, "codex")
-  let reported = if present and (direct or upstream or legacy) { installed_version(site, launcher, "codex-cli ")? } else { "" }
-  var have = reported
-  if present {
-    if have == "" and direct and previous == f"codex-{slot}" {
-      have = slot[0..slot.count_chars() - target.count_chars() - 1]
-    }
-    if have == "" and !legacy {
-      sync_locked.current(site, "codex is installed")
-      return Ok(sync_locked.UNCHANGED)
-    }
-  }
-  return Err(sync_locked.skip(site, "codex", f"no upstream binary for {site.platform}/{arch}")) when target == ""
-  if is_link(releases) or (kind_of(releases) != "" and !is_dir(releases)) {
-    return Err(sync_locked.skip(site, "codex", f"{releases} is not a directory"))
-  }
-  let release = if let found = github_release("codex")? { found } else {
-    let reason = "could not resolve the latest GitHub release"
-    return Err(sync_locked.skip(site, "codex", reason)) when reported == ""
-    sync_locked.warn(site, f"Warning: keeping installed codex ({reason}; will retry next run)")
-    return Ok(sync_locked.UNCHANGED)
-  }
-  if current_version(have, release.version) {
-    sync_locked.current(site, f"codex is current ({have})")
-    let record = f"codex-{have}-{target}"
-    if previous != record {
-      return Ok(sync_locked.Effect(claims: [sync_locked.write_state(site, "codex", record)?], removed: [], changed: true))
-    }
-    return Ok(sync_locked.UNCHANGED)
-  }
-  let version = release.version
-  let record = f"codex-{version}-{target}"
-  let release_dir = fp"{releases}/{version}-{target}"
-  if sync_locked.lexists(release_dir) {
-    return Err(sync_locked.skip(site, "codex", f"{release_dir} already exists"))
-  }
-  let host = fp"{site.dest}/codex-code-mode-host"
-  if site.platform == "darwin" and sync_locked.lexists(host) {
-    let expected = if upstream { fp"{root}/current/bin/codex-code-mode-host".display() } else {
-      if direct { fp"{releases}/{slot}/bin/codex-code-mode-host".display() } else {
-        if legacy { fp"{site.data}/codex/current/bin/codex-code-mode-host".display() } else { "" }
-      }
-    }
-    if !(expected != "" and is_link(host) and sync_locked.link_text(host) == expected) {
-      return Err(sync_locked.skip(site, "codex", f"{host} already exists"))
-    }
-  }
-  let asset = f"codex-package-{target}.tar.gz"
-  let digest = release_digest(site, "codex", release, asset)?
-  let url = f"https://github.com/openai/codex/releases/download/rust-v{version}/{asset}"
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  let file = fp"{scratch.host_path()?}/{asset}"
-  if !fetch_file(url, file) {
-    return Err(sync_locked.skip(site, "codex", f"{asset} download failed"))
-  }
-  return Err(sync_locked.skip(site, "codex", f"{asset} checksum mismatch")) when hash.sha256(file)?.hex() != digest
-  let names = match archive_names(file) {
-    Ok(found) => found
-    Err(_) => { return Err(sync_locked.skip(site, "codex", f"{asset} contains an invalid path")) }
-  }
-  return Err(sync_locked.skip(site, "codex", f"{asset} contains an invalid path")) when sync_release.archive_paths_bad(names)
-  var claims = sync_locked.claim_dirs(site, releases)?
-  releases.mkdir(parents: true)?
-  let holder = fs.tempdir_in(releases)?
-  let staged = holder.host_path()?
-  if !extract_tree(file, staged)? {
-    leave_staged("codex", releases, staged)?
-    return Err(sync_locked.skip(site, "codex", f"{asset} could not be extracted"))
-  }
-  let required = [fp"{staged}/codex-package.json", fp"{staged}/bin/codex", fp"{staged}/bin/codex-code-mode-host", fp"{staged}/codex-path/rg"]
-  if [item for item in required if !is_file(item)].len() > 0 {
-    leave_staged("codex", releases, staged)?
-    return Err(sync_locked.skip(site, "codex", f"{asset} is missing required package files"))
-  }
-  staged.rename(to: release_dir, overwrite: false)?
-  claims = claims.push(sync_locked.owned("D", release_dir))
-  sync_locked.link_claimed(site, launcher, fp"{release_dir}/bin/codex".display())?
-  claims = claims.push(sync_locked.owned("F", launcher))
-  if site.platform == "darwin" {
-    sync_locked.link_claimed(site, host, fp"{release_dir}/bin/codex-code-mode-host".display())?
-    claims = claims.push(sync_locked.owned("F", host))
-  }
-  claims = claims.push(sync_locked.write_state(site, "codex", record)?)
-  let discarded = sync_locked.retain(releases, f"^{VERSION_CORE}(-[A-Za-z0-9.-]+)?-{target}$", [release_dir.basename()], 1) ?? []
-  sync_locked.ok(site, f"Installed {launcher}")
-  Ok(sync_locked.Effect(claims: claims, removed: discarded, changed: true))
 }
 
 pure json_class(encoded: Str) -> Str {
@@ -996,13 +868,12 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   Ok(sync_locked.Effect(claims: retired.claims + claims, removed: retired.removed, changed: true))
 }
 
-## Install claude, codex, devin or opencode; the caller merges the effect's claims under the writer lease when it changed.
+## Install claude, devin or opencode; the caller merges the effect's claims under the writer lease when it changed.
 export proc install(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
   match tool {
     "claude" => install_claude(site)
-    "codex" => install_codex(site)
     "devin" => install_devin(site)
     "opencode" => install_opencode(site)
     else => Err(sync_locked.skip(site, tool, "not a harness tool"))

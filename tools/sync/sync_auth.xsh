@@ -4,7 +4,7 @@ use sync_inventory
 use sync_net
 use sync_report
 
-const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi", "xfx"]
+const HARNESSES = ["agy", "claude", "devin", "fx", "muse", "opencode", "xfx"]
 const MAX_JSON_BYTES = 1000000
 
 type Answer = {current: Bool, detail: Str}
@@ -107,13 +107,6 @@ pure lowered(found: Ran) -> Str {
   (found.stdout + "\n" + found.stderr).lower()
 }
 
-pure signed_out(found: Ran?, hint: Str) -> Answer {
-  let result = if let value = found { value } else { return answer(false, f"could not check — {hint}") }
-  return answer(true, "signed in") when result.code == 0
-  return answer(false, f"not signed in — {hint}") when "not logged in" in lowered(result)
-  answer(false, f"could not check — {hint}")
-}
-
 proc base_dir(variable: Str, fallback: Path) -> Path {
   let custom = env.get_or(variable, "") ?? ""
   if custom == "" { fallback } else { Path(custom) }
@@ -140,15 +133,6 @@ proc devin(home: Path) -> Answer {
     Err(_) => false
   }
   if present { answer(true, "signed in") } else { answer(false, "not signed in — devin auth login") }
-}
-
-proc pi(home: Path) -> Answer {
-  var agent = base_dir("PI_CODING_AGENT_DIR", fp"{home}/.pi/agent")
-  if !agent.starts_with(p"/") { agent = fp"{home}/.pi/agent" }
-  if let data = read_object(fp"{agent}/auth.json") {
-    return answer(true, "signed in") when data.len() > 0
-  }
-  answer(false, "not configured — run `sh sync` to seed Pi from the opencode login")
 }
 
 proc muse(home: Path) -> Answer {
@@ -246,13 +230,12 @@ proc probe(request: Request) -> sync_report.TaskLine {
   let found = match request.name {
     "agy" => agy(home)
     "claude" => claude(home)
-    "codex" => signed_out(launch(home, fp"{home}/.local/bin/codex", ["login", "status"], 6s), "codex login")
     "devin" => devin(home)
     "fx" => fx(home)
     "muse" => muse(home)
     "opencode" => opencode(home)
     "xfx" => xfx(home)
-    else => pi(home)
+    else => answer(false, "could not check — unsupported harness")
   }
   sync_report.TaskLine(name: f"auth:{request.name}", state: if found.current { "current" } else { "login" }, detail: found.detail)
 }

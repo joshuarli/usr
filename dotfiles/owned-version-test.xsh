@@ -11,7 +11,7 @@ const MAINTAINER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\n"
 const NAMES = [
   "agent-admit", "agent-mail-check", "agent-run", "archive-branch", "cleanup-sessions", "close-stale-prs", "codex-api",
   "codex-campaign-closeout", "cpu-guard", "cpu-watch", "drive-artifacts", "gh-cancel-pr-runs", "gh-thread", "ghostty-fda-check",
-  "gpu-gate-ready", "memtop", "perf-gate-ready", "pi-codex-api", "pk", "pr-watch", "sbx", "setup-git-client.sh", "spkill",
+  "gpu-gate-ready", "memtop", "perf-gate-ready", "pk", "pr-watch", "sbx", "setup-git-client.sh", "spkill",
   "subagent-bridge", "subagent-bridge-reload", "sweep", "workflow-lint", "worktree-prepare", "worktree-retire", "experiment",
   "session-inspect",
 ]

@@ -30,12 +30,14 @@ export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worke
                     "fx", "fx-worker", "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass", "xfx", "xfx-subscription", "xfx-worker"]
 ## Each home context prefix beside the harness switch that owns it.
 export const CONTEXT_HARNESSES = [
-  [".claude", "claude"], [".codex", "codex"], [".pi", "pi"],
+  [".claude", "claude"],
   [".config/opencode", "opencode"], [".config/devin", "devin"], [".gemini", "antigravity"],
   [".copilot", "copilot"], [".fx", "fx"], [".grok", "grok"], [".config/muse", "muse"], [".config/dsh", "deepseek"], [".dsh", "deepseek"],
 ]
+# Home context prefixes retired from sync regardless of their historical switch.
+const RETIRED_CONTEXTS = [".codex", ".pi"]
 const CODE_DECLARED_LINKS = [[".claude/skills", ".agents/skills"]]
-const GENERATED_CONFIGS = [".codex/config.toml", ".claude/settings.json", ".config/muse/settings.json", ".config/opencode/opencode.json"]
+const GENERATED_CONFIGS = [".claude/settings.json", ".config/muse/settings.json", ".config/opencode/opencode.json"]
 const WORK_MCPS = ["devinfra-mcp", "gocd", "hex", "linear", "notion", "sentry", "slack"]
 const WORK_PLUGIN = "slack@claude-plugins-official"
 const GENERATED_MODE = 420
@@ -54,61 +56,6 @@ const LEGACY_UNRECORDED_LINKS = [
 const RECORD_KINDS = ["F", "D", "E", "K", "S"]
 const STAGE_NAME = "^\\.sync-link-[0-9a-f]{32}$"
 const ABSENT = Snapshot(kind: "absent", dev: 0, ino: 0, mode: 0, mtime_ns: 0, text: null)
-
-pure toml_quoted(text: Str) -> Str {
-  "\"" + text.replace("\\", with: "\\\\").replace("\"", with: "\\\"") + "\""
-}
-
-proc node_repl_block(home: Str) -> Str {
-  let codex = f"{home}/.codex"
-  let modules = "/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules"
-  let code_paths = codex + ":" + modules
-  let trusted = "{\"browser\":\"" + codex + "/plugins/cache/openai-bundled/browser/26.1209.32027/scripts/browser-service.mjs\"}"
-  [
-    "[mcp_servers.node_repl]",
-    "args = []",
-    "command = \"/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl\"",
-    "env_vars = [\"BROWSER_USE_ACCESS_EXECUTOR_ID\", \"BROWSER_USE_ACCESS_PIPE_PATH\", \"BROWSER_USE_ACCESS_VERIFYING_IDENTITY\", \"CODEX_APP_RUNTIME_CLI_PATH\"]",
-    "startup_timeout_sec = 120",
-    "",
-    "[mcp_servers.node_repl.env]",
-    "NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS = \"1000\"",
-    f"NODE_REPL_NODE_MODULE_DIRS = {toml_quoted(modules)}",
-    "NODE_REPL_NODE_PATH = \"/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node\"",
-    "NODE_REPL_TRUSTED_CODE_PATHS = " + toml_quoted(code_paths),
-    f"CODEX_HOME = {toml_quoted(codex)}",
-    "BROWSER_USE_AVAILABLE_BACKENDS = \"chrome,iab,mcpapps\"",
-    "BROWSER_USE_TINYSKY_ENABLED = \"1\"",
-    "NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = \"Control the in-app browser in conjunction with the Browser Plugin.\"",
-    "NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = \"Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative.\"",
-    "BROWSER_USE_CODEX_APP_BUILD_FLAVOR = \"prod\"",
-    "BROWSER_USE_CODEX_APP_VERSION = \"26.1209.32027\"",
-    f"NODE_REPL_TRUSTED_SERVICES = {toml_quoted(trusted)}",
-    "CODEX_CLI_PATH = \"/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex\"",
-    "NODE_REPL_LAZY_TRUSTED_WORKER = \"0\"",
-  ].join(separator: "\n") + "\n"
-}
-
-proc generated_config(base: Str, target: Path) -> Str {
-  let terminated = if base.ends_with("\n") { base } else { base + "\n" }
-  let relocated = terminated.replace("/Users/josh", with: target.display())
-  relocated + "\n" + node_repl_block(target.display())
-}
-
-proc work_codex_config(base: Str, work: Bool) -> Str? {
-  var output: List[Str] = []
-  var dropping = false
-  var changed = false
-  for line in base.split("\n") {
-    let header = line.trim()
-    if header.starts_with("[") {
-      dropping = [name for name in WORK_MCPS if header == f"[mcp_servers.{name}]" or header.starts_with(f"[mcp_servers.{name}.")].len() > 0
-      if dropping { changed = true }
-    }
-    if !dropping { output = output.push(line) }
-  }
-  if !changed { null } else if work { base } else { output.join(separator: "\n") }
-}
 
 proc work_json_config(base: Str, relative: Str, work: Bool) -> Result[Str?, Error] {
   let parent = match relative {
@@ -309,18 +256,14 @@ export proc read_switches(root: Path) -> Result[Map[Bool], Error] {
 ## Whether a home-relative context location belongs to an enabled harness.
 export proc context_enabled(relative: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   if relative.starts_with(".fx/profiles/") { return Ok(switches.get("xfx")?) }
+  for prefix in RETIRED_CONTEXTS {
+    if relative == prefix or relative.starts_with(prefix + "/") { return Ok(false) }
+  }
   for pair in CONTEXT_HARNESSES {
     if relative == pair[0] or relative.starts_with(pair[0] + "/") {
       if !switches.get(pair[1])? { return Ok(false) }
       break
     }
-  }
-  if relative.starts_with(".pi/agent/agents/") {
-    let name = basename(relative)
-    if name.starts_with("devin-") { return Ok(false) }
-    let dot = name.split(".")
-    let stem = if dot.len() > 1 and dot[0] != "" { dot[0..-1].join(separator: ".") } else { name }
-    if stem in ["scout", "mechanic", "worker", "expert"] { return switches.get("opencode-go") }
   }
   Ok(true)
 }
@@ -439,10 +382,7 @@ export proc discover(root: Path, target: Path, platform: Str, host: Str = "") ->
     if relative not in specs { continue }
     let existing = specs.get(relative)?
     let base = existing.source.read_text()?
-    let projected = if relative == ".codex/config.toml" { work_codex_config(base, work) } else { work_json_config(base, relative, work)? }
-    let content: Str? = if relative == ".codex/config.toml" and platform == "darwin" {
-      generated_config(projected ?? base, target_real)
-    } else { projected }
+    let content = work_json_config(base, relative, work)?
     if content == null { continue }
     specs = specs.set(relative, Spec(relative: relative, source: existing.source, layer: existing.layer, directory: false,
                                      home_text: null, content: content))
@@ -633,13 +573,6 @@ proc proof_matches(location: Path, kind: Str, proofs: Map[sync_ownership.Claim])
   Ok(identity != null and identity == proof.fingerprint)
 }
 
-proc completed_file_claim(location: Path, proofs: Map[sync_ownership.Claim]) -> Bool {
-  match proofs.get(location.display()) {
-    Ok(claim) => claim.kind == "F" and !sync_ownership.intended(claim)
-    Err(_) => false
-  }
-}
-
 proc generated_matches(location: Path, content: Str, before: Snapshot) -> Result[Bool, Error] {
   if before.kind != "file" or before.mode.bit_and(4095) != GENERATED_MODE { return Ok(false) }
   Ok(location.read_bytes()? == bytes.from_text(content))
@@ -698,10 +631,7 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
           } else {
             correct += 1
           }
-        } else if location in owned_records and (
-          proof_matches(location, "F", proofs)? or
-          (spec.relative == ".codex/config.toml" and completed_file_claim(location, proofs))
-        ) {
+        } else if location in owned_records and proof_matches(location, "F", proofs)? {
           actions = actions.push(Action(kind: "replace", path: location, before: before, text: "generated", content: content))
         } else {
           conflicts = conflicts.add(f"{location} already exists and is not the declared file")
@@ -735,8 +665,7 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
       continue
     }
     if location in disabled {
-      let disabled_spec = disabled.get(location)?
-      if disabled_spec.content != null and before.kind == "file" and proof_matches(location, "F", proofs)? {
+      if before.kind == "file" and proof_matches(location, "F", proofs)? {
         if !parent_safe(location, discovery)? {
           conflicts = conflicts.add(f"{location} passes through an unsafe symlinked parent")
         } else {

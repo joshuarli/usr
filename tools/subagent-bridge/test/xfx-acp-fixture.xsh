@@ -393,6 +393,10 @@ proc append_usage(args: Args) -> Result[Unit, Error] {
   ]
   let row = json.encode({v: 1, seq: 2, ts: 1798200000000, kind: "turn_committed", turn: 1, messages: [], usage: rows})?
   location.write((location.read_text() ?? "") + row + "\n", mode: 0o600)?
+  # An FX-style auxiliary model_call row; XFX never writes these, and the supervisor must not add it to the receipt usage.
+  let extra = json.encode({v: 1, seq: 3, ts: 1798200001000, kind: "item", turn: 1, type: "model_call",
+                           data: {purpose: "compaction", outcome: "completed", inputTokens: 999, outputTokens: 111, cacheReadTokens: 0, cacheWriteTokens: 0}})?
+  location.write((location.read_text() ?? "") + extra + "\n", mode: 0o600)?
   Ok(())
 }
 

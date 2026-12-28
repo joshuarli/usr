@@ -5,9 +5,7 @@ use fx_worker
 use host_admission as admission
 use json_record as records
 use xfx_worker
-use lane_git
 use pi_run
-use pi_worker
 use process_table
 use session_record
 use worker_prompt
@@ -38,9 +36,11 @@ proc turn(job: worker_record.Job, target: session_record.Target, prompt: Str, to
       fx_worker.start(fx_request(job, target, prompt, token, planned))
     } else if target.executor == .Xfx {
       xfx_worker.start(xfx_request(job, target, prompt, token, planned))
-    } else {
+    } else if target.executor == .Codex {
       codex_worker.start(codex_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, model: target.model, effort: target.effort,
                                               read_only: read_only(job), resume: token, planned:))
+    } else {
+      return Err(pi_run.retired())
     }
     match ran {
       Ok(found) => { return Ok(found) }
@@ -60,13 +60,9 @@ export proc fresh(job: worker_record.Job, target: session_record.Target, members
   let session = job.session
   worktree_lease.ensure(job.directory, session.cwd, session.id)?
   let next = worker_record.save(worker_record.moving(job, target, members:)?)?
-  if target.executor != .Pi {
-    let ran = turn(next, target, worker_prompt.text(next), null, null, deadline)?
-    return pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
-  }
-  let lane = lane_git.Lane(worktree: session.cwd, state_directory: job.directory)
-  let id = pi_worker.start(pi_worker.Request(lane:, title: session.title, target:, read_only: read_only(job), prompt: worker_prompt.pi_text(next)), deadline)?
-  worker_record.save(worker_record.on_pi(next, target, id)?)
+  return Err(pi_run.retired()) when target.executor == .Pi
+  let ran = turn(next, target, worker_prompt.text(next), null, null, deadline)?
+  pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
 }
 
 ## Gives the ended run of a session back its place on the host, so that the next run does not compete with it for memory.
@@ -84,7 +80,7 @@ export proc release_leaf(job: worker_record.Job) -> Result[Unit, Error] {
 export proc check_again(job: worker_record.Job, token: Str) -> Result[Unit, Error] {
   let session = job.session
   match session.target.executor {
-    session_record.Pi => pi_worker.preflight_resume(session.cwd, token, session.target)
+    session_record.Pi => Err(pi_run.retired())
     session_record.Fx => fx_worker.preflight_resume(fx_request(job, session.target, "", token, null))
     session_record.Xfx => xfx_worker.preflight_resume(xfx_request(job, session.target, "", token, null))
     session_record.Codex => Ok()
@@ -101,10 +97,7 @@ proc started_again(job: worker_record.Job, token: Str, lead: Str, note: Str, mem
   let target = session.target
   worktree_lease.ensure(job.directory, session.cwd, session.id)?
   let next = worker_record.save(worker_record.moving(job, target, members: members.set("cancel_requested", null))?)?
-  if target.executor == .Pi {
-    pi_worker.resume(session.cwd, token, target, lead + note, deadline)?
-    return worker_record.save(worker_record.on_pi(next, target, token)?)
-  }
+  if target.executor == .Pi { return Err(pi_run.retired()) }
   let ran = turn_again(next, token, lead, note, null, deadline)?
   pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
 }

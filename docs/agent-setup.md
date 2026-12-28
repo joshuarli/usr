@@ -14,13 +14,12 @@ Do not send repository source, credentials, full transcripts, sensitive internal
 
 Copilot CLI is an unqualified native-only pilot. See [Copilot setup and qualification](copilot-native.md) before installing or using the MAI lanes.
 
-Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs only below 16 GiB available system space. Codex/Claude hooks and the Pi run-entry extension stay silent on healthy disks. Other harnesses use the shared one-shot fallback in their working contract; there is no model polling loop.
+Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs only below 16 GiB available system space. Claude hooks stay silent on healthy disks. Other harnesses use the shared one-shot fallback in their working contract; there is no model polling loop.
 
-[`dotfiles/base/.agents/instructions/AGENTS.md`](../dotfiles/base/.agents/instructions/AGENTS.md) remains the normal shared contract. Each other harness reads a generated regular-file projection of it that carries only that harness's delegation rules (see [instruction profiles](model-profiles.md)). Claude's `CLAUDE.md` and Codex's higher-precedence `AGENTS.override.md` instead load a small bootstrap; startup hooks select the normal or the lean contract by the model predicate in [`main.xsh`](../tools/agent-instructions/main.xsh) (`select_profile`). The contracts are alternatives, not layers. See [instruction profiles](model-profiles.md) for activation, fallback, and fresh-session boundaries.
+[`dotfiles/base/.agents/instructions/AGENTS.md`](../dotfiles/base/.agents/instructions/AGENTS.md) remains the normal shared contract. Each other harness reads a generated regular-file projection of it that carries only that harness's delegation rules (see [instruction profiles](model-profiles.md)). Claude's `CLAUDE.md` instead loads a small bootstrap; startup hooks select the normal or the lean contract by the model predicate in [`main.xsh`](../tools/agent-instructions/main.xsh) (`select_profile`). The retired `~/.codex` context is no longer linked and its tracked files remain historical. The contracts are alternatives, not layers. See [instruction profiles](model-profiles.md) for activation, fallback, and fresh-session boundaries.
 
 | Harness | Global instructions | Shared skills |
 | --- | --- | --- |
-| Codex | `~/.codex/AGENTS.override.md` (profile bootstrap) | `~/.agents/skills/` |
 | Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/` |
 | Muse Code | `~/.config/muse/AGENTS.md` | `~/.agents/skills/` |
 | OpenCode | `~/.config/opencode/AGENTS.md` | `~/.agents/skills/` |
@@ -43,7 +42,7 @@ River uses the first entry in DeepSeek's `contextWindows` as the default for thr
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `opencode-go/deepseek-v4.1-flash` (`max`), Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), then the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` bridge tier has no enabled route and is blocked. Devin is native-only and never supplies bridge workers. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
@@ -68,8 +67,8 @@ An enabled switch means configuration and routing participation, not that every 
 | Harness | Switch | Contract | Bridge | Native | Lane | Supervision | Control | Handoff | History | Mail |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | on | verified | verified | manual | manual | verified | verified | verified | verified | verified |
-| Codex | on | verified | verified | manual | manual | verified | verified | verified | verified | manual |
-| Pi | on | manual | verified | verified | manual | verified | verified | verified | verified | manual |
+| Codex | off | verified | verified | manual | manual | verified | verified | verified | verified | manual |
+| Pi | off | manual | unsupported | unsupported | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode Go | on | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 | Devin | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
@@ -91,17 +90,12 @@ An enabled switch means configuration and routing participation, not that every 
 | Codex | Contract | `dotfiles/instructions-test.xsh` |
 | Claude Code | Bridge | `dotfiles/bridge-mcp-test.xsh` |
 | Codex | Bridge | `dotfiles/bridge-mcp-test.xsh` |
-| Pi | Bridge | `dotfiles/bridge-mcp-test.xsh` |
-| Pi | Native | `dotfiles/pi-host-test.xsh` |
 | Claude Code | Supervision | `dotfiles/bridge-sessions-test.xsh` |
 | Codex | Supervision | `dotfiles/bridge-sessions-test.xsh` |
-| Pi | Supervision | `dotfiles/bridge-sessions-test.xsh` |
 | Claude Code | Control | `dotfiles/bridge-worker-test.xsh` |
 | Codex | Control | `dotfiles/bridge-worker-test.xsh` |
-| Pi | Control | `dotfiles/bridge-worker-test.xsh` |
 | Claude Code | Handoff | `dotfiles/bridge-worker-test.xsh` |
 | Codex | Handoff | `dotfiles/bridge-worker-test.xsh` |
-| Pi | Handoff | `dotfiles/bridge-worker-test.xsh` |
 | Claude Code | History | `tools/session/tests/test.sh` |
 | Codex | History | `tools/session/tests/test.sh` |
 | Pi | History | `tools/session/tests/test.sh` |
@@ -147,7 +141,7 @@ relying on them, and record the observed child model and effort.
 
 After updating `usr`, review `sh sync plan`, then use `sh sync` and `sh sync doctor` to apply and inspect home configuration.
 
-Install Node.js 26.14.0 and its distribution-bundled npm (without an npm registry query) with `sh sync tools nodejs` on macOS arm64 or Linux x86_64 and arm64. No-argument `sync tools` also installs Node.js on those platforms, preferring the sync-managed runtime over any `node` earlier on `PATH` when it exists. Harness installation follows the root [`harnesses.json`](../harnesses.json) switches. Sync the tracked configuration with `sh sync`.
+Install Node.js 26.14.0 and its distribution-bundled npm (without an npm registry query) with `sh sync tools nodejs` on macOS arm64 or Linux x86_64 and arm64. No-argument `sync tools` also installs Node.js on those platforms, preferring the sync-managed runtime over any `node` earlier on `PATH` when it exists. Harness installation follows the root [`harnesses.json`](../harnesses.json) switches; `claude`, `devin` and `opencode` are the installed harness CLIs. Codex and Pi are no longer installed by sync, and their retired `~/.codex` and `~/.pi` home contexts are pruned; their `codex` and `pi` switches stay as off historical switches in the policy until the policy retirement. Sync the tracked configuration with `sh sync`.
 
 Antigravity CLI uses [Neon/Helium native tiers](antigravity-native.md) exclusively: its documented `flash`/`pro` custom-agent selectors do not enforce exact model or effort pins.
 
@@ -155,9 +149,9 @@ fx is installed by default (or alone via `sh sync tools fx`) from the pinned, ch
 
 fx uses `auto` permissions; the custom connection has no separate Gateway reviewer pin, so permission reviews use the selected `deepseek-v4.1-flash` model. It loads project instructions, disables generated titles and binary auto-upgrades, and keeps OpenCode Go as the default (the optional native AI Gateway connection uses `AI_GATEWAY_API_KEY`; see [Token Pass](token-pass.md)); `docs/mail.md` covers its lack of `agent-mail` registration. This is not a sandbox: verify fx's state/auth access before placing it in `sbx`. `~/.fx/sessions/` and credentials remain local. `/resume-session fx <ID>` does an exact, read-only file handoff where possible, while `fx resume <ID>` resumes the original conversation. Use `fx status --json`, `fx doctor`, and `fx usage` for diagnosis and bills.
 
-**XFX and XD adoption (2026-12-26):** the [XFX + XD adoption campaign](roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) targets retiring FX, Pi and Codex as runtime dependencies while keeping Claude Code native. Its opt-in pieces are present: a pinned XFX installer (`tools/sync/xfx.pin.json`, `sh sync tools xfx` while the off-by-default `xfx` switch is on, managed uninstall and pin-rollback; the pinned `release-203e8ba…` release is not published yet, so it cannot download until the principal approves publication), a read-only presence and version probe in `sh sync plan` and `sh sync doctor`, a read-only auth probe (`xfx status --json`, plus `xfx subscription status --json` when the subscription provider is selected, printing only safe state and no account or credential data), the switch's generated capability row and resume command (`xfx ask --resume <ID> -- <PROMPT>`), and the off-by-default `xfx-worker` bridge route: with `xfx`, `opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`, `mechanic`, `worker` and `expert` (expert admits the XFX OpenCode Go, gateway and OpenRouter routes at `max` ahead of its Pi routes, never the subscription route, and with any of `xfx`, `opencode-go` or `xfx-worker` off expert keeps its Pi-only routes). The worker runs the pinned `xfx acp` artifact over stdio under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy that holds the OpenCode Go token (the worker is keyless and never sees it); resume tokens bind the worktree, settings and pin, a mid-turn SIGKILL abandons the pending turn without replay, `xfx observe --json` reports `lifecycle` `interrupted`, and rollback is disabling `xfx-worker`. Typed XFX routes ride behind the same base switches: the `gateway` (Vercel Token Pass) route resolves only while `vercel-token-pass` is on, the `openrouter` ZDR route only while `openrouter` is on, and the opt-in `xfx-subscription` route only while `xfx-subscription` is on (off by default alongside `xfx` and `xfx-worker`). The `gateway` and `openrouter` routes pin the single `deepseek/deepseek-v4.1-flash-1214` checkpoint at `low`/`high`/`max` tier effort; their generated profiles name absolute placeholder key paths (`XFX_TOKEN_PASS_KEY_PATH`, `XFX_OPENROUTER_KEY_PATH`) and never key material (XFX fails closed when the key file is missing, shared or badly shaped, and OpenRouter requests carry strict producer-side ZDR and spend gates), the bridge also admits the `gateway` and `openrouter` routes when their switches are on, pins the checkpoint and tier effort, records `xfxGateway`/`xfxOpenRouter` in the immutable admission plan, and materializes each key as one token in a mode-0600 file inside a mode-0700 directory outside the worker's `FX_HOME` (removed at teardown; missing or malformed keys fail closed before launch; the same-uid shell tool can still read the path named in settings, analogous to the CG-03 residual). The subscription route pins one exact model (`XFX_SUBSCRIPTION_MODEL`, `gpt-5` provisionally until the parked G2 entitlement discovery names the account's model) at `high` effort and policy-owned local budgets: 1000 agent steps emitted as `max_agent_steps` and capped by XFX, and a 4-hour bridge wall deadline enforced by the bridge; the typed policy also carries 256 tool-call, 128000 output-token (including reasoning), 2-attempt and 2-continuation bounds that are recorded in the job and receipt as policy data only (no tool-call or output counter exists, and attempts/continuations still use the generic session scope); the generated subscription profile uses broker auth with the `http://127.0.0.1:0/v1` loopback placeholder the launcher replaces with its ephemeral broker port, and trusted credentials stay in XFX's own `$XFX_STATE_HOME/subscription/credentials.json`, never in generated config. Subscription plan limits and quota events stay separate from API billing and unknown usage stays unknown. All three switches remain off by default and nothing changes the FX default, the Pi fallback, Codex installs or their pins until the principal approves. Generated XFX profiles live at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,expert,interactive,gateway,openrouter,subscription}/settings.json` from the typed `xfx` policy, and each worker run gets a private `FX_HOME` holding the generated settings with the loopback proxy endpoint substituted, a `hooks.json` wiring the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop and the `agent-goal` Stop handler for the pi-goal continuation mapping with its approved `hooks-trust.json`, the agent-mail and goal `mcp.json`, and `.agents/instructions`; `agent-goal` (`tools/agent-goal/`) provides the pi-goal `create_goal`/`get_goal`/`update_goal` MCP tools, the Stop-hook continuation accounting and owner `status`/`pause`/`resume`/`clear` commands, and the generated non-scout profiles allow the three `mcp_goal_*` tools and six `mcp_agent-mail_*` tools; with `xfx` enabled `sh sync` registers agent-mail in `~/.fx/profiles/interactive/mcp.json`. The frozen acceptance corpus is [xfx-xd-retirement-corpus.json](xfx-xd-retirement-corpus.json); XD integration and the live subscription sign-in, entitlement discovery and bounded live checks remain open.
+**XFX and XD adoption (2026-12-26):** the [XFX + XD adoption campaign](roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) targets retiring FX, Pi and Codex as runtime dependencies while keeping Claude Code native. Its opt-in pieces are present: a pinned XFX installer (`tools/sync/xfx.pin.json`, `sh sync tools xfx` while the off-by-default `xfx` switch is on, managed uninstall and pin-rollback; the pinned `release-203e8ba…` release is not published yet, so it cannot download until the principal approves publication), a read-only presence and version probe in `sh sync plan` and `sh sync doctor`, a read-only auth probe (`xfx status --json`, plus `xfx subscription status --json` when the subscription provider is selected, printing only safe state and no account or credential data), the switch's generated capability row and resume command (`xfx ask --resume <ID> -- <PROMPT>`), and the off-by-default `xfx-worker` bridge route: with `xfx`, `opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`, `mechanic`, `worker` and `expert` (expert admits the XFX OpenCode Go, gateway and OpenRouter routes at `max` ahead of its Pi routes, never the subscription route, and with any of `xfx`, `opencode-go` or `xfx-worker` off expert keeps its Pi-only routes). The worker runs the pinned `xfx acp` artifact over stdio under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy that holds the OpenCode Go token (the worker is keyless and never sees it); resume tokens bind the worktree, settings and pin, a mid-turn SIGKILL abandons the pending turn without replay, `xfx observe --json` reports `lifecycle` `interrupted`, and rollback is disabling `xfx-worker`. Typed XFX routes ride behind the same base switches: the `gateway` (Vercel Token Pass) route resolves only while `vercel-token-pass` is on, the `openrouter` ZDR route only while `openrouter` is on, and the opt-in `xfx-subscription` route only while `xfx-subscription` is on (off by default alongside `xfx` and `xfx-worker`). The `gateway` and `openrouter` routes pin the single `deepseek/deepseek-v4.1-flash-1214` checkpoint at `low`/`high`/`max` tier effort; their generated profiles name absolute placeholder key paths (`XFX_TOKEN_PASS_KEY_PATH`, `XFX_OPENROUTER_KEY_PATH`) and never key material (XFX fails closed when the key file is missing, shared or badly shaped, and OpenRouter requests carry strict producer-side ZDR and spend gates), the bridge also admits the `gateway` and `openrouter` routes when their switches are on, pins the checkpoint and tier effort, records `xfxGateway`/`xfxOpenRouter` in the immutable admission plan, and materializes each key as one token in a mode-0600 file inside a mode-0700 directory outside the worker's `FX_HOME` (removed at teardown; missing or malformed keys fail closed before launch; the same-uid shell tool can still read the path named in settings, analogous to the CG-03 residual). The subscription route pins one exact model (`XFX_SUBSCRIPTION_MODEL`, `gpt-5` provisionally until the parked G2 entitlement discovery names the account's model) at `high` effort and policy-owned local budgets: 1000 agent steps emitted as `max_agent_steps` and capped by XFX, and a 4-hour bridge wall deadline enforced by the bridge; the typed policy also carries 256 tool-call, 128000 output-token (including reasoning), 2-attempt and 2-continuation bounds that are recorded in the job and receipt as policy data only (no tool-call or output counter exists, and attempts/continuations still use the generic session scope); the generated subscription profile uses broker auth with the `http://127.0.0.1:0/v1` loopback placeholder the launcher replaces with its ephemeral broker port, and trusted credentials stay in XFX's own `$XFX_STATE_HOME/subscription/credentials.json`, never in generated config. Subscription plan limits and quota events stay separate from API billing and unknown usage stays unknown. All three switches remain off by default and nothing changes the FX default, the Pi fallback or their pins until the principal approves. Generated XFX profiles live at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,expert,interactive,gateway,openrouter,subscription}/settings.json` from the typed `xfx` policy, and each worker run gets a private `FX_HOME` holding the generated settings with the loopback proxy endpoint substituted, a `hooks.json` wiring the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop and the `agent-goal` Stop handler for the pi-goal continuation mapping with its approved `hooks-trust.json`, the agent-mail and goal `mcp.json`, and `.agents/instructions`; `agent-goal` (`tools/agent-goal/`) provides the pi-goal `create_goal`/`get_goal`/`update_goal` MCP tools, the Stop-hook continuation accounting and owner `status`/`pause`/`resume`/`clear` commands, and the generated non-scout profiles allow the three `mcp_goal_*` tools and six `mcp_agent-mail_*` tools; with `xfx` enabled `sh sync` registers agent-mail in `~/.fx/profiles/interactive/mcp.json`. The generated interactive profile is selected with `--profile interactive` (`~/.fx/profiles/interactive/settings.json` is linked while `xfx` is on); it is not yet the default `~/.fx/settings.json`. Remaining Pi-replacement wiring: default-profile selection, the interactive profile home's `hooks.json`/`hooks-trust.json` and goal MCP entry, a trusted-side loopback provider proxy for its `http://127.0.0.1:4100/v1` OpenCode Go endpoint (or an authorized connection), and the bounded live interactive qualification. The frozen acceptance corpus is [xfx-xd-retirement-corpus.json](xfx-xd-retirement-corpus.json); XD integration and the live subscription sign-in, entitlement discovery and bounded live checks remain open.
 
-When enabled, the [Pi SDK + pi-subagents bridge](../tools/subagent-bridge/README.md) owns approved routes, durable worker state and typed native Pi nesting. Parents retain worktree scope, independent proof, diff review and integration. The CLI executors are leaves. Muse Contributor routes allow Meta to use prompts, code and outputs for training. [Pi setup](pi.md) covers pinned release installation and authentication; [agent mail](mail.md) covers cross-session and cross-host coordination.
+With the shared bridge enabled, the [subagent-bridge](../tools/subagent-bridge/README.md) owns approved routes and durable worker state for the remaining Codex, FX and XFX executors. Parents retain worktree scope, independent proof, diff review and integration. The CLI executors are leaves. Muse Contributor routes allow Meta to use prompts, code and outputs for training. [Pi history](pi.md) records Pi's retirement and the remaining historical readers; [agent mail](mail.md) covers cross-session and cross-host coordination.
 
 `cleanup-sessions [--before TIME | AGE]` removes session transcripts and per-session state last modified before a cutoff (AGE ago, a UTC TIME, or by default the end of the last completed `/audit-jstack` window recorded in `~/.local/state/audit-jstack/last-audit`, else 7 days ago) from Claude, Pi, Muse, Antigravity, FX and OpenCode (whole sessions from `opencode.db`, with their messages), plus expired canonical 32-hex XFX sessions under `$XFX_STATE_HOME/sessions/v2` (default `~/.local/state/xfx`), which are retained while a writer lock is active, an in-flight effect record exists, an XD task or unresolved effect references them, or an XD store cannot be verified. It never follows symlinks, leaves settings, credentials, memory and indexes alone, and does not cover Devin, the Copilot pilot or Codex: `~/.codex` history, archived sessions and credentials are preserved read-only and never deleted. Preview with `--dry-run`; `--json` reports per-harness counts and unsupported harnesses.
 
@@ -214,7 +208,7 @@ The [standards gate](../dotfiles/base/.agents/instructions/coding-standards.md) 
 
 The [lean harness defaults](harness-lean.md) use small launch shims alongside native settings to disable unwanted daemon and startup work. OpenCode and Codex retain native browsing; Claude keeps native Chrome off and uses agent-browser. Web search, coding tools, MCP, subagents and session hooks remain available. The shims live separately from native launchers.
 
-Codex's default model and effort are in its tracked [`config.toml`](../dotfiles/base/.codex/config.toml). Its native child model and effort pins, including expert and god, follow the generated policy in `orchestrate`; the bridge's admitted tiers remain separate. Multi-agent V2 has eight resident-thread slots including the parent; `agents.max_depth` is a V1 setting and does not impose V2 nesting limits. The orchestration contract requires CLI workers to remain leaves.
+Codex's default model and effort are in its tracked [`config.toml`](../dotfiles/base/.codex/config.toml), which sync no longer links into `~/.codex` (the file remains a policy projection until the Codex policy retirement). Its native child model and effort pins, including expert and god, follow the generated policy in `orchestrate`; the bridge's admitted tiers remain separate. Multi-agent V2 has eight resident-thread slots including the parent; `agents.max_depth` is a V1 setting and does not impose V2 nesting limits. The orchestration contract requires CLI workers to remain leaves.
 
 `model_auto_compact_token_limit = 400000` binds only models whose context window exceeds it. In Codex sessions from 2026-12-15 to 2026-12-18 on sentry, threadripper and m1-max, `gpt-6.3-astra` reported a 258,400-token window and all 28 of its context drops came at 237K–245K input tokens, so the window, not this limit, sets Astra's compaction point; `gpt-6.1-terra` (475,000 window) compacted at about 400K, as configured. Input caching was 97–99% for every model, so a lower limit would mostly trade cached reads for more compactions. To re-measure, read `model_context_window` and successive `last_token_usage.input_tokens` from the `token_count` events in `~/.codex/sessions`; a drop of more than half from above 100K marks a compaction.
 
@@ -229,8 +223,6 @@ The configured harnesses allow unrestricted actions. Claude disables sandboxing 
 Programs report activity to supporting terminals with OSC 7501 Program Status and offer authenticated resume commands with OSC 7577 Program Resume. Pi's wrapper and the Pi API launchers set `PI_PROGRAM_STATUS=1` so status reports do not depend on the terminal answering Pi's capability query. `ish` reports `idle` at its prompt and `working` while a command runs; Claude Code reports its own status after the terminal replies to its query.
 
 A terminal that supports resume supplies `OSC7577_TOKEN` to the program it starts. The token is 22 to 64 URL-safe characters; programs use it to sign a report naming their PID, start time, working directory and argv, and must remove it before starting children. The Claude Code hook `claude-osc7577` runs on `SessionStart` and `SessionEnd`, finds Claude's TTY through its ancestor process, and writes reports directly to that TTY rather than standard output. It reports `claude --resume <session-id>` in the hook's `cwd` and clears the record on `clear`, `resume`, `logout` or `prompt_input_exit`. Missing tokens or TTYs are silent; an unencodable start report clears the record instead of publishing unsafe bytes.
-
-Pi's native terminal UI consumes the token itself. The `pi-codex-api-interactive` launcher strips it from Pi's environment and publishes its own report for `pi-codex-api-interactive --continue` with the launcher PID, clearing it on an ordinary exit while retaining it after a signal death. Print, list, version and `--no-session` modes report nothing. `pi-codex-api` print mode also strips the token and never reports.
 
 ### Codex API batch runs
 
@@ -251,8 +243,8 @@ explicitly excludes Codex. An enrolled organization can be rejected with
 `codex_byok_restricted_by_api_credit_promo`; adding a different project key in
 that organization does not change its enrollment. Use regular ChatGPT sign-in
 for subscription-funded Codex, or an eligible organization with separate API
-billing for this launcher. To spend the grant on coding work, use
-[`pi-codex-api`](#pi-codex-api-direct-api-credit-runs) below. The launcher explains this rejection once and retains
+billing for this launcher. The `pi-codex-api` API-credit launchers are retired
+with the Pi runtime. The launcher explains this rejection once and retains
 the complete error events in its raw log.
 
 Canceling the benefit is a billing decision, not a launcher repair: according to
@@ -322,87 +314,6 @@ Local fixtures use a dummy vault and Codex. An additional check with the officia
 0.173.0 binary and a local dummy Responses server verified API-key precedence,
 unchanged saved authentication, native Astra denial, and hook failure blocking.
 Neither check proves API key validity, model access, or live billing.
-
-### pi-codex-api: direct API-credit runs
-
-For Pi's full terminal UI and resumable sessions, use
-[`pi-codex-api-interactive`](pi.md#interactive-api-credit-sessions). It defaults to
-Sol/medium, offers an OpenAI-only model picker without Astra, and uses guarded
-native Pi lanes: Luna/medium scout and mechanic and Sol/medium worker and
-expert, with no god tier or automatic escalation. The batch helper
-below remains useful for one-shot jobs with one chosen model and effort.
-
-`pi-codex-api` runs a Pi SDK coding job on OpenAI's ordinary Responses API. It
-uses the same `CODEX_API_KEY` vault entry as `codex-api`, but this API route is
-covered by the [ChatGPT subscription API-credit benefit](https://developers.openai.com/api/docs/guides/chatgpt-api-credits).
-The key must belong to the organization linked to the benefit. A ChatGPT login,
-including Devin's [ChatGPT connection](https://docs.devin.ai/admin/billing/chatgpt),
-uses the subscription's Codex allowance rather than the API grant.
-
-```sh
-vault set CODEX_API_KEY
-pi-codex-api 'Review and fix the failing tests'
-pi-codex-api --model gpt-6-luna 'Rename the helper and update its callers'
-pi-codex-api --effort high 'Simplify the parser'
-pi-codex-api
-```
-
-The bare invocation opens `$EDITOR`; an argument supplies the prompt directly.
-The Git worktree must be clean. The launcher runs on the pinned XSH runtime with the cached sync library, so `sha256sum`
-must be on `PATH` and the first run acquires the library. It requires Node, Git,
-vault, and the verified Pi 1.10.0 runtime installed by `sh sync tools pi`. It checks
-the installed generation's complete inventory against its release receipt and
-performs an offline SDK/policy preflight before unlocking vault. It never
-installs packages or accepts a mutable runtime selector.
-
-The parent and native workers use `openai/gpt-6.2-sol` at `medium` effort unless
-`--model` and `--effort` say otherwise. Both flags apply to the workers too, so a
-job on a cheap model never calls a more expensive one. The model must be a direct OpenAI
-GPT reasoning model in the pinned runtime's catalog, which
-`pi-codex-api-interactive --list-models` prints without opening vault, and it must
-support the effort. The preflight refuses anything else before it unlocks vault.
-Use `--` before literal dash-prefixed prompt words, such as
-`pi-codex-api -- 'Explain --help'`.
-Delegation uses one native `pi-codex-api-worker` role, runs in the foreground,
-and cannot spawn grandchildren. Required child extensions, a strict model
-scope, a capability ceiling, and request checks enforce the same provider,
-model, effort, and `https://api.openai.com/v1/responses` endpoint. Astra, custom
-roles, model overrides, remote runners, and background workflows are rejected
-before child requests.
-
-Every invocation gets private settings and session storage. Saved Pi credentials,
-custom provider catalogs, project settings, user extensions, and MCP servers
-cannot choose a different billing route. The launcher strips inherited OpenAI,
-Codex, Pi and Node preload variables, then passes the vault key through an
-anonymous pipe that the SDK reads and closes before loading tools. The SDK uses
-a nonsecret placeholder for credential discovery and adds the real key only to
-validated OpenAI requests. Tool environments contain no vault key. It requires
-an API key with the `sk-` prefix so a ChatGPT OAuth token cannot silently select
-the subscription route. Project instructions and
-standard skills remain available. Temporary session state is removed at exit;
-normal Pi and Codex login files remain unchanged.
-
-The job has ordinary shell access without an OS sandbox. The native delegation
-rules do not prevent arbitrary shell commands from starting unrelated clients,
-and they are not an account-level model or spending limit. The key remains in
-the launcher and SDK processes' memory; this is not isolation from arbitrary
-code running as the same user. Use API project permissions and budgets for
-account controls.
-
-Progress and the required final Git summary appear on stdout. The private JSONL
-log under `.work/logs/` retains SDK events and stderr records with the exact
-API key redacted. The footer reports token categories and Pi's model-cost
-estimate, including reported native worker usage. It is not a billing receipt;
-there is no `--budget` cap. Paid API funds may be used after the grant is exhausted.
-A nonzero SDK status, error event, missing final completion, malformed stream,
-or failed Git summary fails the command. Interrupts stop the owned process group,
-preserve the log and edits, remove private session state, and retain signal death.
-
-Offline verification covers the vault/editor terminal boundary, credential and
-prompt isolation, private file permissions, failure propagation and real signals.
-The actual Pi SDK fixture supplies synthetic Responses SSE for a parent/native
-worker/parent sequence and checks forbidden delegation before any worker
-request. It does not verify the API key, account entitlement, or real credit use.
 
 ### Devin free and Fusion modes
 

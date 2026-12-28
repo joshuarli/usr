@@ -8,12 +8,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{}",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -23,7 +22,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{}",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -38,12 +36,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{}",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\n",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -55,12 +52,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:[]",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -70,7 +66,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:[]",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -85,12 +80,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:[]",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\n",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -102,12 +96,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{nope",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -117,7 +110,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{nope",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -132,12 +124,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{nope",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\n",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -147,12 +138,11 @@
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 0,
@@ -160,7 +150,6 @@
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -173,12 +162,11 @@
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -190,12 +178,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{\"other\": 1}",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -205,7 +192,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{\"other\": 1}",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -220,12 +206,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:{\"other\": 1}",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\n",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -237,12 +222,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -252,7 +236,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -267,12 +250,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "file 644 text:",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\n",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -282,12 +264,11 @@
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 0,
@@ -295,7 +276,6 @@
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -308,12 +288,11 @@
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -325,12 +304,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -340,7 +318,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -355,12 +332,11 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized Pi configuration <HOME>/.pi/agent/intercom/config.json\n",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
  [
@@ -372,13 +348,12 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "link <HOME>/elsewhere.json",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere.json": "file 644 text:{}"
    },
    "stderr": "sync: agent-mail: refusing symlinked legacy Pi configuration: <HOME>/.pi/agent/intercom/config.json\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -388,7 +363,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "link <HOME>/elsewhere.json",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere.json": "file 644 text:{}"
@@ -404,7 +378,6 @@
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "dir 755",
     ".pi/agent/intercom/config.json": "link <HOME>/elsewhere.json",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere.json": "file 644 text:{}"
@@ -421,13 +394,12 @@
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "link <HOME>/elsewhere",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere": "dir 755"
    },
    "stderr": "sync: agent-mail: refusing symlinked legacy Pi configuration: <HOME>/.pi/agent/intercom\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -436,7 +408,6 @@
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "link <HOME>/elsewhere",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere": "dir 755"
@@ -451,7 +422,6 @@
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "link <HOME>/elsewhere",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere": "dir 755"
@@ -468,12 +438,11 @@
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "file 644 text:file",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -482,7 +451,6 @@
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "file 644 text:file",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -496,12 +464,170 @@
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/intercom": "file 644 text:file",
-    ".pi/agent/mcp.json": "file 600 text:{}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\nsync: unregistered agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail: agent-mail MCP registration is missing from <HOME>/.claude.json\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: unregistered retired agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: agent-mail MCP registered and Intercom installation retired\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    },\n    \"keep\": {\n      \"command\": \"keep\",\n      \"args\": []\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail: agent-mail MCP registration is missing from <HOME>/.claude.json\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"keep\": {\n      \"command\": \"keep\",\n      \"args\": []\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: unregistered retired agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"keep\": {\n      \"command\": \"keep\",\n      \"args\": []\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: agent-mail MCP registered and Intercom installation retired\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"keep\": {\n      \"command\": \"keep\",\n      \"args\": []\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"/opt/bin/agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail: agent-mail MCP registration is missing from <HOME>/.claude.json\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: unregistered retired agent-mail MCP server from <HOME>/.pi/agent/mcp.json\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: agent-mail MCP registered and Intercom installation retired\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ]
 ]

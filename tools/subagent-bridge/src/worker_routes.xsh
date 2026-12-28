@@ -4,7 +4,6 @@ use exhaustion
 use fx_worker
 use json_record as records
 use xfx_worker
-use pi_worker
 use policy_data as data
 use provider_access as access
 use session_record
@@ -87,16 +86,7 @@ export pure ladder(admitted: session_record.Plan, passed: session_record.Target?
   after(all, passed)
 }
 
-pure provider_on(provider: Str, switches: List[data.SwitchState]) -> Bool {
-  match provider {
-    "opencode-go" => data.pi_provider_enabled(.GoProvider, switches)
-    "openrouter" => data.pi_provider_enabled(.OpenRouterProvider, switches)
-    "vercel-ai-gateway" => data.pi_provider_enabled(.GatewayProvider, switches)
-    else => false
-  }
-}
-
-## Whether the switches let a new run go to TARGET.
+## Whether the switches let a new run go to TARGET. Pi workers are retired, so no new Pi run is admitted.
 export pure enabled(target: session_record.Target, switches: List[data.SwitchState]) -> Bool {
   match target.executor {
     session_record.Codex => data.on(switches, .Codex) and data.on(switches, .CodexBridgeWorker)
@@ -108,7 +98,7 @@ export pure enabled(target: session_record.Target, switches: List[data.SwitchSta
         (provider == "openrouter" and data.on(switches, .OpenRouter)) or
         (provider == "subscription" and data.on(switches, .XfxSubscription)))
     }
-    session_record.Pi => provider_on(target.provider ?? "", switches)
+    session_record.Pi => false
   }
 }
 
@@ -137,26 +127,9 @@ export proc limited(directory: Path, target: session_record.Target) -> Result[St
   Ok(f"{name_of(target)} (exhausted until {records.iso(entry.until)?}{if reason == "" { "" } else { f": {reason}" }})")
 }
 
-pure on_openrouter(target: session_record.Target) -> Bool {
-  target.executor == .Pi and target.provider == "openrouter"
-}
-
-# After OpenRouter has cut the account off, one worker at a time may try it again.
-proc openrouter_obstacle(directory: Path, target: session_record.Target) -> Str? {
-  let _ = access.openrouter_preflight(access.openrouter_key()) ?? { |failure| return failure.message }
-  let now = time.now()
-  let probing = exhaustion.expired(directory, target, now) ?? false
-  if probing and !(exhaustion.acquire_probe(directory, target, now) ?? false) { return "another worker is trying it" }
-  return null when pi_worker.available([target])[0]
-  if probing { let _ = exhaustion.release_probe(directory, target) }
-  "unavailable"
-}
-
 ## Which of these targets can run now, by name. OpenRouter is left out, because only an admission may ask it.
 export proc serving(targets: List[session_record.Target]) -> List[Str] {
-  let on_pi = [target for target in targets if target.executor == .Pi and !on_openrouter(target)]
-  let answers = if on_pi == [] { [] } else { pi_worker.available(on_pi) }
-  var found = [name_of(on_pi[index]) for index in range(on_pi.len()) if answers[index]]
+  var found: List[Str] = []
   for target in targets {
     if (target.executor == .Codex and access.codex_signed_in()) or (target.executor == .Fx and fx_worker.available(target)) or
        (target.executor == .Xfx and xfx_worker.available(target)) { found += [f"{target.executor}:{name_of(target)}"] }
@@ -189,15 +162,12 @@ pure continued_on(target: session_record.Target) -> Str {
     session_record.Codex => "Codex"
     session_record.Fx => if target.provider == "gateway" { "FX Vercel Token Pass" } else { "FX" }
     session_record.Xfx => "XFX"
-    session_record.Pi => if on_openrouter(target) { "the terminal OpenRouter route" } else { "an approved Pi provider" }
+    session_record.Pi => "Pi"
   }
 }
 
 proc obstacle(job: worker_record.Job, target: session_record.Target, served: List[Str]) -> Str? {
-  if target.executor == .Pi and access.contributor_model(target.model) and !access.contributor_allowed(fp"{job.session.cwd}") {
-    return "contributor models disallowed by repository or environment policy"
-  }
-  return openrouter_obstacle(job.directory, target) when on_openrouter(target)
+  if target.executor == .Pi { return "Pi workers are retired" }
   if serves(served, target) { null } else { "unavailable" }
 }
 
@@ -205,9 +175,7 @@ proc launched(job: worker_record.Job, target: session_record.Target, passed: ses
   var members: Map[Any] = {attempts: 1}
   if !first { members["fallback_reason"] = f"{cause(passed)}; continued on {continued_on(target)} before edits." }
   if detail != null { members["fallback_detail"] = records.head(detail, DETAIL_LIMIT) }
-  let started = worker_launch.fresh(job, target, members, deadline)
-  if on_openrouter(target) { let _ = exhaustion.release_probe(job.directory, target) }
-  started
+  worker_launch.fresh(job, target, members, deadline)
 }
 
 ## Starts a session on the first of ROUTES that can run it now. PASSED is the target whose run failed with DETAIL, or null for a new session.
@@ -219,12 +187,8 @@ export proc admit(job: worker_record.Job, routes: List[session_record.Target], p
     if limit == null { open += [target] } else { refused += [limit] }
   }
   var served: List[Str] = []
-  var asked_pi = false
   for target in open {
-    if target.executor != .Pi { served += serving([target]) } else if !asked_pi and !on_openrouter(target) {
-      served += serving([each for each in open if each.executor == .Pi])
-      asked_pi = true
-    }
+    served += serving([target])
     if let reason = obstacle(job, target, served) {
       refused += [f"{name_of(target)} ({reason})"]
       continue

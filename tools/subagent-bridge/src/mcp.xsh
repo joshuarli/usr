@@ -4,9 +4,9 @@
 
 use bridge_access
 use json_record as records
-use node_program
 use owner_endpoint
 use process_table
+use provider_access
 use xsh_program
 
 error ServerError = Usage | Unavailable
@@ -120,7 +120,7 @@ proc send_text(id: Str, text: Str, failed: Bool) -> Result[Unit, Error] {
 }
 
 proc child_environment(owner: owner_endpoint.Endpoint?) -> Result[Map[Bytes], Error] {
-  var variables = node_program.environment()?
+  var variables = provider_access.base_environment()?
   if owner != null {
     variables["USR_BRIDGE_OWNER_ID"] = bytes.from_text(owner.owner_id)
     variables["USR_BRIDGE_OWNER_GENERATION"] = bytes.from_text(f"{owner.generation}")

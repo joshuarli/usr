@@ -14,7 +14,6 @@ use sync_links
 use sync_locked
 use sync_net
 use sync_ownership
-use sync_pi_tasks
 use sync_report
 use sync_tools
 use sync_uninstall
@@ -219,11 +218,10 @@ proc tool_site() -> Result[sync_locked.Site, Error] {
 }
 
 proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
-  return sync_pi_tasks.auth_status(home()?) when name == "pi-auth"
   let site = tool_site()?
   let tool = name[5..]
   let probe = sync_tools.probe(site, root, tool)?
-  if probe.current and command in ["plan", "doctor"] and tool in ["claude", "codex", "opencode"] {
+  if probe.current and command in ["plan", "doctor"] and tool in ["claude", "opencode"] {
     let query_latest = command == "plan" and env.get_or("SYNC_XSH_DOCTOR_LINK_PLAN", "")? != "1"
     return Ok(check_graph.Probe(current: probe.current, conflict: probe.conflict,
                                 detail: sync_harness_tools.version_detail(site, tool, query_latest)))
@@ -232,7 +230,6 @@ proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
 }
 
 proc install_tool(name: Str) -> Result[Unit, Error] {
-  return sync_pi_tasks.auth_apply(home()?) when name == "pi-auth"
   sync_tools.apply(tool_site()?, root, ownership_file()?, name[5..])
 }
 
@@ -258,18 +255,14 @@ proc opencode_env() -> Result[sync_bridges.OpencodeEnv, Error] {
 proc mail_env() -> Result[sync_bridges.MailEnv, Error] {
   let switches = sync_links.read_switches(root)?
   Ok(sync_bridges.MailEnv(home: home()?.display(), data_home: env.get_or("XDG_DATA_HOME", "")?, config_home: env.get_or("XDG_CONFIG_HOME", "")?,
-                          claude: switches.get("claude")?, pi: switches.get("pi")?, xfx: switches.get("xfx")?))
+                          claude: switches.get("claude")?, xfx: switches.get("xfx")?))
 }
 
 proc worker_env() -> Result[sync_bridges.WorkerEnv, Error] {
   let switches = sync_links.read_switches(root)?
   Ok(sync_bridges.WorkerEnv(root: root.display(), home: home()?.display(), state_home: env.get_or("XDG_STATE_HOME", "")?,
-                            data_home: env.get_or("XDG_DATA_HOME", "")?, path: env.get_or("PATH", "/bin:/usr/bin")?,
+                            path: env.get_or("PATH", "/bin:/usr/bin")?,
                             enabled: switches.get("subagent-bridge")?))
-}
-
-proc claude_core() -> Result[Bool, Error] {
-  Ok(!sync_links.read_switches(root)?.get("pi")?)
 }
 
 proc bridge_label() -> Result[Str, Error] {
@@ -308,13 +301,11 @@ proc with_claims(name: Str) -> Result[Unit, Error] {
 
 proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
   return observe_links() when name == "links"
-  return observe_tool(name) when name.starts_with("tool:") or name == "pi-auth"
+  return observe_tool(name) when name.starts_with("tool:")
   match name {
     "host:laputa" => sync_host.laputa_status(host_context()?)
     "host:mac-packages" => sync_host.mac_packages_status(host_context()?)
-    "pi-extensions" => sync_pi_tasks.extensions_status(root)
-    "claude-mcp" => Ok(helper_probe(sync_bridges.claude_run(worker_env()?, "check", claude_core()?), bridge_label()?, "bridge configuration stale"))
-    "pi-mcp" => Ok(helper_probe(sync_bridges.pi_run(worker_env()?, "check", false), bridge_label()?, "bridge configuration stale"))
+    "claude-mcp" => Ok(helper_probe(sync_bridges.claude_run(worker_env()?, "check"), bridge_label()?, "bridge configuration stale"))
     "opencode-mcp" => Ok(helper_probe(sync_bridges.opencode_verify_absent(opencode_env()?), "bridge absent", "bridge registered"))
     "mail-mcp" => Ok(helper_probe(sync_bridges.mail_check(mail_env()?), "agent-mail registered", "agent-mail missing"))
     "kache" => sync_host.kache_status(host_context()?)
@@ -324,13 +315,11 @@ proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
 
 proc apply_home(name: Str) -> Result[Unit, Error] {
   return with_claims(name) when name == "links" or name == "kache"
-  return install_tool(name) when name.starts_with("tool:") or name == "pi-auth"
+  return install_tool(name) when name.starts_with("tool:")
   match name {
     "host:laputa" => sync_host.laputa_apply()
     "host:mac-packages" => sync_host.mac_packages_apply(host_context()?)
-    "pi-extensions" => sync_pi_tasks.extensions_apply(root)
-    "claude-mcp" => helper_apply(sync_bridges.claude_run(worker_env()?, "install", claude_core()?), "Claude MCP registration")
-    "pi-mcp" => helper_apply(sync_bridges.pi_run(worker_env()?, "install", false), "Pi MCP registration")
+    "claude-mcp" => helper_apply(sync_bridges.claude_run(worker_env()?, "install"), "Claude MCP registration")
     "opencode-mcp" => helper_apply(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")
     "mail-mcp" => helper_apply(sync_bridges.mail_install(mail_env()?), "agent-mail MCP registration")
     else => Err(DispatchError.Usage(f"the XSH executor does not support {name}"))
@@ -391,7 +380,7 @@ proc home_command() -> Result[Int, Error] {
   let inspect_xfx = !portable and command in ["plan", "doctor"] and (sync_locked.lexists(xfx_state) or sync_locked.lexists(xfx_launcher))
   if inspect_xfx { chosen = chosen.push("xfx") }
   let shape = sync_home.shape(platform, switches)?
-  let full = sync_home.declare(shape, chosen, setup, false)?
+  let full = sync_home.declare(shape, chosen, setup)?
   var goals = if portable {
     ["links"] + [f"tool:{name}" for name in chosen]
   } else if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
@@ -483,8 +472,7 @@ proc uninstall() -> Result[Int, Error] {
     let named = [location.display() for location in unfinished].join(separator: ", ")
     return Err(DispatchError.Failed(f"an interrupted run left links unfinished: {named}; run `sh sync links` first; preserving all files"))
   }
-  bridge_removal(sync_bridges.claude_run(worker_env()?, "remove", false), "Claude MCP removal")?
-  bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
+  bridge_removal(sync_bridges.claude_run(worker_env()?, "remove"), "Claude MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
   bridge_removal(sync_bridges.mail_remove(mail_env()?), "agent-mail and Intercom removal")?
   sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, sync_uninstall.releases_cache(home()?)?, remove_kache)?

@@ -18,7 +18,7 @@ proc opencode(action: Str) -> Result[Unit, Error] {
 proc mail(action: Str) -> Result[Unit, Error] {
   let switches = sync_links.read_switches(Path(env.get_or("BRIDGE_ROOT", "")?))?
   let setting = sync_bridges.MailEnv(home: env.get_or("HOME", "")?, data_home: env.get_or("XDG_DATA_HOME", "")?,
-                                     config_home: env.get_or("XDG_CONFIG_HOME", "")?, claude: switches.get("claude")?, pi: switches.get("pi")?, xfx: switches.get("xfx")?)
+                                     config_home: env.get_or("XDG_CONFIG_HOME", "")?, claude: switches.get("claude")?, xfx: switches.get("xfx")?)
   if action == "install" {
     sync_bridges.mail_install(setting)
   } else if action == "check" {
@@ -31,8 +31,7 @@ proc mail(action: Str) -> Result[Unit, Error] {
 proc worker_environment() -> Result[sync_bridges.WorkerEnv, Error] {
   let root = env.get_or("BRIDGE_ROOT", "")?
   Ok(sync_bridges.WorkerEnv(root: root, home: env.get_or("HOME", "")?, state_home: env.get_or("XDG_STATE_HOME", "")?,
-                            data_home: env.get_or("XDG_DATA_HOME", "")?, path: env.get_or("PATH", "/bin:/usr/bin")?,
-                            enabled: worker_enabled()?))
+                            path: env.get_or("PATH", "/bin:/usr/bin")?, enabled: worker_enabled()?))
 }
 
 proc worker_enabled() -> Result[Bool, Error] {
@@ -53,8 +52,8 @@ if helper == "opencode" and (rest.len() != 1 or rest[0] not in ["remove", "verif
 if helper == "mail" and (rest.len() != 1 or rest[0] not in ["check", "install", "remove"]) {
   usage("usage: mail_mcp.py {check|install|remove}", 2)?
 }
-if helper in ["claude", "pi"] {
-  exit sync_worker_cli.perform(worker_environment, helper, rest, helper + "-worker.py")
+if helper == "claude" {
+  exit sync_worker_cli.perform(worker_environment, rest, "claude-worker.py")
 }
 let outcome = if helper == "opencode" {
   opencode(rest[0])

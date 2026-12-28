@@ -45,7 +45,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -54,11 +54,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -67,7 +67,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -117,7 +117,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -126,11 +126,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -139,7 +139,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -189,7 +189,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -198,11 +198,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -211,7 +211,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -261,7 +261,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -270,11 +270,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json must contain an object\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -283,7 +283,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json must contain an object\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -333,7 +333,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -342,11 +342,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json must contain an object\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -355,7 +355,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json must contain an object\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -405,7 +405,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -414,11 +414,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json must contain an object\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -427,7 +427,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json must contain an object\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -477,7 +477,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -486,11 +486,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json mcpServers must be an object\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -499,7 +499,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json mcpServers must be an object\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -549,7 +549,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -558,11 +558,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json mcpServers must be an object\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -571,7 +571,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json mcpServers must be an object\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -621,7 +621,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -630,11 +630,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json mcpServers must be an object\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -643,7 +643,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: <HOME>/.pi/agent/mcp.json mcpServers must be an object\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -693,7 +693,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -702,11 +702,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -715,7 +715,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -765,7 +765,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -774,11 +774,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -787,7 +787,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -837,7 +837,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -846,11 +846,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 31 (char 30)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -859,7 +859,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 31 (char 30)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -909,7 +909,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -918,11 +918,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Extra data: line 1 column 10 (char 9)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -931,7 +931,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Extra data: line 1 column 10 (char 9)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ],
@@ -981,7 +981,7 @@
    "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".pi": "dir 755",
@@ -990,11 +990,11 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 46 (char 45)\n",
+   "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
    "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
-   "exit": 1,
+   "exit": 0,
    "state": {
     ".claude.json": "file 600 text:{}\n",
     ".pi": "dir 755",
@@ -1003,7 +1003,7 @@
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
-   "stderr": "sync: agent-mail: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 46 (char 45)\n",
+   "stderr": "",
    "stdout": "sync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
   }
  ]

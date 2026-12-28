@@ -24,10 +24,7 @@ export pure text(job: worker_record.Job) -> Str {
   let scout = session.tier == "scout"
   let writable = if scope.writable_paths == [] { "NONE: READ ONLY" } else { scope.writable_paths.join(", ") }
   let delegation = match session.target.executor {
-    session_record.Pi => [
-      "You may delegate at most one generation to equal-or-weaker typed tiers within the assigned worktree and scope.",
-      "A nested child may not delegate again; never launch a new subagent-bridge CLI/MCP session yourself.",
-    ]
+    session_record.Pi => []
     session_record.Fx => []
     session_record.Xfx => []
     session_record.Codex => if scout {
@@ -56,14 +53,5 @@ export pure text(job: worker_record.Job) -> Str {
     "file:line evidence for research; and explicit unverified cases and blockers. Never invent a passing check.",
     "End with exactly one final line: `ACCEPTANCE: met` only when every required acceptance command ran and passed, otherwise `ACCEPTANCE: not met`.",
     "When acceptance is not met, put `STOPPED_ON: <the stop condition, quoted verbatim from the scope's stop_on>` immediately before that final line.",
-  ].join("\n")
-}
-
-## The same prompt for a new Pi session, whose own instructions describe interactive work.
-export pure pi_text(job: worker_record.Job) -> Str {
-  [
-    "You are the normal implementation worker for usr/orchestrate, not the orchestrator.",
-    "Work only inside this Git worktree and the assigned write boundary.",
-    text(job),
   ].join("\n")
 }

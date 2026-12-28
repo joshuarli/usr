@@ -120,8 +120,8 @@ channel messages.
 | Harness | Wakeup path |
 | --- | --- |
 | Claude Code | Channel notification, plus the tracked `PostToolUse`, `UserPromptSubmit` and `Stop` hooks |
-| Codex | The tracked `UserPromptSubmit`, `PostToolUse` and `Stop` hooks in `~/.codex/config.toml`, the same commands as Claude's, with trusted hashes kept by `sh tools/hook-fastpath/replay.sh codex-trust --write` |
-| Pi | The `agent-mail.js` extension runs `agent-mail-check --ack` before each agent run and adds the messages as a context message when the exit status is 3; scoped workers skip it |
+| Codex | Retired from sync: the tracked `UserPromptSubmit`, `PostToolUse` and `Stop` hooks stay in `dotfiles/base/.codex/config.toml` (trusted hashes kept by `sh tools/hook-fastpath/replay.sh codex-trust --write`), but `~/.codex` is no longer linked |
+| Pi | The `agent-mail.js` extension runs `agent-mail-check --ack` before each agent run and adds the messages as a context message when the exit status is 3; scoped workers skip it, and sync no longer registers the MCP server for Pi |
 | OpenCode | No hook runs. Poll explicitly: call `pending` (without `ack`) at the start of each turn and before reporting completion, then `pending` with `ack` once the messages are handled. `agent-mail-check` is the shell form |
 | XFX | The scoped FX_HOME profile wires the mail hooks on `UserPromptSubmit`, `PostToolUse` and `Stop` beside the `agent-mail` MCP server; interactive sync registration is below |
 | Devin, Antigravity, Copilot, fx, Grok Build, Muse | No `agent-mail` registration; these harnesses neither send nor receive mail |
@@ -138,9 +138,9 @@ Antigravity, DeepSeek, fx and Muse. A harness boundary that starts
 an agent under a different executable (a `node` launcher around Pi, for
 instance) must set `AGENT_MAIL_SESSION` explicitly, and the MCP server and the
 wakeup path must see the same value, so the mailbox stays stable and they agree.
-The code-mode lifecycle and Pi mail checks set it explicitly. The `pi-codex-api`
-profiles use a private agent directory without an `agent-mail` registration, so
-they receive no mail.
+The code-mode lifecycle and mail checks set it explicitly. Pi's mail
+registration is retired; `sh sync` removes an owned old registration from
+`~/.pi/agent/mcp.json` and preserves foreign servers.
 
 ## Harness registration
 
@@ -150,16 +150,18 @@ configures:
 | Harness | Where the entry lives |
 | --- | --- |
 | Claude Code | `agent-mail` in `~/.claude.json` `mcpServers`, written by the `mail-mcp` task in `tools/sync/sync_bridges.xsh` |
-| Pi | `agent-mail` in `~/.pi/agent/mcp.json` `mcpServers`, written by the same task |
+| Pi | Retired: the same task removes an owned `agent-mail` entry from `~/.pi/agent/mcp.json` `mcpServers` and preserves foreign servers |
 | XFX | `agent-mail` in `~/.fx/profiles/interactive/mcp.json` `mcp`, written by the same task while the `xfx` switch is on |
-| Codex | the tracked `[mcp_servers.agent-mail]` entry in `~/.codex/config.toml` |
+| Codex | the tracked `[mcp_servers.agent-mail]` entry in `dotfiles/base/.codex/config.toml` (not linked into `~/.codex`) |
 | OpenCode | the tracked `mcp.servers.agent-mail` entry in `~/.config/opencode/opencode.json` |
 
-The tracked Claude hooks in `dotfiles/base/.claude/settings.json` and Codex hooks in `dotfiles/base/.codex/config.toml` run
+The tracked Claude hooks in `dotfiles/base/.claude/settings.json` run
 `usr-hook mail PostToolUse`, `usr-hook mail UserPromptSubmit` and
 `usr-hook mail Stop` when `~/.local/bin/usr-hook` is installed, and otherwise
 `agent-mail hook PostToolUse`, `agent-mail hook UserPromptSubmit` and
-`agent-mail hook Stop`. Both harnesses stop a mail hook after 10 seconds, so a
+`agent-mail hook Stop`. The same tracked hooks remain in
+`dotfiles/base/.codex/config.toml`, but the retired `~/.codex` context is no
+longer linked. Claude stops a mail hook after 10 seconds, so a
 hub that does not answer cannot hold up a tool call for longer; the message is
 shown at a later hook. The native hook answers the same way; it runs the
 `agent-mail` reference for anything it cannot prove

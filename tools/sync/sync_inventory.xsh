@@ -3,10 +3,10 @@
 use sync_net
 use sync_report
 
-const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
-const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "pi"]
+const NODE_RUNTIME_TOOLS = ["cf", "dsh"]
+const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode"]
 const CLI_HARNESSES = [
-  ["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
+  ["claude", "claude"], ["opencode", "opencode"],
   ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
   ["fx", "fx"], ["grok", "grok"], ["muse", "muse"], ["dsh", "deepseek"], ["xfx", "xfx"],
 ]
@@ -37,7 +37,7 @@ export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] 
 export proc install_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {
     if pair[0] == tool {
-      return Ok(switches.get(pair[1])? or (tool == "opencode" and !sync_net.portable()? and switches.get("pi")? and switches.get("opencode-go")?))
+      return Ok(switches.get(pair[1])?)
     }
   }
   Ok(true)
@@ -86,7 +86,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   return Ok([]) when host.profile in ["control-plane", "laputa"]
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
-  tools += "codex claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
+  tools += "claude devin opencode fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
   # Google publishes no musl build of Antigravity.
   if host.musl { tools = [tool for tool in tools if tool != "agy"] }
   if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "gdrive", "img", "gluon", "lz", "ctrs", "zig"] }
@@ -125,7 +125,7 @@ export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
 }
 
 ## Tools whose x86-64 build runs on a CPU older than x86-64-v3.
-export const PORTABLE_TOOLS = ["codex", "opencode", "zzz"]
+export const PORTABLE_TOOLS = ["opencode", "zzz"]
 
 ## Those of `tools` that sync installs on a CPU older than x86-64-v3.
 export pure portable(tools: List[Str]) -> List[Str] {

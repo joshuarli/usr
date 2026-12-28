@@ -35,11 +35,9 @@ If the user explicitly wants to reopen the original agent, provide the correct h
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 | Agent | Host-shell command |
 | --- | --- |
-| Codex | `codex resume <ID>` |
 | Claude Code | `claude --resume <ID>` |
 | Muse Code | `muse resume <ID>` |
 | OpenCode | `opencode --session <ID>` |
-| Pi | `pi --session <ID>` |
 | Antigravity CLI | `agy --conversation <ID>` |
 | fx | `fx resume <ID>` |
 | Devin | `devin --resume <ID>` |

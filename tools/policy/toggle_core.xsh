@@ -13,7 +13,6 @@ export type Change = {enabled: Bool, paths: List[Str]}
 type Current = {config: Str, switches: List[data.SwitchState]}
 
 const CONFIG = "harnesses.json"
-const PI_CODE_MODE = "tools/pi/codemode-policy.json"
 
 pure refused(message: Str) -> Error {
   ToggleError.Refused(message)
@@ -64,15 +63,4 @@ export proc set_switch(root: Path, id: data.Switch, value: Bool?) -> Result[Chan
   let config = generate_core.Output(path: CONFIG, content:, previous: current.config)
   let projections = generate_core.render_outputs(root, data.policy_for(data.with_switch(current.switches, id, enabled)))?
   Ok(Change(enabled, stage(root, [config, @projections])?))
-}
-
-## Flips whether qualified Pi profiles use Code Mode. This switch has no projections.
-export proc toggle_pi_code_mode(root: Path) -> Result[Change, Error] {
-  let _ = current_switches(root)?
-  let previous = fp"{root}/{PI_CODE_MODE}".read_text()?
-  let before = json.get(json.decode(previous) ?? null, ["enabled"], null).require(Bool) ?? { |_|
-    return Err(refused(f"{PI_CODE_MODE} must contain one enabled boolean"))
-  }
-  let content = with_boolean(previous, "enabled", !before, PI_CODE_MODE)?
-  Ok(Change(!before, stage(root, [generate_core.Output(path: PI_CODE_MODE, content:, previous:)])?))
 }

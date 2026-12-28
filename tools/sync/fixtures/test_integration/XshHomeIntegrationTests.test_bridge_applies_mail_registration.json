@@ -20,7 +20,7 @@
     "counts": {
      "applied": 1,
      "blocked": 0,
-     "current": 2,
+     "current": 3,
      "failed": 0,
      "login": 0,
      "tolerated": 0
@@ -31,6 +31,11 @@
      {
       "detail": "links match",
       "name": "links",
+      "state": "current"
+     },
+     {
+      "detail": "bridge absent (disabled)",
+      "name": "claude-mcp",
       "state": "current"
      },
      {

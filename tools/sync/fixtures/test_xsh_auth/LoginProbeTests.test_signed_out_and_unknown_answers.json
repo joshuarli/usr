@@ -11,11 +11,6 @@
    "not signed in — claude auth login"
   ],
   [
-   "auth:codex",
-   "login",
-   "not signed in — codex login"
-  ],
-  [
    "auth:devin",
    "login",
    "not signed in — devin auth login"
@@ -34,11 +29,6 @@
    "auth:opencode",
    "login",
    "no credentials — opencode auth login"
-  ],
-  [
-   "auth:pi",
-   "login",
-   "not configured — run `sh sync` to seed Pi from the opencode login"
   ]
  ],
  [
@@ -51,11 +41,6 @@
    "auth:claude",
    "login",
    "could not check — claude auth status"
-  ],
-  [
-   "auth:codex",
-   "login",
-   "could not check — codex login"
   ],
   [
    "auth:devin",
@@ -76,11 +61,6 @@
    "auth:opencode",
    "login",
    "could not check — opencode auth list"
-  ],
-  [
-   "auth:pi",
-   "login",
-   "not configured — run `sh sync` to seed Pi from the opencode login"
   ]
  ]
 ]

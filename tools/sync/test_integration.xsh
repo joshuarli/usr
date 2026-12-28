@@ -136,14 +136,14 @@ proc links_rig(c: xp.Case) -> Result[Rig, Error] {
   copy_sources(rig.root)?
   script(rig.root, "bin/uname", "#!/bin/sh\ncase \"$1\" in -m) echo x86_64 ;; *) echo Linux ;; esac\n")?
   let layers: List[List[Str]] = [["base/.bashrc", "bash"], ["base/.config/mpv/mpv.conf", "mpv"], ["base/agent/.sym-dir", ""],
-                                 ["base/agent/keep", "keep"], ["base/.codex/AGENTS.md", "agents"], ["linux/.profile", "profile"]]
+                                 ["base/agent/keep", "keep"], ["base/.agents/instructions/AGENTS.md", "agents"], ["linux/.profile", "profile"]]
   for layer in layers {
     let location = fp"{rig.root}/dotfiles/{Path(layer[0])}"
     location.parent().mkdir(parents: true)?
     location.write(layer[1])?
   }
   fp"{rig.root}/dotfiles/base/.claude".mkdir()?
-  fp"{rig.root}/dotfiles/base/.claude/AGENTS.md".symlink(to: Path("../.codex/AGENTS.md"))?
+  fp"{rig.root}/dotfiles/base/.claude/AGENTS.md".symlink(to: Path("../.agents/instructions/AGENTS.md"))?
   git(rig, ["init", "-q", rig.root.display()])?
   git(rig, ["-C", rig.root.display(), "add", "dotfiles"])?
   Ok(rig)
@@ -682,10 +682,10 @@ proc missing_asset_failure_and_tolerance(c: xp.Case) -> Result[Unit, Error] {
 proc disabled_and_unported_tools_fail_without_python(c: xp.Case) -> Result[Unit, Error] {
   let rig = tools_rig(c)?
   let switches = json.read(fp"{rig.root}/harnesses.json")?.require(Map[Any])?
-  fp"{rig.root}/harnesses.json".write(json.encode(switches.set("codex", false))?)?
-  let detail = last_of(sync(rig, ["tools", "codex"], status: 1)?.err)
+  fp"{rig.root}/harnesses.json".write(json.encode(switches.set("claude", false))?)?
+  let detail = last_of(sync(rig, ["tools", "claude"], status: 1)?.err)
   xp.check(c.fixture, detail)?
-  xp.same("detail", detail, "sync: disabled in harnesses.json: codex")?
+  xp.same("detail", detail, "sync: disabled in harnesses.json: claude")?
   let refusal = sync(rig, ["tools", "unported-example"], status: 2)?
   xp.has("refusal", refusal.err, "does not support tool:unported-example")?
   xp.expect(!xp.has_entry(fp"{rig.home}/.local/bin"), "a refused run created .local/bin")
@@ -868,9 +868,9 @@ proc bridge_report(c: xp.Case) -> Result[Unit, Error] {
 
 proc bridge_applies_mail_registration(c: xp.Case) -> Result[Unit, Error] {
   let rig = home_rig(c)?
-  switch(rig, {pi: false, codex: false, claude: true})?
+  switch(rig, {pi: false, codex: false, claude: true, "subagent-bridge": false})?
   let tasks = observe(c, rig, ["bridge", "--json"])?
-  xp.same_json("states", states_of(tasks)?, ["current", "current", "applied"])?
+  xp.same_json("states", states_of(tasks)?, ["current", "current", "current", "applied"])?
   xp.expect(xp.has_file(fp"{rig.home}/.claude.json"), "the Claude registration was not written")
 }
 
@@ -898,8 +898,7 @@ proc details_of(tasks: List[Any]) -> Result[Map[Str], Error] {
 proc desktop_plan_with_every_switch_on(c: xp.Case) -> Result[Unit, Error] {
   let rig = desktop(home_rig(c)?)?
   let details = details_of(observe(c, rig, ["plan", "--json"])?)?
-  xp.same("claude-mcp", details.get("claude-mcp")?, "sync: Claude worker bridge: Pi SDK worker dependency is not installed")?
-  xp.same("pi-mcp", details.get("pi-mcp")?, "sync: Pi worker bridge: Pi SDK worker dependency is not installed")?
+  xp.same("claude-mcp", details.get("claude-mcp")?, "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated")?
   let _ = observe(c, rig, ["plan", "--show-all"])?
   Ok()
 }
@@ -908,8 +907,7 @@ proc desktop_plan_reports_a_disabled_bridge(c: xp.Case) -> Result[Unit, Error] {
   let rig = desktop(home_rig(c)?)?
   switch(rig, {"subagent-bridge": false})?
   let details = details_of(observe(c, rig, ["plan", "--json"])?)?
-  xp.same("claude-mcp", details.get("claude-mcp")?, "bridge absent (disabled)")?
-  xp.same("pi-mcp", details.get("pi-mcp")?, "bridge absent (disabled)")
+  xp.same("claude-mcp", details.get("claude-mcp")?, "bridge absent (disabled)")
 }
 
 proc desktop_apply_attempts_every_default_tool_on_macos(c: xp.Case) -> Result[Unit, Error] {

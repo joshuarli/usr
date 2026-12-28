@@ -20,15 +20,12 @@
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "link <HOME>/elsewhere",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere": "dir 755"
    },
    "stderr": "sync: agent-mail: refusing symlinked legacy install root: <HOME>/.local/share/agent-intercom\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -37,9 +34,6 @@
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "link <HOME>/elsewhere",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere": "dir 755"
@@ -71,15 +65,12 @@
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "dir 755",
     ".local/share/agent-intercom/agent-intercom-claude": "link <HOME>/elsewhere",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere": "dir 755"
    },
    "stderr": "sync: keeping unrecognized install root <HOME>/.local/share/agent-intercom/agent-intercom-claude\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-claude\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -89,9 +80,6 @@
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "dir 755",
     ".local/share/agent-intercom/agent-intercom-claude": "link <HOME>/elsewhere",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
     "elsewhere": "dir 755"
@@ -122,14 +110,11 @@
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "dir 755",
     ".local/share/agent-intercom/agent-intercom-claude": "file 644 text:file",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: keeping unrecognized install root <HOME>/.local/share/agent-intercom/agent-intercom-claude\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-claude\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -139,9 +124,6 @@
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "dir 755",
     ".local/share/agent-intercom/agent-intercom-claude": "file 644 text:file",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -169,14 +151,11 @@
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "file 644 text:file",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 1,
@@ -185,9 +164,6 @@
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/agent-intercom": "file 644 text:file",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -214,14 +190,11 @@
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
-   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\n"
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\n"
   },
   {
    "exit": 0,
@@ -229,9 +202,6 @@
     ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },

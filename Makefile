@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
-.PHONY: help update generate check-generated toggle-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims skills-check skills-generate test lint bench
+.PHONY: help update generate check-generated toggle-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode policy policy-claim policy-release policy-claims skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
@@ -33,8 +33,6 @@ toggle-devin-free: ## Switch Devin between SWE-2.1 Max only and native Fusion; s
 toggle-claude-code-mode: ## Turn Claude Code's experimental Code Mode on or off for new sessions; stage the settings
 	@sh tools/code-mode/toggle
 
-toggle-pi-code-mode: ## Toggle hybrid Code Mode for qualified Pi profiles; stage policy
-	@sh tools/policy/policy.sh toggle pi-code-mode
 
 policy: ## Export approved model policy as JSON without provider probes
 	@sh tools/policy/policy.sh generate --json

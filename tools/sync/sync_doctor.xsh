@@ -10,8 +10,6 @@ use sync_ownership
 use sync_uninstall
 
 const BRIDGE = "subagent-bridge"
-const BRIDGE_TABLE = "^\\[mcp_servers.subagent-bridge\\]"
-const MAIL_TABLE = "^\\[mcp_servers.agent-mail\\]"
 const UNBOUND_DIRECTORIES = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
 
 ## What doctor inspects: the checkout, the link target, the ownership record, the host platform, the harness switches, and the helper environments sync already builds.
@@ -307,42 +305,11 @@ proc bridge_wanted(ctx: Context, harness: Str) -> Bool {
   !enabled(ctx, BRIDGE) or (enabled(ctx, harness) and executable(fp"{ctx.target}/.local/bin/{harness}"))
 }
 
-proc worker_section(ctx: Context, log: Log, label: Str, claude: Bool) -> Result[Log, Error] {
-  let core = !enabled(ctx, "pi")
-  let outcome = if claude { sync_bridges.claude_run(ctx.worker, "check", core) } else { sync_bridges.pi_run(ctx.worker, "check", core) }
+proc worker_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let outcome = sync_bridges.claude_run(ctx.worker, "check")
   match outcome {
-    Ok(_) => Ok(ok(log, if enabled(ctx, BRIDGE) { f"{label} bridge is configured" } else { f"{label} bridge is disabled and unregistered" }))
-    Err(failure) => Ok(dump(problem(log, f"{label} MCP bridge configuration is stale"), failure.message))
-  }
-}
-
-proc table_present(config: Path, pattern: Str) -> Result[Bool, Error] {
-  let table = regex.compile(pattern)?
-  Ok([line for line in (config.read_text() ?? "").lines() if table.matches(line)].len() > 0)
-}
-
-proc codex_section(ctx: Context, log: Log) -> Result[Log, Error] {
-  let config = fp"{ctx.target}/.codex/config.toml"
-  return Ok(log) when !enabled(ctx, "codex") or !is_file(config)
-  var next = log
-  let bridge = table_present(config, BRIDGE_TABLE)?
-  if enabled(ctx, BRIDGE) {
-    next = if !bridge {
-      problem(next, "Codex MCP bridge is missing from config.toml")
-    } else if !executable(fp"{ctx.target}/.local/bin/{BRIDGE}") {
-      problem(next, f"Codex MCP bridge launcher {BRIDGE} is missing or not executable (~/.local/bin/{BRIDGE})")
-    } else {
-      ok(next, "Codex bridge is configured")
-    }
-  } else if bridge {
-    next = problem(next, "disabled Codex MCP bridge is still registered")
-  } else {
-    next = ok(next, "Codex bridge is disabled and unregistered")
-  }
-  if table_present(config, MAIL_TABLE)? {
-    Ok(ok(next, "Codex agent-mail MCP server is configured"))
-  } else {
-    Ok(problem(next, "Codex agent-mail MCP server is missing from config.toml"))
+    Ok(_) => Ok(ok(log, if enabled(ctx, BRIDGE) { "Claude bridge is configured" } else { "Claude bridge is disabled and unregistered" }))
+    Err(failure) => Ok(dump(problem(log, "Claude MCP bridge configuration is stale"), failure.message))
   }
 }
 
@@ -413,7 +380,7 @@ proc river_section(ctx: Context, log: Log) -> Result[Log, Error] {
 }
 
 proc mail_section(ctx: Context, log: Log) -> Result[Log, Error] {
-  let any = enabled(ctx, "codex") or enabled(ctx, "claude") or enabled(ctx, "opencode") or enabled(ctx, "pi")
+  let any = enabled(ctx, "claude") or enabled(ctx, "opencode") or enabled(ctx, "xfx")
   return Ok(log) when !any
   match sync_bridges.mail_check(ctx.mail) {
     Ok(_) => Ok(ok(log, "agent-mail is registered and Intercom is retired"))
@@ -452,15 +419,11 @@ proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
     return instructions_section(ctx, next)
   }
   if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "claude") {
-    next = worker_section(ctx, next, "Claude", true)?
+    next = worker_section(ctx, next)?
   }
-  next = codex_section(ctx, next)?
   next = grok_section(ctx, next)?
   next = river_section(ctx, next)?
   next = mail_section(ctx, next)?
-  if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "pi") {
-    next = worker_section(ctx, next, "Pi", false)?
-  }
   next = opencode_section(ctx, next)?
   next = capability_section(ctx, next)?
   instructions_section(ctx, next)

@@ -9,7 +9,7 @@ use session_location
 use session_lock
 use session_record
 use session_snapshot as snapshots
-use pi_worker
+use pi_run
 use worker_record
 
 ## Why a command on a session was refused.
@@ -98,7 +98,7 @@ export proc recovered(planned: Map[Any]) -> process_table.Run? {
 
 proc settled_pi_steer(job: worker_record.Job, pi_id: Str, pending: Map[Any]) -> Result[worker_record.Job, Error] {
   guard let request = records.text(pending, "request_id") else { return steered(job, false) }
-  if let taken = pi_worker.steer_receipt(job.directory, pi_id, request) { return steered(job, taken) }
+  if let taken = pi_run.steer_receipt(job.directory, pi_id, request) { return steered(job, taken) }
   if active(observe(job).state) { Ok(job) } else { steered(job, false) }
 }
 

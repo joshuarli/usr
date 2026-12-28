@@ -3,9 +3,9 @@
   "harnesses": {
     "subagent-bridge": true,
     "claude": true,
-    "codex": true,
+    "codex": false,
     "codex-bridge-worker": false,
-    "pi": true,
+    "pi": false,
     "opencode": true,
     "opencode-go": true,
     "devin": true,
@@ -44,24 +44,6 @@
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "low",
         "runtimeVersion": "0.0.21"
-      },
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "low"
-      },
-      {
-        "executor": "pi",
-        "providerID": "vercel-ai-gateway",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "off"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openrouter",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "off"
       }
     ],
     "mechanic": [
@@ -78,24 +60,6 @@
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "high",
         "runtimeVersion": "0.0.21"
-      },
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "high"
-      },
-      {
-        "executor": "pi",
-        "providerID": "vercel-ai-gateway",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "low"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openrouter",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "low"
       }
     ],
     "worker": [
@@ -112,46 +76,9 @@
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "high",
         "runtimeVersion": "0.0.21"
-      },
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "high"
-      },
-      {
-        "executor": "pi",
-        "providerID": "vercel-ai-gateway",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "high"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openrouter",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "high"
       }
     ],
-    "expert": [
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "max"
-      },
-      {
-        "executor": "pi",
-        "providerID": "vercel-ai-gateway",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "max"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openrouter",
-        "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "max"
-      }
-    ]
+    "expert": []
   },
   "nativePi": {
     "goModels": {
@@ -956,7 +883,7 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "pi": "verified",
+        "pi": "unsupported",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
         "devin": "unsupported",
@@ -971,8 +898,7 @@
       },
       "evidence": {
         "claude": "dotfiles/bridge-mcp-test.xsh",
-        "codex": "dotfiles/bridge-mcp-test.xsh",
-        "pi": "dotfiles/bridge-mcp-test.xsh"
+        "codex": "dotfiles/bridge-mcp-test.xsh"
       }
     },
     {
@@ -982,7 +908,7 @@
       "status": {
         "claude": "manual",
         "codex": "manual",
-        "pi": "verified",
+        "pi": "unsupported",
         "opencode": "manual",
         "opencode-go": "unsupported",
         "devin": "manual",
@@ -995,9 +921,7 @@
         "openrouter": "unsupported",
         "xfx": "unsupported"
       },
-      "evidence": {
-        "pi": "dotfiles/pi-host-test.xsh"
-      }
+      "evidence": {}
     },
     {
       "id": "lane",
@@ -1028,7 +952,7 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "pi": "verified",
+        "pi": "unsupported",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
         "devin": "unsupported",
@@ -1043,8 +967,7 @@
       },
       "evidence": {
         "claude": "dotfiles/bridge-sessions-test.xsh",
-        "codex": "dotfiles/bridge-sessions-test.xsh",
-        "pi": "dotfiles/bridge-sessions-test.xsh"
+        "codex": "dotfiles/bridge-sessions-test.xsh"
       }
     },
     {
@@ -1054,7 +977,7 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "pi": "verified",
+        "pi": "unsupported",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
         "devin": "unsupported",
@@ -1069,8 +992,7 @@
       },
       "evidence": {
         "claude": "dotfiles/bridge-worker-test.xsh",
-        "codex": "dotfiles/bridge-worker-test.xsh",
-        "pi": "dotfiles/bridge-worker-test.xsh"
+        "codex": "dotfiles/bridge-worker-test.xsh"
       }
     },
     {
@@ -1080,7 +1002,7 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "pi": "verified",
+        "pi": "unsupported",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
         "devin": "unsupported",
@@ -1095,8 +1017,7 @@
       },
       "evidence": {
         "claude": "dotfiles/bridge-worker-test.xsh",
-        "codex": "dotfiles/bridge-worker-test.xsh",
-        "pi": "dotfiles/bridge-worker-test.xsh"
+        "codex": "dotfiles/bridge-worker-test.xsh"
       }
     },
     {

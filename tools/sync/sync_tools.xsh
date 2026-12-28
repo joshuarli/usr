@@ -14,7 +14,6 @@ use sync_net
 use sync_node
 use sync_omp
 use sync_ownership
-use sync_pi
 use sync_release
 use sync_release_tools
 use sync_report
@@ -107,8 +106,6 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_bundles.install(site, tool, ownership)
   } else if tool in sync_harness_tools.TOOLS {
     sync_harness_tools.install(site, tool)
-  } else if tool == "pi" {
-    sync_pi.install(site, root)
   } else if tool == "grok" {
     sync_grok.install(site, root)
   } else if sync_release_tools.supported(site.platform, tool) {
@@ -189,7 +186,6 @@ export proc supported(platform: Str, tool: Str) -> Bool {
   return true when tool in ["usr-hook", "omp", "xfx"]
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
-  return true when tool == "pi"
   return true when tool == "grok"
   sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool)
 }
@@ -227,20 +223,16 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   for tool in declared {
     needs = needs.set(f"tool:{tool}", [f"tool:{need}" for need in sync_inventory.prerequisites(tool)])
   }
-  needs = needs.set("pi-auth", ["tool:pi"])
-  var goals = [f"tool:{name}" for name in chosen]
-  if "pi" in chosen and switches.get("pi")? and switches.get("opencode-go")? and env.get_or("PI_CODING_AGENT_DIR", "")? == "" {
-    goals = goals.push("pi-auth")
-  }
-  let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
+  let goals = [f"tool:{name}" for name in chosen]
+  let graph = check_graph.prepare([f"tool:{tool}" for tool in declared], needs, goals)?
   for name in graph.order {
-    if name != "pi-auth" and (!name.starts_with("tool:") or !supported(platform, name[5..])) {
+    if !name.starts_with("tool:") or !supported(platform, name[5..]) {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }
   var tasks: Map[check_graph.Task] = {}
   for name in graph.order {
-    tasks = tasks.set(name, check_graph.Task(probe: observe, apply: install, verify: observe, resources: [], reconcile: name != "pi-auth"))
+    tasks = tasks.set(name, check_graph.Task(probe: observe, apply: install, verify: observe, resources: [], reconcile: true))
   }
   execute("tools", arguments, ownership, ownership, graph, tasks, skipped)
 }

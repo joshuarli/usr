@@ -28,14 +28,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: laputa-systems/buildlib/setup@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
-        with:
-          tools: node
-          lock: tools/sync/tools.lock.json
       - name: Check deterministic projections
         run: |
           make check-generated
           sh tools/policy/tests/run.sh generate
           sh tools/policy/tests/run.sh pins
           sh tools/policy/tests/run.sh toggle
-      - name: Verify the conditional Pi launcher
-        run: sh tools/pi/tests/test.sh runtime_profiles

@@ -8,7 +8,6 @@ use host_admission as admission
 use json_record as records
 use lane_git
 use pi_run
-use pi_worker
 use process_table
 use session_location
 use session_lock
@@ -104,7 +103,7 @@ proc signalling(job: worker_record.Job, note: Str, previous_output: Str?) -> Res
 proc steer_pi(job: worker_record.Job, pi_id: Str, note: Str, effect: worker_session.Effect?) -> Result[Map[Any], Error] {
   worker_session.announce(effect)?
   let steering = signalling(job, note, null)?
-  let receipt = pi_worker.steer(job.session.cwd, pi_id, job.session.target, note, time.now() + END_LIMIT_MS * 5) ?? { |failure|
+  let receipt = pi_run.steer(job.session.cwd, pi_id, job.session.target, note, time.now() + END_LIMIT_MS * 5) ?? { |failure|
     let _ = worker_session.steered(steering, false)
     return Err(failure)
   }
@@ -269,7 +268,7 @@ proc let_go(job: worker_record.Job, state: Str) -> Result[Map[Any], Error] {
   let session = job.session
   return Ok(ended_answer(job, false, f"The worker ended, but the worktree lease is kept: {FX_LEFT}.")) when fx_left(session)
   let unadmitted = state == "blocked_admission"
-  if unadmitted and session.target.executor == .Pi and pi_worker.may_be_live(job.directory, session.cwd)? {
+  if unadmitted and session.target.executor == .Pi and pi_run.may_be_live(job.directory, session.cwd)? {
     return Err(worker_session.Refusal.AlreadyRunning("A Pi run is live or was interrupted while launching in this worktree; the lease is retained. Inspect it before cancelling"))
   }
   let _ = worker_record.save(worker_record.changed(job, {cancel_requested: true})?)?
@@ -301,7 +300,7 @@ proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[
   return Err(worker_session.Refusal.Invalid("A durable XD task is driven by xd-drive; cancel it in the XD store (xd.xsh cancel STORE ...) and reconcile it with xd-drive")) when session.execution is session_record.Xd(_)
   worker_session.announce(effect)?
   let interrupted = match session.execution {
-    session_record.PiSession(pi_id) => pi_worker.cancel(session.cwd, pi_id, session.target)?
+    session_record.PiSession(pi_id) => pi_run.cancel(session.cwd, pi_id, session.target)?
     session_record.Process(ran) => {
       let _ = worker_record.save(worker_record.changed(job, {cancel_requested: true})?)?
       let asked = ask_to_end(job, ran)

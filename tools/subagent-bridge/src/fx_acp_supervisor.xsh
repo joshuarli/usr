@@ -1,4 +1,4 @@
-##! Drives one FX ACP worker over newline JSON-RPC, accounting usage and verifying its termination.
+##! Drives one FX ACP worker over newline JSON-RPC and verifies its termination.
 
 use fx_supervision as fx
 use host_admission as admission
@@ -11,7 +11,6 @@ const MAX_LINE = 8388608
 const MAX_FINAL = 1048576
 const MAX_EVENTS = 16777216
 const MAX_STDERR = 65536
-const MAX_SESSION_LOG_BYTES = 33554432
 const CANCEL_WAIT_MS = 5000
 const EXIT_WAIT_MS = 2000
 const EXHAUSTION_INTERVAL_MS = 2000
@@ -31,9 +30,6 @@ type Job = {
 }
 type Watch = {fd: Int, events: List[Str]}
 type Decision = {option_id: Str, reason: Str?}
-type UsageTotals = {inputTokens: Int?, outputTokens: Int?, cacheReadTokens: Int?, cacheWriteTokens: Int?, reasoningTokens: Int?}
-type ModelCall = {purpose: Str, tokens: UsageTotals}
-type Accounting = {inclusive: UsageTotals?, source: Str}
 
 var job_nonce = ""
 var job_executable = ""
@@ -48,7 +44,6 @@ var job_prompt = ""
 var job_resume: Str? = null
 var job_acp_log = ""
 var job_events = ""
-var job_fx_home: Str? = null
 var job_executor = "fx"
 var job_proxy_pid: Int? = null
 var job_proxy_start: Str? = null
@@ -70,7 +65,6 @@ var stop_requested = false
 var session_id: Str? = null
 var stop_reason: Str? = null
 var final_text = ""
-var usage_value: Any = null
 var usage_json = "null"
 var stderr_text = ""
 var event_bytes = 0
@@ -81,8 +75,6 @@ var stream_error: Str? = null
 var provider_stop: Str? = null
 var provider_stop_kind: Str? = null
 var quota_resets_at: Str? = null
-var session_log_path: Str? = null
-var session_log_baseline: Int? = null
 var child_pid: Int? = null
 var child_handle: ProcessHandle? = null
 var child_exited = false
@@ -264,208 +256,7 @@ proc log_since(offset: Int) -> Str {
   }
 }
 
-proc accounting_note(message: Str) {
-  stderr_text += f"accounting: {message}; "
-}
-
-proc usage_count(record: Map[Any], keys: List[Str]) -> Int? {
-  for key in keys {
-    let value = records.field(record, key)
-    if value is Int and value >= 0 { return value }
-    if value is Float and value >= 0.0 {
-      match value.floor() {
-        Ok(whole) => if whole.float() == value { return whole }
-        Err(_) => ()
-      }
-    }
-  }
-  null
-}
-
-proc tokens_of(source: Any) -> UsageTotals? {
-  if source is Map[Any] {
-    let tokens = UsageTotals(
-      inputTokens: usage_count(source, ["inputTokens", "input_tokens"]),
-      outputTokens: usage_count(source, ["outputTokens", "output_tokens"]),
-      cacheReadTokens: usage_count(source, ["cacheReadTokens", "cache_read_tokens"]),
-      cacheWriteTokens: usage_count(source, ["cacheWriteTokens", "cache_write_tokens"]),
-      reasoningTokens: usage_count(source, ["reasoningTokens", "reasoning_tokens"]),
-    )
-    if tokens.inputTokens != null or tokens.outputTokens != null or tokens.cacheReadTokens != null or
-       tokens.cacheWriteTokens != null or tokens.reasoningTokens != null {
-      return tokens
-    }
-  }
-  null
-}
-
-proc pick_tokens(row: UsageTotals, field: Int) -> Int? {
-  match field {
-    0 => row.inputTokens
-    1 => row.outputTokens
-    2 => row.cacheReadTokens
-    3 => row.cacheWriteTokens
-    else => row.reasoningTokens
-  }
-}
-
-proc make_tokens(inputTokens: Int?, outputTokens: Int?, cacheReadTokens: Int?, cacheWriteTokens: Int?, reasoningTokens: Int?) -> UsageTotals {
-  UsageTotals(inputTokens:, outputTokens:, cacheReadTokens:, cacheWriteTokens:, reasoningTokens:)
-}
-
-proc sum_field(rows: List[UsageTotals], field: Int) -> Int? {
-  var total: Int? = null
-  for row in rows {
-    let value = pick_tokens(row, field)
-    if value != null {
-      let add = value
-      total = (total ?? 0) + add
-    }
-  }
-  total
-}
-
-proc sum_tokens(rows: List[UsageTotals]) -> UsageTotals {
-  make_tokens(sum_field(rows, 0), sum_field(rows, 1), sum_field(rows, 2), sum_field(rows, 3), sum_field(rows, 4))
-}
-
-proc same_input_output(left: UsageTotals, right: UsageTotals) -> Bool {
-  left.inputTokens != null and right.inputTokens != null and left.outputTokens != null and right.outputTokens != null and
-    left.inputTokens == right.inputTokens and left.outputTokens == right.outputTokens
-}
-
-proc add_auxiliary_field(base: Int?, total: Int?, extra: Int?) -> Int? {
-  if extra == null { return base }
-  if base == null { return extra }
-  if base == total { return base }
-  base + (extra ?? 0)
-}
-
-proc add_auxiliary(acp: UsageTotals, all: UsageTotals, auxiliary: UsageTotals) -> UsageTotals {
-  make_tokens(
-    add_auxiliary_field(acp.inputTokens, all.inputTokens, auxiliary.inputTokens),
-    add_auxiliary_field(acp.outputTokens, all.outputTokens, auxiliary.outputTokens),
-    add_auxiliary_field(acp.cacheReadTokens, all.cacheReadTokens, auxiliary.cacheReadTokens),
-    add_auxiliary_field(acp.cacheWriteTokens, all.cacheWriteTokens, auxiliary.cacheWriteTokens),
-    add_auxiliary_field(acp.reasoningTokens, all.reasoningTokens, auxiliary.reasoningTokens),
-  )
-}
-
-proc model_call_purpose(line: Str, data: Map[Any]) -> Result[Str, Error] {
-  if "purpose" not in data { return Ok("turn") }
-  let value = records.field(data, "purpose")
-  if value is Str and value == "turn" { return Ok("turn") }
-  if value is Str and value in ["compaction", "cache_warming", "auxiliary"] { return Ok("auxiliary") }
-  let path: List[Union[Str, Int]] = ["data", "purpose"]
-  let encoded = ordered_json(line, value, path)?
-  accounting_note(f"unknown model_call purpose {encoded} counted as auxiliary")
-  Ok("auxiliary")
-}
-
-proc session_model_calls() -> Result[List[ModelCall]?, Error] {
-  let path = session_log_path
-  let baseline = session_log_baseline
-  if path == null or baseline == null { return Ok(null) }
-  let location = path ?? ""
-  let start = baseline ?? 0
-  let info = match fs.stat(fp"{location}", follow_symlinks: true) {
-    Ok(found) => found
-    Err(failure) => {
-      accounting_note(f"session log unreadable ({failure.message})")
-      return Ok(null)
-    }
-  }
-  let length = info.size - start
-  if length < 0 or length > MAX_SESSION_LOG_BYTES {
-    accounting_note(f"session log delta {length} outside accounting bounds")
-    return Ok(null)
-  }
-  if length == 0 { return Ok([]) }
-  let bytes = match fx.read_range(fp"{location}", start, length) {
-    Ok(data) => data
-    Err(failure) => {
-      accounting_note(f"session log read failed ({failure.message})")
-      return Ok(null)
-    }
-  }
-  let chunk = bytes.decode_lossy()
-  var last = -1
-  var from = 0
-  loop {
-    guard let at = chunk.find("\n", from) else { break }
-    last = at
-    from = at + 1
-  }
-  if last < 0 { return Ok([]) }
-  let before = chunk.byte_slice(0, last)
-  var calls: List[ModelCall] = []
-  for line in before.split("\n") {
-    if line.trim() == "" { continue }
-    let value = match json.decode(line) {
-      Ok(decoded) => decoded
-      Err(failure) => {
-        accounting_note(f"session log line unparseable ({failure.message})")
-        return Ok(null)
-      }
-    }
-    if value is Map[Any] and records.text(value, "type") == "model_call" {
-      let data_value = records.field(value, "data")
-      if data_value is Map[Any] {
-        let tokens = tokens_of(data_value) ?? make_tokens(null, null, null, null, null)
-        let purpose = model_call_purpose(line, data_value)?
-        calls += [ModelCall(purpose:, tokens:)]
-      }
-    }
-  }
-  Ok(calls)
-}
-
-proc has_any_tokens(tokens: UsageTotals) -> Bool {
-  tokens.inputTokens != null or tokens.outputTokens != null or tokens.cacheReadTokens != null or
-    tokens.cacheWriteTokens != null or tokens.reasoningTokens != null
-}
-
-proc inclusive_usage() -> Result[Accounting, Error] {
-  let calls = session_model_calls()?
-  if calls == null { return Ok(Accounting(inclusive: null, source: "receipt")) }
-  let rows = calls ?? []
-  if rows.is_empty() { return Ok(Accounting(inclusive: null, source: "receipt")) }
-  let acp = tokens_of(usage_value)
-  var auxiliary_rows: List[UsageTotals] = []
-  var turn_rows: List[UsageTotals] = []
-  var all_rows: List[UsageTotals] = []
-  for row in rows {
-    all_rows += [row.tokens]
-    if row.purpose == "auxiliary" { auxiliary_rows += [row.tokens] }
-    if row.purpose == "turn" { turn_rows += [row.tokens] }
-  }
-  let auxiliary = sum_tokens(auxiliary_rows)
-  let all = sum_tokens(all_rows)
-  if acp != null {
-    let receipt_tokens = acp
-    let turns = sum_tokens(turn_rows)
-    if same_input_output(receipt_tokens, turns) {
-      return Ok(Accounting(inclusive: add_auxiliary(receipt_tokens, all, auxiliary), source: "acp+events"))
-    }
-    if same_input_output(receipt_tokens, all) {
-      return Ok(Accounting(inclusive: receipt_tokens, source: "receipt"))
-    }
-    return Ok(Accounting(inclusive: add_auxiliary(receipt_tokens, all, auxiliary), source: "acp+events"))
-  }
-  if has_any_tokens(all) { return Ok(Accounting(inclusive: all, source: "events")) }
-  Ok(Accounting(inclusive: null, source: "receipt"))
-}
-
-proc tokens_json(tokens: UsageTotals?) -> Str {
-  if tokens == null { return "null" }
-  let value = tokens ?? make_tokens(null, null, null, null, null)
-  "{\"inputTokens\":" + opt_int(value.inputTokens) + ",\"outputTokens\":" + opt_int(value.outputTokens) +
-    ",\"cacheReadTokens\":" + opt_int(value.cacheReadTokens) + ",\"cacheWriteTokens\":" + opt_int(value.cacheWriteTokens) +
-    ",\"reasoningTokens\":" + opt_int(value.reasoningTokens) + "}"
-}
-
 proc build_receipt(termination: Str) -> Result[Str, Error] {
-  let accounting = inclusive_usage()?
   var parts: List[Str] = [
     "\"schema\":2",
     "\"transport\":\"acp\"",
@@ -479,8 +270,8 @@ proc build_receipt(termination: Str) -> Result[Str, Error] {
     "\"quota_resets_at\":" + fx.quoted(quota_resets_at)?,
     "\"final_text\":" + json.encode(final_text)?,
     "\"usage\":" + usage_json,
-    "\"inclusive_usage\":" + tokens_json(accounting.inclusive),
-    "\"usage_source\":" + json.encode(accounting.source)?,
+    "\"inclusive_usage\":null",
+    "\"usage_source\":\"receipt\"",
     "\"termination\":" + json.encode(termination)?,
     "\"permission_requests\":" + f"{permission_requests}",
     "\"policy_violation\":" + fx.quoted(policy_violation)?,
@@ -1020,22 +811,6 @@ proc converse() -> Result[Unit, Error] {
       return Ok()
     }
   }
-  var fx_home: Str? = job_fx_home
-  if fx_home == null {
-    let env_map = as_map(job_env_base)
-    if env_map != null {
-      let home_value = records.field(env_map, "FX_HOME")
-      if home_value is Str { fx_home = home_value }
-    }
-  }
-  if fx_home != null and (fx_home ?? "") != "" {
-    let home = fx_home ?? ""
-    session_log_path = f"{home}/sessions/v2/{id}/log.jsonl"
-    session_log_baseline = log_size_of(session_log_path ?? "")
-  } else {
-    session_log_path = null
-    session_log_baseline = null
-  }
   let offset = log_size()
   let prompt_params = "{\"sessionId\":" + encode_text(id) + ",\"prompt\":[{\"type\":\"text\",\"text\":" + encode_text(job_prompt) + "}]}"
   let response_opt = rpc("session/prompt", prompt_params, true)?
@@ -1065,10 +840,10 @@ proc apply_prompt_response() -> Result[Unit, Error] {
     return Ok()
   }
   stop_reason = reason_text
-  usage_value = records.field(outcome, "usage")
-  if usage_value != null {
+  let usage = records.field(outcome, "usage")
+  if usage != null {
     let path: List[Union[Str, Int]] = ["result", "usage"]
-    usage_json = ordered_json(response_raw_prompt, usage_value, path)?
+    usage_json = ordered_json(response_raw_prompt, usage, path)?
   } else {
     usage_json = "null"
   }
@@ -1219,7 +994,6 @@ proc main() -> Result[Int, Error] {
   job_resume = parsed.resume
   job_acp_log = parsed.acp_log
   job_events = parsed.events
-  job_fx_home = parsed.fx_home
   job_executor = parsed.executor
   job_proxy_pid = parsed.proxy_pid
   job_proxy_start = parsed.proxy_start

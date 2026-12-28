@@ -1,9 +1,9 @@
 {
   "subagent-bridge": true,
   "claude": true,
-  "codex": true,
+  "codex": false,
   "codex-bridge-worker": false,
-  "pi": true,
+  "pi": false,
   "opencode": true,
   "opencode-go": true,
   "devin": true,

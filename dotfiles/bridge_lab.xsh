@@ -1,7 +1,6 @@
-##! A copied checkout with one repository and one lane worktree, whose workers run on fake Codex, Pi and FX commands that a test scripts.
+##! A copied checkout with one repository and one lane worktree, whose workers run on fake Codex and FX commands that a test scripts.
 
 use bridge_checkout
-use bridge_pi
 use xsh_test
 
 ## Where a lab keeps its files. WORK is the lane worktree and STATE the bridge's records.
@@ -36,16 +35,6 @@ say() { printf '{"type":"item.completed","item":{"type":"agent_message","text":"
 fail() { printf '{"type":"turn.failed","error":{"message":"%s"}}\n' "$1"; exit 1; }
 . "$step"
 """
-const PI = r"""begin pi
-env >"$here/pi.$n.env"
-ready
-begin_run
-printf '%s\n' "$dispatched" >"$here/pi.$n.job"
-admit
-say() { finish true "\"$1\"" null; }
-fail() { finish false null "\"$1\""; }
-. "$step"
-"""
 const FX = r"""case "$1" in
   --version) echo 0.0.21; exit 0 ;;
   hook) printf '%s\n' "$*" "$PWD" >"$FX_HOME/hooks-trust.json"; exit 0 ;;
@@ -72,21 +61,13 @@ export proc step(lab: Lab, runner: Str, script: Str, turn: Int = 0) -> Result[Un
   Ok()
 }
 
-## Turns these routes on and every other one off, for Pi's agents too.
+## Turns these routes on and every other one off.
 export proc routes(lab: Lab, enabled: List[Str]) -> Result[Unit, Error] {
   let location = lab.checkout / "harnesses.json"
   var switches = json.read(location)?.require(Map[Any])?
   for name in ROUTES { switches[name] = name in enabled }
   location.write(json.encode(switches)?)?
-  bridge_pi.project(lab.source, lab.checkout, lab.root)
-}
-
-## Names the Pi providers that can serve: OpenCode Go through a login of Pi's own, the gateway unless Pi has another login for it.
-export proc serve(lab: Lab, providers: List[Str]) -> Result[Unit, Error] {
-  var keys: Map[Str] = {}
-  if "opencode-go" in providers { keys["opencode-go"] = "go-fixture" }
-  if "vercel-ai-gateway" not in providers { keys["vercel-ai-gateway"] = "metered-fixture" }
-  bridge_pi.logins(lab.root, keys)
+  Ok()
 }
 
 ## Makes a lab below TEMP whose only route is Codex, which meets its proof on every turn.
@@ -97,21 +78,16 @@ export proc create(source: Path, temp: Path, name: Str) -> Result[Lab, Error] {
   let commands = root / ".local/bin"
   for directory in [lab.checkout, repository, commands, root / "steps"] { directory.mkdir(parents: true)? }
   bridge_checkout.install(source, lab.checkout)?
-  bridge_pi.install(source, root)?
-  let package = lab.checkout / "tools/subagent-bridge/node_modules/@earendil-works/pi-coding-agent"
-  package.mkdir(parents: true)?
-  (package / "package.json").write("{}")?
   let head = "#!/bin/sh\n" + TURN.replace("ROOT", with: root.display())
   let fx = head + FX.replace("FIXTURE'", with: f"{source}/tools/subagent-bridge/test/fx-acp-fixture.sh'")
   let nothing = "#!/bin/sh\nexit 1\n"
-  let scripts: Map[Str] = {codex: head + CODEX, node: head + bridge_pi.FAKE + PI, fx, vault: nothing, opencode: nothing}
+  let scripts: Map[Str] = {codex: head + CODEX, fx, vault: nothing, opencode: nothing}
   for {key: command, value: script} in scripts {
     xsh_test.write_exec(commands / command, script)?
   }
   let policy = lab.checkout / "tools/policy/policy_data.xsh"
   policy.write(DIGEST.replace(policy.read_text()?, with: r"""${1}""" + bytes.from_text(fx).sha256().hex()))?
   (root / "login").write("Logged in using ChatGPT\n")?
-  serve(lab, [])?
   routes(lab, ["codex", "codex-bridge-worker"])?
   step(lab, "codex", "say 'proof\\nACCEPTANCE: met'")?
   let _ = bridge_checkout.git(repository, ["init", "-q", "."])?

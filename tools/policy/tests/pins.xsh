@@ -113,12 +113,8 @@ proc expert_xfx_routes() -> Result[Unit, Error] {
   let pi_gateway = data.PiPin(providerID: .GatewayProvider, id: data.CHECKPOINT, variant: .Max)
   let pi_openrouter = data.PiPin(providerID: .OpenRouterProvider, id: data.CHECKPOINT, variant: .Max)
   let pi_only = [data.PiRoute(pi_go), data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)]
-  xsh_test.expect(shipped.routes["expert"] == pi_only, "the shipped expert routes changed")?
-  same_json("committed expert routes", at(committed, ["rootRoutes", "expert"]), [
-    {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"},
-    {executor: "pi", providerID: "vercel-ai-gateway", model: data.CHECKPOINT, effort: "max"},
-    {executor: "pi", providerID: "openrouter", model: data.CHECKPOINT, effort: "max"},
-  ])?
+  xsh_test.expect(shipped.routes["expert"] == [], "the shipped expert routes changed")?
+  same_json("committed expert routes", at(committed, ["rootRoutes", "expert"]), [])?
   let go = data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: .Max, runtimeVersion: "0.0.21")
   let gateway = data.XfxPin(provider: .XfxGateway, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
   let openrouter = data.XfxPin(provider: .XfxOpenRouter, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
@@ -224,7 +220,7 @@ proc xfx_subscription_route() -> Result[Unit, Error] {
   for tier in data.TIERS {
     for route in shipped.routes[tier] { xsh_test.expect(!(route is data.XfxRoute(_)), f"{tier} has an XFX route in the shipped default")? }
     if tier in LOWER {
-      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "fx:opencode-go fx:gateway opencode-go vercel-ai-gateway openrouter")?
+      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "fx:opencode-go fx:gateway")?
     }
   }
   let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?

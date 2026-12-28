@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 53,
+     "apply": 49,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -21,9 +21,9 @@
     "schema": 1,
     "tasks": [
      {
-      "detail": "LINK: $ROOT/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
+      "detail": "links match",
       "name": "links",
-      "state": "apply"
+      "state": "current"
      },
      {
       "detail": "Brewfile packages missing",
@@ -68,11 +68,6 @@
      {
       "detail": "missing claude",
       "name": "tool:claude",
-      "state": "apply"
-     },
-     {
-      "detail": "missing codex",
-      "name": "tool:codex",
       "state": "apply"
      },
      {
@@ -266,11 +261,6 @@
       "state": "current"
      },
      {
-      "detail": "bridge absent (disabled)",
-      "name": "pi-mcp",
-      "state": "current"
-     },
-     {
       "detail": "bridge absent",
       "name": "opencode-mcp",
       "state": "current"
@@ -288,16 +278,6 @@
      {
       "detail": "missing cf",
       "name": "tool:cf",
-      "state": "apply"
-     },
-     {
-      "detail": "missing pi",
-      "name": "tool:pi",
-      "state": "apply"
-     },
-     {
-      "detail": "Pi credential file missing the opencode-go provider",
-      "name": "pi-auth",
       "state": "apply"
      }
     ]

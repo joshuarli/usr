@@ -22,13 +22,13 @@ with `xfx`, `opencode-go` and `xfx-worker` enabled, admission puts XFX routes fi
 consumes these pins and switches. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
-The [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) adds independent `xfx`, `xfx-worker` and `xfx-subscription` switches, all off by default; the `xfx` capability row and resume command are generated now, and the opt-in XFX worker routes are projected from the same typed policy when `xfx`, `opencode-go` and `xfx-worker` are enabled. `xfx-subscription` gates the Sign in with ChatGPT subscription provider route (XFX X6), keeping usr policy as the authority over the single pinned model, single effort and local `XfxSubscriptionBudgets`; the generated subscription profile uses broker auth and a loopback placeholder, so trusted credentials never appear in config. Until the principal approves a production default change, `fx`, `fx-worker`, `pi`, `codex` and `codex-bridge-worker` keep their current defaults and enabling `xfx`, `xfx-worker` or the subscription route is opt-in only.
+The [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) adds independent `xfx`, `xfx-worker` and `xfx-subscription` switches, all off by default; the `xfx` capability row and resume command are generated now, and the opt-in XFX worker routes are projected from the same typed policy when `xfx`, `opencode-go` and `xfx-worker` are enabled. `xfx-subscription` gates the Sign in with ChatGPT subscription provider route (XFX X6), keeping usr policy as the authority over the single pinned model, single effort and local `XfxSubscriptionBudgets`; the generated subscription profile uses broker auth and a loopback placeholder, so trusted credentials never appear in config. The retired `pi` and `codex` switches stay in the typed switch set off as historical switches; `fx` and `fx-worker` keep their current defaults and enabling `xfx`, `xfx-worker` or the subscription route is opt-in only.
 
 `subagent-bridge` is an independent feature switch. When false, it
-removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove
+removes bridge routes and managed MCP registrations, makes Claude sync remove
 owned bridge registrations, and projects native delegation and scope checks
-into every harness's instructions. Native Pi profiles, provider switches and
-the other harnesses remain usable. The runtime rereads the switch before
+into every harness's instructions. Native harness profiles and the other
+harnesses remain usable. The runtime rereads the switch before
 provider probes, launches, resumes and fallback; an existing MCP process lists
 no worker tools while disabled. Help, policy export and inspection, watching
 or cancellation of existing work remain available for recovery.
@@ -52,19 +52,6 @@ family and removes the default subagent override. Both modes bypass the shared
 `orchestrate`/`decide` router and always ban the Pi bridge, even when that bridge
 is enabled globally. This switch changes no other harness or Pi provider.
 See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
-
-[Pi Code Mode policy](../pi/codemode-policy.json) enables hybrid tools for
-every session in the interactive OpenAI API profile, whatever model and
-reasoning level is selected. The profile checks the selected model at session
-start and before each prompt, including after resume. Its read-only scout
-keeps direct read tools only, as do ordinary Pi, its OpenCode Go
-lanes, and batch `pi-codex-api`. The managed Pi agent-mail registration uses
-direct MCP exposure. Explicit Pi experiments can still opt in with
-`--tools +codemode`.
-
-`make toggle-pi-code-mode` flips and stages the `enabled` field in that policy.
-With the switch off, new interactive API sessions and their native children
-use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
 [`policy_data.xsh`](policy_data.xsh): `plan_of` gives one typed

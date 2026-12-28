@@ -1,6 +1,6 @@
 # Claude Code Mode
 
-[Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. The [campaign closeout](../../docs/roadmap.md#campaign-code-mode-qualification) records the Claude Opus pilot and the qualified Pi hybrid profiles.
+[Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. The [campaign closeout](../../docs/roadmap.md#campaign-code-mode-qualification) records the Claude Opus pilot; the Pi hybrid profiles were retired at G7.
 
 ## Short queries across harnesses
 
@@ -46,99 +46,20 @@ On an unsupported path Claude Code prints why and runs with the ordinary tools; 
 
 ```sh
 sh tools/code-mode/probe inventory                 # read-only facts as JSON
-sh tools/code-mode/probe check --all               # toggle, startup classifier, agent-mail and todo pilots
+sh tools/code-mode/probe check --all               # toggle, admission, native and tools pilots
 sh tools/code-mode/probe check --claude --native   # real interactive startup
 ```
 
 `check --claude --native` starts the real CLI in a PTY with the variable set, in this checkout, and classifies the startup line: `on`, `restart`, `unavailable` with its reason, `needs-confirmation` or `declined`. It never sends a keystroke, so no prompt reaches the model and it never answers the first-use confirmation, which is an account-level choice. It ends the session with SIGTERM to its process group and keeps draining the terminal until the child exits. Exit status 3 means an owner or environment gate, which the JSON `gate` field names.
 
-## Pi
+## Pi (retired)
 
-Pi 1.10.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. Explicit `--tools +codemode`, profile policy, or a Code Mode-exposed MCP server can activate it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for interactive API sessions through the [profile policy](../policy/README.md); when on, every model in that profile gets it.
-
-```sh
-sh tools/code-mode/probe check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
-```
-
-CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../../.github/workflows/pi-code-mode.yml)): macOS arm64 on the host, and Linux x64 and arm64 musl in a digest-pinned Alpine container (GitHub's JavaScript actions need glibc, so checkout stays on the host). `sh tools/code-mode/ci-pi.sh host` or `ci-pi.sh linux/arm64` runs the same steps locally: Node from `tools.lock.json`, the runtime through `ci_pi_install`, both digest-verified. The Alpine image needs `bash`, `git`, GNU `grep` (the benchmark workloads use `--include`), `procps-ng` and `python3` besides the installers' own tools. The x64 container needs a CPU with the pinned builds' x86-64-v3 floor; QEMU on Apple silicon dies with an illegal instruction, so run it on a native x64 host.
-
-`check --pi` runs the qualification tests below in turn. Each drives SDK sessions against a loopback provider that scripts the model's calls:
-
-- `pi_codemode.xsh` checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`. MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
-- `pi_mail.xsh` (PCM-2) registers agent-mail with Code Mode and direct exposure against a scratch loopback hub.
-  - One script composes `whoami`, `send`, `ask` and `list`, and feeds returned ids into later calls.
-  - Pi 1.10 connects Code Mode MCP servers in the background. Calls by name and `await api("agent-mail")` wait for the namespace. `ALL_TOOLS` reflects the tools available at the start of the script, so the probe checks the exact inventory in a second script after the first has used the namespace.
-  - Seven schema-invalid calls are rejected inside the script, and no mail moves.
-  - The `todo` CLI composes through `bash` with `--json`, and its invalid inputs leave `TODO.md` unchanged.
-  - The script fixture advertises only `bash` and `codemode`. The managed mail server uses direct exposure in conventional Pi. The fixture exercises both modes and per-tool exposure overrides.
-  - Scripts get MCP results as `{content: [{type: "text", text: JSON}]}` with no `structuredContent`.
-  - A failed nested `bash` resolves to `{output, exit_code}` instead of throwing.
-  - Pi coerces wrongly typed scalars (`text: 5` is sent as `"5"`) rather than rejecting them.
-- `pi_subagents.xsh` (PCM-3) runs the real `pi-subagents` extension and agent profiles with the toggle's settings.
-  - The shipped OpenCode Go lanes use direct tools. An explicit fixture opt-in checks that lane scripts reach exactly the declared direct tools and that scouts cannot reach `bash`, `edit` or `write`.
-  - Model pins, capability ceilings and the depth limit hold.
-  - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.
-  - Script model admission: the pinned pi-build runtime lets a `codemode` script run only classifier and image models listed in `codemode.admittedModels` of the global agent settings, and usr lists none. In every lane, `models.classify` is refused before any request, and no classifier request reaches the fixture provider. `modelScope` governs only subagent chat models, so this setting is the control for script inference.
-  - `pi-codex-api-interactive` offers hybrid tools to every parent model and to its mechanic, worker and expert roles; the read-only scout keeps direct read tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
-
-- `pi_bench_checks.xsh` (PCM-4) checks the benchmark below.
-  - Every workload passes its oracle in each arm, and the arms do the same underlying operations.
-  - Scripted models that skip, cut short or fabricate work are rejected.
-  - The live runner refuses without its gates, and signals clean up.
-  - A stub-provider live run respects the session cap, streams one result line per session, hides the credentials from tools and stops at the first provider error.
-
-### Pi arms benchmark (PCM-4)
-
-On the pinned XSH runtime (use the host triple from `bootstrap/xsh-runtime.lock`; macOS arm64 is shown):
-
-```sh
-XSH_MODULE_PATH=dotfiles:tools/sync:tools/pi:tools/code-mode/bench:tools/code-mode/src \
-  sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock tools/code-mode/bench/pi_bench.xsh ~/.local/share/pi-runtime/current
-XSH_MODULE_PATH=dotfiles:tools/sync:tools/pi:tools/code-mode/bench:tools/code-mode/src \
-  sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock tools/code-mode/bench/pi_bench.xsh RUNTIME --live --model PROVIDER/MODEL --max-sessions N --agent-dir DIR
-```
-
-The replay arm compares conventional, hybrid and `only` on five workloads: explore, edit-test, multi-edit, diagnose and a one-tool control.
-- A loopback provider plays each arm's authored call plan.
-- An oracle checks every trial's files, answer and operation counts.
-- Arm order is counterbalanced, with 6 reps by default.
-- It measures model requests, tool-result bytes returned to the model, underlying operations and local wall time, not model quality, tokens or inference speed.
-
-On 2026-12-05, compared with conventional, the hybrid and `only` arms:
-- **Requests:** halved them on the chained workloads (edit-test 4 to 2, multi-edit 4 to 2).
-- **Tool-result bytes:** returned 4% to 19% of the bytes on the filtering workloads (explore 2813 to 107).
-- **Wall time:** added about 15 ms of script-worker time per session.
-- **Control:** were worse on the one-tool control (79 against 18 bytes).
-
-The live runner records a per-session JSON line and a summary.
-- **Gates:** it needs `--live`, a model, a positive session cap, and an agent directory holding `auth.json`.
-- **Credentials:** the model's tools get a scrubbed environment, and the credentials copy sits outside the workspace with mode 0600. A guard blocks tool calls that name the copy, but this is not a filesystem sandbox.
-- **Stopping:** the runner stops at the first authentication, model or provider error.
-- **Metrics:** latency and token summaries cover passing sessions. Cost per success charges every attempt to the successes. In hybrid, count records with `outerCalls > 0` to measure voluntary adoption.
-- **Failures:** each failed session records oracle reasons and a tool trace with names, nesting and error flags. Tool arguments and results are excluded from the trace.
-- **Multi-edit:** the handlers start with a valid legacy import alias. The oracle requires a direct import of the replacement and an updated reference in each handler, allows import formatting changes and rejects unrelated edits.
-
-### FX native composition
-
-FX 0.0.21 is pinned in [`tools/subagent-bridge/experiment/fx/pin.json`](../subagent-bridge/experiment/fx/pin.json). `check --fx` uses a verified binary only:
-
-- `$HOME/.local/bin/fx` when its SHA-256 matches the pin (the sync-installed path);
-- otherwise `.work/tmp/fx-spike/<target>/installed-home/.local/bin/fx`, installed by `TMPDIR="$PWD/.work/tmp" sh tools/subagent-bridge/experiment/fx/run-xsh.sh setup.xsh TARGET`.
-
-`USR_FX_BINARY` selects one path, which must still match the pinned digest and version. The check is separate like `--pi` and is not in `--all`; a missing or mismatched binary exits 3 with a `gate` naming the setup command.
-
-```sh
-sh tools/code-mode/probe check --fx
-```
-
-The check runs `tools/code-mode/fx_checks.xsh` on the pinned XSH runtime and uses a loopback provider and a stdio fixture MCP server only; neither the checks nor the fixture need Node. It verifies toolbox progressive discovery (initial declarations and the model-visible toolbox menu), shell-composed MCP filtering through `fx mcp call` and `jaq`, a shell pipeline invoking the XSH-backed `tools/code-mode/capture` CLI, nested permission refusals for direct-denied and toolbox-hidden MCP tools (before any server `tools/call`), a scout profile with no shell or MCP access, SIGINT cancellation of a nested shell process tree with a PID-tree oracle, and session resume after a composed call retaining identity and history. See the [2026-12-16 qualification](../../docs/verification/fx-code-mode-qualification-2026-12-16.md) for measured evidence.
-
-```sh
-XSH_MODULE_PATH=dotfiles:tools/sync:tools/pi:tools/code-mode/bench:tools/code-mode/src \
-  sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock tools/code-mode/bench/fx_bench.xsh FX_BINARY [--pi-runtime RUNTIME] [--reps N] [--only ID,...] [--raw]
-```
-
-`fx_bench.xsh` runs the four-arm replay benchmark on the same `pi_workloads.xsh` workloads and oracles: Pi conventional, Pi hybrid Code Mode, FX conventional, and FX shell-composed (MCP and XSH CLI/jaq filtering). It verifies the FX pin and version, defaults `--pi-runtime` to `USR_PI_RUNTIME_DIR` or `~/.local/share/pi-runtime/current`, and defaults `--reps` to 8 (a multiple of the four arms). All arms use scripted loopback providers; the report measures requests, tool-result bytes, underlying operations, wall time, setup time and local overhead. Scripted replay reports no model token usage, and live inference is never mixed into replay rows.
+Pi's `codemode` tool, the hybrid `tools/pi/codemode-policy.json` toggle, the
+Pi Code Mode harnesses (`pi_codemode.xsh`, `pi_mail.xsh`, `pi_subagents.xsh`,
+`pi_bench_checks.xsh`), the `pi_bench.xsh` benchmark, `probe check --pi` and
+the Pi CI workflows were removed with Pi at G7 (2026-12-28). XFX's native
+`toolbox` profile policy replaces the Code Mode surface (see [XFX](#xfx));
+[docs/pi.md](../../docs/pi.md) records the retirement.
 
 ## Live lifecycle journey (CM-1)
 
@@ -223,8 +144,8 @@ generated tool lists; `xfx-toolbox-policy-toggle` runs on the pinned artifact to
 show `xfx status --json` and a scripted loopback provider request offer
 `toolbox` only when the settings list it, including an interactive copy with
 `toolbox` removed and denied. There is no separate XFX Code Mode boolean
-switch; Claude's `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` toggle and Pi's
-`tools/pi/codemode-policy.json` toggle remain separate harness toggles.
+switch; Claude's `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` toggle remains the
+separate harness toggle.
 
 The checks cover the toolbox menu and
 search/open/run, permission denial before MCP execution, the 24576-byte
@@ -237,5 +158,4 @@ model-origin `toolbox` tool calls and results and emits no script-origin
 
 `xfx_bench.xsh` runs the four-arm replay (Pi conventional, Pi hybrid, XFX
 conventional and XFX shell-composed) on the shared `pi_workloads.xsh`
-workloads and oracles, in the same shape as `fx_bench.xsh`. Its provider calls
-are scripted loopback replays.
+workloads and oracles. Its provider calls are scripted loopback replays.

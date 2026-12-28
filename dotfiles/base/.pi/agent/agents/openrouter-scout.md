@@ -15,8 +15,7 @@ tools:
 allowNestedSubagents: true
 maxSubagentDepth: 2
 timeoutMs: 14400000
-allowedAgents:
-  - openrouter-scout
+allowedAgents: []
 # policy:end native-profile
 ---
 

@@ -1,4 +1,4 @@
-##! The XSH claude, codex, devin and opencode installers over served mirror archives and fake programs, offline, replayed against fixtures recorded from Python sync.
+##! The XSH claude, devin and opencode installers over served mirror archives and fake programs, offline, replayed against fixtures recorded from Python sync.
 
 use xsh_prepared as xp
 use xsh_tools_rig as rig
@@ -11,7 +11,6 @@ const MINIMAL = ["sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", "cksu
                  "basename", "cut", "cp", "touch"]
 const PROGRAM = "#!/bin/sh\necho harness\n"
 const SHIM_TEXT = "#!/bin/sh\nexec \"\x24{HOME}/.opencode/bin/opencode\" \"\x24@\""
-const CODEX_VERSION = "0.169.0"
 const OPENCODE_VERSION = "2.3.0"
 
 type Pins = {claude: Str, mirror_base: Str, devin_base: Str}
@@ -31,10 +30,6 @@ proc pins() -> Result[Pins, Error] {
   Ok(Pins(claude: constant(text, "CLAUDE_INSTALL_SHA256")?, mirror_base: constant(text, "MIRROR_BASE")?, devin_base: constant(text, "DEVIN_BASE")?))
 }
 
-proc codex_target(platform: rig.Platform) -> Str {
-  if platform == .Darwin { "aarch64-apple-darwin" } else { "x86_64-unknown-linux-musl" }
-}
-
 proc opencode_target(platform: rig.Platform) -> Str {
   if platform == .Darwin { "darwin-arm64" } else { "linux-x64" }
 }
@@ -52,7 +47,7 @@ proc label(platform: rig.Platform) -> Str {
 }
 
 proc normalize(text: Str) -> Result[Str, Error] {
-  let staged = regex.compile("/\\.(codex|opencode|opencode-shim)\\.\\w{6,}(?:\\.tmp)?")?
+  let staged = regex.compile("/\\.(opencode|opencode-shim)\\.\\w{6,}(?:\\.tmp)?")?
   let temporary = regex.compile("\\.tmp[A-Za-z0-9_]{4,}")?
   let script = regex.compile("\\w+\\.install\\.\\w+")?
   Ok(script.replace(temporary.replace(staged.replace(text, with: "/." + r"${1}" + ".<stage>"), with: "<stage>"), with: "<script>"))
@@ -303,21 +298,6 @@ proc a_missing_file_command_warns_about_kept_launchers(c: xp.Case) -> Result[Uni
 const CLAUDE_LATEST = "https://downloads.claude.ai/claude-code-releases/latest"
 const ZEROS = "0000000000000000000000000000000000000000000000000000000000000000"
 
-proc required_codex() -> List[rig.Member] {
-  [rig.text_file("codex-package.json", "{}"), rig.text_file("bin/codex", PROGRAM), rig.text_file("bin/codex-code-mode-host", PROGRAM), rig.text_file("codex-path/rg", PROGRAM)]
-}
-
-proc codex(c: xp.Case, members: List[rig.Member]? = null, pinned: Bool = true, body: Bytes? = null, serve: Bool = true) -> Result[Str, Error] {
-  let target = codex_target(rig.platform_of(c)?)
-  let bundle = if let given = body { given } else { rig.packed(c, members ?? required_codex(), .Gzip)? }
-  github_release(c, "openai/codex", f"rust-v{CODEX_VERSION}", f"codex-package-{target}.tar.gz", bundle, if pinned { rig.digest(bundle) } else { ZEROS }, serve)
-}
-
-proc codex_default(c: xp.Case) -> Result[Unit, Error] {
-  let _ = codex(c)?
-  Ok()
-}
-
 proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   begin(c)?
@@ -344,10 +324,8 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   rig.feed(c, "laputa-systems/zzz", [["release-1", "2026-01-02T00:00:00Z"]])?
   rig.put(c, f"{base}/{asset}.tar.xz", zzz, {etag: "\"one\""})?
   rig.put_text(c, f"{base}/SHA256SUMS", f"{rig.digest(zzz)}  {asset}.tar.xz\n")?
-  codex_default(c)?
-  let refused = rig.tools_run(c, ["codex", "pi"], 1)?
+  let refused = rig.tools_run(c, ["pi"], 1)?
   xp.has("refusal", refused.err, "this CPU is older than x86-64-v3")?
-  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "", "a refused request installed codex")?
   let ran = rig.tools_run(c, [], 0)?
   xp.has("report", ran.out, "skipped")?
   xp.has("report", ran.out, "pi")?
@@ -365,263 +343,7 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   rig.home(c, ".opencode/bin/opencode").remove()?
   xp.has("missing plan", rig.sync(c, ["plan"], 0)?.out, "portable OpenCode needs installation")?
   let missing = rig.tools_run(c, ["opencode"], 1)?
-  xp.has("missing", missing.err + missing.out, "download failed")?
-  xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")?
-  rig.unserve(c, "https://api.github.com/repos/openai/codex/releases/tags/rust-v" + CODEX_VERSION)?
-  let binary = f".codex/packages/standalone/releases/{CODEX_VERSION}-{codex_target(.Linux)}/bin/codex"
-  rig.write(c, binary, f"#!/bin/sh\necho codex-cli {CODEX_VERSION}\n")?
-  let kept = rig.tools_run(c, ["codex"], 0)?
-  xp.has("offline", kept.err, "keeping installed codex")?
-  rig.write(c, binary, "#!/bin/sh\nexit 1\n")?
-  let broken = rig.tools_run(c, ["codex"], 1)?
-  xp.has("broken", broken.err + broken.out, "could not resolve the latest GitHub release")
-}
-
-proc codex_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  rig.use_platform(c, .Linux)?
-  begin(c)?
-  codex_default(c)?
-  let target = codex_target(.Linux)
-  let base = rig.home(c, ".codex/packages/standalone/releases")
-  var seeded: List[Path] = []
-  for version in ["0.160.0", "0.165.0", "0.168.0"] {
-    let dir = fp"{base.display()}/{version}-{target}"
-    dir.mkdir(parents: true)?
-    seeded = seeded.push(dir)
-  }
-  let installed = step_unchecked(c, ["codex"], 0)?
-  xp.same_json("state", rig.states(installed)?, ["applied"])?
-  xp.expect(xp.kind_at(seeded[0]) == "", "the oldest codex release was not pruned")?
-  xp.expect(xp.kind_at(seeded[1]) == "", "the second-oldest codex release was not pruned")?
-  xp.expect(xp.kind_at(seeded[2]) == "dir", "the newest previous codex release was not kept")
-}
-
-proc codex_install_repeat_and_legacy_reinstall(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  for platform in platforms() {
-    rig.use_platform(c, platform)?
-    let target = codex_target(platform)
-    let release = f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}"
-    let installed = f"✓ Installed {c.root}/home/.local/bin/codex"
-    begin(c)?
-    let _ = codex(c, [rig.text_file("codex-package.json", "{}"), rig.dir("bin/"), rig.text_file("bin/codex", PROGRAM), rig.text_file("bin/codex-code-mode-host", PROGRAM),
-                      rig.text_file("codex-path/rg", PROGRAM), rig.hard("codex-path/rg2", "codex-path/rg"), rig.sym("bin/alias", "codex"), rig.text_file("share/note", "x")])?
-    let first = step(c, ["codex"], 0)?
-    let second = step(c, ["codex"], 0)?
-    retire_codex(c)?
-    codex_default(c)?
-    let third = step(c, ["codex"], 0)?
-    retire_codex(c)?
-    codex_default(c)?
-    rig.write(c, ".local/state/dl/codex", f"codex-{CODEX_VERSION}-{target}\n", 0o644)?
-    rig.home(c, release).remove()?
-    let fourth = step(c, ["codex"], 0)?
-    same("legacy with a current record", fourth.stderr, [installed])?
-    same("applied", rig.states(first)?, ["applied"])?
-    same("first", first.stderr, [installed])?
-    same("repeat", second.stderr, [f"· codex is current ({CODEX_VERSION})"])?
-    let home = first.home
-    xp.same("codex launcher", home.get(".local/bin/codex")?, f"link {c.root}/home/{release}/bin/codex")?
-    xp.expect(".local/bin/codex-code-mode-host" in home == (platform == .Darwin), f"{label(platform)}: the code mode host launcher is wrong")?
-    xp.same("bin", home.get(f"{release}/bin")?, "dir 755")?
-    xp.same("release", home.get(release)?, "dir 700")?
-    xp.same_int("hard link mode", rig.mode_of(home.get(f"{release}/codex-path/rg2")?), 0o755)?
-    xp.same("alias", home.get(f"{release}/bin/alias")?, "link codex")?
-    xp.same("record", rig.content_of(home.get(".local/state/dl/codex")?), f"codex-{CODEX_VERSION}-{target}\n")?
-    same("legacy", third.stderr, [installed])?
-  }
-  Ok()
-}
-
-proc retire_codex(c: xp.Case) -> Result[Unit, Error] {
-  for name in ["codex", "codex-code-mode-host"] { rig.home(c, f".local/bin/{name}").remove()? }
-  rig.home(c, ".codex").remove()?
-  rig.write(c, ".local/share/codex/current/bin/codex", PROGRAM)?
-  rig.link(c, ".local/bin/codex", rig.home(c, ".local/share/codex/current/bin/codex").display())?
-  rig.write(c, ".local/state/dl/codex", "codex-0.1.0\n", 0o644)
-}
-
-proc current_codex_keeps_its_record(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  rig.use_platform(c, .Darwin)?
-  let target = codex_target(.Darwin)
-  let release = rig.home(c, f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}")
-  begin(c)?
-  codex_default(c)?
-  rig.write(c, f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex", PROGRAM)?
-  rig.link(c, ".local/bin/codex", f"{release}/bin/codex")?
-  rig.write(c, ".local/state/dl/codex", f"codex-{CODEX_VERSION}-{target}\n", 0o644)?
-  rig.write(c, ".local/bin/other", PROGRAM)?
-  let first = step(c, ["codex"], 0)?
-  rig.home(c, ".local/bin/codex").remove()?
-  rig.link(c, ".local/bin/codex", rig.home(c, ".nowhere").display())?
-  let second = step(c, ["codex"], 1)?
-  same("current", first.stderr, [f"· codex is current ({CODEX_VERSION})"])?
-  rig.expect_failure(second, [f"{release} already exists"])
-}
-
-proc a_symlinked_directory_launcher_is_replaced(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  rig.use_platform(c, .Linux)?
-  begin(c)?
-  replay_linked_directory(c, c.fixture)
-}
-
-proc replay_linked_directory(c: xp.Case, fixture: xp.Fixture) -> Result[Unit, Error] {
-  rig.mkdir(c, "elsewhere")?
-  rig.link(c, ".local/bin/codex", rig.home(c, "elsewhere").display())?
-  codex_default(c)?
-  let seen = step_with(c, fixture, ["codex"], 0)?
-  same("applied", rig.states(seen)?, ["applied"])?
-  xp.expect(seen.home.get(".local/bin/codex")?.starts_with("link "), "the launcher is not a link")
-}
-
-proc step_with(c: xp.Case, fixture: xp.Fixture, tools: List[Str], status: Int) -> Result[rig.Seen, Error] {
-  let seen = step_unchecked(c, tools, status)?
-  xp.check(fixture, rig.recorded(seen))?
-  Ok(seen)
-}
-
-enum CodexFault { Directory, NotDirectory, SymlinkedReleases, ExistingRelease, DanglingRelease, CodexNoMetadata, CodexUnavailable, CodexRefused, CodexMismatch, Traversal, Absolute,
-                  NotTar, FifoFirst, CodexAbsoluteLink, EscapingLink, Without, PackageDirectory }
-type CodexRefusal = {name: Str, fault: CodexFault, tail: Str, reason: Str}
-
-proc before(extra: List[rig.Member], rest: List[rig.Member]) -> List[rig.Member] {
-  extra + rest
-}
-
-proc damage_codex(c: xp.Case, row: CodexRefusal, target: Str) -> Result[Unit, Error] {
-  let fault = row.fault
-  let required = required_codex()
-  if fault == .Directory {
-    rig.mkdir(c, ".local/bin/codex/inner")?
-    codex_default(c)?
-  }
-  if fault == .NotDirectory {
-    rig.write(c, ".codex/packages/standalone/releases", "file")?
-    codex_default(c)?
-  }
-  if fault == .SymlinkedReleases {
-    rig.mkdir(c, ".codex/packages/standalone")?
-    rig.link(c, ".codex/packages/standalone/releases", c.root.display())?
-    codex_default(c)?
-  }
-  if fault == .ExistingRelease {
-    rig.mkdir(c, f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}")?
-    codex_default(c)?
-  }
-  if fault == .DanglingRelease {
-    rig.mkdir(c, ".codex/packages/standalone/releases")?
-    rig.link(c, f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}", rig.home(c, "nowhere").display())?
-    codex_default(c)?
-  }
-  if fault == .CodexUnavailable { let _ = codex(c, serve: false)? }
-  if fault == .CodexRefused { rig.refuse(c, codex(c)?, 500)? }
-  if fault == .CodexMismatch { let _ = codex(c, pinned: false)? }
-  if fault == .Traversal { let _ = codex(c, required + [rig.text_file("../escape", "x")])? }
-  if fault == .Absolute { let _ = codex(c, required + [rig.text_file("/abs", "x")])? }
-  if fault == .NotTar { let _ = codex(c, body: bytes.from_text("not an archive"))? }
-  if fault == .FifoFirst { let _ = codex(c, before([rig.fifo("pipe")], required))? }
-  if fault == .CodexAbsoluteLink { let _ = codex(c, before([rig.sym("bin/evil", "/etc/passwd")], required))? }
-  if fault == .EscapingLink { let _ = codex(c, before([rig.sym("bin/evil", "../../../x")], required))? }
-  if fault == .Without { let _ = codex(c, [member for member in required if member.name != row.tail])? }
-  if fault == .PackageDirectory {
-    let _ = codex(c, [member for member in required if member.name != "codex-package.json"] + [rig.dir("codex-package.json/")])?
-  }
-  Ok()
-}
-
-proc codex_refusals(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  for platform in platforms() {
-    rig.use_platform(c, platform)?
-    let target = codex_target(platform)
-    let asset = f"codex-package-{target}.tar.gz"
-    let releases = f"{c.root}/home/.codex/packages/standalone/releases"
-    let invalid = f"{asset} contains an invalid path"
-    let extract = f"{asset} could not be extracted"
-    let missing = f"{asset} is missing required package files"
-    let existing = f"{releases}/{CODEX_VERSION}-{target} already exists"
-    var rows = [
-      CodexRefusal(name: "directory", fault: .Directory, tail: "", reason: f"{c.root}/home/.local/bin/codex is a directory"),
-      CodexRefusal(name: "not a directory", fault: .NotDirectory, tail: "", reason: f"{releases} is not a directory"),
-      CodexRefusal(name: "symlinked releases", fault: .SymlinkedReleases, tail: "", reason: f"{releases} is not a directory"),
-      CodexRefusal(name: "existing release", fault: .ExistingRelease, tail: "", reason: existing),
-      CodexRefusal(name: "dangling release", fault: .DanglingRelease, tail: "", reason: existing),
-      CodexRefusal(name: "metadata unavailable", fault: .CodexNoMetadata, tail: "", reason: "could not resolve the latest GitHub release"),
-      CodexRefusal(name: "unavailable", fault: .CodexUnavailable, tail: "", reason: f"{asset} download failed"),
-      CodexRefusal(name: "refused", fault: .CodexRefused, tail: "", reason: f"{asset} download failed"),
-      CodexRefusal(name: "digest", fault: .CodexMismatch, tail: "", reason: f"{asset} checksum mismatch"),
-      CodexRefusal(name: "traversal", fault: .Traversal, tail: "", reason: invalid),
-      CodexRefusal(name: "absolute", fault: .Absolute, tail: "", reason: invalid),
-      CodexRefusal(name: "not tar", fault: .NotTar, tail: "", reason: invalid),
-      CodexRefusal(name: "fifo first", fault: .FifoFirst, tail: "", reason: extract),
-      CodexRefusal(name: "absolute link", fault: .CodexAbsoluteLink, tail: "", reason: extract),
-      CodexRefusal(name: "escaping link", fault: .EscapingLink, tail: "", reason: extract),
-    ]
-    for member in required_codex() { rows = rows.push(CodexRefusal(name: f"without {member.name}", fault: .Without, tail: member.name, reason: missing)) }
-    rows = rows.push(CodexRefusal(name: "package is a directory", fault: .PackageDirectory, tail: "", reason: missing))
-    for row in rows {
-      begin(c)?
-      damage_codex(c, row, target)?
-      let seen = step(c, ["codex"], 1)?
-      rig.expect_failure(seen, [f"RuntimeError: install codex skipped: {row.reason}"])?
-      same(f"{label(platform)} {row.name}", seen.stderr, [f"✗ Skipping codex: {row.reason}"])?
-      xp.expect(".local/state/dl/codex" not in seen.home, f"{label(platform)} {row.name}: a record was written")?
-    }
-    begin(c)?
-    damage_codex(c, CodexRefusal(name: "fifo first", fault: .FifoFirst, tail: "", reason: extract), target)?
-    let extracted = step(c, ["codex"], 1)?
-    xp.expect([name for name in extracted.home.keys() if name.ends_with("/.codex.<stage>")].len() > 0, "no staged extraction was left behind")?
-  }
-  Ok()
-}
-
-proc codex_follows_a_custom_home(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  rig.use_platform(c, .Darwin)?
-  let custom = fp"{c.root}/custom-codex"
-  let target = codex_target(.Darwin)
-  rig.setenv(c, "CODEX_HOME", custom.display())?
-  begin(c)?
-  custom.remove()?
-  codex_default(c)?
-  let first = step(c, ["codex"], 0)?
-  xp.same("launcher", first.home.get(".local/bin/codex")?, f"link {custom}/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex")?
-  xp.expect(".codex" not in first.home, "the default Codex home was used")?
-  rig.setenv(c, "CODEX_HOME", "")?
-  begin(c)?
-  codex_default(c)?
-  let second = step(c, ["codex"], 0)?
-  xp.expect(f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}" in second.home, "the default Codex home was not used")
-}
-
-proc codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  rig.use_platform(c, .Linux)?
-  let target = codex_target(.Linux)
-  let tag = f"rust-v{CODEX_VERSION}"
-  let tagged = f"https://api.github.com/repos/openai/codex/releases/tags/{tag}"
-  let latest = "https://api.github.com/repos/openai/codex/releases/latest"
-  let alphas = [["rust-v0.180.0-alpha.12", "2026-12-20T22:34:52Z"], ["rust-v0.180.0-alpha.11", "2026-12-20T16:39:37Z"], ["rust-v0.179.0-alpha.5.2", "2026-12-17T19:41:19Z"]]
-  begin(c)?
-  codex_default(c)?
-  let document = rig.served_text(c, tagged)?
-  xp.expect(document != null, "the release document was not served")?
-  rig.unserve(c, tagged)?
-  rig.feed(c, "openai/codex", alphas)?
-  rig.put_text(c, latest, document ?? "")?
-  let first = step_unchecked(c, ["codex"], 0)?
-  xp.same("launcher", first.home.get(".local/bin/codex")?, f"link {c.root}/home/.codex/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex")?
-  begin(c)?
-  codex_default(c)?
-  rig.unserve(c, tagged)?
-  rig.feed(c, "openai/codex", alphas)?
-  rig.put_text(c, latest, json.encode({tag_name: "rust-v0.180.0-alpha.12", assets: []})?)?
-  let refused = step_unchecked(c, ["codex"], 1)?
-  rig.expect_failure(refused, ["RuntimeError: install codex skipped: could not resolve the latest GitHub release"])?
-  Ok()
+  xp.has("missing", missing.err + missing.out, "download failed")
 }
 
 proc platforms_doc(target: Str, entry: Any) -> Any {
@@ -693,40 +415,33 @@ proc devin_install_upgrade_and_reuse(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-proc codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down(c: xp.Case) -> Result[Unit, Error] {
+proc devin_keeps_the_set_group_id_bit_its_home_passes_down(c: xp.Case) -> Result[Unit, Error] {
+  return Ok() when system.uname()?.sysname != "Linux"
   start(c)?
   rig.use_platform(c, .Linux)?
   rig.change_mode(c, "2755", c.root)?
   rig.reset_home(c)?
-  let release = f".codex/packages/standalone/releases/{CODEX_VERSION}-{codex_target(.Linux)}"
   let versions = ".local/share/devin/cli/_versions"
   begin(c)?
   rig.change_mode(c, "2755", c.root)?
-  let _ = codex(c, [rig.text_file("codex-package.json", "{}"), rig.dir("bin/"), rig.text_file("bin/codex", PROGRAM), rig.text_file("bin/codex-code-mode-host", PROGRAM),
-                    rig.text_file("codex-path/rg", PROGRAM), rig.text_file("share/doc/note", "x")])?
   devin_default(c)?
-  let first = step(c, ["codex", "devin"], 0)?
+  let first = step(c, ["devin"], 0)?
   xp.expect(first.stderr.len() > 0, "the first install printed nothing")?
-  let directories = [release, f"{release}/bin", f"{release}/share/doc", f"{versions}/1.2.3", f"{versions}/1.2.3/lib"]
+  let directories = [f"{versions}/1.2.3", f"{versions}/1.2.3/lib"]
   var modes: Map[Str] = {}
   for name in directories { modes = modes.set(name, rig.oct_text(xp.mode_at(rig.home(c, name))?)) }
-  xp.check(c.fixture, modes)?
   var want: Map[Any] = {}
   want = want.set(directories[0], "0o2700")
   want = want.set(directories[1], "0o2755")
-  want = want.set(directories[2], "0o2755")
-  want = want.set(directories[3], "0o2700")
-  want = want.set(directories[4], "0o2755")
   xp.same_json("modes", modes, want)?
   devin_version(c, "1.2.4")?
-  let upgraded = step(c, ["codex", "devin"], 0)?
-  same("upgraded", upgraded.stderr, [f"· codex is current ({CODEX_VERSION})", "↓ Downloading devin 1.2.4 ...", f"✓ Installed {c.root}/home/.local/bin/devin"])?
+  let upgraded = step(c, ["devin"], 0)?
+  same("upgraded", upgraded.stderr, ["↓ Downloading devin 1.2.4 ...", f"✓ Installed {c.root}/home/.local/bin/devin"])?
   devin_version(c, "1.2.3")?
   let downgraded = step(c, ["devin"], 0)?
   same("downgraded", downgraded.stderr, [f"✓ Installed {c.root}/home/.local/bin/devin"])?
   let uninstall = rig.sync(c, ["uninstall"], 0)?
-  let left = [name for name in rig.listing(c, normalize)?.keys() if name.starts_with(release) or name.starts_with(f"{versions}/1.2.")]
-  xp.check(c.fixture, left)?
+  let left = [name for name in rig.listing(c, normalize)?.keys() if name.starts_with(f"{versions}/1.2.")]
   same("left after uninstall", left, [])?
   Ok()
 }
@@ -1311,11 +1026,10 @@ proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.clear_urls(c)?
   rig.use_platform(c, .Linux)?
-  rig.switch(c, {codex: true, opencode: true, pi: false, "subagent-bridge": false})?
+  rig.switch(c, {opencode: true, pi: false, "subagent-bridge": false})?
   rig.setenv(c, "DL_PROFILE", "desktop")?
   let state = rig.home(c, ".state")
   rig.setenv(c, "XDG_STATE_HOME", state.display())?
-  let codex_url = "https://github.com/openai/codex/releases.atom"
   let opencode_url = "https://github.com/anomalyco/opencode/releases.atom"
   let scenarios = [
     PlanScenario(name: "update", recorded: true, latest: "9.2.0", failing: false, detail: "installed 9.1.0, latest 9.2.0 (update available)"),
@@ -1324,26 +1038,22 @@ proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
     PlanScenario(name: "failed query", recorded: true, latest: "", failing: true, detail: "installed 9.1.0, latest release unknown"),
   ]
   for scenario in scenarios {
-    for tool in [PlanTool(name: "codex", target: codex_target(.Linux), prefix: "codex-cli ", url: codex_url, tag: "rust-v"),
-                 PlanTool(name: "opencode", target: opencode_target(.Linux), prefix: "", url: opencode_url, tag: "v")] {
-      let script = if scenario.recorded { "#!/bin/sh\nexit 1\n" } else { "#!/bin/sh\n[ \"\x241\" = --version ] && echo '" + tool.prefix + "9.1.0'\n" }
-      rig.write(c, f".local/bin/{tool.name}", script)?
-      let receipt = fp"{state}/dl/{tool.name}"
-      receipt.parent().mkdir(parents: true)?
-      if scenario.recorded { receipt.write(f"{tool.name}-9.1.0-{tool.target}\n")? } else { receipt.remove()? }
-      if scenario.latest != "" {
-        rig.feed(c, if tool.name == "codex" { "openai/codex" } else { "anomalyco/opencode" }, [[tool.tag + scenario.latest, "2026-01-01T00:00:00Z"]])?
-        rig.put_text(c, f"https://api.github.com/repos/{if tool.name == "codex" { "openai/codex" } else { "anomalyco/opencode" }}/releases/tags/{tool.tag}{scenario.latest}", json.encode({tag_name: tool.tag + scenario.latest, assets: []})?)?
-      } else if scenario.failing {
-        rig.refuse(c, tool.url, 503)?
-      } else {
-        rig.unserve(c, tool.url)?
-      }
+    let tool = PlanTool(name: "opencode", target: opencode_target(.Linux), prefix: "", url: opencode_url, tag: "v")
+    let script = if scenario.recorded { "#!/bin/sh\nexit 1\n" } else { "#!/bin/sh\n[ \"\x241\" = --version ] && echo '" + tool.prefix + "9.1.0'\n" }
+    rig.write(c, f".local/bin/{tool.name}", script)?
+    let receipt = fp"{state}/dl/{tool.name}"
+    receipt.parent().mkdir(parents: true)?
+    if scenario.recorded { receipt.write(f"{tool.name}-9.1.0-{tool.target}\n")? } else { receipt.remove()? }
+    if scenario.latest != "" {
+      rig.feed(c, "anomalyco/opencode", [[tool.tag + scenario.latest, "2026-01-01T00:00:00Z"]])?
+      rig.put_text(c, f"https://api.github.com/repos/anomalyco/opencode/releases/tags/{tool.tag}{scenario.latest}", json.encode({tag_name: tool.tag + scenario.latest, assets: []})?)?
+    } else if scenario.failing {
+      rig.refuse(c, tool.url, 503)?
+    } else {
+      rig.unserve(c, tool.url)?
     }
     let ran = rig.sync(c, ["plan"], 0)?
-    for tool in ["codex", "opencode"] {
-      xp.expect(plan_line(ran.out, tool, scenario.detail)?, f"{scenario.name}: no tool:{tool} line with {scenario.detail}")?
-    }
+    xp.expect(plan_line(ran.out, "opencode", scenario.detail)?, f"{scenario.name}: no tool:opencode line with {scenario.detail}")?
   }
   Ok()
 }
@@ -1363,44 +1073,33 @@ proc check_latest_harness(c: xp.Case, tool: Str, recorded: Bool, outcome: Str) -
   rig.use_platform(c, .Linux)?
   let latest = "9.2.0"
   let installed = if outcome == "current" { latest } else { "9.1.0" }
-  let is_codex = tool == "codex"
-  let target = if is_codex { codex_target(.Linux) } else { opencode_target(.Linux) }
+  let target = opencode_target(.Linux)
   let launcher = f".local/bin/{tool}"
   let state = f".local/state/dl/{tool}"
-  let old = if is_codex { f".codex/packages/standalone/releases/{installed}-{target}/bin/codex" } else { ".opencode/bin/opencode" }
-  let prefix = if is_codex { "codex-cli " } else { "" }
-  let old_body = f"#!/bin/sh\necho {prefix}{installed}\n"
-  let new_body = f"#!/bin/sh\necho {prefix}{latest}\n"
-  let repo = if is_codex { "openai/codex" } else { "anomalyco/opencode" }
-  let tag = if is_codex { f"rust-v{latest}" } else { f"v{latest}" }
-  let asset = if is_codex { f"codex-package-{target}.tar.gz" } else { f"opencode-{target}.tar.gz" }
-  let members = if is_codex {
-    [rig.text_file("codex-package.json", "{}"), rig.text_file("bin/codex", new_body), rig.text_file("bin/codex-code-mode-host", PROGRAM), rig.text_file("codex-path/rg", PROGRAM)]
-  } else {
-    [rig.text_file("opencode", new_body)]
-  }
+  let old = ".opencode/bin/opencode"
+  let old_body = f"#!/bin/sh\necho {installed}\n"
+  let new_body = f"#!/bin/sh\necho {latest}\n"
+  let repo = "anomalyco/opencode"
+  let tag = f"v{latest}"
+  let asset = f"opencode-{target}.tar.gz"
+  let members = [rig.text_file("opencode", new_body)]
   let bundle = rig.packed(c, members, .Gzip)?
   let checksum: Str? = if outcome == "missing" { null } else if outcome == "mismatch" { ZEROS } else { rig.digest(bundle) }
   begin(c)?
   rig.write(c, old, old_body)?
-  if is_codex and !recorded {
-    let release_dir = rig.home(c, old).parent().parent()
-    rig.link(c, ".codex/packages/standalone/current", release_dir.display())?
-    rig.link(c, launcher, f"{rig.home(c, ".codex/packages/standalone/current")}/bin/codex")?
-  } else if is_codex or recorded {
+  if recorded {
     rig.link(c, launcher, rig.home(c, old).display())?
   }
   if recorded { rig.write(c, state, f"{tool}-9.1.0-{target}\n", 0o644)? }
   let _ = github_release(c, repo, tag, asset, bundle, checksum, outcome != "current")?
   let failing = outcome == "missing" or outcome == "mismatch"
   let seen = step_unchecked(c, [tool], if failing { 1 } else { 0 })?
-  let installed_text = rig.home(c, launcher).resolve()?.read_text()?
   if failing {
     rig.expect_failure(seen, [if outcome == "missing" { "no usable SHA-256" } else { "checksum mismatch" }])?
-    xp.same("kept launcher", installed_text, old_body)?
+    xp.same("kept launcher", rig.home(c, launcher).read_text()?, old_body)?
     xp.same("kept record", rig.content_of(seen.home.get(state)?), f"{tool}-{installed}-{target}\n")?
   } else {
-    xp.same("new launcher", if is_codex { installed_text } else { rig.home(c, old).read_text()? }, new_body)?
+    xp.same("new launcher", rig.home(c, old).read_text()?, new_body)?
     xp.expect(xp.has_file(rig.home(c, launcher)), "the launcher is not a file")?
     xp.same("new record", rig.content_of(seen.home.get(state)?), f"{tool}-{latest}-{target}\n")?
     if outcome == "current" { xp.has("current", seen.stderr.join(separator: "\n"), f"{tool} is current")? }
@@ -1410,25 +1109,19 @@ proc check_latest_harness(c: xp.Case, tool: Str, recorded: Bool, outcome: Str) -
 
 proc latest_harness_replaces_identified_older_installs(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  for tool in ["codex", "opencode"] {
-    for recorded in [true, false] { check_latest_harness(c, tool, recorded, "upgrade")? }
-  }
+  for recorded in [true, false] { check_latest_harness(c, "opencode", recorded, "upgrade")? }
   Ok()
 }
 
 proc latest_harness_keeps_old_install_on_bad_digest(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  for tool in ["codex", "opencode"] {
-    for outcome in ["missing", "mismatch"] { check_latest_harness(c, tool, true, outcome)? }
-  }
+  for outcome in ["missing", "mismatch"] { check_latest_harness(c, "opencode", true, outcome)? }
   Ok()
 }
 
 proc latest_harness_does_not_download_current_asset(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  for tool in ["codex", "opencode"] {
-    for recorded in [true, false] { check_latest_harness(c, tool, recorded, "current")? }
-  }
+  for recorded in [true, false] { check_latest_harness(c, "opencode", recorded, "current")? }
   Ok()
 }
 
@@ -1501,37 +1194,6 @@ proc claude_updates_a_native_install_to_the_latest_release(c: xp.Case) -> Result
   Ok()
 }
 
-proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  rig.use_platform(c, .Linux)?
-  let name = "XshHarnessATests.test_a_symlinked_directory_launcher_is_replaced_like_python"
-  let recorded = json.read(fp"{xp.fixtures()?}/{MODULE}/{name}.json")?.require(List[Any])?
-  let first = recorded[0].require(Map[Any])?
-  let home = first.get("home")?.require(Map[Any])?
-  let directory = fp"{c.scratch}/corrupted"
-  directory.mkdir(parents: true)?
-  let documents = [first, first.set("home", home.set("extra", "unexpected entry"))]
-  for index in range(documents.len()) {
-    fp"{directory}/{name}.json".write(json.encode([documents[index]])?)?
-    let fixture = xp.open_fixture(MODULE, name, c.root, fp"{c.scratch}/corrupted-observed-{index}", directory)?
-    begin(c)?
-    let outcome = replay_linked_directory(c, fixture)
-    if index == 0 { outcome? } else { refused_at_first(outcome)? }
-  }
-  Ok()
-}
-
-proc refused_at_first(outcome: Result[Unit, Error]) -> Result[Unit, Error] {
-  match outcome {
-    Ok(_) => xp.fail("a corrupted recording replayed")
-    Err(failure) => xp.has("the failure names the observation", failure.message, "observation 1 of")
-  }
-}
-
-proc linux_only(name: Str) -> Bool {
-  name == OWNER + "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python"
-}
-
 const RECORDED = [
   "test_pinned_digests_and_versions_match_python",
   "test_claude_install_repeat_and_legacy_reinstall_match_python",
@@ -1539,14 +1201,7 @@ const RECORDED = [
   "test_claude_installer_failures_match_python",
   "test_claude_without_bash_fails_like_python",
   "test_a_missing_file_command_warns_about_kept_launchers_like_python",
-  "test_codex_install_repeat_and_legacy_reinstall_match_python",
-  "test_current_codex_keeps_its_record",
-  "test_a_symlinked_directory_launcher_is_replaced_like_python",
-  "test_codex_refusals_match_python",
-  "test_codex_follows_a_custom_home",
-  "test_codex_resolves_the_latest_when_the_feed_lists_only_prereleases",
   "test_devin_install_upgrade_and_reuse_match_python",
-  "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python",
   "test_devin_relative_current_and_foreign_links_match_python",
   "test_devin_manifest_and_download_failures_match_python",
   "test_devin_manifest_crashes_match_python",
@@ -1561,13 +1216,12 @@ const RECORDED = [
 ]
 
 proc recorded_cases() -> Result[List[Str], Error] {
-  let on_linux = system.uname()?.sysname == "Linux"
-  Ok([OWNER + name for name in RECORDED if on_linux or !linux_only(OWNER + name)])
+  Ok([OWNER + name for name in RECORDED])
 }
 
 const UNRECORDED = [
   "test_claude_timeout",
-  "test_codex_retains_two_releases",
+  "test_devin_keeps_the_set_group_id_bit_its_home_passes_down",
   "test_an_old_cpu_installs_the_portable_defaults",
   "test_latest_harness_replaces_identified_older_installs",
   "test_latest_harness_keeps_old_install_on_bad_digest",
@@ -1584,16 +1238,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_claude_installer_failures_match_python" => claude_installer_failures(c)
     "test_claude_without_bash_fails_like_python" => claude_without_bash(c)
     "test_a_missing_file_command_warns_about_kept_launchers_like_python" => a_missing_file_command_warns_about_kept_launchers(c)
-    "test_codex_retains_two_releases" => codex_retains_two_releases(c)
     "test_an_old_cpu_installs_the_portable_defaults" => an_old_cpu_installs_the_portable_defaults(c)
-    "test_codex_install_repeat_and_legacy_reinstall_match_python" => codex_install_repeat_and_legacy_reinstall(c)
-    "test_current_codex_keeps_its_record" => current_codex_keeps_its_record(c)
-    "test_a_symlinked_directory_launcher_is_replaced_like_python" => a_symlinked_directory_launcher_is_replaced(c)
-    "test_codex_refusals_match_python" => codex_refusals(c)
-    "test_codex_follows_a_custom_home" => codex_follows_a_custom_home(c)
-    "test_codex_resolves_the_latest_when_the_feed_lists_only_prereleases" => codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c)
     "test_devin_install_upgrade_and_reuse_match_python" => devin_install_upgrade_and_reuse(c)
-    "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python" => codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down(c)
     "test_devin_relative_current_and_foreign_links_match_python" => devin_relative_current_and_foreign_links(c)
     "test_devin_manifest_and_download_failures_match_python" => devin_manifest_and_download_failures(c)
     "test_devin_manifest_crashes_match_python" => devin_manifest_crashes(c)
@@ -1610,10 +1256,10 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_latest_harness_does_not_download_current_asset" => latest_harness_does_not_download_current_asset(c)
     "test_plan_reports_harness_release_status" => plan_reports_harness_release_status(c)
     "test_claude_timeout" => claude_timeout(c)
+    "test_devin_keeps_the_set_group_id_bit_its_home_passes_down" => devin_keeps_the_set_group_id_bit_its_home_passes_down(c)
     "test_claude_updates_a_native_install_to_the_latest_release" => claude_updates_a_native_install_to_the_latest_release(c)
-    "test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
 
-exit xp.suite(MODULE, recorded_cases()?, [OWNER + name for name in UNRECORDED] + [OWNER + "test_a_corrupted_fixture_fails_the_replay"], dispatch, args)
+exit xp.suite(MODULE, recorded_cases()?, [OWNER + name for name in UNRECORDED], dispatch, args)

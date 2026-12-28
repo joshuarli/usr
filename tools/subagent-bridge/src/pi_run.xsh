@@ -3,6 +3,7 @@
 use json_record as records
 use lane_git
 use process_table
+use process_tree
 use session_record
 
 error PiError = Invalid
@@ -19,6 +20,8 @@ export type Owned = {lane: lane_git.Lane, record: Map[Any]}
 
 ## The state of a Pi record's session, and the result of a run that has ended.
 export type Standing = {state: Str, result: Map[Any]?}
+## What became of a steer to a running legacy Pi worker.
+export type Receipt = {request_id: Str, accepted: Bool, answer: Map[Any]}
 
 type Asked = {channel: Path, question: Question}
 
@@ -211,4 +214,103 @@ export proc answer(host: Host, id: Str, message: Str, now: Int) -> Result[Str, E
     return Ok(answered_at)
   }
   Err(PiError.Invalid(f"No pending question for this session: {id}"))
+}
+
+## Refuses any new Pi worker: the Pi runtime and its SDK host are retired, so only workers started before retirement remain controllable.
+export pure retired() -> Error {
+  PiError.Invalid("Pi workers are retired")
+}
+
+proc save_record(directory: Path, record: Map[Any]) -> Result[Unit, Error] {
+  let id = records.text(record, "id") ?? ""
+  with root = fs.open_root(directory)? {
+    root.write_atomic(fp"{id}.pi.json".require()?, json.encode(record)? + "\n", mode: 0o600)
+  }
+}
+
+pure receipt_in(written: Str, request_id: Str) -> Map[Any]? {
+  for line in written.split("\n") {
+    let entry = records.object(json.decode(line) ?? null) ?? {}
+    return entry when records.field(entry, "id") == request_id
+  }
+  null
+}
+
+## Whether a legacy Pi session's worker took a steer that did not answer in time: true or false once it has said so, or null.
+export proc steer_receipt(directory: Path, id: Str, request_id: Str) -> Bool? {
+  let record = records.object(records.read(directory / f"{id}.pi.json") ?? null) ?? {}
+  let receipts = records.text(records.object(records.field(record, "run")) ?? {}, "receipts") ?? ""
+  return null when receipts == ""
+  let found = receipt_in(records.read_file(fp"{receipts}") ?? "", request_id)
+  if found == null { null } else { records.field(found, "ok") == true }
+}
+
+## Passes a note to a running legacy Pi session's worker and waits a moment, at most until the epoch time DEADLINE_MS, for its answer.
+export proc steer(cwd: Str, id: Str, target: session_record.Target, note: Str, deadline_ms: Int) -> Result[Receipt, Error] {
+  let found = owned(cwd, id, target)?
+  let ran = records.object(records.field(found.record, "run")) ?? {}
+  let control = records.text(ran, "control") ?? ""
+  let receipts = records.text(ran, "receipts") ?? ""
+  if control == "" or receipts == "" { return Err(PiError.Invalid("Pi worker has no steering channel")) }
+  if standing(found.record).state != "running" { return Err(PiError.Invalid("Pi worker is not running; use worker_resume for a finished session")) }
+  let request_id = records.uuid()?
+  records.append(fp"{control}", {id: request_id, message: f"PARENT STEERING (same scope and write boundaries):\n{note}"})?
+  let own = time.now() + 5000
+  let deadline = if deadline_ms < own { deadline_ms } else { own }
+  while time.now() < deadline {
+    let answer = receipt_in(records.read_file(fp"{receipts}") ?? "", request_id)
+    if answer != null {
+      if records.field(answer, "ok") != true {
+        return Err(PiError.Invalid(f"pi-subagents RPC rejected steer: {records.text(answer, "error") ?? "unknown error"}"))
+      }
+      return Ok(Receipt(request_id:, accepted: true, answer: records.object(records.field(answer, "data")) ?? {}))
+    }
+    time.sleep(100ms)?
+  }
+  Ok(Receipt(request_id:, accepted: false, answer: {delivery_status: "pending"}))
+}
+
+pure with_survivors(record: Map[Any], tree: process_tree.Tree?) -> Map[Any] {
+  let ran = records.object(records.field(record, "run")) ?? {}
+  let root = records.integer(ran, "pid") ?? 0
+  let others = if tree == null { [] } else { [member for {value: member} in tree.members if member.pid != root] }
+  var saved = record
+  saved["run"] = if others == [] { ran.remove("tree") } else { ran.set("tree", others) }
+  saved
+}
+
+pure members_of(ran: Map[Any]) -> List[process_tree.Member] {
+  var found: List[process_tree.Member] = []
+  for value in records.field(ran, "tree").require(List[Any]) ?? [] {
+    let entry = records.object(value) ?? {}
+    let pid = records.integer(entry, "pid") ?? 0
+    let proc_start = records.text(entry, "proc_start") ?? ""
+    if pid > 0 and proc_start != "" { found += [process_tree.Member(pid:, proc_start:, ppid: records.integer(entry, "ppid"), pgid: records.integer(entry, "pgid"))] }
+  }
+  found
+}
+
+## Ends a legacy Pi session's worker and every process it started; false unless all of them are known to have ended. Those that remain stay recorded, so that the session counts as running while one of them can still edit the worktree.
+export proc cancel(cwd: Str, id: Str, target: session_record.Target) -> Result[Bool, Error] {
+  let found = owned(cwd, id, target)?
+  let directory = found.lane.state_directory
+  guard let ran = records.object(records.field(found.record, "run")) else { return Ok(false) }
+  let tree = process_tree.find(records.integer(ran, "pid") ?? 0, records.text(ran, "proc_start"), members_of(ran))
+  return Ok(false) when tree == null
+  let noted = save_record(directory, with_survivors(found.record, tree))
+  let ended = process_tree.end(tree)
+  let updated = save_record(directory, with_survivors(found.record, if ended.gone { null } else { ended.tree }))
+  if !ended.gone and noted is Err(_) { updated? }
+  Ok(ended.gone)
+}
+
+## Whether a legacy Pi worker in a worktree runs, or may run because its start was cut off before it was recorded.
+export proc may_be_live(directory: Path, worktree: Str) -> Result[Bool, Error] {
+  for entry in fs.children(directory)? {
+    continue when !RECORD_NAME.matches(entry.name)
+    let record = records.read(entry.path)?.require(Map[Any])?
+    continue when records.field(record, "cwd") != worktree
+    return Ok(true) when standing(record).state in ["running", "blocked_transition"]
+  }
+  Ok(false)
 }

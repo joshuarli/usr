@@ -2,7 +2,6 @@
 
 use sync_json_text
 use sync_ownership
-use sync_pi
 
 const BRIDGE = "subagent-bridge"
 const LEGACY_BRIDGE = "pi-subagent-bridge"
@@ -11,7 +10,6 @@ const LEGACY_MCP = "claude-intercom"
 const OPENCODE_PREFIX = "sync: OpenCode worker bridge: "
 const MAIL_PREFIX = "sync: agent-mail: "
 const CLAUDE_PREFIX = "sync: Claude worker bridge: "
-const PI_PREFIX = "sync: Pi worker bridge: "
 const LAUNCHER = "/dotfiles/base/.local/bin/subagent-bridge"
 const STRIP_TYPES = "--experimental-strip-types"
 const OPENCODE_SCHEMA = "https://opencode.ai/config.json"
@@ -24,7 +22,6 @@ const LEGACY_PI_STATE_FILES = ["broker-access.json", "broker-admin.json"]
 const LEGACY_PI_STATE_DIRS = ["inbox", "outbox", "opencode-control"]
 const LEGACY_PI_SOCKETS = ["remote-gateway.sock"]
 const CLAUDE_ENTRY = "{\"type\": \"stdio\", \"command\": \"agent-mail\", \"args\": [\"mcp\"]}"
-const PI_ENTRY = "{\"command\": \"agent-mail\", \"args\": [\"mcp\"], \"exposure\": \"direct\"}"
 const XFX_ENTRY = "{\"command\": \"agent-mail\", \"args\": [\"mcp\"]}"
 
 ## A failure the Python helper reports: `Die` is its handled `ValueError` and `Crash` an uncaught exception whose traceback ends with the message.
@@ -34,7 +31,7 @@ export error BridgeError = Die | Crash
 export type OpencodeEnv = {root: Str, home: Str, config_home: Str, state_home: Str, session: Bool, path: Str}
 
 ## Agent-mail environment and harness switches; an empty text means unset.
-export type MailEnv = {home: Str, data_home: Str, config_home: Str, claude: Bool, pi: Bool, xfx: Bool}
+export type MailEnv = {home: Str, data_home: Str, config_home: Str, claude: Bool, xfx: Bool}
 
 type Document = {found: List[sync_json_text.Token], original: Str?}
 
@@ -545,13 +542,10 @@ proc enrolled(ctx: MailEnv) -> Result[Bool, Error] {
   Ok(is_file_following(credential) and !is_symlink(credential))
 }
 
-proc mail_entry(found: List[sync_json_text.Token], at: Int, pi: Bool) -> Bool {
+proc mail_entry(found: List[sync_json_text.Token], at: Int) -> Bool {
   return false when found[at].kind != "{"
   for member in sync_json_text.members(found, at) {
-    return false when member.key not in ["type", "command", "args", "env", "exposure"]
-  }
-  if let exposure = sync_json_text.lookup(found, at, "exposure") {
-    return false when !pi or !is_text(found, exposure, "direct")
+    return false when member.key not in ["type", "command", "args", "env"]
   }
   if let kind = sync_json_text.lookup(found, at, "type") {
     return false when !is_text(found, kind, "stdio")
@@ -565,6 +559,52 @@ proc mail_entry(found: List[sync_json_text.Token], at: Int, pi: Bool) -> Bool {
   return false when found[args].kind != "["
   let parts = items(found, args)
   parts.len() == 1 and is_text(found, parts[0], "mcp")
+}
+
+proc pi_mail_entry(found: List[sync_json_text.Token], at: Int) -> Bool {
+  return false when found[at].kind != "{"
+  for member in sync_json_text.members(found, at) {
+    return false when member.key not in ["type", "command", "args", "env", "exposure"]
+  }
+  if let exposure = sync_json_text.lookup(found, at, "exposure") {
+    return false when !is_text(found, exposure, "direct")
+  }
+  if let kind = sync_json_text.lookup(found, at, "type") {
+    return false when !is_text(found, kind, "stdio")
+  }
+  if let environment = sync_json_text.lookup(found, at, "env") {
+    return false when truthy(found, environment)
+  }
+  let command = if let value = sync_json_text.lookup(found, at, "command") { value } else { return false }
+  return false when found[command].kind != "str" or basename(found[command].text) != MAIL
+  let args = if let value = sync_json_text.lookup(found, at, "args") { value } else { return false }
+  return false when found[args].kind != "["
+  let parts = items(found, args)
+  parts.len() == 1 and is_text(found, parts[0], "mcp")
+}
+
+# Retires the old Pi agent-mail registration in `~/.pi/agent/mcp.json`, removing only the entry sync wrote and preserving foreign servers.
+proc retire_pi_mail(ctx: MailEnv, action: Str) -> Result[Str, Error] {
+  let file = pi_config(ctx)?
+  return Ok("absent") when !exists_following(file) or is_symlink(file) or !is_file_following(file)
+  let text = match file.read_text() {
+    Ok(found) => found
+    Err(_) => { return Ok("absent") }
+  }
+  let found = match parse(text) {
+    Ok(tokens) => tokens
+    Err(_) => { return Ok("absent") }
+  }
+  return Ok("absent") when found.len() == 0 or found[0].kind != "{"
+  guard let servers = sync_json_text.lookup(found, 0, "mcpServers") else { return Ok("absent") }
+  return Ok("absent") when found[servers].kind != "{"
+  guard let current = entry_of(found, servers, MAIL) else { return Ok("absent") }
+  return Ok("absent") when !pi_mail_entry(found, current)
+  return Err(die(f"retired agent-mail MCP registration is still present in {file}")) when action == "check"
+  var updated = sync_json_text.remove_member(found, servers, MAIL)
+  if updated[servers + 1].kind == "}" { updated = sync_json_text.remove_member(updated, 0, "mcpServers") }
+  write_json(file, updated, text, f"{file} changed concurrently; retry sync")?
+  Ok("removed")
 }
 
 proc legacy_entry(found: List[sync_json_text.Token], at: Int) -> Bool {
@@ -589,15 +629,12 @@ proc sync_servers(file: Path, label: Str, desired: Str, action: Str, section: St
     return Err(die(f"{file} {section} must be an object")) when found[at].kind != "{"
   }
   let current = entry_of(found, first, MAIL)
-  let pi = label == "Pi"
   if let at = current {
-    return Err(die(f"{file} already names a different {MAIL} MCP server; leaving it unchanged")) when !mail_entry(found, at, pi)
+    return Err(die(f"{file} already names a different {MAIL} MCP server; leaving it unchanged")) when !mail_entry(found, at)
   }
-  let needs_exposure = if let at = current { pi and sync_json_text.lookup(found, at, "exposure") == null } else { false }
   let retired = if let at = entry_of(found, first, LEGACY_MCP) { legacy_entry(found, at) } else { false }
   if action == "check" {
     return Err(die(f"{MAIL} MCP registration is missing from {file}")) when current == null
-    return Err(die(f"{MAIL} MCP registration in {file} needs direct exposure; run sync")) when needs_exposure
     return Err(die(f"{file} still registers the retired {LEGACY_MCP} MCP server")) when retired
     return Ok("current")
   }
@@ -616,12 +653,6 @@ proc sync_servers(file: Path, label: Str, desired: Str, action: Str, section: St
     if found[servers + 1].kind == "}" { found = sync_json_text.remove_member(found, 0, section) }
     write_json(file, found, document.original, f"{file} changed concurrently; retry sync")?
     return Ok("removed")
-  }
-  if needs_exposure {
-    let servers = sync_json_text.lookup(found, 0, section) ?? 0
-    let entry = sync_json_text.lookup(found, servers, MAIL) ?? 0
-    found = sync_json_text.set_member(found, entry, "exposure", parse("\"direct\"")?)
-    changed = true
   }
   if current == null {
     if let servers = sync_json_text.lookup(found, 0, section) {
@@ -849,10 +880,7 @@ proc install_inner(ctx: MailEnv) -> Result[Unit, Error] {
     let result = sync_servers(claude_config(ctx)?, "Claude", CLAUDE_ENTRY, "install")?
     if result == "registered" { note("sync: registered agent-mail MCP server for Claude Code")? }
   }
-  if ctx.pi {
-    let result = sync_servers(pi_config(ctx)?, "Pi", PI_ENTRY, "install")?
-    if result == "registered" { note("sync: registered agent-mail MCP server for Pi")? }
-  }
+  if retire_pi_mail(ctx, "remove")? == "removed" { note(f"sync: unregistered retired agent-mail MCP server from {pi_config(ctx)?}")? }
   if ctx.xfx {
     let result = sync_servers(xfx_config(ctx)?, "XFX", XFX_ENTRY, "install", "mcp")?
     if result == "registered" { note("sync: registered agent-mail MCP server for XFX")? }
@@ -869,7 +897,7 @@ proc install_inner(ctx: MailEnv) -> Result[Unit, Error] {
 
 proc check_inner(ctx: MailEnv) -> Result[Unit, Error] {
   if ctx.claude { let _ = sync_servers(claude_config(ctx)?, "Claude", CLAUDE_ENTRY, "check")? }
-  if ctx.pi { let _ = sync_servers(pi_config(ctx)?, "Pi", PI_ENTRY, "check")? }
+  let _ = retire_pi_mail(ctx, "check")?
   if ctx.xfx { let _ = sync_servers(xfx_config(ctx)?, "XFX", XFX_ENTRY, "check", "mcp")? }
   let directory = bin_dir(ctx)?
   for name in LEGACY_SHIMS {
@@ -888,12 +916,11 @@ proc remove_inner_mail(ctx: MailEnv) -> Result[Unit, Error] {
   remove_legacy_pi(ctx)?
   let _ = remove_legacy_opencode(ctx)?
   let claude = claude_config(ctx)?
-  let pi = pi_config(ctx)?
   if sync_servers(claude, "Claude", CLAUDE_ENTRY, "remove")? == "removed" {
     note(f"sync: unregistered agent-mail MCP server from {claude}")?
   }
-  if sync_servers(pi, "Pi", PI_ENTRY, "remove")? == "removed" {
-    note(f"sync: unregistered agent-mail MCP server from {pi}")?
+  if retire_pi_mail(ctx, "remove")? == "removed" {
+    note(f"sync: unregistered retired agent-mail MCP server from {pi_config(ctx)?}")?
   }
   if ctx.xfx {
     let xfx = xfx_config(ctx)?
@@ -926,80 +953,53 @@ export proc mail_remove(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(remove_inner_mail(ctx))
 }
 
-## What the Claude and Pi bridge workers (`bridge_worker.xsh`) read from the environment and the switchboard; an empty `state_home`, `data_home` or `path` means unset, and `enabled` is the `subagent-bridge` switch.
-export type WorkerEnv = {root: Str, home: Str, state_home: Str, data_home: Str, path: Str, enabled: Bool}
+## What the Claude bridge worker (`bridge_worker.xsh`) reads from the environment and the switchboard; an empty `state_home` or `path` means unset, and `enabled` is the `subagent-bridge` switch.
+export type WorkerEnv = {root: Str, home: Str, state_home: Str, path: Str, enabled: Bool}
 
-type Worker = {label: Str, claude: Bool, prefix: Str, config: Str, owner: Str, registered: Str, script: Str}
-
-pure claude_worker() -> Worker {
-  Worker(label: "Claude", claude: true, prefix: CLAUDE_PREFIX, config: ".claude.json", owner: "claude-mcp-owner.json",
-         registered: "Claude Code", script: "claude-worker.py")
+pure worker_config(ctx: WorkerEnv) -> Path {
+  Path(normalized(normalized(ctx.home) + "/.claude.json"))
 }
 
-pure pi_worker() -> Worker {
-  Worker(label: "Pi", claude: false, prefix: PI_PREFIX, config: ".pi/agent/mcp.json", owner: "pi-mcp-owner.json",
-         registered: "Pi", script: "pi-worker.py")
-}
-
-pure worker_config(ctx: WorkerEnv, worker: Worker) -> Path {
-  Path(normalized(normalized(ctx.home) + "/" + worker.config))
-}
-
-pure worker_owner(ctx: WorkerEnv, worker: Worker) -> Path {
+pure worker_owner(ctx: WorkerEnv) -> Path {
   let base = if ctx.state_home == "" { normalized(ctx.home) + "/.local/state" } else { ctx.state_home }
-  Path(normalized(base + "/sync/" + worker.owner))
+  Path(normalized(base + "/sync/claude-mcp-owner.json"))
 }
 
 pure worker_launcher(ctx: WorkerEnv) -> Str {
   normalized(ctx.root + LAUNCHER)
 }
 
-proc managed_node(ctx: WorkerEnv) -> Str? {
-  let managed = Path(normalized(ctx.home) + "/.local/share/nodejs/current/bin/node")
-  match fs.stat(managed, follow_symlinks: true) {
-    Ok(found) => {
-      return managed.display() when found.kind == "file" and fs.executable(found.mode)
-    }
-    Err(_) => {}
-  }
-  if let located = which("node", ctx.path) { return located.display() }
-  null
-}
-
-proc desired_entry(worker: Worker, launcher: Str) -> List[sync_json_text.Token] {
+proc desired_entry(launcher: Str) -> List[sync_json_text.Token] {
   let open = sync_json_text.Token(kind: "{", text: "{")
   let colon = sync_json_text.Token(kind: ":", text: ":")
   let comma = sync_json_text.Token(kind: ",", text: ",")
-  var out = [open]
-  if worker.claude { out = out + sync_json_text.string("type") + [colon] + sync_json_text.string("stdio") + [comma] }
-  out = out + sync_json_text.string("command") + [colon] + sync_json_text.string(launcher) + [comma]
-  out = out + sync_json_text.string("args") + [colon, sync_json_text.Token(kind: "[", text: "[")]
-  out + sync_json_text.string("mcp") + [sync_json_text.Token(kind: "]", text: "]"), sync_json_text.Token(kind: "}", text: "}")]
+  [open] + sync_json_text.string("type") + [colon] + sync_json_text.string("stdio") + [comma] +
+    sync_json_text.string("command") + [colon] + sync_json_text.string(launcher) + [comma] +
+    sync_json_text.string("args") + [colon, sync_json_text.Token(kind: "[", text: "[")] + sync_json_text.string("mcp") +
+    [sync_json_text.Token(kind: "]", text: "]"), sync_json_text.Token(kind: "}", text: "}")]
 }
 
 proc fingerprint_of(entry: List[sync_json_text.Token]) -> Result[Str, Error] {
   Ok(bytes.from_text(compact(entry, 0)?).sha256().hex())
 }
 
-proc worker_owner_record(ctx: WorkerEnv, worker: Worker) -> Result[Str?, Error] {
-  load_owner_at(worker_owner(ctx, worker))
+proc worker_owner_record(ctx: WorkerEnv) -> Result[Str?, Error] {
+  load_owner_at(worker_owner(ctx))
 }
 
-proc save_owner(ctx: WorkerEnv, worker: Worker, entry: List[sync_json_text.Token]) -> Result[Unit, Error] {
-  let owner = worker_owner(ctx, worker)
+proc save_owner(ctx: WorkerEnv, entry: List[sync_json_text.Token]) -> Result[Unit, Error] {
+  let owner = worker_owner(ctx)
   owner.parent().mkdir(parents: true)?
   return Err(die(f"refusing symlinked MCP ownership record: {owner}")) when is_symlink(owner)
   sync_ownership.replace_private(owner, "{\"fingerprint\": \"" + fingerprint_of(entry)? + "\", \"schema\": 1}\n", 384)
 }
 
-proc matches_desired(found: List[sync_json_text.Token], at: Int, worker: Worker, launcher: Str) -> Bool {
+proc matches_desired(found: List[sync_json_text.Token], at: Int, launcher: Str) -> Bool {
   return false when found[at].kind != "{"
   let members = sync_json_text.members(found, at)
-  return false when members.len() != (if worker.claude { 3 } else { 2 })
-  if worker.claude {
-    let kind = if let value = sync_json_text.lookup(found, at, "type") { value } else { return false }
-    return false when !is_text(found, kind, "stdio")
-  }
+  return false when members.len() != 3
+  let kind = if let value = sync_json_text.lookup(found, at, "type") { value } else { return false }
+  return false when !is_text(found, kind, "stdio")
   let command = if let value = sync_json_text.lookup(found, at, "command") { value } else { return false }
   return false when !is_text(found, command, launcher)
   let args = if let value = sync_json_text.lookup(found, at, "args") { value } else { return false }
@@ -1020,12 +1020,10 @@ proc registered_program(found: List[sync_json_text.Token], command: Int, parts: 
   if server.starts_with("/") and bridge { server } else { null }
 }
 
-proc worker_owned(ctx: WorkerEnv, worker: Worker, found: List[sync_json_text.Token], at: Int) -> Result[Bool, Error] {
+proc worker_owned(ctx: WorkerEnv, found: List[sync_json_text.Token], at: Int) -> Result[Bool, Error] {
   return Ok(false) when found[at].kind != "{"
-  if worker.claude {
-    if let kind = sync_json_text.lookup(found, at, "type") {
-      return Ok(false) when !is_text(found, kind, "stdio")
-    }
+  if let kind = sync_json_text.lookup(found, at, "type") {
+    return Ok(false) when !is_text(found, kind, "stdio")
   }
   let command = if let value = sync_json_text.lookup(found, at, "command") { value } else { return Ok(false) }
   return Ok(false) when found[command].kind != "str"
@@ -1036,77 +1034,53 @@ proc worker_owned(ctx: WorkerEnv, worker: Worker, found: List[sync_json_text.Tok
     return Ok(false) when truthy(found, variables)
   }
   for member in sync_json_text.members(found, at) {
-    return Ok(false) when member.key not in (if worker.claude { ["type", "command", "args", "env"] } else { ["command", "args", "env"] })
+    return Ok(false) when member.key not in ["type", "command", "args", "env"]
   }
   return Ok(true) when program in known_servers(ctx.root, ctx.home) + known_launchers(ctx.root, ctx.home)
-  let recorded = worker_owner_record(ctx, worker)?
+  let recorded = worker_owner_record(ctx)?
   if let fingerprint = recorded {
     return Ok(fingerprint == bytes.from_text(compact(found, at)?).sha256().hex())
   }
   Ok(false)
 }
 
-proc worker_document(ctx: WorkerEnv, worker: Worker) -> Result[Document, Error] {
-  let file = worker_config(ctx, worker)
-  return Err(die(f"refusing symlinked {worker.label} configuration: {file}")) when is_symlink(file)
+proc worker_document(ctx: WorkerEnv) -> Result[Document, Error] {
+  let file = worker_config(ctx)
+  return Err(die(f"refusing symlinked Claude configuration: {file}")) when is_symlink(file)
   return Ok(Document(found: parse("{}")?, original: null)) when !exists_following(file)
   let text = read_all(file)?
   let found = match parse(text) {
     Ok(tokens) => tokens
     Err(failure) => { return Err(die(f"cannot parse {file}: {failure.message}")) }
   }
-  return Err(die(f"{worker.label} configuration must be an object")) when found[0].kind != "{"
+  return Err(die("Claude configuration must be an object")) when found[0].kind != "{"
   if let servers = sync_json_text.lookup(found, 0, "mcpServers") {
-    return Err(die(f"{worker.label} mcpServers must be an object")) when found[servers].kind != "{"
+    return Err(die("Claude mcpServers must be an object")) when found[servers].kind != "{"
   }
   Ok(Document(found: found, original: text))
 }
 
-proc worker_update(ctx: WorkerEnv, worker: Worker, found: List[sync_json_text.Token], original: Str?) -> Result[Unit, Error] {
-  write_json(worker_config(ctx, worker), found, original, f"{worker.label} configuration changed concurrently; retry sync")
+proc worker_update(ctx: WorkerEnv, found: List[sync_json_text.Token], original: Str?) -> Result[Unit, Error] {
+  write_json(worker_config(ctx), found, original, "Claude configuration changed concurrently; retry sync")
 }
 
-proc worker_runtime(ctx: WorkerEnv) -> Result[Path, Error] {
-  match sync_pi.runtime_dir(ctx.home, ctx.data_home) {
-    Ok(found) => Ok(found)
-    Err(failure) => Err(die(failure.message))
-  }
-}
-
-proc dependency_current(ctx: WorkerEnv) -> Result[Bool, Error] {
-  let prefix = worker_runtime(ctx)?
-  Ok(sync_pi.bridge_current(Path(normalized(ctx.root + "/tools/subagent-bridge")), prefix))
-}
-
-proc install_dependency(ctx: WorkerEnv) -> Result[Unit, Error] {
-  let prefix = worker_runtime(ctx)?
-  let legacy = match sync_pi.legacy_dir(ctx.home, ctx.data_home) {
-    Ok(found) => found
-    Err(failure) => { return Err(die(failure.message)) }
-  }
-  match sync_pi.link_bridge(Path(normalized(ctx.root + "/tools/subagent-bridge")), prefix, legacy) {
-    Ok(_) => Ok()
-    Err(failure) => Err(die(failure.message))
-  }
-}
-
-proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> Result[Unit, Error] {
-  let document = worker_document(ctx, worker)?
+proc worker_run(ctx: WorkerEnv, requested: Str) -> Result[Unit, Error] {
+  let document = worker_document(ctx)?
   var found = document.found
   let servers = sync_json_text.lookup(found, 0, "mcpServers")
   let previous = entry_of(found, servers, BRIDGE)
   let legacy = entry_of(found, servers, LEGACY_BRIDGE)
   let launcher = worker_launcher(ctx)
-  let desired = desired_entry(worker, launcher)
+  let desired = desired_entry(launcher)
   if let at = previous {
-    return Err(die(f"{BRIDGE} already names a different MCP server; leaving it unchanged")) when !worker_owned(ctx, worker, found, at)?
+    return Err(die(f"{BRIDGE} already names a different MCP server; leaving it unchanged")) when !worker_owned(ctx, found, at)?
   }
   if let at = legacy {
-    return Err(die(f"{LEGACY_BRIDGE} is not an owned bridge; leaving it unchanged")) when !worker_owned(ctx, worker, found, at)?
+    return Err(die(f"{LEGACY_BRIDGE} is not an owned bridge; leaving it unchanged")) when !worker_owned(ctx, found, at)?
   }
   var action = requested
   if action != "remove" and !ctx.enabled {
-    let pending = previous != null or legacy != null or exists_following(worker_owner(ctx, worker))
+    let pending = previous != null or legacy != null or exists_following(worker_owner(ctx))
     if action == "plan" {
       if pending { note(f"MCP: unregister disabled {BRIDGE}")? }
       return Ok()
@@ -1117,35 +1091,31 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
     }
     if action == "install" { action = "remove" }
   }
-  let current = if let at = previous { matches_desired(found, at, worker, launcher) } else { false }
+  let current = if let at = previous { matches_desired(found, at, launcher) } else { false }
   if action == "plan" {
     if legacy != null { note(f"MCP: migrate owned {LEGACY_BRIDGE} to {BRIDGE}")? }
-    if !core and !dependency_current(ctx)? { note("OFFLINE: link vendored Pi SDK and extensions")? }
     if !current or legacy != null {
-      note(f"MCP: register {BRIDGE} with {worker.label} user scope")?
-    } else if worker_owner_record(ctx, worker)? != fingerprint_of(desired)? {
+      note(f"MCP: register {BRIDGE} with Claude user scope")?
+    } else if worker_owner_record(ctx)? != fingerprint_of(desired)? {
       note(f"MCP: record ownership of {BRIDGE}")?
     }
     return Ok()
   }
   if action == "check" {
     return Err(die(f"legacy {LEGACY_BRIDGE} registration is still active")) when legacy != null
-    return Err(die("Pi SDK worker dependency is not installed")) when !core and !dependency_current(ctx)?
-    return Err(die(f"{BRIDGE} MCP registration is missing, unowned, or outdated")) when !current or worker_owner_record(ctx, worker)? != fingerprint_of(desired)?
+    return Err(die(f"{BRIDGE} MCP registration is missing, unowned, or outdated")) when !current or worker_owner_record(ctx)? != fingerprint_of(desired)?
     return Ok()
   }
   if action == "remove" {
     if legacy != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, LEGACY_BRIDGE) }
     if previous != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, BRIDGE) }
     if previous != null or legacy != null {
-      worker_update(ctx, worker, found, document.original)?
+      worker_update(ctx, found, document.original)?
       note(f"sync: unregistered {BRIDGE}")?
     }
-    return remove_file(worker_owner(ctx, worker))
+    return remove_file(worker_owner(ctx))
   }
-  return Err(die(f"usage: {worker.script} {{plan|check|install|remove}} [--core]")) when action != "install"
-  if !core { install_dependency(ctx)? }
-  return Err(die("Node.js is missing")) when managed_node(ctx) == null
+  return Err(die("usage: claude-worker.py {plan|check|install|remove}")) when action != "install"
   if !current or legacy != null {
     if legacy != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, LEGACY_BRIDGE) }
     if let present = sync_json_text.lookup(found, 0, "mcpServers") {
@@ -1156,27 +1126,20 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
       let wrapped = [open] + sync_json_text.string(BRIDGE) + [colon] + desired + [sync_json_text.Token(kind: "}", text: "}")]
       found = sync_json_text.set_member(found, 0, "mcpServers", wrapped)
     }
-    worker_update(ctx, worker, found, document.original)?
-    note(f"sync: registered {BRIDGE} for {worker.registered}")?
+    worker_update(ctx, found, document.original)?
+    note(f"sync: registered {BRIDGE} for Claude Code")?
   }
-  save_owner(ctx, worker, desired)
+  save_owner(ctx, desired)
 }
 
-proc worker_result(worker: Worker, outcome: Result[Unit, Error]) -> Result[Unit, Error] {
+proc worker_result(outcome: Result[Unit, Error]) -> Result[Unit, Error] {
   match outcome {
     Ok(_) => Ok()
-    Err(failure) => Err(prefixed(worker.prefix, failure))
+    Err(failure) => Err(prefixed(CLAUDE_PREFIX, failure))
   }
 }
 
-## Run a Claude bridge worker action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the worker prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Claude worker bridge: `.
-export proc claude_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
-  let worker = claude_worker()
-  worker_result(worker, worker_run(ctx, worker, action, core))
-}
-
-## Run a Pi bridge worker action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the worker prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Pi worker bridge: `.
-export proc pi_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
-  let worker = pi_worker()
-  worker_result(worker, worker_run(ctx, worker, action, core))
+## Run a Claude bridge worker action (`plan`, `check`, `install` or `remove`), printing the lines the worker prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Claude worker bridge: `.
+export proc claude_run(ctx: WorkerEnv, action: Str) -> Result[Unit, Error] {
+  worker_result(worker_run(ctx, action))
 }
