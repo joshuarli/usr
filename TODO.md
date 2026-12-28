@@ -29,16 +29,6 @@ Next: 302
 - **Fix with:** none
 - **Effort:** M
 
-### USR-278 · P2 · An upgrade from stable to edge that stops halfway counts as done
-
-- **Area:** Host · Alpine
-- **Where:** host/setup.sh (`ensure_edge`)
-- **Problem:** `ensure_edge` writes the edge repositories first and then updates, upgrades and replaces `linux-lts`. The repositories are also its only sign that the upgrade is done. After one failed `apk update`, or a power cut during the upgrade, the next run skips the upgrade, the kernel, the freeze that lets GRUB read the new files, and the restart, and provisions a mix of stable and edge packages. A run with a failing stand-in `apk` showed it: the second run calls no `apk` command.
-- **Recommendation:** Run `apk` with a repositories file of its own (`--repositories-file`) and move it to /etc/apk/repositories as the last step, so that a stopped upgrade is repeated whole. A host already in this state needs `apk update`, `apk upgrade --available`, `linux-stable` in place of `linux-lts`, and a restart. Acceptance: a setup-test case that stops at each step and is run again, and `sh host/alpine/tests/continue-vm.sh`.
-- **Fix with:** none
-- **Effort:** S
-- **Blocked by:** owner: approve a change to what setup does on a real host
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain

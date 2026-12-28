@@ -219,6 +219,16 @@ proc recognizes_a_checkout(rig: Rig) -> Result[Unit, Error] {
   expect(found.user.uid == me.uid and found.user.home == home, "the resolved user is not the passwd entry")?
   expect(found.arch == "x86_64", "the architecture is not read from apk")?
   print "ok: preflight recognizes a checkout with the XSH executor"
+  let stable = "https://mirror.test/alpine/v3.24/main\n"
+  put(box, "/etc/apk/repositories.setup-edge", stable)?
+  env (path_with(box)?) {
+    expect(prov_cli.preflight(host, "server", "josh", preparing_edge_boot: true) is Err(_), "boot accepted a staged stable repository")?
+    put(box, "/etc/apk/repositories", stable)?
+    put(box, "/etc/apk/repositories.setup-edge", f"{EDGE}/main\n{EDGE}/community\n")?
+    let _ = prov_cli.preflight(host, "server", "josh", preparing_edge_boot: true)?
+    expect(prov_cli.preflight(host, "server", "josh") is Err(_), "provisioning accepted staged repositories before the upgrade finished")?
+  }?
+  put(box, "/etc/apk/repositories", f"{EDGE}/main\n{EDGE}/community\n")?
   for case in [
     {shadow: "*", mode: "control-plane", says: ""},
     {shadow: "", mode: "control-plane", says: "has an empty password"},

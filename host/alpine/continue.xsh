@@ -214,7 +214,7 @@ proc main() -> Result[Unit, Error] {
     }
     "prepare-boot" => {
       if args.len() != 1 { return Err(failed("usage: continue.sh prepare-boot")) }
-      let context = prov_cli.preflight(prov_cli.real_host()?, env.get("INSTALL_MODE")?, env.get("USER_NAME")?)?
+      let context = prov_cli.preflight(prov_cli.real_host()?, env.get("INSTALL_MODE")?, env.get("USER_NAME")?, preparing_edge_boot: true)?
       prov_tasks.prepare_edge_boot(context)
     }
     "next" => {
