@@ -144,12 +144,13 @@ pure valid_mode(mode: Str) -> Result[Str, Error] {
 }
 
 ## Check every precondition and describe the host, changing nothing. SKIPPED names the optional steps this run declines.
-export proc preflight(host: Host, mode: Str, user_name: Str, skipped: List[Str] = []) -> Result[prov_sys.Context, Error] {
+export proc preflight(host: Host, mode: Str, user_name: Str, skipped: List[Str] = [], preparing_edge_boot: Bool = false) -> Result[prov_sys.Context, Error] {
   let _ = valid_mode(mode)?
   let root = host.root
   if host.euid != 0 { refuse("run as root, for example: doas sh usr/host/alpine/install.sh")? }
   if (os_release(root)?.get("ID") ?? "") != "alpine" { refuse("this provisioner supports only Alpine Linux")? }
-  let refusal = repository_refusal(prov_sys.text_or_empty(Path(root + "/etc/apk/repositories"))?)
+  let repositories = if preparing_edge_boot { "/etc/apk/repositories.setup-edge" } else { "/etc/apk/repositories" }
+  let refusal = repository_refusal(prov_sys.text_or_empty(Path(root + repositories))?)
   if refusal != "" { refuse(refusal)? }
   let scout = prov_sys.Context(mode: mode, user: prov_sys.Account(name: user_name, uid: 0, gid: 0, home: Path(root + "/")),
                                arch: "", cpu: tuning.parse_cpuinfo("", ""), authkey: "", root: root, usr: host.usr, here: host.here,
