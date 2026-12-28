@@ -4,6 +4,7 @@ use vmlib.vm
 use guest
 use checkpoint
 use sealed
+use launcher_pins
 use store
 use vm_qemu
 
@@ -88,11 +89,7 @@ pure requested(words: List[Str]) -> Result[Request, Error] {
 # The program with which agent-admit limits a server's jobs. Its release is private, so it is not downloaded.
 proc launcher(request: Request, root: Path, arch: Str) -> Result[store.Pin?, Error] {
   if request.mode == .ControlPlane { return Ok(null) }
-  let pin = store.launcher_pin(root)?
-  if pin.target != f"{arch}-unknown-linux-musl" {
-    say(f"no {LAUNCHER} is pinned for {arch}: jobs on this disk run without a budget")?
-    return Ok(null)
-  }
+  let pin = launcher_pins.read(root, arch)?
   match store.checked(request.store, pin.sha256) {
     Ok(_) => Ok(store.Pin(name: LAUNCHER, url: "", size: 0, sha256: pin.sha256))
     Err(failure) => Err(failed(f"{failure.message}; copy {LAUNCHER} of {pin.tag} there under that name, for example from /usr/local/bin of a host that has it"))

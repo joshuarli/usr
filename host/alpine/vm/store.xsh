@@ -119,13 +119,6 @@ export proc ensure(store: Path, sha256: Str, address: Str) -> Result[Path, Error
 ## A file a bootstrap lock pins; NAME is what the guest calls it.
 export type Pin = {name: Str, url: Str, size: Int, sha256: Str}
 
-type LauncherPin = {tag: Str, target: Str, sha256: Str}
-
-## The launcher that the provisioner installs. Its release is in a private repository.
-export proc launcher_pin(root: Path) -> Result[LauncherPin, Error] {
-  json.read(fp"{root}/tools/sync/launcher.pin.json")?.require(LauncherPin)
-}
-
 type ToolAsset = {name: Str, size: Int, sha256: Str}
 type Tool = {repository: Str, tag: Str, assets: Map[ToolAsset]}
 type ToolLock = {tools: Map[Tool]}
