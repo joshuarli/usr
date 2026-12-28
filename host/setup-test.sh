@@ -214,10 +214,8 @@ ensure_edge_run() {
         PATH=$edge/bin:$PATH
         EDGE_BOX=$edge
         export PATH EDGE_BOX
-        # shellcheck disable=SC2034 # setup.sh reads it
-        os_version=$1
         as_root() { "$@"; }
-        resolved_user=ada resolved_mode=server dest=$edge ensure_edge
+        os_version=$1 resolved_user=ada resolved_mode=server dest=$edge ensure_edge
         printf 'converted=%s\n' "$converted"
     ) 2>&1
 }
