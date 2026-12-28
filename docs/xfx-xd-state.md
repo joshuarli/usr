@@ -165,7 +165,7 @@ non-stream requests and other models, rejects upstream responses that are not
 event streams, and relays a non-200 upstream status so the worker fails.
 Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
 prompts answered by the supervisor; scouts get `read_file` only and deny shell
-and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop and the `agent-goal` Stop handler for pi-goal continuation), its approved `hooks-trust.json`, the agent-mail and goal `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files. XFX `091bb04` (`e594696`) merges profile `mcp.json` and trusted project `.mcp.json` children with the `mcpServers` a client sends in `session/new`/`resume` (the bridge sends `[]`), so ACP turns start the profile `agent-mail` and `goal` children, and a saved-session Stop-hook re-ask journals `effect_pending` before its next `turn_pending` so the continuation commits once (`turn_pending`, `effect_pending`, `turn_pending`, `turn_committed`); the usr real-artifact fixture `a-real-xfx-acp-persisted-workflow` (`dotfiles/xfx-worker-test.xsh`) proves a persisted ACP worker session with the `agent-goal` Stop-hook continuation, `mcp_goal_*` and `mcp_agent-mail_*` tool results, the agent-mail `2025-06-18` negotiation (XMCP `release-49899bf…-modules`), and a `session/resume` follow-up on the committed history. XFX main `091bb04` (`702f780`) composes profile-home instructions and skills (`composition.context.compose`) in `xfx acp` as well as the TUI anchored at the OS `$HOME`; the usr real-artifact fixture `acp-context-composition-in-pinned-xfx` (`tools/agent-run/tests/test_xfx_workflow.xsh`) proves this scoped instructions copy and the profile and workspace skill listings reach the ACP request system message on the pinned archive. XFX emits primary-only usage rows (unsettled rows become `aborted` or `interrupted`; it emits no `auxiliary` or `compaction` rows), so the sum of `xfx observe --json` usage rows is complete for an XFX session; `xfx-stats` (`tools/xfx-stats`) reads the store through the shared observation reader and `tools/xfx-telemetry` and ships each deduplicated request row to Stats as an `xfx.usage.<purpose>` application event with token counters, explicit unknown marker keys and no prompts, tool text, xd payloads or credentials, defaulting off without `~/.config/xfx-stats/stats.json`; the bridge receipt's usage comes from the ACP prompt response with `usage_source: "receipt"` and `inclusive_usage: null`; the FX-only `model_call` auxiliary accounting was removed from `fx_acp_supervisor.xsh` with the FX lab at G7.
+and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop and the `agent-goal` Stop handler for pi-goal continuation), its approved `hooks-trust.json`, the agent-mail and goal `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files. XFX `28c69ec` (`e594696`) merges profile `mcp.json` and trusted project `.mcp.json` children with the `mcpServers` a client sends in `session/new`/`resume` (the bridge sends `[]`), so ACP turns start the profile `agent-mail` and `goal` children, and a saved-session Stop-hook re-ask journals `effect_pending` before its next `turn_pending` so the continuation commits once (`turn_pending`, `effect_pending`, `turn_pending`, `turn_committed`); the usr real-artifact fixture `a-real-xfx-acp-persisted-workflow` (`dotfiles/xfx-worker-test.xsh`) proves a persisted ACP worker session with the `agent-goal` Stop-hook continuation, `mcp_goal_*` and `mcp_agent-mail_*` tool results, the agent-mail `2025-06-18` negotiation (XMCP `release-49899bf…-modules`), and a `session/resume` follow-up on the committed history. XFX main `28c69ec` (`702f780`) composes profile-home instructions and skills (`composition.context.compose`) in `xfx acp` as well as the TUI anchored at the OS `$HOME`; the usr real-artifact fixture `acp-context-composition-in-pinned-xfx` (`tools/agent-run/tests/test_xfx_workflow.xsh`) proves this scoped instructions copy and the profile and workspace skill listings reach the ACP request system message on the pinned archive. XFX emits primary turn rows and `compaction` summarizing rows (manual or automatic; unsettled rows become `aborted` or `interrupted`; it emits no `auxiliary` rows), so the sum of `xfx observe --json` usage rows is complete for an XFX session; `xfx-stats` (`tools/xfx-stats`) reads the store through the shared observation reader and `tools/xfx-telemetry` and ships each deduplicated request row to Stats as an `xfx.usage.<purpose>` application event with token counters, explicit unknown marker keys and no prompts, tool text, xd payloads or credentials, defaulting off without `~/.config/xfx-stats/stats.json`; the bridge receipt's usage comes from the ACP prompt response with `usage_source: "receipt"` and `inclusive_usage: null`; the FX-only `model_call` auxiliary accounting was removed from `fx_acp_supervisor.xsh` with the FX lab at G7.
 
 Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
 session, provider/model/effort, pin and saved settings; resume normalizes the
@@ -195,8 +195,8 @@ route, proxy isolation, refusals, cancellation, crash resume, full bridge
 admission/resume and the subscription broker fixtures (keyless transport, key
 file lifecycle, admission refusals, typed provider stops, ignored legacy Codex
 login, receipts and resume pins, bridge route and scout permissions). With the pinned `xfx-darwin-arm64.tar.xz` artifact
-(`release-091bb04…`, sha256
-`2dfe600090e8662777723d1b731fbe4ae72b437685e1d2b108bb5c881eb46586`),
+(`release-28c69ec…`, sha256
+`065b19d6c06591e8d483868e0db42d078bd1ea737126134bd348c5fcd684b1b6`),
 `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
 a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
 end to end: real `xfx acp` outcome succeeded with receipt `termination:
@@ -213,7 +213,7 @@ paired pilot) is in
 XD is inspect/steer only (`xd.xsh` list, show, unresolved, submit, signal,
 cancel, resolve, prune, check, backup, observe, path and adopt); it has no
 daemon, server or `run`. The durable driver is the XFX library module
-`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3; xfx `main` `091bb04`,
+`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3; xfx `main` `28c69ec`,
 unchanged since `203e8ba` (checked 2026-12-28); contract at xfx `docs/d4-xd-driver.md`). It exports
 `KIND = "xfx.turn"`, `VERSION = 1`, `kinds()`,
 `turn_input(session, prompt, home, config)` returning `{v, session, home}`
@@ -237,7 +237,7 @@ the Report as one JSON line. `stop_on_idle: true` drives until idle/Done and
 `store_path: store` points the gate at the store's sidecars. Runtime pins:
 usr's `bootstrap/xsh-*.lock` pins shared XSH
 `release-12ec751eb459b63b7dc98f3336f4f07507a530ba` (XD dense all-null fix; xfx
-main `091bb04` and its `e4a465b` archive source pin the same release; xd `main` `5a118420` still pins `52c07fac`);
+main `28c69ec` and its `3f5ef74` archive source pin the same release; xd `main` `5a118420` still pins `52c07fac`);
 `XSH_MODULE_PATH` is the XMCP module tree (`XFX_MODULES`, the
 checkout's `modules`, the installed pinned XFX payload or the xfx dev cache),
 the XFX checkout's `src` and `integrations/xd/src`, and the XD checkout. The
@@ -279,7 +279,7 @@ release-912f626 archive; also 28/28 under `52c07fac` at `871e348`); the
 
 ## Copy-on-first-use migration boundary
 
-XFX's roadmap at `091bb04` listed the canonical XDG state layout with
+XFX's roadmap at `28c69ec` listed the canonical XDG state layout with
 copy-on-first-use migration as remaining usr adoption work, and xfx
 `docs/session-observation.md` states the copy-on-first-use rule. usr implements
 it as the explicit, opt-in utility `xfx-adopt` (`tools/xfx-adopt/adopt.xsh`,
