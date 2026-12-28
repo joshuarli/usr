@@ -8,6 +8,8 @@ workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
         - 'laputa-systems/buildlib@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
+    '.github/workflows/fleet-policy.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/pk.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/policy.yml':

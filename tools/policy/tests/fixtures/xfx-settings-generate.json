@@ -1,6 +1,6 @@
 {
   "endpoint": "http://127.0.0.1:4100/v1",
-  "generator": "opencode-go profiles: pinned xfx 203e8ba settings generate plus usr's mcp_goal_* and agent-mail MCP permission overlay on non-scout profiles (tools/policy/tests/generate.xsh xfx_mcp_extension); gateway, openrouter and subscription profiles: typed policy route projection",
+  "generator": "opencode-go profiles: pinned xfx 091bb04 settings generate plus usr's mcp_goal_* and agent-mail MCP permission overlay on non-scout profiles (tools/policy/tests/generate.xsh xfx_mcp_extension); gateway, openrouter and subscription profiles: typed policy route projection",
   "profiles": {
     "expert": {
       "effort": "max",

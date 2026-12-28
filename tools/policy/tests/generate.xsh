@@ -412,7 +412,7 @@ proc xfx_hooks(f: Fixture) -> Result[Unit, Error] {
   let table = json.get(hooks, ["hooks"], {}).require(Map[Any])?
   xsh_test.same("XFX hook events", ([name for name in table.keys()] |> sort).join(","), ([@XFX_HOOK_EVENTS] |> sort).join(","))?
   let golden = json.decode(fp"{source}/{XFX_HOOKS}".read_text()?)?
-  xsh_test.has("XFX hook golden source", at(golden, ["recorded_from"]).require(Str)?, "203e8ba")?
+  xsh_test.has("XFX hook golden source", at(golden, ["recorded_from"]).require(Str)?, "091bb04")?
   let trust = json.decode(xfx_profiles.hooks_trust(f.root)?)?
   xsh_test.same_int("XFX hook trust version", at(trust, ["version"]).require(Int)?, 1)?
   xsh_test.same("XFX hook trust path", at(trust, ["approved", 0, "path"]).require(Str)?, f"{f.root}/hooks.json")?

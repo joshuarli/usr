@@ -6,6 +6,8 @@
 sh tools/hook-fastpath/replay.sh check --reference   # offline conformance, about 6 s; exit 1 on any mismatch
 sh tools/hook-fastpath/replay.sh check --slice disk  # the production command, with usr-hook installed and without
 sh tools/hook-fastpath/replay.sh check --slice disk --disk-candidate /absolute/path/to/candidate
+sh tools/hook-fastpath/replay.sh check --real-disk # production XSH and Rust on real counters in scratch homes
+sh tools/hook-fastpath/replay.sh check --real-disk --disk-candidate /absolute/path/to/compiled-agent-disk-pressure
 sh tools/hook-fastpath/replay.sh check --all         # every component slice
 sh tools/hook-fastpath/replay.sh check --slice shell # shell shim conformance, about 13 s
 sh tools/hook-fastpath/replay.sh bench --reference   # validated timings: JSON on stdout, table on stderr
@@ -49,6 +51,20 @@ sh tools/hook-fastpath/replay.sh check --slice disk --disk-candidate "$XSH_SOURC
 Set `PACKAGE`, `NATIVE_LEX`, and `XSH_SOURCE` to absolute paths. Use the matching XSH
 toolchain and source; the compiler must report the compiled/interpreted split. Candidate
 build provenance and a replay pass are separate requirements. No timing is collected here.
+
+`check --real-disk` runs the checked-in production disk XSH entry and the Rust incumbent
+through the exact installed hook command in separate scratch homes. It independently reads
+the real system volume counters, checks `status`, output, exit status, notice state and
+the second call's cooldown, and rejects a missing start or reference-launcher fallback.
+It uses the current pinned XSH runtime and builds the production Rust binary unless
+`--native-binary PATH` supplies one. With `--disk-candidate PATH` it also runs a third
+arm. Compile the production `tools/agent-disk-pressure/src/agent-disk-pressure.xsh`
+with its sibling module. The executable must implement both `status` and `hook`.
+The check compares the total volume size, pressure decision, hook output and normalized
+state. Free space can change between samples. The caller must verify both binaries'
+provenance independently. This check does not measure latency. A changing disk near
+the threshold can make the comparison fail. No disk space is consumed to induce pressure,
+so only the host's current pressure state is exercised.
 
 ## Codex hook trust
 
