@@ -1391,6 +1391,27 @@ proc t88_journal_without_stage_or_destination_is_dropped_and_redone(c: xp.Case) 
   xp.expect(converged_now(w)?, "the plan did not converge after the link was made again")
 }
 
+proc t89_symlink_into_a_retired_context_links_the_tracked_file(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  put(w, ".pi/agent/extensions/shell-rule.js")?
+  let rule = fp"{w.root}/dotfiles/base/.omp/agent/extensions/shell-rule.js"
+  rule.parent().mkdir(parents: true)?
+  rule.symlink(to: Path("../../../.pi/agent/extensions/shell-rule.js"))?
+  switch_file(w, every_switch(true))?
+  settle(w)?
+  xp.expect(!live(home_file(w, ".pi/agent/extensions/shell-rule.js")), "the retired Pi file was linked")?
+  let location = home_file(w, ".omp/agent/extensions/shell-rule.js")
+  xp.expect(linked(location), "the OMP shell rule was not linked")?
+  xp.expect(live(location), "the OMP shell rule link dangles")?
+  xp.same("tracked source", sync_links.resolve(location)?.display(), rule.resolve()?.display())?
+  # An existing home whose link carries the old mirrored text is replaced by the direct link.
+  relink(location, "../../../.pi/agent/extensions/shell-rule.js")?
+  settle(w)?
+  xp.expect(live(location), "the upgraded OMP shell rule link dangles")?
+  xp.same("upgraded text", point(location)?, "../../../../dotfiles/base/.pi/agent/extensions/shell-rule.js")?
+  xp.expect(converged_now(w)?, "the plan did not converge after the OMP shell rule link")
+}
+
 const CASES = [
   "XshLinkTests.test_01_clean_plan_and_no_mutation",
   "XshLinkTests.test_02_foreign_file_conflicts_even_in_plan",
@@ -1471,6 +1492,7 @@ const CASES = [
   "XshLinkTests.test_86_killed_replacement_keeps_a_link_the_user_changed",
   "XshLinkTests.test_87_journal_without_its_stage_is_dropped_and_redone",
   "XshLinkTests.test_88_journal_without_stage_or_destination_is_dropped_and_redone",
+  "XshLinkTests.test_89_symlink_into_a_retired_context_links_the_tracked_file",
 ]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -1555,6 +1577,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_86_killed_replacement_keeps_a_link_the_user_changed" => t86_killed_replacement_keeps_a_link_the_user_changed(c)
     "XshLinkTests.test_87_journal_without_its_stage_is_dropped_and_redone" => t87_journal_without_its_stage_is_dropped_and_redone(c)
     "XshLinkTests.test_88_journal_without_stage_or_destination_is_dropped_and_redone" => t88_journal_without_stage_or_destination_is_dropped_and_redone(c)
+    "XshLinkTests.test_89_symlink_into_a_retired_context_links_the_tracked_file" => t89_symlink_into_a_retired_context_links_the_tracked_file(c)
     "XshLinkTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

@@ -147,7 +147,7 @@ run dependency or build setup; callers do that after the path is returned.
 
 Version retention: every installer that keeps versioned trees applies one rule through `sync_locked.retain`: after a successful install it keeps the selected tree and the one most recently modified other tree, and removes the rest. Only directories whose names have the installer's own generation shape count, so staging directories and foreign files stay, and each removal is also dropped from the ownership records. The rule covers the locked tools' payloads under `buildlib/cache/<tool>/<sha256>/` (`python3` and `git` among them), Pi's `pi-runtime/releases/`, `ssh` and `oxish` releases, `pnpm-native/releases/` and `agent-browser-native/releases/`. `bctl` and `ffmpeg` keep their own pruning. Node.js keeps only the selected release because sync reselects the version pinned in `sync_node.xsh`, and removes any other release tree whenever `nodejs` runs and finds the selected one. A tree outside these installers (`zig`, `node-build`, `agent-desktop`, `player`) is not pruned yet; legacy `~/.codex` trees stay untouched. Trees from older syncs are reclaimed on the next install of the same tool; `sync uninstall` still removes everything.
 
-Sync prunes a recorded link whose old layer source is gone, including a link that mirrored a layer symlink to a home path the layers still provide; `sh sync plan` lists these as `PRUNE`. Foreign links, still-present source links, and unrecorded links are preserved, except two legacy adapters with exact old targets: `~/.claude/AGENTS.md -> ../.codex/AGENTS.md`, which made Claude load the shared contract twice, is pruned, and `~/.claude/CLAUDE.md -> ../.codex/AGENTS.md` is retargeted to the declared bootstrap. To retire a managed link, remove its tracked declaration and run `sh sync links`. Test with an isolated `TARGET` scratch home; the old standalone `sym` command has been retired.
+Sync prunes a recorded link whose old layer source is gone, including a link that mirrored a layer symlink to a home path the layers still provide; `sh sync plan` lists these as `PRUNE`. Foreign links, still-present source links, and unrecorded links are preserved, except two legacy adapters with exact old targets: `~/.claude/AGENTS.md -> ../.codex/AGENTS.md`, which made Claude load the shared contract twice, is pruned, and `~/.claude/CLAUDE.md -> ../.codex/AGENTS.md` is retargeted to the declared bootstrap. A layer symlink whose relative target is not linked into the home, such as one that points into a retired context, is linked directly to its tracked source, and an existing link with the old mirrored target is replaced by that direct link. To retire a managed link, remove its tracked declaration and run `sh sync links`. Test with an isolated `TARGET` scratch home; the old standalone `sym` command has been retired.
 
 `~/.claude/skills -> ../.agents/skills` is declared in `tools/sync/sync_links.xsh` instead of as a layer file, because Claude Code would otherwise discover the tracked link while working inside this repository and list every skill twice. A layer file at that path is an error.
 
@@ -435,7 +435,9 @@ one-time login; no OMP pass is required. Project AGENTS.md remains readable.
 The links layer adds two files that OMP loads despite the overlay:
 `~/.omp/agent/AGENTS.md` is the normal Working Contract, and
 `~/.omp/agent/extensions/shell-rule.js` is the OMP extension that passes each
-`bash` command to `usr-hook shellrule` and blocks what it denies.
+`bash` command to `usr-hook shellrule` and blocks what it denies; it links
+directly to the tracked Pi extension file because the `~/.pi` home context is
+retired.
 This is a native configuration boundary, not a sandbox against explicit user
 overrides or arbitrary shell commands.
 

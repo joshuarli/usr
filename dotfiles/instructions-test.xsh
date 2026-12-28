@@ -191,8 +191,7 @@ proc omp_loads_the_normal_contract_and_the_pi_shell_rule() -> Result[Unit, Error
   let agent = fp"{base}/.omp/agent"
   let rule = "extensions/shell-rule.js"
   xsh_test.expect(fp"{agent}/AGENTS.md".resolve()? == normal.resolve()?, "OMP does not load the normal contract")?
-  # OMP keeps its own copy of the shell rule; the retired Pi tree is no longer linked into the home.
-  xsh_test.expect(fp"{agent}/{rule}".read_text()? == fp"{base}/.pi/agent/{rule}".read_text()?, "OMP does not carry the Pi shell rule")
+  xsh_test.expect(fp"{agent}/{rule}".resolve()? == fp"{base}/.pi/agent/{rule}".resolve()?, "OMP does not load the Pi shell rule")
 }
 
 proc prompt_submission_is_ignored_regardless_of_length() -> Result[Unit, Error] {

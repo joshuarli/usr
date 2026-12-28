@@ -52,6 +52,7 @@ const LEGACY_UNRECORDED_LINKS = [
   [".fx/AGENTS.md", "../.codex/AGENTS.md"],
   [".gemini/config/AGENTS.md", "../../.codex/AGENTS.md"],
   [".pi/agent/AGENTS.md", "../../.codex/AGENTS.md"],
+  [".omp/agent/extensions/shell-rule.js", "../../../.pi/agent/extensions/shell-rule.js"],
 ]
 const RECORD_KINDS = ["F", "D", "E", "K", "S"]
 const STAGE_NAME = "^\\.sync-link-[0-9a-f]{32}$"
@@ -405,7 +406,26 @@ export proc discover(root: Path, target: Path, platform: Str, host: Str = "") ->
     let enabled = if let active = switches { context_enabled(spec.relative, active)? } else { true }
     if enabled { desired = desired.push(spec) } else { disabled = disabled.push(spec) }
   }
-  Ok(Discovery(target: target_real, sources: sources, desired: desired, disabled: disabled))
+  var unlinked: Set[Path] = set.empty()
+  for spec in disabled { unlinked = unlinked.add(Path(spec.relative)) }
+  var home_desired: List[Spec] = []
+  for spec in desired {
+    var entry = spec
+    if !spec.directory and is_symlink(spec.source) {
+      let text = (spec.source.readlink()?).display()
+      if !text.starts_with("/") {
+        let mirrored = pointed(Path("/" + spec.relative), text).strip_prefix(Path("/"))?
+        if mirrored in unlinked {
+          # The relative target is a disabled or retired context that is not linked into the home, so link the tracked file directly.
+          let location = fp"{target_real}/{Path(spec.relative)}"
+          entry = Spec(relative: spec.relative, source: spec.source, layer: spec.layer, directory: false,
+                       home_text: relpath(spec.source.resolve()?, location.parent()), content: null)
+        }
+      }
+    }
+    home_desired = home_desired.push(entry)
+  }
+  Ok(Discovery(target: target_real, sources: sources, desired: home_desired, disabled: disabled))
 }
 
 ## Fail when two active layers would own the same tracked location.
@@ -545,6 +565,7 @@ proc same_file(left: Path, right: Path) -> Bool {
 
 proc already_correct(spec: Spec, location: Path, text: Str, planned_directories: Set[Path]) -> Result[Bool, Error] {
   if !is_symlink(location) { return Ok(false) }
+  if spec.home_text != null and (location.readlink()?).display() != text { return Ok(false) }
   if source_exists(spec.source) and same_file(location, spec.source) { return Ok(true) }
   if spec.directory { return Ok(false) }
   if (location.readlink()?).display() != text { return Ok(false) }
