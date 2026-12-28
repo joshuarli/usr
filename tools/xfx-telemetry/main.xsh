@@ -35,7 +35,7 @@ type SessionIn = {id: Str, provenance: Str, workspace: Workspace?, lineage: Line
 type Document = {schema: Str, version: Int, session: SessionIn, usage: List[Any], xd: List[Any]?}
 
 type UsageRow = {
-  request_id: Str?,
+  request_id: Str?, timestamp: Any?,
   model: Str?,
   model_observed: Str?,
   effort: Str?,
@@ -55,7 +55,7 @@ type UsageRow = {
 }
 
 type RowReport = {
-  request_id: Str?,
+  request_id: Str?, timestamp: Any?,
   turn_id: Int?,
   model: Str?,
   model_observed: Str?,
@@ -346,7 +346,7 @@ proc row_report(row: UsageRow) -> RowReport {
             effort_observed: row.effort_observed, purpose: row.purpose, status: row.status, cache_epoch: row.cache_epoch,
             prefix_hash: row.prefix_hash, input_tokens: row.input_tokens, prompt_tokens: row.prompt_tokens, output_tokens: row.output_tokens,
             reasoning_tokens: row.reasoning_tokens, cache_read_tokens: row.cache_read_tokens, cache_write_tokens: row.cache_write_tokens,
-            unknown: row.unknown)
+            unknown: row.unknown, timestamp: row.timestamp)
 }
 
 proc build_report(raw: Any, prior: PriorSession?) -> Result[Report, Error] {

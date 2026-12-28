@@ -5,7 +5,7 @@ telemetry in `session.observe/v1` documents. It reads the producer's structured
 receipts, not a transcript, and prints a JSON report or a concise text table.
 It never writes to a store and never prints prompts, tool arguments, results,
 xd task payloads, notes or credentials: only session identity, the usage
-fields listed below, the opaque `prefix_hash` digest and xd recovery counts.
+fields listed below, the opaque `prefix_hash` digest and xd recovery counts; `tools/xfx-stats` reads this report to send one event per request.
 
 ```sh
 sh tools/xfx-telemetry/run.sh --json SESSION.json
@@ -32,11 +32,11 @@ is accepted.
 From `session`: `id`, `provenance`, `workspace.cwd`, and `lineage`
 (`parent_id`, `relation`, `resumed_from`). From each `usage` row: `request_id`,
 `model`, `model_observed`, `effort`, `effort_observed`, `purpose`, `turn_id`,
-`status`, `input_tokens`, `prompt_tokens`, `output_tokens`, `reasoning_tokens`,
+`timestamp`, `status`, `input_tokens`, `prompt_tokens`, `output_tokens`, `reasoning_tokens`,
 `cache_read_tokens`, `cache_write_tokens`, `cache_epoch`, `prefix_hash` and
 `unknown`. `model`/`effort` are the configured request values and
-`model_observed`/`effort_observed` the provider-reported ones; the report
-passes them through and never infers a missing value. `entries`, `tool_calls`,
+`model_observed`/`effort_observed` the provider-reported ones; `timestamp` is
+the recorded time as the producer wrote it and is passed through; the report never infers missing values. `entries`, `tool_calls`,
 `skills` and `lifecycle` are not read. From `xd` tasks only
 `recovery.attempts`, `recovery.restarts` and each `effects[].state` are read;
 task ids, keys, operations, notes, resolutions and payloads are never read or
@@ -165,7 +165,7 @@ tool reports returned token counters only. Missing counters remain unknown.
 
 - `session`: `id`, `provenance`, `cwd`, `parent_id`, `relation`, `resumed_from`.
 - `requests`: per-request rows with identity, purpose, status, epoch,
-  `prefix_hash` and tokens.
+  `timestamp` and `prefix_hash` and tokens.
 - `duplicates`: `rows_collapsed` and `request_ids` (sorted).
 - `statuses`, `without_request_id`.
 - `totals` and `by_purpose`: requests and `{known_sum, unknown_rows}` token

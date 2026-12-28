@@ -162,7 +162,7 @@ proc usage_report() -> Result[Unit, Error] {
   expect(at_int(requests[0], ["prompt_tokens"]) == 100 and at_int(requests[1], ["prompt_tokens"]) == 200, "row prompt totals")?
   expect(at_text(requests[0], ["model_observed"]) == "plan-model" and at(requests[0], ["effort_observed"]) == null, "observed identity passthrough")?
   expect(at_int(requests[6], ["cache_read_tokens"]) == null and "cache_read_tokens" in elements(at(requests[6], ["unknown"])), "unknown cache field listed")?
-  expect(at(requests[0], ["prefix_hash"]) == null, "row prefix_hash absent stays null")?
+  expect(at(requests[0], ["prefix_hash"]) == null and "\"timestamp\":null" in json.encode(requests[0])?, "row prefix_hash absent stays null and timestamp carried")?
   let legacy_audit = ["prefix_audit"]
   expect(at_int(report, legacy_audit + ["requests"]) == 6 and at_int(report, legacy_audit + ["cold_requests"]) == 1, "legacy prefix cold count")?
   expect(at_int(report, legacy_audit + ["unknown_requests"]) == 5 and at_int(report, legacy_audit + ["reuse_requests"]) == 0, "legacy prefix unknown count")?
@@ -570,7 +570,18 @@ proc xd_resume_fixture() -> Result[Unit, Error] {
   Ok(())
 }
 
-for test in ["usage", "golden", "refusals", "empty", "stdin", "prefix-warm", "prefix-compaction", "prefix-restart", "prefix-resume", "prefix-unknown", "xd-resume"] {
+proc timestamp_passthrough() -> Result[Unit, Error] {
+  let json_run = tool(["--json", (fixtures / "timestamp.json").display()])?
+  let report = decoded(json_run)?
+  let requests = elements(at(report, ["requests"]))
+  expect(requests.len() == 3, "timestamp request count")?
+  expect(at_int(requests[0], ["timestamp"]) == 1798279202000, "millisecond timestamp passthrough")?
+  expect(at_text(requests[1], ["timestamp"]) == "2026-01-01T00:00:00Z", "text timestamp passthrough")?
+  expect(requests[2] != null and "\"timestamp\":null" in json.encode(requests[2])?, "null timestamp stays explicit")?
+  Ok(())
+}
+
+for test in ["usage", "golden", "refusals", "empty", "stdin", "prefix-warm", "prefix-compaction", "prefix-restart", "prefix-resume", "prefix-unknown", "xd-resume", "timestamp"] {
   match test {
     "usage" => usage_report()?
     "golden" => golden_document()?
@@ -582,6 +593,7 @@ for test in ["usage", "golden", "refusals", "empty", "stdin", "prefix-warm", "pr
     "prefix-resume" => prefix_resume()?
     "prefix-unknown" => prefix_unknown_fixture()?
     "xd-resume" => xd_resume_fixture()?
+    "timestamp" => timestamp_passthrough()?
     else => stdin_input()?
   }
   print f"PASS {test}"
