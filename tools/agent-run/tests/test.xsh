@@ -2,6 +2,9 @@ error TestError = Failed
 
 type CliResult = {code: Int, stdout: Str, stderr: Str}
 
+# The retirement policy disables the codex harness in harnesses.json; the codex launch paths that remain in agent-run run against a copy with the switch on.
+var codex_policy_override = ""
+
 proc fail(message: Str) -> Result[Unit, Error] {
   Err(TestError.Failed(message))
 }
@@ -95,6 +98,7 @@ proc base_env(fake_bin: Path, home_dir: Path, extra: Map[Str]) -> Map[Str] {
     HOME: home_dir.display(),
     CODEX_HOME: f"{home_dir.display()}/.codex",
     ANTIGRAVITY_HOME: f"{home_dir.display()}/.gemini/antigravity-cli",
+    AGENT_RUN_POLICY: codex_policy_override,
   }
   for key in extra.keys() {
     if let Ok(val) = extra.get(key) {
@@ -584,6 +588,10 @@ proc test_policy_prohibitions_and_validation(launcher: Path, scratch: Path) -> R
 
   let r_prof = invoke(launcher, ["run", "codex", "--tier", "worker", "--profile", "usr-worker", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
   assert_eq_int("codex --profile refused", r_prof.code, 2)?
+
+  let retired = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--brief", brief.display()], base_env(fake_bin, home_dir, {AGENT_RUN_POLICY: ""}))?
+  assert_eq_int("the retired codex harness is disabled by policy", retired.code, 2)?
+  assert_true("the refusal names harnesses.json", "disabled in harnesses.json" in retired.stderr)?
 
   let r_both = invoke(launcher, ["run", "codex", "--tier", "worker", "--model", "gpt-6.2-sol", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
   assert_eq_int("tier+model refused", r_both.code, 2)?
@@ -2543,6 +2551,10 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   let temp = fs.tempdir_in(tmp_base)?
   defer { let _ = temp.close() }
   let scratch = temp.host_path()?.resolve()?
+  let policy_text = fp"{Path(argv[0])}/tools/policy/policy.generated.json".read_text()?
+  let override = fp"{scratch}/codex-enabled-policy.json"
+  override.write(policy_text.replace("\"codex\": false,", with: "\"codex\": true,"))?
+  codex_policy_override = override.display()
 
   test_codex_tier_and_config_bypass(launcher, scratch)?
   print "ok: codex tier resolution, config bypass, evidence, status, wait"
