@@ -1,7 +1,8 @@
 ##! Replay the installed disk hook against real filesystem counters in scratch homes.
 use replay_common as rc
 
-type Observation = {output: Bytes, files: Map[Bytes]}
+enum Arm { Incumbent, Interpreted, Compiled }
+type Observation = {total: Int, output: Bytes, files: Map[Bytes]}
 type DiskStatus = {path: Str, available_bytes: Int, total_bytes: Int, below_threshold: Bool, threshold_bytes: Int}
 type Notice = {version: Int, notified_at: Float}
 
@@ -33,15 +34,19 @@ proc normalized(files: Map[Bytes], low: Bool) -> Result[Map[Bytes], Error] {
   Ok(result)
 }
 
-proc observe(root: Path, executable: Path, candidate: Bool, command: Str, low: Bool) -> Result[Observation, Error] {
+proc observe(root: Path, executable: Path, arm: Arm, command: Str, low: Bool) -> Result[Observation, Error] {
   let world = rc.new_world(root, null, null)?
-  if !candidate {
+  if arm == Incumbent {
     let version = rc.execute_outcome([executable.display(), "--version"], b"", world.env, world.repo)?
     if version.exit_code != 0 or version.stderr != b"" or !(version.stdout.utf8()?.starts_with("usr-hook ")) {
       return Err(rc.invalid("incumbent did not identify itself as usr-hook"))
     }
   }
-  let status = rc.execute_outcome([(world.home / ".local/bin/agent-disk-pressure").display(), "status"], b"", world.env, world.repo)?
+  let status_tool = if arm == Compiled { executable } else { world.home / ".local/bin/agent-disk-pressure" }
+  let traced = rc.count_starts(world, "uname")?
+  let status_env = if arm == Compiled { traced.env } else { world.env }
+  let status = rc.execute_outcome([status_tool.display(), "status"], b"", status_env, world.repo)?
+  if rc.python_spawns(traced) != 0 { return Err(rc.invalid("status used the reference launcher")) }
   let parsed = json.decode(status.stdout.utf8()?)?.require(DiskStatus)?
   let volume = if system.uname()?.sysname == "Darwin" { "/System/Volumes/Data" } else { "/" }
   if status.exit_code != (if low { 1 } else { 0 }) or status.stderr != b"" or parsed.path != volume or
@@ -55,13 +60,13 @@ proc observe(root: Path, executable: Path, candidate: Bool, command: Str, low: B
   let witness = world.root / "starts"
   let entry = rc.root_path() / "tools/agent-disk-pressure/src/agent-disk-pressure.xsh"
   let module_dir = rc.root_path() / "tools/agent-disk-pressure/src"
-  let launch = if candidate {
-    "XSH_MODULE_PATH=" + shlex.quote(module_dir.display()) + " exec " + shlex.quote(executable.display()) + " " + shlex.quote(entry.display()) + " -- hook"
-  } else {
-    "exec " + shlex.quote(executable.display()) + " disk"
+  let run_tool = "exec " + shlex.quote(executable.display())
+  let launch = match arm {
+    Incumbent => run_tool + " disk"
+    Compiled => run_tool + " hook"
+    Interpreted => "XSH_MODULE_PATH=" + shlex.quote(module_dir.display()) + " " + run_tool + " " + shlex.quote(entry.display()) + " -- hook"
   }
   installed.write("#!/bin/sh\n[ \"$#\" -eq 1 ] && [ \"$1\" = disk ] || exit 2\nprintf x >> " + shlex.quote(witness.display()) + "\n" + launch + "\n", mode: 0o755)?
-  let traced = rc.count_starts(world, "uname")?
   let payload = b"{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\"}"
   let first = rc.execute_outcome(rc.shell_argv(command), payload, traced.env, traced.repo)?
   rc.check_interrupted()?
@@ -79,16 +84,21 @@ proc observe(root: Path, executable: Path, candidate: Bool, command: Str, low: B
   if rc.python_spawns(traced) != 0 { return Err(rc.invalid("hook fell back to the reference launcher")) }
   if second.exit_code != 0 or second.stdout != b"" or second.stderr != b"" { return Err(rc.invalid("repeat hook was not silent")) }
   if rc.world_files(world)? != before_repeat { return Err(rc.invalid("repeat hook changed state")) }
-  Ok(Observation(output: first.stdout, files: files))
+  Ok(Observation(total: parsed.total_bytes, output: first.stdout, files: files))
 }
 
 ## Compare the incumbent with the production XSH hook using actual disk counters.
-export proc check(root: Path, incumbent: Path, command: Str) -> Result[Unit, Error] {
+export proc check(root: Path, incumbent: Path, command: Str, compiled: Path? = null) -> Result[Unit, Error] {
   let low = sample_low()?
-  let native = observe(root / "incumbent", incumbent, false, command, low)?
+  let native = observe(root / "incumbent", incumbent, Incumbent, command, low)?
   rc.check_interrupted()?
-  let xsh = observe(root / "candidate", rc.xsh_exe()?, true, command, low)?
+  let xsh = observe(root / "candidate", rc.xsh_exe()?, Interpreted, command, low)?
+  if compiled != null {
+    rc.check_interrupted()?
+    let actual = observe(root / "compiled", compiled, Compiled, command, low)?
+    if actual != native { return Err(rc.invalid("compiled disk candidate differs from incumbent")) }
+  }
   if sample_low()? != low { return Err(rc.invalid("disk crossed the threshold during replay")) }
-  if native.output != xsh.output or native.files != xsh.files { return Err(rc.invalid("candidate differs from incumbent")) }
+  if native != xsh { return Err(rc.invalid("candidate differs from incumbent")) }
   Ok()
 }
