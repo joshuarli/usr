@@ -119,10 +119,10 @@ remaining typed bounds (tool calls, output tokens, attempts, continuations) as p
 producer-side ZDR and spend gates. The `xfx-settings-and-profiles-match-the-typed-policy` fixture
 compares every schema field with the recorded golden in
 `tools/policy/tests/fixtures/xfx-settings-generate.json`: the pinned `xfx settings generate` output for
-OpenCode Go plus usr's `mcp_goal_*` permission overlay on non-scout profiles (scout stays exact), and the
-typed route goldens; it runs a real
+OpenCode Go plus usr's `mcp_goal_*` and `mcp_agent-mail_*` permission overlay on non-scout profiles (scout stays
+exact), and the typed route goldens; it runs a real
 pinned `xfx` artifact when `XFX_ARTIFACT` names an archive or directory, comparing its `xfx settings generate`
-output after applying the same `xfx_goal_extension` overlay, and checking `xfx status --json`
+output after applying the same `xfx_mcp_extension` overlay, and checking `xfx status --json`
 and `xfx doctor --json` accept the generated gateway/openrouter profiles with a mode-0600 key file
 and fail closed without it or with a shared one, that other models and efforts are refused, and that
 the subscription profile is a valid loopback broker route.

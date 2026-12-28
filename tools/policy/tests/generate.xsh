@@ -412,7 +412,7 @@ proc xfx_hooks(f: Fixture) -> Result[Unit, Error] {
   let table = json.get(hooks, ["hooks"], {}).require(Map[Any])?
   xsh_test.same("XFX hook events", ([name for name in table.keys()] |> sort).join(","), ([@XFX_HOOK_EVENTS] |> sort).join(","))?
   let golden = json.decode(fp"{source}/{XFX_HOOKS}".read_text()?)?
-  xsh_test.has("XFX hook golden source", at(golden, ["recorded_from"]).require(Str)?, "912f626")?
+  xsh_test.has("XFX hook golden source", at(golden, ["recorded_from"]).require(Str)?, "203e8ba")?
   let trust = json.decode(xfx_profiles.hooks_trust(f.root)?)?
   xsh_test.same_int("XFX hook trust version", at(trust, ["version"]).require(Int)?, 1)?
   xsh_test.same("XFX hook trust path", at(trust, ["approved", 0, "path"]).require(Str)?, f"{f.root}/hooks.json")?
@@ -458,11 +458,11 @@ pure xfx_writer_permission() -> Map[Str] {
   {"*": "deny", read: "allow", edit: "allow", bash: "ask", shell: "ask", terminal: "ask", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
 }
 
-## XFX settings generate owns the tier permission map; usr adds the goal MCP tool allows on non-scout profiles.
-pure xfx_goal_extension(settings: Any, name: Str) -> Result[Any, Error] {
+## XFX settings generate owns the tier permission map; usr adds the goal and agent-mail MCP tool allows on non-scout profiles.
+pure xfx_mcp_extension(settings: Any, name: Str) -> Result[Any, Error] {
   if name == "scout" { return Ok(settings) }
   var updated = settings
-  for tool in xfx_profiles.GOAL_MCP_TOOLS {
+  for tool in [@xfx_profiles.GOAL_MCP_TOOLS, @xfx_profiles.MAIL_MCP_TOOLS] {
     updated = json.set(updated, ["permission", tool], "allow")?
   }
   Ok(updated)
@@ -578,7 +578,7 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
       },
       interactive: profile.interactive,
     }
-    xsh_test.same(f"{name} typed", json.encode(document)?, json.encode(xfx_goal_extension(expected, name)?)?)?
+    xsh_test.same(f"{name} typed", json.encode(document)?, json.encode(xfx_mcp_extension(expected, name)?)?)?
     xsh_test.expect(!rx"(?i)openrouter|sk-[A-Za-z0-9]".matches(text), f"{name} names OpenRouter or a credential")?
   }
   for name in ["gateway", "openrouter"] {
@@ -596,7 +596,7 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
       providers: {[name]: {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "file", path: connection.keyPath}}},
       effort: f"{pin.effort}", tools: profile.tools, permission: xfx_writer_permission(), interactive: profile.interactive,
     }
-    xsh_test.same(f"{name} typed", json.encode(document)?, json.encode(xfx_goal_extension(expected, name)?)?)?
+    xsh_test.same(f"{name} typed", json.encode(document)?, json.encode(xfx_mcp_extension(expected, name)?)?)?
     xsh_test.same(f"{name} provider", f"{profile.provider}", name)?
     xsh_test.expect(connection.keyPath.starts_with("/") and ".." not in connection.keyPath and connection.keyPath.ends_with(if gateway { data.XFX_TOKEN_PASS_KEY_FILE } else { data.XFX_OPENROUTER_KEY_FILE }), f"{name} key path shape: {connection.keyPath}")?
     xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer ".matches(text), f"{name} holds a credential")?
@@ -613,7 +613,7 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
     effort: f"{sub.effort}", tools: xfx.profiles["subscription"].tools, permission: xfx_writer_permission(),
     interactive: false, max_agent_steps: sub.budgets.maxAgentSteps,
   }
-  xsh_test.same("subscription typed", json.encode(subscription)?, json.encode(xfx_goal_extension(expected_subscription, "subscription")?)?)?
+  xsh_test.same("subscription typed", json.encode(subscription)?, json.encode(xfx_mcp_extension(expected_subscription, "subscription")?)?)?
   xsh_test.expect(sub.model == data.XFX_SUBSCRIPTION_MODEL and f"{sub.effort}" == f"{data.XFX_SUBSCRIPTION_EFFORT}", "subscription pin disagrees with the typed constants")?
   xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer |access_token|refresh_token".matches(subscription_text), "subscription profile holds a credential")?
   let exported = json.decode(fixture.content(outputs, fixture.JSON_PATH)?)?
@@ -635,7 +635,7 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
     for name in XFX_GO_PROFILES {
       let text = fixture.content(outputs, f"dotfiles/base/.fx/profiles/{name}/settings.json")?
       let generated = xfx_generated(binary, policy_document, xfx.endpoint, name)?
-      same_json(f"{name} xfx generate", json.decode(text)?, xfx_goal_extension(generated, name)?)?
+      same_json(f"{name} xfx generate", json.decode(text)?, xfx_mcp_extension(generated, name)?)?
     }
     xfx_file_route(binary, f.root, "gateway", fixture.content(outputs, "dotfiles/base/.fx/profiles/gateway/settings.json")?, "gateway", data.XFX_TOKEN_PASS_KEY_FILE)?
     xfx_file_route(binary, f.root, "openrouter", fixture.content(outputs, "dotfiles/base/.fx/profiles/openrouter/settings.json")?, "openrouter", data.XFX_OPENROUTER_KEY_FILE)?
