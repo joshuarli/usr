@@ -77,6 +77,7 @@ const SPKILL = Area(label: "`spkill` safe pkill")
 const XSHT = Area(label: "`xsht` pinned checker")
 const AGENT_ADMIT = Area(label: "`agent-admit` host resource admission")
 const AGENT_ADMIT_STATS = Area(label: "`agent-admit-stats` job reports to Stats (`tools/admission-stats`)")
+const XFX_STATS = Area(label: "`xfx-stats` XFX telemetry reports to Stats (`tools/xfx-stats`)")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
 const CLAUDE_GATEWAYS = Area(label: "Claude gateway launcher (`claude-ds`)")
@@ -390,6 +391,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       tmpdir: true),
     chk("agent-admit-stats", [AGENT_ADMIT_STATS], xt("agent-admit-stats", []), ["dotfiles/base/.local/bin/agent-admit-stats", "tools/admission-stats/",
       "dotfiles/base/.local/bin/agent-admit", "dotfiles/agent-admit-stats-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("xfx-stats", [XFX_STATS], xt("xfx-stats", []), ["dotfiles/base/.local/bin/xfx-stats", "tools/xfx-stats/", "tools/xfx-telemetry/",
+      "tools/session/", "tools/admission-stats/tests/fake_stats.xsh", "dotfiles/xfx-stats-test.xsh", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock", @XSH_TEST], tmpdir: true),
     chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),
     chk("pk-dash-syntax", [PK], ["dash", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["dash"]),
     chk("pk-shellcheck", [PK], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["shellcheck"]),
@@ -623,7 +627,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 const COSTS: Map[Int] = {
   "usr-hook-standards-files": 420, "usr-hook-standards-rules": 420, "ci-campaign": 210, "hook-fastpath": 200, "pi-offline": 150,
   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
-  "xfx-adoption-qualify": 10, "xfx-adoption-d6": 45, "xfx-adoption-xd": 45, "xfx-telemetry": 10, "xsh-tools-xfx": 45,
+  "xfx-adoption-qualify": 10, "xfx-adoption-d6": 45, "xfx-adoption-xd": 45, "xfx-telemetry": 10, "xfx-stats": 20, "xsh-tools-xfx": 45,
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
@@ -664,5 +668,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
 ]
