@@ -1216,8 +1216,13 @@ const RECORDED = [
   "test_commands_run_with_the_managed_nodejs_first_on_path",
 ]
 
+proc linux_only(name: Str) -> Bool {
+  name == OWNER + "test_devin_keeps_the_set_group_id_bit_its_home_passes_down"
+}
+
 proc recorded_cases() -> Result[List[Str], Error] {
-  Ok([OWNER + name for name in RECORDED])
+  let on_linux = system.uname()?.sysname == "Linux"
+  Ok([OWNER + name for name in RECORDED if on_linux or !linux_only(OWNER + name)])
 }
 
 const UNRECORDED = [
