@@ -191,7 +191,8 @@ proc omp_loads_the_normal_contract_and_the_pi_shell_rule() -> Result[Unit, Error
   let agent = fp"{base}/.omp/agent"
   let rule = "extensions/shell-rule.js"
   xsh_test.expect(fp"{agent}/AGENTS.md".resolve()? == normal.resolve()?, "OMP does not load the normal contract")?
-  xsh_test.expect(fp"{agent}/{rule}".resolve()? == fp"{base}/.pi/agent/{rule}".resolve()?, "OMP does not load the Pi shell rule")
+  # OMP keeps its own copy of the shell rule; the retired Pi tree is no longer linked into the home.
+  xsh_test.expect(fp"{agent}/{rule}".read_text()? == fp"{base}/.pi/agent/{rule}".read_text()?, "OMP does not carry the Pi shell rule")
 }
 
 proc prompt_submission_is_ignored_regardless_of_length() -> Result[Unit, Error] {
@@ -362,13 +363,16 @@ proc present(label: Str, text: Str, needle: Str, wanted: Bool) -> Result[Unit, E
 }
 
 proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rules() -> Result[Unit, Error] {
-  let adapters = [Adapter(harness: "muse", relative: ".config/muse/AGENTS.md"),
+  let switches = json.decode(fp"{source}/harnesses.json".read_text()?)?
+  let codex_on = json.get(switches, ["codex"], false).require(Bool)?
+  var adapters = [Adapter(harness: "muse", relative: ".config/muse/AGENTS.md"),
                   Adapter(harness: "opencode", relative: ".config/opencode/AGENTS.md"), Adapter(harness: "devin", relative: ".config/devin/AGENTS.md"),
                   Adapter(harness: "deepseek", relative: ".dsh/AGENTS.md"), Adapter(harness: "fx", relative: ".fx/AGENTS.md"), Adapter(harness: "grok", relative: ".grok/AGENTS.md"),
                   Adapter(harness: "pi", relative: ".pi/agent/AGENTS.md"), Adapter(harness: "antigravity", relative: ".gemini/config/AGENTS.md"),
                   Adapter(harness: "copilot", relative: ".copilot/copilot-instructions.md"),
-                  Adapter(harness: "claude", relative: ".agents/instructions/normal.claude.md"), Adapter(harness: "codex", relative: ".agents/instructions/AGENTS.md")]
-  let switches = json.decode(fp"{source}/harnesses.json".read_text()?)?
+                  Adapter(harness: "claude", relative: ".agents/instructions/normal.claude.md")]
+  # The shared normal contract is generated for Claude; a retired Codex switch leaves no codex adapter to check.
+  if codex_on { adapters += [Adapter(harness: "codex", relative: ".agents/instructions/AGENTS.md")] }
   let enabled = json.get(switches, ["subagent-bridge"], false).require(Bool)?
   let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
   let rules = [Rule(owner: "opencode", text: "A top-level OpenCode session"), Rule(owner: "devin", text: "A top-level Devin session"),
@@ -403,6 +407,7 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     present(harness, text, "Antigravity main:", harness == "antigravity" and active)?
   }
   for harness in harnesses() {
+    if harness == "codex" and !codex_on { continue }
     let text = contract_path(harness, "lean").read_text()?
     xsh_test.expect(blocks_removed(text) == blocks_removed(lean.read_text()?), f"{harness}: the lean contract differs from lean.md outside policy blocks")?
     present(f"{harness} lean", text, claude_rule, harness == "claude" and json.get(switches, [harness], false).require(Bool)?)?

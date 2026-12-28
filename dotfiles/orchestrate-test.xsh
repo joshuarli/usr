@@ -897,13 +897,14 @@ proc copilot_native_pilot_has_required_pins_and_leaf_tools(fx: Fixture) -> Resul
 proc global_rule(fx: Fixture) -> Result[Unit, Error] {
   for relative in global_paths {
     let generated = body(html_blocks(relative)?, "delegation", relative)?
-    if !harness["codex"] {
+    if !harness["claude"] {
       xsh_test.has(relative, generated, "this harness is disabled in harnesses.json")?
     } else if !bridge {
       xsh_test.has(relative, generated, "native subagents directly")?
       xsh_test.has(relative, generated, "without bridge probes, fallback or lane registration")?
     } else if any_routes()? {
-      xsh_test.has(relative, generated, "`subagent-bridge`")?
+      xsh_test.has(relative, generated, "`subagent-bridge` by default")?
+      xsh_test.has(relative, generated, "Claude Code expert work uses native")?
     } else {
       xsh_test.has(relative, generated, "blocked")?
     }
@@ -927,11 +928,11 @@ proc global_rule(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.lacks(entry.harness, generated, "`subagent-bridge` by default")?
   }
   let generated = body(html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")?, "delegation", "AGENTS.md")?
-  if !bridge and harness["codex"] {
-    xsh_test.has("AGENTS.md", generated, "Codex native subagents")?
+  if !bridge and harness["claude"] {
+    xsh_test.has("AGENTS.md", generated, "Claude Code expert work uses native")?
     xsh_test.lacks("AGENTS.md", generated, "admits only Pi")
-  } else if harness["codex"] and any_routes()? {
-    xsh_test.has("AGENTS.md", generated, "Codex native subagents always handle expert and god assignments")
+  } else if harness["claude"] and any_routes()? {
+    xsh_test.has("AGENTS.md", generated, "Claude Code expert work uses native")
   } else {
     xsh_test.has("AGENTS.md", generated, "blocked")
   }
