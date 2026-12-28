@@ -54,7 +54,7 @@ sh tools/code-mode/probe check --claude --native   # real interactive startup
 
 ## Pi (retired)
 
-Pi's `codemode` tool, the hybrid `tools/pi/codemode-policy.json` toggle, the
+Pi's `codemode` tool, its hybrid Code Mode policy toggle, the
 Pi Code Mode harnesses (`pi_codemode.xsh`, `pi_mail.xsh`, `pi_subagents.xsh`,
 `pi_bench_checks.xsh`), the `pi_bench.xsh` benchmark, `probe check --pi` and
 the Pi CI workflows were removed with Pi at G7 (2026-12-28). XFX's native

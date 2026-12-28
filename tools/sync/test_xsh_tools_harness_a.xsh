@@ -1196,6 +1196,7 @@ proc claude_updates_a_native_install_to_the_latest_release(c: xp.Case) -> Result
 
 const RECORDED = [
   "test_pinned_digests_and_versions_match_python",
+  "test_devin_keeps_the_set_group_id_bit_its_home_passes_down",
   "test_claude_install_repeat_and_legacy_reinstall_match_python",
   "test_claude_ownership_of_a_link_target_matches_python",
   "test_claude_installer_failures_match_python",
@@ -1221,7 +1222,6 @@ proc recorded_cases() -> Result[List[Str], Error] {
 
 const UNRECORDED = [
   "test_claude_timeout",
-  "test_devin_keeps_the_set_group_id_bit_its_home_passes_down",
   "test_an_old_cpu_installs_the_portable_defaults",
   "test_latest_harness_replaces_identified_older_installs",
   "test_latest_harness_keeps_old_install_on_bad_digest",
