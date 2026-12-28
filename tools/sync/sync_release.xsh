@@ -8,6 +8,35 @@ const MAX_TEXT_BYTES = 16777216
 ## A release's one matching asset, its version, its digest and the SHA256SUMS text it came from.
 export type Listing = {asset: Str, version: Str, sha256: Str, sums: Str}
 
+## A request that did not get through, so it says nothing about what is published: no choice may rest on it.
+export error LookupError = Unreached
+
+proc unreached(url: Str, failure: Error) -> Error {
+  return failure when sync_fetch.forge_refusal(failure)
+  LookupError.Unreached(f"cannot read {url}: {failure.message}")
+}
+
+## Fetch a text document that may not exist: empty when the origin has none, an error when the request did not get through.
+export proc read_text(url: Str) -> Result[Str, Error] {
+  match sync_fetch.get(url, MAX_TEXT_BYTES) {
+    Ok(response) => Ok(response.body.utf8() ?? "")
+    Err(failure) => if sync_fetch.absent(failure) { Ok("") } else { Err(unreached(url, failure)) }
+  }
+}
+
+## The ETag of a published asset: empty when the origin has no such file, an error when the request did not get through.
+export proc asset_record(url: Str) -> Result[Str, Error] {
+  match sync_fetch.probe(url) {
+    Ok(response) => {
+      for header in response.headers {
+        if header.name.lower() == "etag" { return Ok(header.value.trim()) }
+      }
+      Ok(response.etag)
+    }
+    Err(failure) => if sync_fetch.absent(failure) { Ok("") } else { Err(unreached(url, failure)) }
+  }
+}
+
 ## Fetch a text document, or empty when it cannot be fetched, as Python's `fetch_text` does.
 export proc fetch_text(url: Str) -> Str {
   match sync_fetch.get(url, MAX_TEXT_BYTES) {
@@ -37,7 +66,7 @@ pure escape(text: Str) -> Str {
 export proc release_listing(base: Str, product: Str, triple: Str, version: Str) -> Result[Listing?, Error] {
   let version_pattern = if version == "" { "[0-9][^\\s/]*" } else { escape(version) }
   let pattern = regex.compile(f"^{escape(product)}-({version_pattern})-{escape(triple)}\\.(?:tar\\.xz|zip)$")?
-  let sums = fetch_text(f"{base}/SHA256SUMS")
+  let sums = read_text(f"{base}/SHA256SUMS")?
   var matched: List[Listing] = []
   for line in sums.lines() {
     let fields = line.words()
@@ -115,12 +144,12 @@ pure listed_names(sums: Str) -> List[Str] {
 }
 
 # Whether a release publishes one of `names`: its SHA256SUMS decides when it lists any asset, otherwise each name is probed.
-proc publishes(base: Str, listed: List[Str], names: List[Str]) -> Bool {
-  if listed.len() > 0 { return [name for name in names if name in listed].len() > 0 }
+proc publishes(base: Str, listed: List[Str], names: List[Str]) -> Result[Bool, Error] {
+  if listed.len() > 0 { return Ok([name for name in names if name in listed].len() > 0) }
   for name in names {
-    if sync_fetch.asset_id(f"{base}/{name}") != "" { return true }
+    if asset_record(f"{base}/{name}")? != "" { return Ok(true) }
   }
-  false
+  Ok(false)
 }
 
 ## Choose the newest of the latest ten `prefix` releases of `repository` that publishes this host's archive, one of `names`. A producer may publish Linux first and add macOS in a later job that never finishes, so the newest tag is not always complete; skipping it is reported on one line. `tag` is empty when none qualifies and `examined` is empty when the feed lists no release.
@@ -132,9 +161,9 @@ export proc newest_complete(site: sync_locked.Site, tool: Str, repository: Str, 
     if examined.len() >= RELEASE_CANDIDATES { break }
     examined = examined.push(tag)
     let base = f"https://github.com/{repository}/releases/download/{tag}"
-    let listed = listed_names(fetch_text(f"{base}/SHA256SUMS"))
+    let listed = listed_names(read_text(f"{base}/SHA256SUMS")?)
     if examined.len() == 1 { newest_lists = listed }
-    if publishes(base, listed, names) {
+    if publishes(base, listed, names)? {
       if examined.len() > 1 { report_fallback(site, tool, names[0], examined[0], tag, if newest_lists.len() > 0 { "not in its SHA256SUMS" } else { "not published" }) }
       return Ok(Choice(tag: tag, examined: examined))
     }
@@ -149,24 +178,18 @@ export pure unavailable(site: sync_locked.Site, asset: Str, choice: Choice) -> S
 
 ## What a pinned release does publish, for the message that refuses it when its asset is missing.
 export proc holds(base: Str) -> Str {
-  let listed = listed_names(fetch_text(f"{base}/SHA256SUMS"))
+  let listed = match read_text(f"{base}/SHA256SUMS") {
+    Ok(sums) => listed_names(sums)
+    Err(_) => { return "its SHA256SUMS could not be read" }
+  }
   if listed.len() == 0 { return "it publishes no SHA256SUMS" }
   f"its SHA256SUMS lists {listed.join(separator: ", ")}"
 }
 
 ## Release tags from a GitHub Atom feed, newest update first, filtered by prefix.
-## A forge that refuses the feed's request is an error; a failure to reach GitHub reads as an empty feed.
+## A feed that could not be read is an error, not an empty feed.
 export proc release_tags(feed_url: Str, prefix: Str, exclude_prefix: Str) -> Result[List[Str], Error] {
-  feed_tags(feed_text(feed_url)?, prefix, exclude_prefix)
-}
-
-proc feed_text(feed_url: Str) -> Result[Str, Error] {
-  let got = sync_fetch.get(feed_url, MAX_TEXT_BYTES)
-  if let Ok(response) = got { return Ok(response.body.utf8() ?? "") }
-  if let Err(failure) = got {
-    if sync_fetch.forge_refusal(failure) { return Err(failure) }
-  }
-  Ok("")
+  feed_tags(read_text(feed_url)?, prefix, exclude_prefix)
 }
 
 # The release tags in the text of an Atom feed.

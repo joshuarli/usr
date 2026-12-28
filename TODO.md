@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 301
+Next: 302
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 

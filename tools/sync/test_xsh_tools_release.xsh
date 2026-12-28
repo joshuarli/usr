@@ -517,6 +517,10 @@ proc serve_releases(c: xp.Case, tool: Str, options: Map[Any]) -> Result[Unit, Er
   let other = other_stem(c, tool)?
   for tag in tags {
     let base = f"https://github.com/{owner[0]}/{owner[1]}/releases/download/{tag}"
+    if tag == (options.get("busy") ?? "") {
+      for name in ["SHA256SUMS", f"{mine}.tar.xz", f"{mine}.zip"] { kit.serve(c, kit.urls_of(c)?.set(f"{base}/{name}", kit.from_status(429)))? }
+      continue
+    }
     let name = if tag in complete { mine } else { other }
     put_url(c, f"{base}/{name}.tar.xz", archive_of(c, "tar.xz", [regular(name, program(tool, if tag in complete { tag } else { "pending" }))])?, etag_extra(f"\"{tag}\"", {}))?
     if with_sums { sums(c, base, [[f"{name}.tar.xz", ONES]])? }
@@ -556,6 +560,20 @@ proc newest_complete_release_on(c: xp.Case, platform: Str) -> Result[Unit, Error
   expect_failure(refused[0], [f"{stem} archive is not available for {host} in the newest 10 release(s): {examined}"])?
   xp.lacks("older releases", details(refused[0])?[0], "release-2")?
   xp.expect(".local/bin/vault" not in refused[0].home, f"{platform}: a launcher was installed from an incomplete release")
+}
+
+# A release that GitHub is too busy to show may be complete, so sync neither calls it incomplete nor installs an older one.
+proc unreadable_newest_release(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let busy: Map[Any] = {tags: ["release-3", "release-2", "release-1"], complete: ["release-3", "release-2", "release-1"], busy: "release-3"}
+  let reason = "cannot read https://github.com/laputa-systems/vault/releases/download/release-3/SHA256SUMS: HTTP status 429"
+  let fresh = trace(c, doer, ["vault"], [plan("releases", 1, busy)])?
+  expect_failure(fresh[0], [reason])?
+  xp.expect(".local/bin/vault" not in fresh[0].home, "an older release was installed")?
+  let only_second: Map[Any] = {tags: ["release-2"], complete: ["release-2"]}
+  let kept = trace(c, doer, ["vault"], [plan("releases", 0, only_second), plan("releases", 0, busy)])?
+  xp.same_json("kept", entry_of(kept[1], ".local/bin/vault")?, file_row(0o711, fingerprint("vault", "release-2")))?
+  xp.same_json("kept line", fresh_lines(kept[1], "! Warning: "), [f"! Warning: keeping installed vault ({reason}; will retry next run)"])
 }
 
 proc raw(c: xp.Case, options: Map[Any]) -> Result[Str, Error] {
@@ -1411,7 +1429,7 @@ proc cases() -> Result[List[Str], Error] {
   var found: List[Str] = []
   for name in ["generic_release_tools_install_repeat_and_replace_like_python", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
                "a_missing_quarantine_tool_fails_like_python", "failed_signing_leaves_the_staged_file_like_python", "commands_run_with_the_managed_nodejs_first_on_path",
-               "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
+               "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "a_newest_release_that_cannot_be_read_is_not_passed_over", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
                "macos_only_tools_are_skipped_on_linux_like_python", "mactop_and_view_install_their_apps_like_python", "unmanaged_apps_and_agents_are_refused_untouched_like_python",
                "recorded_apps_upgrade_and_changed_ones_are_refused_like_python", "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python",
                "rollback_failures_are_appended_to_the_original_like_python", "an_unmanaged_app_that_appears_during_signing_survives_like_python"] {
@@ -1434,6 +1452,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "failed_signing_leaves_the_staged_file_like_python" => failed_signing_leaves_the_staged_file(c)
     "commands_run_with_the_managed_nodejs_first_on_path" => commands_run_with_the_managed_nodejs_first_on_path(c)
     "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform" => newest_complete_release(c)
+    "a_newest_release_that_cannot_be_read_is_not_passed_over" => unreadable_newest_release(c)
     "raw_stuff_release_matches_python" => raw_stuff_release(c)
     "sha_prerelease_tools_match_python" => sha_prerelease_tools(c)
     "zzz_matches_python" => zzz(c)

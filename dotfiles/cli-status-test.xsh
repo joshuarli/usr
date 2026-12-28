@@ -88,6 +88,7 @@ proc encode_batch_and_single_failures(f: Fixture) -> Result[Unit, Error] {
   stub(f, "uname", "echo Darwin")?
   stub(f, "ffmpeg", r"""for last do :; done; printf a > "$last"
 """)?
+  stub(f, "ffprobe", "echo 60.040000")?
   stub(f, "trash", "exit 23")?
   let media = fp"{f.root}/media"
   media.mkdir()?
@@ -103,11 +104,18 @@ proc encode_batch_and_single_failures(f: Fixture) -> Result[Unit, Error] {
   stub(f, "wc", "echo 8; exit 23")?
   fails("wc failure", invoke(f, "encode", ["archive-720p-cq52", media.display()])?)?
   unstub(f, "wc")?
-  output.unlink()?
+  xsh_test.expect(!output.exists()?, "wc failure left a result that later runs skip")?
   stub(f, "awk", "echo 0; exit 23")?
-  fails("awk failure", invoke(f, "encode", ["archive-720p-cq52", media.display()])?)?
+  let second = fp"{media}/another.mov"
+  second.write("original")?
+  let both = invoke(f, "encode", ["archive-720p-cq52", media.display()])?
+  fails("awk failure", both)?
+  xsh_test.same_int("videos tried", [line for line in both.out.lines() if line.starts_with("Encoding: ")].len(), 2)?
+  let names = [entry.name for entry in fs.children(media)?] |> sort()
+  xsh_test.same("files after two failures", names.join(separator: " "), "another.mov video.mov")?
+  second.unlink()?
   unstub(f, "awk")?
-  output.unlink()?
+  xsh_test.expect(!output.exists()?, "awk failure left a result that later runs skip")?
   stub(f, "ffmpeg", "exit 0")?
   fails("no output", invoke(f, "encode", ["archive-720p-cq52", media.display()])?)?
   stub(f, "ffmpeg", r"""for last do :; done; printf longer-than-original > "$last"
@@ -116,6 +124,62 @@ proc encode_batch_and_single_failures(f: Fixture) -> Result[Unit, Error] {
   let result = invoke(f, "encode", ["archive-720p-cq52", media.display()])?
   fails("rm failure", result)?
   xsh_test.lacks("stdout", result.out, "Deleted processed")
+}
+
+# ffmpeg exits 0 for a source that is cut short or damaged, so its exit code alone must not cost the original.
+proc encode_keeps_an_original_it_could_not_read_whole(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "uname", "echo Darwin")?
+  stub(f, "trash", f"printf '%s\\n' \"$1\" >> '{f.root}/trashed'")?
+  let media = fp"{f.root}/media"
+  media.mkdir()?
+  let video = fp"{media}/video.mov"
+  let output = fp"{media}/video-encoded-archive-720p-cq52.mp4"
+  let trashed = fp"{f.root}/trashed"
+  let encoder = r"""for last do :; done; printf a > "$last"
+"""
+  let probe = r"""for last do :; done; case $last in *.mov) echo SOURCE ;; *) echo RESULT ;; esac"""
+  for {errors, source, result, message} in [
+    {errors: "echo 'File ended prematurely' >&2", source: "60.0", result: "60.0", message: "ffmpeg reported errors"},
+    {errors: "", source: "60.9", result: "30.0", message: "the result has 30 of 60 seconds"},
+    {errors: "", source: "60.0", result: "N/A", message: "the result has 0 of 60 seconds"},
+  ] {
+    video.write("original")?
+    stub(f, "ffmpeg", encoder + errors)?
+    stub(f, "ffprobe", probe.replace("SOURCE", with: source).replace("RESULT", with: result))?
+    let ran = invoke(f, "encode", ["archive-720p-cq52", media.display()])?
+    fails(message, ran)?
+    xsh_test.has("message", ran.err, f"Kept both files ({message})")?
+    xsh_test.expect(video.exists()? and output.exists()? and !trashed.exists()?, f"{message}: the original was trashed or the result removed")?
+    output.unlink()?
+  }
+  for {source, result} in [{source: "60.9", result: "59.1"}, {source: "N/A", result: "30.0"}] {
+    stub(f, "ffmpeg", encoder)?
+    stub(f, "ffprobe", probe.replace("SOURCE", with: source).replace("RESULT", with: result))?
+    let ran = invoke(f, "encode", ["archive-720p-cq52", video.display()])?
+    xsh_test.same_int(f"source {source}: {ran.err}", ran.code, 0)?
+    xsh_test.same("trashed", trashed.read_text()?, f"{video.resolve()?}\n")?
+    trashed.unlink()?
+    output.unlink()?
+  }
+  xsh_test.expect([entry.name for entry in fs.children(media)?] == ["video.mov"], "a working folder was left behind")
+}
+
+# An interrupted run must stop, and must not leave part of a video under the name that later runs skip.
+proc encode_interrupt_stops_the_batch(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "uname", "echo Darwin")?
+  stub(f, "ffprobe", "echo 60.0")?
+  stub(f, "trash", f": > '{f.root}/trashed'")?
+  # As at a terminal: both get the signal, and ffmpeg ends its file and exits with a code of its own.
+  stub(f, "ffmpeg", f"for last do :; done; printf a > \"$last\"; echo run >> '{f.root}/runs'; kill -INT $PPID; exit 255")?
+  let media = fp"{f.root}/media"
+  media.mkdir()?
+  for name in ["a.mov", "b.mov"] { fp"{media}/{name}".write("original")? }
+  let ran = invoke(f, "encode", ["archive-720p-cq52", media.display()])?
+  xsh_test.same_int(f"exit: {ran.err}", ran.code, 130)?
+  xsh_test.same("ffmpeg runs", fp"{f.root}/runs".read_text()?, "run\n")?
+  let names = [entry.name for entry in fs.children(media)?] |> sort()
+  xsh_test.same("files", names.join(separator: " "), "a.mov b.mov")?
+  xsh_test.expect(!fp"{f.root}/trashed".exists()?, "an original was trashed")
 }
 
 proc stream_parser_failure_and_filter(f: Fixture) -> Result[Unit, Error] {
@@ -287,6 +351,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "ecount-checks-all-stages" => ecount_checks_all_stages(f)
     "ecount-signal-cleans-up-and-preserves-signal" => ecount_signal_cleans_up_and_preserves_signal(f)
     "encode-batch-and-single-failures" => encode_batch_and_single_failures(f)
+    "encode-keeps-an-original-it-could-not-read-whole" => encode_keeps_an_original_it_could_not_read_whole(f)
+    "encode-interrupt-stops-the-batch" => encode_interrupt_stops_the_batch(f)
     "stream-parser-failure-and-filter" => stream_parser_failure_and_filter(f)
     "memtop-required-sample-and-optional-processes" => memtop_required_sample_and_optional_processes(f)
     "memtop-linux-memory-read-failure" => {
@@ -308,6 +374,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "ecount-checks-all-stages", "ecount-signal-cleans-up-and-preserves-signal", "encode-batch-and-single-failures",
+  "encode-keeps-an-original-it-could-not-read-whole", "encode-interrupt-stops-the-batch",
   "stream-parser-failure-and-filter", "memtop-required-sample-and-optional-processes", "memtop-linux-memory-read-failure",
   "bridge-reload-requires-successful-server-queries",
   "run-cancellation-preserves-earlier-failures", "git-bench-rejects-sort-and-uniq-failure",

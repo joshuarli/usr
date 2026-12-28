@@ -83,9 +83,12 @@ pure format_rows(shown: List[TaskLine], color: Bool) -> List[Str] {
   }
   var out: List[Str] = []
   for line in shown {
-    let details = [part for part in line.detail.split("; ") if [prefix for prefix in DETAIL_PREFIXES if part.starts_with(prefix)].len() > 0]
+    let conflicts = [part for part in line.detail.split("; ") if part.starts_with("CONFLICT:")]
+    # One conflict refuses every link, so a failed run names the conflicts and not the hundreds of links it left alone.
+    let refused = line.state in ["failed", "tolerated"] and conflicts.len() > 0
+    let details = if refused { conflicts } else { [part for part in line.detail.split("; ") if [prefix for prefix in DETAIL_PREFIXES if part.starts_with(prefix)].len() > 0] }
     let plural = if details.len() != 1 { "s" } else { "" }
-    let head = if details.len() == 0 { line.detail } else { f"{details.len()} change{plural}" }
+    let head = if details.len() == 0 { line.detail } else if refused { f"{details.len()} conflict{plural}, no link was changed" } else { f"{details.len()} change{plural}" }
     out = out.push(f"  {paint(pad(line.state, 8), COLORS.get(line.state) ?? "0", color)}  {pad(line.name, width)}  {head}")
     for part in details {
       out = out.push(f"  {pad("", 8)}  {pad("", width)}  {part}")
