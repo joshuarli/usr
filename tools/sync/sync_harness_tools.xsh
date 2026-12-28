@@ -548,7 +548,7 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   if is_link(releases) or (kind_of(releases) != "" and !is_dir(releases)) {
     return Err(sync_locked.skip(site, "codex", f"{releases} is not a directory"))
   }
-  let release = if let found = github_release("codex") { found } else {
+  let release = if let found = github_release("codex")? { found } else {
     let reason = "could not resolve the latest GitHub release"
     return Err(sync_locked.skip(site, "codex", reason)) when reported == ""
     sync_locked.warn(site, f"Warning: keeping installed codex ({reason}; will retry next run)")
