@@ -1,6 +1,7 @@
 ##! The Alpine provisioner's task kinds: each probe, apply and verify, the server and desktop graphs, the verify-only checks and the graph executor.
 
 use dag
+use launcher_pins
 use prov_ctrs
 use prov_sys
 use sync_net
@@ -21,7 +22,6 @@ type SyncTask = {name: Str, state: Str, detail: Str}
 type SyncPlan = {tasks: List[SyncTask]}
 type HostLimits = {name: Str, memory_reserved: Str?}
 type HostRegistry = {hosts: List[HostLimits]}
-type LauncherPin = {schema: Int, tag: Str, target: Str, sha256: Str}
 type Update = {missing: List[Str], content: Str}
 
 ## The optional steps an operator may decline, in the order they are offered. The graph is the only place that maps them to tasks.
@@ -353,14 +353,8 @@ proc experimental_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   Ok()
 }
 
-proc launcher_pin(c: prov_sys.Context) -> Result[LauncherPin, Error] {
-  let location = fp"{c.usr}/tools/sync/launcher.pin.json"
-  let pin = json.read(location)?.require(LauncherPin)?
-  if pin.schema != 1 or !rx"^[0-9a-f]{64}$".matches(pin.sha256) {
-    return Err(prov_sys.ProvisionError.Runtime(f"{location} is not a launcher pin"))
-  }
-  if pin.target != f"{c.arch}-unknown-linux-musl" { return Err(prov_sys.ProvisionError.Runtime(f"{location} pins no launcher for {c.arch}")) }
-  Ok(pin)
+proc launcher_pin(c: prov_sys.Context) -> Result[launcher_pins.Pin, Error] {
+  launcher_pins.read(Path(c.usr), c.arch)
 }
 
 # The release is private and a control-plane host holds no credential for it, so the operator brings the file.
@@ -369,7 +363,7 @@ proc launcher_file() -> Result[Str, Error] {
 }
 
 # The bytes of the operator's file, only when they are the pinned program.
-proc launcher_bytes(pin: LauncherPin, file: Str) -> Result[Bytes, Error] {
+proc launcher_bytes(pin: launcher_pins.Pin, file: Str) -> Result[Bytes, Error] {
   if !prov_sys.is_plain_file(Path(file))? { return Err(prov_sys.ProvisionError.Runtime(f"LAUNCHER_FILE {file} is not a regular file")) }
   let content = Path(file).read_bytes()?
   let found = content.sha256().hex()

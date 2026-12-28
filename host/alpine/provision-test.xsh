@@ -1307,7 +1307,10 @@ proc reserving_host(rig: Rig, name: Str, node: Str) -> Result[Reserving, Error] 
   let usr = fp"{box.dir}/usr"
   fp"{usr}/tools/sync".mkdir(parents: true)?
   fp"{usr}/tools/sync/hosts.json".write("{\"hosts\": [{\"name\": \"small\", \"memory_reserved\": \"448M\"}, {\"name\": \"large\", \"memory_reserved\": null}]}")?
-  fp"{usr}/tools/sync/launcher.pin.json".write(json.encode({schema: 1, tag: "launcher-fixture", target: "x86_64-unknown-linux-musl", sha256: bytes.from_text(PROGRAM).sha256().hex()})?)?
+  fp"{usr}/tools/sync/launcher.pin.json".write(json.encode({schema: 2, targets: {
+    x86_64: {tag: "launcher-fixture", target: "x86_64-unknown-linux-musl", sha256: bytes.from_text(PROGRAM).sha256().hex()},
+    aarch64: {tag: "launcher-arm", target: "aarch64-unknown-linux-musl", sha256: bytes.from_text("arm launcher").sha256().hex()}
+  }})?)?
   Ok({box: box, c: rebased(base, usr.display(), rig.here, base.owner_uid, base.owner_gid)})
 }
 
@@ -1369,6 +1372,12 @@ proc launcher_install(rig: Rig) -> Result[Unit, Error] {
   expect(replaced.conflict and "set LAUNCHER_FILE" in replaced.detail, f"another build without a file gave: {replaced.detail}")?
   same("the replacement", env (given) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
   print "ok: the pinned launcher is installed from the file, and replaces another build"
+  let arm = rebased(context(rig, box.root, "control-plane", "aarch64")?, c.usr, c.here, c.owner_uid, c.owner_gid)
+  expect(env (given) { prov_tasks.probe_of(arm, task)? }?.conflict, "ARM must reject the x86 launcher")?
+  good.write("arm launcher")?
+  same("the ARM installation", env (given) { prov_tasks.run_graph(arm, [task], 1)? }?[0].state, "applied")?
+  same("the ARM program", installed.read_text()?, "arm launcher")?
+  expect(env (given) { prov_tasks.probe_of(c, task)? }?.conflict, "x86 must reject the ARM launcher")?
   Ok()
 }
 

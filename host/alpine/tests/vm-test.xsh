@@ -1054,7 +1054,7 @@ proc checkout_tests() -> Result[Unit, Error] {
   fp"{checkout}/host/alpine".mkdir(parents: true)?
   fp"{checkout}/.work/tmp".mkdir(parents: true)?
   defer { let _ = scratch.remove() }
-  for name in ["bootstrap", "host/alpine/vm", "host/alpine/disk.sh", ".work/tmp/vm-module"] { run cp -R fp"{here}/{name}" fp"{checkout}/{name}" }
+  for name in ["bootstrap", "host/alpine/vm", "host/alpine/launcher_pins.xsh", "host/alpine/disk.sh", ".work/tmp/vm-module"] { run cp -R fp"{here}/{name}" fp"{checkout}/{name}" }
   run git -C $checkout init -q
   run git -C $checkout add bootstrap host
   run git -C $checkout -c user.name=test -c user.email=test -c commit.gpgsign=false commit -q --no-verify -m test

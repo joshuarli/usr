@@ -74,7 +74,7 @@ meanwhile succeeded. The host therefore takes one small command at a time, never
 ## The launcher
 
 `tools/sync/launcher.pin.json` pins `smolrunners-launcher` by digest to a prerelease of the private
-Niceforge repository, for x86_64 only. The provisioner installs it as `/usr/local/bin/smolrunners-launcher`,
+Niceforge repository, for x86_64 and aarch64. The provisioner installs it as `/usr/local/bin/smolrunners-launcher`,
 owned by root, on every host that declares a reserve. It does not download it, because a control-plane
 host holds no GitHub credential. `LAUNCHER_FILE` names a local copy instead:
 
@@ -88,10 +88,12 @@ checkout there, at the commit to install, with `host` set to the target's ssh na
 
 ```sh
 pin=tools/sync/launcher.pin.json
+arch=$(ssh "$host" uname -m)
+target=$(jaq -er --arg arch "$arch" '.targets[$arch]' "$pin") || exit 1
 mkdir -p .work/tmp
-gh release download "$(jaq -r .tag $pin)" --repo "$(jaq -r .repo $pin)" \
-  --pattern "$(jaq -r .asset $pin)" --output .work/tmp/launcher
-printf '%s  %s\n' "$(jaq -r .sha256 $pin)" .work/tmp/launcher | sha256sum -c
+gh release download "$(printf '%s' "$target" | jaq -r .tag)" --repo "$(jaq -r .repo "$pin")" \
+  --pattern "$(printf '%s' "$target" | jaq -r .asset)" --output .work/tmp/launcher
+printf '%s  %s\n' "$(printf '%s' "$target" | jaq -r .sha256)" .work/tmp/launcher | sha256sum -c
 git bundle create .work/tmp/usr.bundle "$(ssh "$host" git -C usr rev-parse HEAD)..HEAD"
 ssh "$host" 'mkdir -p delivery && cat >delivery/launcher' <.work/tmp/launcher
 ssh "$host" 'cat >delivery/usr.bundle' <.work/tmp/usr.bundle

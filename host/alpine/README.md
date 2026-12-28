@@ -729,7 +729,10 @@ and sync's tools except `mold`, `jaq`, `rg` and `fd`. Where a launcher is pinned
 architecture, the store must hold it before either command, as its release is private:
 
 ```sh
-install -m 600 /usr/local/bin/smolrunners-launcher ~/alpine/store/"$(jaq -r .sha256 tools/sync/launcher.pin.json)"
+arch=$(uname -m)
+digest=$(jaq -er --arg arch "$arch" '.targets[$arch].sha256' tools/sync/launcher.pin.json) || exit 1
+printf '%s  %s\n' "$digest" /usr/local/bin/smolrunners-launcher | sha256sum -c &&
+  install -m 600 /usr/local/bin/smolrunners-launcher ~/alpine/store/"$digest"
 ```
 
 - `lock` installs from Alpine's mirror as it is now, keeps every file it used in
