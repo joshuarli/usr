@@ -372,7 +372,12 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   rig.write(c, binary, f"#!/bin/sh\necho codex-cli {CODEX_VERSION}\n")?
   let kept = rig.tools_run(c, ["codex"], 0)?
   xp.has("offline", kept.err, "keeping installed codex")?
+  let feed = "https://github.com/openai/codex/releases.atom"
+  rig.refuse(c, feed, 503)?
+  xp.has("unreachable feed", rig.tools_run(c, ["codex"], 0)?.err, "keeping installed codex")?
   rig.write(c, binary, "#!/bin/sh\nexit 1\n")?
+  xp.has("unreachable feed and broken binary", rig.tools_run(c, ["codex"], 1)?.err, "cannot read")?
+  rig.unserve(c, feed)?
   let broken = rig.tools_run(c, ["codex"], 1)?
   xp.has("broken", broken.err + broken.out, "could not resolve the latest GitHub release")
 }
