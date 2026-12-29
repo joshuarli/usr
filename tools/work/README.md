@@ -1,4 +1,4 @@
-# Read-only work pilot
+# Work records and ticket intake
 
 Use the already verified XSH executable from [the usr runtime lock](../../bootstrap/xsh-runtime.lock). Run these commands from the checkout root. The launcher is checkout-local.
 
@@ -59,13 +59,122 @@ Cross-repository dispatch requires verified dependency revisions. Until those
 gates clear, use these reports for inspection and keep the existing tracker
 authoritative.
 
+## Owner decision inspection
+
+`tools/work/work decisions DIR --source OWNER/REPO REVISION` reads one version-1
+record per JSON file. [The inert fixture](decisions/fixture.json) defines the
+fields. Decision IDs have the form `WRK-1/name`; blocked references identify
+exact tickets and may point to another repository. Several decisions may block
+the same ticket. Source revisions are 40 lowercase hexadecimal characters.
+Evidence status is `ready`, `pending`, `stale`, or `unavailable`. A missing
+prerequisite, cycle, malformed record, duplicate ID, or nonempty answer history
+invalidates the export. Prerequisites remain unresolved in this reader.
+
+The `work-decisions/1` output sorts rows by ID. Each row contains the record,
+`status`, and a SHA-256 `fingerprint` over the compact, sorted-key JSON encoding
+of the proposal fields excluding `answers` and `fulfillment`. Status is
+`standing-hold`, `waiting-on-evidence`, `owner-action`, or `answerable-now`.
+These are inspection results: the supplied source revision and evidence statuses
+are declarations, not authenticated or freshness-checked facts. The caller must
+independently bind them to trusted input. Empty or inaccessible directories fail.
+
+`tools/work/work decision answer DIR ID OPTION --source OWNER/REPO REVISION`
+prints a `work-answer-proposal/1` with the source revision, option, proposal
+fingerprint and `authority: "none"`. It writes nothing and does not answer a
+decision, release a blocker, or execute an action. An authenticated answer
+writer and verification, history, and fulfillment transitions are not implemented.
+
+Compact tickets may declare `decision_ids`. Each declared ID blocks the ticket
+even when no decision directory is supplied. With `snapshot-v2 --source REPO
+REVISION DIR --decisions DECISION-DIR`, the `work-snapshot/3` projection expands
+each gate to a reason with `decision_id` and the proposal `fingerprint`. The
+codes distinguish `owner-decision`, `owner-action`, `owner-evidence`, and
+`owner-hold`, plus a missing decision or a decision whose blocked references do
+not include the ticket. Ordinary reasons have null
+decision fields. No decision is resolved by this reader. Ungated v1 and v2
+snapshots keep their existing bytes.
+
+When tracked work gains or changes an owner decision, owner-only action, or
+standing hold, reference its canonical blocker record from the affected work.
+If the record or tracker is unavailable, preserve and report the blocker.
+
 ## Checks
 
 Run the CLI controls on Linux with the locked XSH runtime and `jq`. Use `xsht` from the same XSH release for source checks.
 
 ```sh
 xsht check tools/work/work.xsh
+xsht check tools/work/decisions_test.xsh
 xsht lint --runless tools/work/work.xsh
 timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh
 ```
+
+## Ticket intake
+
+For a Git checkout, use `git` mode with its absolute physical root, GitHub
+repository identity and exact HEAD. The checkout's `work/tickets` and
+`work/decisions` inputs must be clean. Commit each change before the next
+operation. For example:
+
+```sh
+"$WORK_XSH" tools/work/intake.xsh -- git capture /path/to/checkout OWNER/REPO HEAD PREFIX - '{"title":"Investigate"}'
+"$WORK_XSH" tools/work/intake.xsh -- git triage /path/to/checkout OWNER/REPO HEAD ID FINGERPRINT '{"scope":["src/file"],"priority":"P1"}'
+"$WORK_XSH" tools/work/intake.xsh -- git cancel /path/to/checkout OWNER/REPO HEAD ID FINGERPRINT '{}'
+"$WORK_XSH" tools/work/intake.xsh -- git resume /path/to/checkout OWNER/REPO HEAD ID FINGERPRINT '{}'
+```
+
+Substitute the full commit ID for `HEAD`. Git mode checks the root, GitHub
+origin, revision and clean inputs under the writer lock and again before
+publication. It rejects symlinked roots and work directories. `triage` and
+`edit` accept `title`, `scope`, `priority`, `campaign`, `gate_ids`,
+`depends_on`, and `decision_ids`; references to campaigns, gates and
+dependencies require nonempty scope. The reader rejects malformed records,
+missing or unavailable references and decisions that do not block the ticket.
+Capture creates compact v2 tickets. Git mode also maintains full v1 campaign
+tickets in place. It preserves the registered record shape through edits,
+cancellation and resumption. Only compact tickets support `decision_ids`.
+Intake cannot edit accepted work or write acceptance claims.
+Existing decision IDs cannot be removed by intake. Cross-repository dependencies
+are unavailable to this single-checkout interface and are rejected.
+
+Capture creates missing work directories and refuses ignored ticket paths.
+Git mode uses a per-worktree lock in the Git directory. Use only Git mode
+for a live catalog. The lock coordinates writers on this host. External Git commands,
+editors or path replacement can race these checks; use a single writer and a
+trusted checkout. This operation does not commit, verify acceptance, answer an
+owner decision, claim work or grant dispatch. An outdated fingerprint, HEAD or
+dirty work input exits 3; other failures exit 1.
+
+The standalone fixture interface remains available:
+
+`intake.xsh` writes compact open and cancelled tickets. It does not accept work,
+answer owner decisions, claim work, or grant dispatch. Set `WORK_XSH` to the
+verified absolute runtime path and `TMPDIR` to a disposable directory. Invoke:
+
+```sh
+"$WORK_XSH" tools/work/intake.xsh -- capture DIR OWNER/REPO REVISION PREFIX - '{"title":"Investigate"}'
+"$WORK_XSH" tools/work/intake.xsh -- edit DIR OWNER/REPO REVISION ID FINGERPRINT '{"scope":["src/file"]}'
+"$WORK_XSH" tools/work/intake.xsh -- cancel DIR OWNER/REPO REVISION ID FINGERPRINT '{}'
+"$WORK_XSH" tools/work/intake.xsh -- resume DIR OWNER/REPO REVISION ID FINGERPRINT '{}'
+```
+
+Capture allocates a random stable ID from the supplied prefix. A caller may
+instead supply an exact unused ID. Each success prints the ID and SHA-256 of
+the new record; pass that fingerprint to the next operation. Standalone edit accepts only
+`title` and `scope`; all other fields, including owner gates, are preserved.
+An outdated fingerprint exits 3; other failures exit 1.
+The complete staged catalog must pass the canonical reader before publication.
+Source identity and revision are caller-supplied and are not authenticated by
+this command. It never executes ticket metadata.
+
+Writers using this command serialize on a lock beside the canonical directory.
+The fingerprint is rechecked under that lock. External editors that ignore the
+lock can race the final replacement; this is not a filesystem compare-and-swap
+or a multi-machine claim. Capture uses no-replace publication; a crash can leave
+a temporary directory and an error after publication can leave the edit applied.
+Re-read the catalog before retrying. Git mode uses the same publication and recovery behavior.
+Do not cut over a live catalog until the single-writer, recovery and acceptance gates are qualified.
+
+Run the native tests with `sh sync check --only work-intake` from the repository
+root. The runner acquires the pinned XSH and XSHT before discovering the suite.

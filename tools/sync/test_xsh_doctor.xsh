@@ -531,6 +531,10 @@ proc registered_bridge_is_configured_and_a_disabled_one_is_stale(c: xp.Case) -> 
   says("registration", ran, "disabled subagent-bridge MCP registration or ownership record is still present")
 }
 
+proc register_xfx_mail(c: xp.Case) -> Result[Unit, Error] {
+  let _ = put(c, "home/.fx/profiles/interactive/mcp.json", """{"mcp":{"agent-mail":{"command":"agent-mail","args":["mcp"]}}}""")?
+  Ok(())
+}
 proc grok_isolation_reads_the_configured_values(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   switch(c, {grok: true})?
@@ -589,6 +593,7 @@ proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
 
 proc opencode_bridge_registered_and_absent(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
+  register_xfx_mail(c)?
   switch(c, {"subagent-bridge": true, pi: false, claude: false})?
   stub(c, ["opencode"])?
   says("not registered", compare(c)?, "ok: OpenCode bridge is not registered")?
@@ -655,6 +660,7 @@ proc agent_instructions_and_skills_present_and_absent(c: xp.Case) -> Result[Unit
 
 proc symlinked_configuration_skills_and_owned_directories_are_followed(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
+  register_xfx_mail(c)?
   healthy(c)?
   let _ = put(c, "dotfiles/base/.agents/skills/skill/SKILL.md", "skill")?
   fp"{c.root}/home/.agents".mkdir(parents: true)?
