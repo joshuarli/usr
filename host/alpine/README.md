@@ -36,6 +36,12 @@ through provisioning by itself: one `setup.sh` invocation installs and
 provisions the machine. A failure while placing the checkout leaves a bootable
 installed system and says how to continue by hand.
 
+If the installed system reports HTTP 403 for Codex release metadata and
+GitHub's anonymous API quota is exhausted, wait for the quota to reset.
+When setup says it will retry at the next start, reboot the installed disk.
+Do not repeat the disk installation. A fresh install needs release metadata
+to verify the download. Later offline sync keeps a working, recognized Codex.
+
 The same install by hand:
 
 ```sh
@@ -205,9 +211,10 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   `packages-x86_64.txt` on x86_64) with the clang toolchain, Docker, Tailscale,
   the dotfile links, and the minimal server tool profile in
   `tools-server.txt`. It installs no Wayland, graphics, or seatd packages.
-- `desktop` runs the server install first, then layers `packages-desktop.txt`,
-  udev, dwl, ghostty-custom, seatd, and the tty1 session on top of it. It also
-  installs the full default `sync tools` tool set.
+- `desktop` adds `packages-desktop.txt`, udev, seatd and a tty1 session to
+  the server base. Portable x86_64 uses Tinyland, foot and Alpine Chromium.
+  Modern x86_64 uses dwl, ghostty-custom and Helium. The CPU also determines
+  which desktop tools `sync tools` installs.
 - `control-plane` is for a small host that only coordinates others:
   `packages-control-plane.txt` (OpenSSH, tmux, Tailscale, Git, curl and chrony),
   the dotfile links and the same performance settings. It has nothing to compile
@@ -428,10 +435,12 @@ The desktop layer runs its own preflight checks before the first change, then:
   prunes markers whose process is gone,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers,
-- downloads the newest `release-*` ghostty-custom Wayland binary for the
+- on portable x86_64, installs the pinned Tinyland bundle and Alpine's foot
+  and Chromium packages, keeping dwl for recovery,
+- on modern CPUs, downloads the newest `release-*` ghostty-custom Wayland binary for the
   machine architecture with `build/ghostty.sh`, verifies its SHA256SUMS and
   installs it to `/usr/local/bin/ghostty-custom` with its terminfo,
-- downloads the newest `helium-*` prerelease for x86_64 with
+- on modern x86_64, downloads the newest `helium-*` prerelease with
   `build/helium.sh`, verifies its SHA-256 and acceptance sidecar, and installs
   it under `/usr/local/lib/helium` with `/usr/local/bin/helium`; the same step
   installs the Intel i965 VA-API driver for hardware H.264 and VP8 decode on
@@ -487,7 +496,8 @@ Files (`view`). Enter on a PNG or JPEG opens `see`, and m shows removable
 drives in `/media`. Shift+Enter opens the application launcher. Use Ctrl+C
 and Ctrl+V in the browser and Ctrl+Shift+C and Ctrl+Shift+V in foot.
 The five tag shortcuts above apply to Tinyland too. The session has no
-password verifier for screen locking. Log out before leaving it unattended.
+password verifier for screen locking. Suspending does not secure the session.
+Press Super+Escape and then type `exit` at the console to log out.
 
 The `tinyland` task downloads the baseline musl release pinned in
 `prov_tinyland.xsh` and checks its SHA-256 before unpacking it. It activates
