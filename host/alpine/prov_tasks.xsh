@@ -1004,7 +1004,8 @@ type AutomountRuntime = {digest: Str, content: Bytes, location: Path}
 
 proc automount_runtime(c: prov_sys.Context) -> Result[AutomountRuntime, Error] {
   let target = f"{c.arch}-unknown-linux-musl"
-  let lock = fp"{c.usr}/bootstrap/xsh-runtime.lock".read_text()?.lines()
+  let pin = if sync_net.portable()? { "xsh-runtime-portable.lock" } else { "xsh-runtime.lock" }
+  let lock = fp"{c.usr}/bootstrap/{pin}".read_text()?.lines()
   let rows = [line.fields() for line in lock if line.starts_with(target + " ")]
   if rows.len() != 1 or rows[0].len() != 5 { return Err(prov_sys.ProvisionError.Refusal("invalid XSH runtime pin")) }
   let content = p"/proc/self/exe".read_bytes()?

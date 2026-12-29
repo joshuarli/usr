@@ -785,7 +785,9 @@ proc automount_history(rig: Rig) -> Result[Unit, Error] {
   source.parent().mkdir(parents: true)?
   source.write(fp"{rig.here}/config/automount-usb".read_text()?)?
   (checkout / "bootstrap").mkdir()?
-  (checkout / "bootstrap/xsh-runtime.lock").write(fp"{rig.usr}/bootstrap/xsh-runtime.lock".read_text()?)?
+  let pin = if env.get_or("SYNC_CPU", "")? == "portable" { "xsh-runtime-portable.lock" } else { "xsh-runtime.lock" }
+  let running = fp"{rig.usr}/bootstrap/{pin}".read_text()?
+  (checkout / "bootstrap/xsh-runtime.lock").write(running)?
   (checkout / "host/alpine/automount.xsh").write(fp"{rig.here}/automount.xsh".read_text()?)?
   (checkout / "host/alpine/config/99-automount-usb.rules").write(fp"{rig.here}/config/99-automount-usb.rules".read_text()?)?
   git(checkout.display(), ["init", "-q"])?
@@ -799,6 +801,13 @@ proc automount_history(rig: Rig) -> Result[Unit, Error] {
   let _ = env (path_with(box)?) { prov_tasks.run_graph(c, [task], 1)? }?
   let script = fp"{box.root}/usr/local/libexec/automount-usb"
   let digest = hash.sha256(p"/proc/self/exe".read_bytes()?).hex()
+  let portable = checkout / "bootstrap/xsh-runtime-portable.lock"
+  let old: Map[Str] = {SYNC_CPU: "portable"}
+  let missing = env (old) { prov_tasks.probe_guarded(c, task) }
+  expect(missing.conflict, "portable automount must never trust the standard pin")?
+  portable.write(running)?
+  let verified = env (old) { prov_tasks.probe_guarded(c, task) }
+  expect(verified.current, "portable automount must verify its own runtime pin")?
   let prior = script.read_text()?.replace(digest, with: "0000000000000000000000000000000000000000000000000000000000000000")
   script.write(prior)?
   let update = prov_tasks.probe_guarded(c, task)
