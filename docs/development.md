@@ -99,7 +99,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |
 | `src/wol.xsh` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh wol` |
-| `src/su-exec.c` | on Linux `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh su-exec`; its identity cases need root, which only GitHub's Linux runners are sure to give |
+| `src/su-exec.c` | on Linux `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh su-exec`; x86-64 acquires the Buildlib-pinned Laputa SDK and compiler in `.work/tmp/su-exec-compiler`; ARM64 uses host `cc` until its SDK is published. Its identity cases need root, which only GitHub's Linux runners are sure to give |
 | `wifi` benchmark and SSID profiles (`wifi/`) | on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh wifi` |
 | `host/update` and `make update` | `TMPDIR="$PWD/.work/tmp" sh host/update-test.sh` and `shellcheck -s sh host/update host/update-test.sh` |
 | `host/setup-linux` | `sh host/setup-linux-test.sh` and `shellcheck -s sh host/setup-linux host/setup-linux-test.sh` |
