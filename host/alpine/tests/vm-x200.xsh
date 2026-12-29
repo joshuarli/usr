@@ -400,9 +400,146 @@ proc use_screen(rig: guest.Rig) -> Result[Unit, Error] {
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("touch /tmp/typed-in-foot\n")?, MINUTE)?
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "for i in $(seq 60); do test -e /tmp/typed-in-foot && break; sleep 1; done; test \"$(stat -c %U /tmp/typed-in-foot)\" = josh", 2 * MINUTE)?
+  guest.must(rig, "pidof ish")?
   say(f"{seconds_since(started)?}s from the login at the screen to a command in its terminal")?
   use_browser(rig)?
   use_files(rig)
+}
+
+proc ish_keys(rig: guest.Rig, keys: Str) -> Result[Unit, Error] {
+  let _ = by_ssh(rig, f"tmux send-keys -t ishprobe {keys}")?
+  Ok(())
+}
+
+proc ish_capture(rig: guest.Rig) -> Result[Str, Error] {
+  by_ssh(rig, "tmux capture-pane -p -t ishprobe")
+}
+
+proc use_ish_terminal(rig: guest.Rig) -> Result[Unit, Error] {
+  let _ = by_ssh(rig, "tmux kill-session -t ishprobe 2>/dev/null; tmux new-session -d -s ishprobe '~/.local/bin/ish' && pidof ish")?
+  time.sleep(2s)?
+  ish_keys(rig, "-l 'echo ish-pty-marker'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  if "ish-pty-marker" not in ish_capture(rig)? { return Err(failed("ish on a terminal did not run echo")) }
+  ish_keys(rig, "-l 'echo ish-history-marker'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  ish_keys(rig, "-l 'exit'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(2s)?
+  let _ = by_ssh(rig, "tmux new-session -d -s ishprobe '~/.local/bin/ish' && pidof ish")?
+  time.sleep(2s)?
+  ish_keys(rig, "-l 'history'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  if "ish-history-marker" not in ish_capture(rig)? { return Err(failed("ish history did not persist across sessions")) }
+  ish_keys(rig, "C-r")?
+  ish_keys(rig, "-l 'ish-history-marker'")?
+  time.sleep(1s)?
+  if "ish-history-marker" not in ish_capture(rig)? { return Err(failed("ish history search found nothing")) }
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  ish_keys(rig, "-l 'ec'")?
+  ish_keys(rig, "Tab")?
+  time.sleep(1s)?
+  if "echo" not in ish_capture(rig)? { return Err(failed("ish completion did not complete echo")) }
+  ish_keys(rig, "C-c")?
+  ish_keys(rig, "-l 'alias'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  if "fd --prune" not in ish_capture(rig)? { return Err(failed("ish aliases from config.ish are missing")) }
+  ish_keys(rig, "-l 'cd ~/usr'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  let arrived = ish_capture(rig)?
+  if "main $" not in arrived and "under-test $" not in arrived { return Err(failed("ish prompt does not show the git branch")) }
+  ish_keys(rig, "-l 'sleep 30 &'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  ish_keys(rig, "-l 'jobs'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  if "sleep" not in ish_capture(rig)? { return Err(failed("ish job control did not list the background sleep")) }
+  ish_keys(rig, "-l 'fg'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  ish_keys(rig, "C-c")?
+  time.sleep(1s)?
+  let _ = by_ssh(rig, "tmux resize-pane -t ishprobe -x 120 -y 35")?
+  ish_keys(rig, "-l 'stty size'")?
+  ish_keys(rig, "Enter")?
+  time.sleep(1s)?
+  if !rx"35 120".matches(ish_capture(rig)?) { return Err(failed("ish did not see the terminal resize")) }
+  let _ = by_ssh(rig, "tmux kill-session -t ishprobe")?
+  say("ish ran a terminal session with history, search, completion, aliases, the git prompt, jobs and a resize")
+  Ok(())
+}
+
+proc use_portable_closure(rig: guest.Rig) -> Result[Unit, Error] {
+  let _ = by_ssh(rig, "ish --version")?
+  let piped = by_ssh(rig, "ish -c 'echo abc | tr a-z A-Z > /tmp/ishpipe.out; cat /tmp/ishpipe.out'")?
+  if "ABC" not in piped { return Err(failed("ish pipelines and redirection failed")) }
+  let gh = by_ssh(rig, "ish -c 'gh --version'")?
+  if "gh version" not in gh { return Err(failed("gh does not run from ish")) }
+  let _ = by_ssh(rig, "rm -rf /tmp/ishclone && ish -c 'cd /tmp && git clone -q --depth 1 https://github.com/laputa-systems/buildlib ishclone' && test -f /tmp/ishclone/bootstrap/buildlib-xsh")?
+  let xsh_version = by_ssh(rig, "xsh --version")?
+  if "xsh" not in xsh_version { return Err(failed("xsh is not usable from PATH")) }
+  let xsht_version = by_ssh(rig, "xsht --version")?
+  if "xsht" not in xsht_version { return Err(failed("xsht is not usable from PATH")) }
+  let _ = by_ssh(rig, "printf 'let total = 0\\nfor n in [1, 2, 3] { total += n }\\nprint(total)\\n' > /tmp/arith.xsh && xsh /tmp/arith.xsh && xsh /tmp/arith.xsh")?
+  let _ = by_ssh(rig, "mkdir -p /tmp/xshtprobe/tests && printf 'test guest_one { |ctx|\\n  assert 1 + 1 == 2\\n}\\n' > /tmp/xshtprobe/tests/guest_test.xsh && cd /tmp/xshtprobe && xsht test")?
+  let _ = by_ssh(rig, "rm -rf /tmp/stuffclone && git clone -q --depth 1 https://github.com/laputa-systems/stuff /tmp/stuffclone && cd /tmp/stuffclone && sh fleet/repomod --help")?
+  let repomod_run = by_ssh(rig, "cd /tmp/stuffclone && sh fleet/xsht test a_pre_v3_host_runs_the_portable_pin")?
+  if "1 passed" not in repomod_run { return Err(failed("repomod portable selection test did not pass")) }
+  let pin_run = by_ssh(rig, "cd /tmp/stuffclone && sh fleet/xsht test runtime_pins_match_ci_and_cover_supported_hosts")?
+  if "1 passed" not in pin_run { return Err(failed("the portable pin policy test did not pass")) }
+  let _ = by_ssh(rig, "cd /tmp/clone && sh bootstrap/buildlib-xsh tools cached rg && rg --version")?
+  let products = by_ssh(rig, "cd /tmp/clone && sh bootstrap/xsh-products /tmp/products.json && cat /tmp/products.json")?
+  if "XSH=" not in products or "XSHT=" not in products { return Err(failed("buildlib did not acquire the portable xsh and xsht pair")) }
+  let _ = by_ssh(rig, "XSHT=$(cd /tmp/clone && sh bootstrap/xsh-products /tmp/products.json | sed -n 's/^XSHT=//p') && cd /tmp/clone && \"$XSHT\" test test_launcher_selects_the_portable_runtime_on_a_pre_v3_host")?
+  say("the portable closure ran: ish, xsh, xsht, repomod, buildlib selection and builds")
+  Ok(())
+}
+
+proc use_offline_recovery(rig: guest.Rig) -> Result[Unit, Error] {
+  guest.must(rig, "cp /etc/hosts /tmp/hosts.x200bak && echo '127.0.0.1 github.com api.github.com codeload.github.com objects.githubusercontent.com release-assets.githubusercontent.com crates.17166969.xyz 17166969.xyz' >> /etc/hosts")?
+  let _ = by_ssh(rig, "rm -f ~/.local/bin/ish")?
+  guest.must(rig, "! su -l josh -c 'cd ~/usr && sh sync tools ish' > /tmp/ish-offline.log 2>&1")?
+  guest.must(rig, "! test -e /home/josh/.local/bin/ish")?
+  guest.must(rig, "cp /tmp/hosts.x200bak /etc/hosts")?
+  let _ = by_ssh(rig, "cd ~/usr && sh sync tools ish && ish --version")?
+  say("an offline ish download failed without substituting another binary, and sync recovered it afterwards")
+  Ok(())
+}
+
+const OLD_BASH_HOOK = r"""
+case $- in *i*)
+	hook=/etc/profile.d/home-session.sh
+	[ ! -r "$HOME/.config/sh/config.sh" ] || . "$HOME/.config/sh/config.sh"
+	[ ! -x "${EDITOR:-}" ] || EDITOR='vi'
+	export EDITOR CARGO_BUILD_RUSTC_WRAPPER=
+	if [ "${ENV:-}" != "$hook" ]; then
+		export ENV="$hook"
+		if [ "$(tty 2>/dev/null)" = /dev/tty1 ] && [ -z "${WAYLAND_DISPLAY:-}" ] && id -Gn 2>/dev/null | tr ' ' '\n' | grep -qx seat; then
+			/usr/local/bin/home-session
+		fi
+	fi
+	if [ -z "${BASH_VERSION:-}" ]; then
+		[ ! -x /bin/bash ] || exec /bin/bash --rcfile "$hook" -i
+	fi
+	PS1='\w \$ '
+	;;
+esac
+"""
+
+proc use_migration(rig: guest.Rig) -> Result[Unit, Error] {
+  let _ = by_ssh(rig, f"cat > /tmp/old-hook.sh <<'USR_OLD_HOOK'\n{OLD_BASH_HOOK}USR_OLD_HOOK")?
+  guest.must(rig, "cp /tmp/old-hook.sh /etc/profile.d/home-session.sh && chmod 644 /etc/profile.d/home-session.sh && grep -q 'exec /bin/bash' /etc/profile.d/home-session.sh")?
+  let _ = by_ssh(rig, "cd ~/usr && sh sync")?
+  guest.must(rig, "su -l josh -c \"tmux kill-session -t migprobe 2>/dev/null; tmux new-session -d -s migprobe\" && sleep 2 && pidof ish && su -l josh -c 'tmux kill-session -t migprobe'", 2 * MINUTE)?
+  say("a host with the old Bash-first hook migrated to ish through an ordinary sync")
+  Ok(())
 }
 
 proc enjoy(test: Test) -> Result[Unit, Error] {
@@ -417,6 +554,7 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   for trouble in ["not found", "No such file", "rror", "denied", "Illegal"] {
     if trouble in greeting { return Err(failed("the login shell starts with errors")) }
   }
+  if !type_command(rig, "pidof ish >/dev/null", 1)? { return Err(failed("the login shell did not hand off to ish")) }
   if !type_command(rig, f"mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '{public}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys", 2)? { return Err(failed("the key for ssh was not accepted")) }
   log_out(rig)?
   guest.login(rig)?
@@ -427,11 +565,15 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
     let _ = by_ssh(rig, "codex --version && codex exec --help > /dev/null && opencode --version")?
     let _ = by_ssh(rig, "cd ~/usr && state=$HOME/.local/state/dl/opencode && cp $state /tmp/pin && echo opencode-older > $state && sh sync tools opencode && cmp /tmp/pin $state")?
   }
+  use_portable_closure(rig)?
+  use_ish_terminal(rig)?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync doctor")?
   let _ = by_ssh(rig, f"{HOME_STATE}.before")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, f"{HOME_STATE}.after && diff /tmp/home.before /tmp/home.after")?
+  use_offline_recovery(rig)?
+  use_migration(rig)?
   let omitted = if test.mode == .Desktop { OMITTED } else { OMITTED.push("opencode") }
   let names = [f"-name '{name}'" for name in omitted].join(" -o ")
   guest.must(rig, f"! find / -xdev -path {CHECKOUT} -prune -o -type f -size +100k \\( {names} \\) -print | grep .")?
