@@ -128,7 +128,7 @@ Carry forward findings and failed approaches. Every child gets:
 - Proportionate checks, an attempt limit, and a stopping condition.
 - The current campaign ruling, plus a duty to report misleading metrics, repeated gate failures, or shared blockers rather than work around them.
 
-For managed work, use real typed packets for filing, selection, dispatch, resumption and acceptance within each qualified capability, and reserve work through the existing claim authority. A read-only packet is not a reservation or dispatch authority. Until each capability is qualified, keep the current authoritative tracker and claim mechanism; do not maintain a second live queue or retire Markdown early.
+For managed work, use real typed packets for filing, selection, dispatch, execution, closure, resumption and acceptance within each qualified capability, and reserve work through the existing claim authority. A read-only packet is not a reservation or dispatch authority. Until each capability is qualified, keep the current authoritative tracker and claim mechanism; do not maintain a second live queue or retire Markdown early.
 
 For managed work, within established contracts, engineering decides ordinary implementation, testing, specification parity, link and temporary-file safety, and routine UI choices. Reserve owner attention for production or destructive mutations and deployments, security-sensitive policy and cryptographic acceptance, spending, credentials and accounts, significant product or architecture changes, and explicit holds or releases. This does not authorize an effect outside the existing grant, answer an existing decision, or lift a hold.
 
