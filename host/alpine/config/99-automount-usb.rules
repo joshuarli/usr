@@ -1,2 +1,3 @@
-SUBSYSTEM=="block", KERNEL!="sr*", ACTION=="add", ENV{ID_FS_USAGE}=="filesystem", ATTRS{removable}=="1", RUN+="/usr/local/libexec/automount-usb"
+SUBSYSTEM=="block", KERNEL!="sr*", ACTION=="add", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_USB_TYPE}=="disk", RUN+="/usr/local/libexec/automount-usb"
+SUBSYSTEM=="block", KERNEL!="sr*", ACTION=="add", ENV{ID_FS_USAGE}=="filesystem", ATTRS{removable}=="1", ENV{ID_USB_TYPE}!="disk", RUN+="/usr/local/libexec/automount-usb"
 SUBSYSTEM=="block", KERNEL!="sr*", ACTION=="remove", RUN+="/usr/local/libexec/automount-usb"
