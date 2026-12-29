@@ -852,7 +852,14 @@ proc main() {
             let found = [decision for decision in decisions if decision.id == id]
             let code = if found.is_empty() { "owner-decision-missing" } else if row.ref not in found[0].blocked {
               "owner-decision-scope"
-            } else { "owner-decision" }
+            } else {
+              match found[0].status {
+                Waiting => "owner-evidence"
+                Action => "owner-action"
+                Hold => "owner-hold"
+                Answerable => "owner-decision"
+              }
+            }
             let fingerprint = if found.is_empty() { null } else { found[0].fingerprint }
             yield DecisionReason(code:, ref: row.ref, decision_id: id, fingerprint:)
           }

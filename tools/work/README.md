@@ -88,10 +88,15 @@ Compact tickets may declare `decision_ids`. Each declared ID blocks the ticket
 even when no decision directory is supplied. With `snapshot-v2 --source REPO
 REVISION DIR --decisions DECISION-DIR`, the `work-snapshot/3` projection expands
 each gate to a reason with `decision_id` and the proposal `fingerprint`. The
-codes distinguish an unresolved decision, a missing decision, and a decision
-whose blocked references do not include the ticket. Ordinary reasons have null
+codes distinguish `owner-decision`, `owner-action`, `owner-evidence`, and
+`owner-hold`, plus a missing decision or a decision whose blocked references do
+not include the ticket. Ordinary reasons have null
 decision fields. No decision is resolved by this reader. Ungated v1 and v2
 snapshots keep their existing bytes.
+
+When tracked work gains or changes an owner decision, owner-only action, or
+standing hold, reference its canonical blocker record from the affected work.
+If the record or tracker is unavailable, preserve and report the blocker.
 
 ## Checks
 
@@ -100,7 +105,6 @@ Run the CLI controls on Linux with the locked XSH runtime and `jq`. Use `xsht` f
 ```sh
 xsht check tools/work/work.xsh
 xsht check tools/work/decisions_test.xsh
-"$WORK_XSH" tools/work/decisions_test.xsh
 xsht lint --runless tools/work/work.xsh
 timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh

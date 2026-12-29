@@ -69,6 +69,16 @@ tempdir dir {
   assert reasons[0].decision_id == "WRK-1/limits" and reasons[1].decision_id == "WRK-1/other"
   assert reasons[0].fingerprint == "cf589a832d24b1b2e29373e7a1f3ff6ef650d31de559a5e2448ec458d7925b05"
   assert reasons[2].decision_id == null
+  (decisions / "first.json").write(fixture.replace("\"status\":\"ready\"", with: "\"status\":\"pending\""))?
+  (decisions / "second.json").write(fixture.replace("WRK-1/limits", with: "WRK-1/other").replace("\"kind\":\"decision\"", with: "\"kind\":\"action\""))?
+  let pending = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets --decisions $decisions
+  assert pending.status.ok
+  let pending_reasons = json.decode(pending.stdout)?.require(TicketSnapshot)?.tickets[0].readiness.reasons
+  assert [reason.code for reason in pending_reasons] == ["owner-evidence", "owner-action", "dependency-missing"]
+  (decisions / "second.json").write(fixture.replace("WRK-1/limits", with: "WRK-1/other").replace("\"kind\":\"decision\"", with: "\"kind\":\"hold\""))?
+  let hold = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets --decisions $decisions
+  assert hold.status.ok
+  assert json.decode(hold.stdout)?.require(TicketSnapshot)?.tickets[0].readiness.reasons[1].code == "owner-hold"
   let omitted = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets
   assert omitted.status.ok
   let blocked = json.decode(omitted.stdout)?.require(TicketSnapshot)?
