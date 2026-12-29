@@ -153,4 +153,10 @@ test git_bound_transitions_and_conflicts { |ctx|
     live(runtime, "capture", root, capture_at, "WRK-2", "-", json.encode({title})?)?
   }
   assert [result for result in captures if result.ok].len() == 1
+  run git -C $root add work/tickets
+  run git -C $root rm -q work/decisions/fixture.json
+  run git -C $root commit -qm "remove decision fixture"
+  let missing_at = (run.text git -C $root rev-parse HEAD).trim()
+  let existing = (root / "work/tickets/WRK-2.json").read_bytes()?.sha256().hex()
+  assert !live(runtime, "edit", root, missing_at, "WRK-2", existing, "{\"decision_ids\":[\"WRK-2/missing\"]}")?.ok
 }

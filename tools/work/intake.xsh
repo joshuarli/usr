@@ -141,6 +141,12 @@ proc run_intake() {
     fail "decision directory contains symlinks" unless decision_path.resolve()? == decision_path
   }
   let decisions: Path? = if live and decision_path.exists()? { decision_path } else { null }
+  if live and decisions == null {
+    let candidate = json.decode(fp"{target}/{id}.json".read_text()?)?.require(Object)?
+    if let Ok(value) = candidate.get("decision_ids") {
+      fail "decision directory is missing" unless value.require(List[Str])?.is_empty()
+    }
+  }
   validate(reader, runtime, target, repo, revision, decisions, id, live)
   let bytes = fp"{target}/{id}.json".read_bytes()?
   if live { check_git(root, repo, revision) }
