@@ -1,0 +1,47 @@
+#!/bin/sh
+dev=${DEVNAME:-$1}
+[ -n "$dev" ] || exit 0
+name=$(basename "$dev")
+
+is_mounted() {
+	awk -v d="$dev" '$1 == d { found = 1 } END { exit !found }' /proc/mounts
+}
+
+mountpoint_of() {
+	awk -v d="$dev" '$1 == d { print $2; exit }' /proc/mounts
+}
+
+if [ "$ACTION" = remove ]; then
+	mnt=$(mountpoint_of)
+	if [ -n "$mnt" ]; then
+		umount "$dev" 2>/dev/null || umount -l "$dev" 2>/dev/null || logger -t automount-usb "failed unmount $dev"
+		rmdir "$mnt" 2>/dev/null || true
+	fi
+	exit 0
+fi
+
+fstype=${ID_FS_TYPE:-}
+case $fstype in
+	swap) exit 0 ;;
+	iso9660 | udf) opts=ro ;;
+	vfat) opts=rw,uid=__HOME_UID__,gid=__HOME_GID__,umask=0022 ;;
+	*) opts=rw ;;
+esac
+
+is_mounted && exit 0
+
+label=$(printf '%s' "${ID_FS_LABEL:-}" | tr -d '"' | sed 's/[^A-Za-z0-9._-]/_/g; s/^_*//; s/_*$//')
+[ -n "$label" ] || label=$(printf '%s' "${ID_FS_UUID:-$name}" | sed 's/[^A-Za-z0-9._-]/_/g')
+mnt=/media/$label
+
+if awk -v m="$mnt" -v d="$dev" '$2 == m && $1 != d { found = 1 } END { exit !found }' /proc/mounts; then
+	mnt=/media/${label}-${name}
+fi
+
+mkdir -p "$mnt"
+if [ -n "$fstype" ]; then
+	mount -t "$fstype" -o "$opts" "$dev" "$mnt" 2>/dev/null || logger -t automount-usb "failed mount $dev ($fstype) on $mnt"
+else
+	mount -o "$opts" "$dev" "$mnt" 2>/dev/null || logger -t automount-usb "failed mount $dev on $mnt"
+fi
+exit 0

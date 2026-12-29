@@ -999,6 +999,27 @@ proc udev_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   Ok()
 }
 
+proc automount_script(c: prov_sys.Context) -> Result[prov_sys.Managed, Error] {
+  let text = Path(here_source(c, "config/automount-usb")).read_text()?
+  let rendered_text = text.replace("__HOME_UID__", with: f"{c.user.uid}").replace("__HOME_GID__", with: f"{c.user.gid}")
+  Ok(rendered(c, "/usr/local/libexec/automount-usb", 0o755, rendered_text))
+}
+
+pure automount_rule(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/etc/udev/rules.d/99-automount-usb.rules", 0o644, here_source(c, "config/99-automount-usb.rules"))
+}
+
+proc automount_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  Ok(prov_sys.combined([prov_sys.managed_probe(c, automount_script(c)?)?, prov_sys.managed_probe(c, automount_rule(c))?]))
+}
+
+proc automount_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  prov_sys.managed_apply(c, automount_script(c)?)?
+  prov_sys.managed_apply(c, automount_rule(c))?
+  let _ = prov_sys.checked(c, ["udevadm", "control", "--reload-rules"])?
+  Ok()
+}
+
 proc dwl_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   let dwl = prov_sys.at(c, "/usr/local/bin/dwl")
   if prov_sys.kind_at(dwl, true)? == "missing" { return Ok(prov_sys.verdict(false, "dwl is not built")) }
@@ -1109,6 +1130,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "tailscale" => tailscale_probe(c)
     "desktop-packages" => desktop_packages_probe(c, t.items)
     "udev" => udev_probe(c)
+    "automount" => automount_probe(c)
     "dwl" => dwl_probe(c)
     "ghostty" => ghostty_probe(c)
     "helium" => helium_probe(c)
@@ -1166,6 +1188,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "tailscale" => tailscale_apply(c)
     "desktop-packages" => desktop_packages_apply(c, t.items)
     "udev" => udev_apply(c)
+    "automount" => automount_apply(c)
     "dwl" => {
       let _ = prov_sys.checked(c, ["sh", "build/dwl.sh"])?
       Ok()
@@ -1329,6 +1352,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     tasks += [
       dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),
       dag.task("udev", ["desktop-packages"], "udev", []),
+      dag.task("automount", ["udev"], "automount", []),
       dag.holding(dag.task("dwl", ["desktop-packages", "clang-config"], "dwl", []), ["apk"]),
       dag.reconciling(dag.holding(dag.task("ghostty", ["desktop-packages"], "ghostty", []), ["apk"])),
       dag.reconciling(dag.holding(dag.task("helium", ["desktop-packages"], "helium", []), ["apk"])),

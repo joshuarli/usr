@@ -638,6 +638,26 @@ proc udev_manages_devices(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+proc automount_task(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "automount-task")?
+  let log = fp"{box.dir}/udevadm.log"
+  fake(box, "udevadm", f"printf '%s\\n' \"$*\" >> '{log}'\nexit 0\n")?
+  let c = context(rig, box.root, "desktop", "x86_64")?
+  let task = dag.task("automount", [], "automount", [])
+  let first = env (path_with(box)?) { prov_tasks.run_graph(c, [task], 1)? }?
+  same("the first run", [f"{item.name}:{item.state}" for item in first if item.name == "automount"].join(","), "automount:applied")?
+  let script = fp"{box.root}/usr/local/libexec/automount-usb"
+  let want = fp"{rig.here}/config/automount-usb".read_text()?.replace("__HOME_UID__", with: "1000").replace("__HOME_GID__", with: "1000")
+  same("the rendered script", script.read_text()?, want)?
+  expect("uid=1000,gid=1000" in script.read_text()?, "the script must mount vfat for the configured user")?
+  expect(fp"{box.root}/etc/udev/rules.d/99-automount-usb.rules".read_bytes()? == fp"{rig.here}/config/99-automount-usb.rules".read_bytes()?, "the rule is not the managed one")?
+  expect("control --reload-rules" in log.read_text()?, "apply must reload the udev rules")?
+  let second = env (path_with(box)?) { prov_tasks.run_graph(c, [task], 1)? }?
+  same("the rerun", [f"{item.name}:{item.state}" for item in second if item.name == "automount"].join(","), "automount:current")?
+  print "ok: the provisioner installs the automount helper and rule for the configured user, reloads the rules, and a rerun changes nothing"
+  Ok()
+}
+
 proc build_env(box: Sand) -> Result[Map[Str], Error] {
   fp"{box.dir}/home".mkdir(parents: true)?
   Ok({HOME: fp"{box.dir}/home".display(), TMPDIR: box.dir, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"})
@@ -1546,7 +1566,7 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
 
 const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "ctrs", "sysctl", "login-hook", "tailscale"]
 const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "ctrs", "sysctl", "udev", "dwl", "ghostty", "helium",
-                        "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "home-runtime-conf", "seat", "tailscale"]
+                        "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "automount", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
   for arch in ["x86_64", "aarch64"] {
@@ -1829,6 +1849,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "github key match", github_key_match(rig))
   failed = note(failed, "desktop checks", desktop_checks(rig))
   failed = note(failed, "udev device manager", udev_manages_devices(rig))
+  failed = note(failed, "usb automount", automount_task(rig))
   failed = note(failed, "build version commands", build_version_commands(rig))
   failed = note(failed, "dwl interrupt", dwl_interrupt(rig))
   failed = note(failed, "edge repositories", edge_repositories())

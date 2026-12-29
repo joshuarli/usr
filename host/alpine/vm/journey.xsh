@@ -123,6 +123,8 @@ export const DESKTOP_FILES = [
   "host/alpine/config/dwl-relative-tags.patch",
   "host/alpine/config/dwl.h",
   "host/alpine/config/home-session",
+  "host/alpine/config/99-automount-usb.rules",
+  "host/alpine/config/automount-usb",
   "host/alpine/config/udev.conf",
   "host/alpine/config/volume",
   "host/alpine/services/home-runtime",
