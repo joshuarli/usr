@@ -1,4 +1,4 @@
-# Read-only work pilot
+# Work records and ticket intake
 
 Use the already verified XSH executable from [the usr runtime lock](../../bootstrap/xsh-runtime.lock). Run these commands from the checkout root. The launcher is checkout-local.
 
@@ -110,7 +110,7 @@ timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh
 ```
 
-## Compact intake
+## Ticket intake
 
 For a Git checkout, use `git` mode with its absolute physical root, GitHub
 repository identity and exact HEAD. The checkout's `work/tickets` and
@@ -131,6 +131,10 @@ publication. It rejects symlinked roots and work directories. `triage` and
 `depends_on`, and `decision_ids`; references to campaigns, gates and
 dependencies require nonempty scope. The reader rejects malformed records,
 missing or unavailable references and decisions that do not block the ticket.
+Capture creates compact v2 tickets. Git mode also maintains full v1 campaign
+tickets in place. It preserves the registered record shape through edits,
+cancellation and resumption. Only compact tickets support `decision_ids`.
+Intake cannot edit accepted work or write acceptance claims.
 Existing decision IDs cannot be removed by intake. Cross-repository dependencies
 are unavailable to this single-checkout interface and are rejected.
 
