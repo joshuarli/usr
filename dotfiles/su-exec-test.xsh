@@ -2,7 +2,6 @@
 
 use xsh_test
 use sdk
-use targets
 
 let source = p".".resolve()?
 
@@ -29,18 +28,8 @@ const IDENTITY = "while read -r key rest; do case $key in Uid:|Gid:|Groups:) set
 
 proc build(dir: Path) -> Result[Path, Error] {
   let tool = fp"{dir}/su-exec"
-  let target = targets.native_target()?.triple
-  if target == "x86_64-unknown-linux-musl" {
-    let cache = source / ".work/tmp/su-exec-compiler"
-    let closure = sdk.acquire(cache)?
-    sdk.compile_static(closure, source / "src/su-exec.c", tool, ["-Wall", "-Wextra", "-Werror"])?
-  } else if target == "aarch64-unknown-linux-musl" {
-    eprint "note: ARM64 SDK is not published; compiling su-exec with host cc"
-    let built = xsh_test.exec(["cc", "-Wall", "-Wextra", "-Werror", "-o", tool.display(), "src/su-exec.c"], source)?
-    xsh_test.same_int(f"compile: {built.err}", built.code, 0)?
-  } else {
-    fail f"su-exec: unsupported target {target}"
-  }
+  let closure = sdk.acquire(source / ".work/tmp/su-exec-compiler")?
+  sdk.compile_static(closure, source / "src/su-exec.c", tool, ["-Wall", "-Wextra", "-Werror"])?
   fp"{dir}/passwd".write(PASSWD)?
   fp"{dir}/group".write(GROUP)?
   fp"{dir}/enter".write(ENTER)?
