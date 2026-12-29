@@ -128,7 +128,9 @@ Carry forward findings and failed approaches. Every child gets:
 - Proportionate checks, an attempt limit, and a stopping condition.
 - The current campaign ruling, plus a duty to report misleading metrics, repeated gate failures, or shared blockers rather than work around them.
 
-Carry each owner decision, owner-only action, or standing hold that blocks a lane by its canonical owner-blocker reference in its brief and handoff. If the record or tracker is unavailable, preserve and report the blocker; do not infer approval or dispatch through it.
+For managed work, use the qualified typed tracker to intake and select work, reserve it through the qualified claim authority, and record execution, closure and resumption through the qualified capabilities. A read-only packet is not a reservation or dispatch authority. Until each capability is qualified, keep the current authoritative tracker and claim mechanism; do not maintain a second live queue or retire Markdown early.
+
+Before parking a lane for an owner decision, owner-only action or standing hold, create or reference its canonical decision ID and carry it in the brief, handoff and `Needs you`. If the record or tracker is unavailable, keep the lane blocked and report the coverage gap separately; do not fabricate an ID or infer approval. Never send private records to providers.
 
 ## Worktree lifecycle
 
