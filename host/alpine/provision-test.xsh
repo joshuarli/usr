@@ -1,3 +1,4 @@
+use automount
 use dag
 use prov_cli
 use prov_ctrs
@@ -635,6 +636,143 @@ proc udev_manages_devices(rig: Rig) -> Result[Unit, Error] {
   let clash = udev_state(box, c)?
   expect(clash.conflict, f"a foreign mdev override must conflict: {clash.detail}")?
   print "ok: a stopped udev, a running or enabled mdev, and a wrong override all fail verify"
+  Ok()
+}
+
+proc automount_task(rig: Rig) -> Result[Unit, Error] {
+  if !p"/proc/self/exe".exists()? { print "skip: automount runtime installation requires Linux procfs"; return Ok() }
+  let box = sand(rig, "automount-task")?
+  let log = fp"{box.dir}/udevadm.log"
+  fake(box, "udevadm", f"printf '%s\\n' \"$*\" >> '{log}'\nexit 0\n")?
+  let machine = (run.text uname -m).trim()
+  let arch = if machine == "arm64" { "aarch64" } else { machine }
+  let c = context(rig, box.root, "desktop", arch)?
+  let task = dag.task("automount", [], "automount", [])
+  let legacy = "#!/bin/sh\n" + fp"{rig.here}/tests/fixtures/automount-current.txt".read_text()?
+  let old = legacy.replace("__HOME_UID__", with: "1000").replace("__HOME_GID__", with: "1000")
+  put(box, "/usr/local/libexec/automount-usb", old + "# local change\n")?
+  let blocked = prov_tasks.probe_guarded(c, task)
+  expect(blocked.conflict, "a foreign helper must conflict even when the runtime is missing")?
+  put(box, "/usr/local/libexec/automount-usb", old)?
+  let first = env (path_with(box)?) { prov_tasks.run_graph(c, [task], 1)? }?
+  same("the first run", [f"{item.name}:{item.state}" for item in first if item.name == "automount"].join(","), "automount:applied")?
+  let script = fp"{box.root}/usr/local/libexec/automount-usb"
+  let runtime = applet.current_exe()?.read_bytes()?
+  let digest = hash.sha256(runtime).hex()
+  let installed = fp"{box.root}/usr/local/libexec/xsh-{digest}"
+  expect(installed.read_bytes()? == runtime, "the installed runtime must match the pinned provisioner")?
+  let launched = run.capture --text env -i PATH=/usr/bin:/bin DEVNAME= ACTION=remove XSH_PREPARED_CACHE=off $installed $script
+  expect(launched.status.ok and launched.stdout == "", "the installed runtime must load the helper on an empty event")?
+  let want = fp"{rig.here}/config/automount-usb".read_text()?.replace("__HOME_UID__", with: "1000").replace("__HOME_GID__", with: "1000").replace("__XSH_DIGEST__", with: digest)
+  same("the rendered script", script.read_text()?, want)?
+  expect("uid=1000,gid=1000" in script.read_text()?, "the script must mount vfat for the configured user")?
+  expect(fp"{box.root}/etc/udev/rules.d/99-automount-usb.rules".read_bytes()? == fp"{rig.here}/config/99-automount-usb.rules".read_bytes()?, "the rule is not the managed one")?
+  expect("control --reload-rules" in log.read_text()?, "apply must reload the udev rules")?
+  expect(fp"{box.root}/usr/local/libexec/automount.xsh".read_bytes()? == fp"{rig.here}/automount.xsh".read_bytes()?, "the automount module must be installed")?
+  let second = env (path_with(box)?) { prov_tasks.run_graph(c, [task], 1)? }?
+  same("the rerun", [f"{item.name}:{item.state}" for item in second if item.name == "automount"].join(","), "automount:current")?
+  let earliest = "#!/bin/sh\n" + fp"{rig.here}/tests/fixtures/automount-first.txt".read_text()?
+  script.write(earliest.replace("__HOME_UID__", with: "1000").replace("__HOME_GID__", with: "1000"))?
+  let prior = prov_tasks.probe_guarded(c, task)
+  expect(!prior.conflict and !prior.current, "the first shipped helper must be recognized for upgrade")?
+  script.write(old + "# local change\n")?
+  let changed = prov_tasks.probe_guarded(c, task)
+  expect(changed.conflict, "an altered legacy helper must conflict")?
+  script.write(want)?
+  installed.write("not the pinned executable")?
+  let damaged = prov_tasks.probe_guarded(c, task)
+  expect(damaged.conflict, "a corrupted content-addressed runtime must conflict")?
+  let wrong_arch = context(rig, box.root, "desktop", if arch == "x86_64" { "aarch64" } else { "x86_64" })?
+  let wrong_pin = prov_tasks.probe_guarded(wrong_arch, task)
+  expect(wrong_pin.conflict, "a running runtime for another architecture must block before changes")?
+  print "ok: the provisioner installs the automount helper and rule for the configured user, reloads the rules, and a rerun changes nothing"
+  Ok()
+}
+
+proc automount_events(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "automount-events")?
+  let log = fp"{box.dir}/mount.log"
+  fake(box, "mount", f"printf '%s\\n' \"$*\" >> '{log}'\n")?
+  let mounts = fp"{box.dir}/mounts"
+  let media = fp"{box.dir}/media"
+  let inhibit = fp"{box.dir}/inhibit"
+  mounts.write("")?
+  inhibit.mkdir()?
+  let vfat = "rw,uid=1000,gid=1000,umask=0022"
+  let marker = inhibit / f"{process.current_pid()?}"
+  marker.write("")?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+  expect(!(log.exists()?), "a live inhibitor must prevent the mount")?
+  marker.remove()?
+  (inhibit / "0").write("")?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+  expect(!(log.exists()?), "an unclassifiable inhibitor must prevent the mount")?
+  (inhibit / "0").remove()?
+  if process.kill(1, signal: "0") is Err(is PermissionDenied) {
+    (inhibit / "1").write("")?
+    env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+    expect(!(log.exists()?), "a permission-denied process must preserve inhibition")?
+    (inhibit / "1").remove()?
+  }
+  if p"/proc/self".exists()? { (inhibit / "99999999").write("")? }
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+  if p"/proc/self".exists()? { expect(!(inhibit / "99999999").exists()?, "a stale inhibitor must be removed")? }
+  expect(f"-t vfat -o {vfat} /dev/sdb1 {media}/A_B_C" in log.read_text()?, "the label and options must reach mount")?
+  env (path_with(box)?) { automount.handle("/dev/sdb2", "add", "iso9660", "", "", vfat, mounts, inhibit, media)? }?
+  expect(f"-t iso9660 -o ro /dev/sdb2 {media}/sdb2" in log.read_text()?, "an unlabeled optical filesystem must use a read-only device name")?
+  let before_swap = log.read_text()?
+  env (path_with(box)?) { automount.handle("/dev/sdb3", "add", "swap", "swap", "", vfat, mounts, inhibit, media)? }?
+  expect(log.read_text()? == before_swap, "swap must not be mounted")?
+  let unmount_log = fp"{box.dir}/umount.log"
+  fake(box, "umount", f"printf '%s\\n' \"$*\" >> '{unmount_log}'\n[ \"$1\" = -l ]\n")?
+  fake(box, "rmdir", "exit 0\n")?
+  mounts.write(f"/dev/sdb1 {media}/A_B_C vfat rw 0 0\n")?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "remove", "", "", "", vfat, mounts, inhibit, media)? }?
+  same("unmount fallback", unmount_log.read_text()?, "/dev/sdb1\n-l /dev/sdb1\n")?
+  mounts.write("")?
+  let target = media / "linked"
+  target.symlink(to: fp"{box.dir}/elsewhere")?
+  let linked = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "linked", "", vfat, mounts, inhibit, media) }?
+  expect(linked is Err(_), "a symlink destination must be refused")?
+  let dots = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "..", "", vfat, mounts, inhibit, media) }?
+  expect(dots is Err(_), "dot-dot must not name a mount destination")?
+  let dot = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", ".", "", vfat, mounts, inhibit, media) }?
+  expect(dot is Err(_), "dot must not name a mount destination")?
+  mounts.write(f"/dev/other {media}/used xfs rw 0 0\n/dev/third {media}/used-sdb1 xfs rw 0 0\n")?
+  let occupied = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "used", "", vfat, mounts, inhibit, media) }?
+  expect(occupied is Err(_), "an occupied suffixed destination must be refused")?
+  Ok()
+}
+
+proc automount_history(rig: Rig) -> Result[Unit, Error] {
+  if !p"/proc/self/exe".exists()? { print "skip: automount runtime history requires Linux procfs"; return Ok() }
+  let box = sand(rig, "automount-history")?
+  let checkout = fp"{box.dir}/usr"
+  let source = checkout / "host/alpine/config/automount-usb"
+  source.parent().mkdir(parents: true)?
+  source.write(fp"{rig.here}/config/automount-usb".read_text()?)?
+  (checkout / "bootstrap").mkdir()?
+  (checkout / "bootstrap/xsh-runtime.lock").write(fp"{rig.usr}/bootstrap/xsh-runtime.lock".read_text()?)?
+  (checkout / "host/alpine/automount.xsh").write(fp"{rig.here}/automount.xsh".read_text()?)?
+  (checkout / "host/alpine/config/99-automount-usb.rules").write(fp"{rig.here}/config/99-automount-usb.rules".read_text()?)?
+  git(checkout.display(), ["init", "-q"])?
+  git(checkout.display(), ["add", "."])?
+  git(checkout.display(), ["commit", "-q", "-m", "fixture"])?
+  fake(box, "udevadm", "exit 0\n")?
+  let fixture = Rig(here: fp"{checkout}/host/alpine".display(), usr: checkout.display(), scratch: rig.scratch)
+  let machine = (run.text uname -m).trim()
+  let c = context(fixture, box.root, "desktop", if machine == "arm64" { "aarch64" } else { machine })?
+  let task = dag.task("automount", [], "automount", [])
+  let _ = env (path_with(box)?) { prov_tasks.run_graph(c, [task], 1)? }?
+  let script = fp"{box.root}/usr/local/libexec/automount-usb"
+  let digest = hash.sha256(p"/proc/self/exe".read_bytes()?).hex()
+  let prior = script.read_text()?.replace(digest, with: "0000000000000000000000000000000000000000000000000000000000000000")
+  script.write(prior)?
+  let update = prov_tasks.probe_guarded(c, task)
+  expect(!update.current and !update.conflict, "a committed helper with a previous runtime must be an update")?
+  script.write(prior + "# local change\n")?
+  let foreign = prov_tasks.probe_guarded(c, task)
+  expect(foreign.conflict, "a modified previous helper must conflict")?
   Ok()
 }
 
@@ -1546,7 +1684,7 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
 
 const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "ctrs", "sysctl", "login-hook", "tailscale"]
 const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "ctrs", "sysctl", "udev", "dwl", "ghostty", "helium",
-                        "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "home-runtime-conf", "seat", "tailscale"]
+                        "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "automount", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
   for arch in ["x86_64", "aarch64"] {
@@ -1829,6 +1967,9 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "github key match", github_key_match(rig))
   failed = note(failed, "desktop checks", desktop_checks(rig))
   failed = note(failed, "udev device manager", udev_manages_devices(rig))
+  failed = note(failed, "usb automount", automount_task(rig))
+  failed = note(failed, "usb automount events", automount_events(rig))
+  failed = note(failed, "usb automount history", automount_history(rig))
   failed = note(failed, "build version commands", build_version_commands(rig))
   failed = note(failed, "dwl interrupt", dwl_interrupt(rig))
   failed = note(failed, "edge repositories", edge_repositories())
