@@ -421,7 +421,10 @@ The desktop layer runs its own preflight checks before the first change, then:
   `/etc/udev/rules.d/99-automount-usb.rules` runs
   `/usr/local/libexec/automount-usb`, installed rendered for the configured
   user, on plug and removal; filesystems land at `/media/<label>` read-write
-  (read-only for iso9660/udf, vfat owned by the user) and unmount on removal,
+  (read-only for iso9660/udf, vfat owned by the user) and unmount on removal;
+  while any live process has a marker in `/run/tool-disk-automount-inhibit/`
+  (as `tool disk` leaves during raw-access runs) the helper mounts nothing and
+  prunes markers whose process is gone,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers,
 - downloads the newest `release-*` ghostty-custom Wayland binary for the

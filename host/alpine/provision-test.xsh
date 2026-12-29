@@ -652,6 +652,14 @@ proc automount_task(rig: Rig) -> Result[Unit, Error] {
   expect("uid=1000,gid=1000" in script.read_text()?, "the script must mount vfat for the configured user")?
   expect(fp"{box.root}/etc/udev/rules.d/99-automount-usb.rules".read_bytes()? == fp"{rig.here}/config/99-automount-usb.rules".read_bytes()?, "the rule is not the managed one")?
   expect("control --reload-rules" in log.read_text()?, "apply must reload the udev rules")?
+  let helper_lines = script.read_text()?.lines()
+  var inhibit_line = -1
+  var mount_line = -1
+  for index in range(helper_lines.len()) {
+    if inhibit_line == -1 and "/run/tool-disk-automount-inhibit" in helper_lines[index] { inhibit_line = index }
+    if mount_line == -1 and "mount -t" in helper_lines[index] { mount_line = index }
+  }
+  expect(inhibit_line >= 0 and inhibit_line < mount_line, "the helper must honour the tool disk automount inhibit before mounting")?
   let second = env (path_with(box)?) { prov_tasks.run_graph(c, [task], 1)? }?
   same("the rerun", [f"{item.name}:{item.state}" for item in second if item.name == "automount"].join(","), "automount:current")?
   print "ok: the provisioner installs the automount helper and rule for the configured user, reloads the rules, and a rerun changes nothing"

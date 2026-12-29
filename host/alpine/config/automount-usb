@@ -20,6 +20,21 @@ if [ "$ACTION" = remove ]; then
 	exit 0
 fi
 
+inhibit_dir=/run/tool-disk-automount-inhibit
+if [ -d "$inhibit_dir" ]; then
+	for marker in "$inhibit_dir"/*; do
+		[ -e "$marker" ] || continue
+		pid=${marker##*/}
+		case $pid in
+			''|*[!0-9]*) continue ;;
+		esac
+		kill -0 "$pid" 2>/dev/null || rm -f "$marker"
+	done
+	for marker in "$inhibit_dir"/*; do
+		[ -e "$marker" ] && exit 0
+	done
+fi
+
 fstype=${ID_FS_TYPE:-}
 case $fstype in
 	swap) exit 0 ;;
