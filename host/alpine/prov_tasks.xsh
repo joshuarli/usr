@@ -1000,22 +1000,86 @@ proc udev_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   Ok()
 }
 
-proc automount_script(c: prov_sys.Context) -> Result[prov_sys.Managed, Error] {
+type AutomountRuntime = {digest: Str, content: Bytes, location: Path}
+
+proc automount_runtime(c: prov_sys.Context) -> Result[AutomountRuntime, Error] {
+  let target = f"{c.arch}-unknown-linux-musl"
+  let lock = fp"{c.usr}/bootstrap/xsh-runtime.lock".read_text()?.lines()
+  let rows = [line.fields() for line in lock if line.starts_with(target + " ")]
+  if rows.len() != 1 or rows[0].len() != 5 { return Err(prov_sys.ProvisionError.Refusal("invalid XSH runtime pin")) }
+  let content = p"/proc/self/exe".read_bytes()?
+  let digest = hash.sha256(content).hex()
+  if rows[0][2].parse_int()? != content.len() or rows[0][3] != digest {
+    return Err(prov_sys.ProvisionError.Refusal("running XSH does not match the pinned runtime"))
+  }
+  Ok(AutomountRuntime(digest:, content:, location: prov_sys.at(c, f"/usr/local/libexec/xsh-{digest}")))
+}
+
+proc automount_runtime_probe(c: prov_sys.Context, runtime: AutomountRuntime) -> Result[prov_sys.Probe, Error] {
+  let location = runtime.location
+  return Ok(prov_sys.verdict(false, "pinned automount XSH is missing")) unless prov_sys.present(location)?
+  if !prov_sys.is_plain_file(location)? or location.read_bytes()? != runtime.content {
+    return Ok(prov_sys.clash(f"{location} does not match the pinned runtime"))
+  }
+  return Ok(prov_sys.verdict(false, "pinned automount XSH needs root ownership and mode")) unless prov_sys.root_owned(c, location, 0o755)?
+  Ok(prov_sys.verdict(true, location.display()))
+}
+
+proc automount_script(c: prov_sys.Context, runtime: AutomountRuntime) -> Result[prov_sys.Managed, Error] {
   let text = Path(here_source(c, "config/automount-usb")).read_text()?
-  let rendered_text = text.replace("__HOME_UID__", with: f"{c.user.uid}").replace("__HOME_GID__", with: f"{c.user.gid}")
+  let rendered_text = text.replace("__HOME_UID__", with: f"{c.user.uid}").replace("__HOME_GID__", with: f"{c.user.gid}").replace("__XSH_DIGEST__", with: runtime.digest)
   Ok(rendered(c, "/usr/local/libexec/automount-usb", 0o755, rendered_text))
+}
+
+proc automount_script_probe(c: prov_sys.Context, script: prov_sys.Managed) -> Result[prov_sys.Probe, Error] {
+  let probe = prov_sys.managed_probe(c, script)?
+  return Ok(probe) unless probe.conflict
+  return Ok(probe) unless prov_sys.is_plain_file(script.path)?
+  let text = script.path.read_text()?
+  let rendered_ids = f"uid={c.user.uid},gid={c.user.gid},umask=0022"
+  let normalized = text.replace(rendered_ids, with: "uid=__HOME_UID__,gid=__HOME_GID__,umask=0022")
+  let digest = hash.sha256(bytes.from_text(normalized)).hex()
+  if digest in ["d0c5de1c15e766d9d68c0d4b2cab1da8b96e492d6a1280f425458d3f69747832", "28414a6e0c34033d30786f20f4b1ad8b32c0f5688e598d70c0101ccf0517b1ea"] {
+    return Ok(prov_sys.verdict(false, "older automount helper"))
+  }
+  let source = Path(here_source(c, "config/automount-usb"))
+  let restored = rx"^#!/usr/local/libexec/xsh-[0-9a-f]{64}".replace(normalized, with: "#!/usr/local/libexec/xsh-__XSH_DIGEST__")
+  if restored != normalized and prov_sys.committed(c, source, bytes.from_text(restored))? {
+    return Ok(prov_sys.verdict(false, "older committed automount helper"))
+  }
+  Ok(probe)
 }
 
 pure automount_rule(c: prov_sys.Context) -> prov_sys.Managed {
   sourced(c, "/etc/udev/rules.d/99-automount-usb.rules", 0o644, here_source(c, "config/99-automount-usb.rules"))
 }
 
+pure automount_module(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/usr/local/libexec/automount.xsh", 0o644, here_source(c, "automount.xsh"))
+}
+
+proc automount_checked(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let runtime = automount_runtime(c)?
+  let checks = [automount_runtime_probe(c, runtime)?, prov_sys.managed_probe(c, automount_module(c))?, automount_script_probe(c, automount_script(c, runtime)?)?, prov_sys.managed_probe(c, automount_rule(c))?]
+  for check in checks { return Ok(check) when check.conflict }
+  Ok(prov_sys.combined(checks))
+}
+
 proc automount_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  Ok(prov_sys.combined([prov_sys.managed_probe(c, automount_script(c)?)?, prov_sys.managed_probe(c, automount_rule(c))?]))
+  match automount_checked(c) {
+    Ok(found) => Ok(found)
+    Err(_) => Ok(prov_sys.clash("cannot verify the automount runtime or managed files"))
+  }
 }
 
 proc automount_apply(c: prov_sys.Context) -> Result[Unit, Error] {
-  prov_sys.managed_apply(c, automount_script(c)?)?
+  if automount_checked(c)?.conflict { return Err(prov_sys.ProvisionError.Refusal("automount managed files conflict")) }
+  let runtime = automount_runtime(c)?
+  let state = automount_runtime_probe(c, runtime)?
+  if state.conflict { return Err(prov_sys.ProvisionError.Refusal("automount runtime conflicts")) }
+  if !state.current { prov_sys.write_atomic(c, runtime.location, runtime.content, 0o755)? }
+  prov_sys.managed_apply(c, automount_module(c))?
+  prov_sys.managed_apply(c, automount_script(c, runtime)?)?
   prov_sys.managed_apply(c, automount_rule(c))?
   let _ = prov_sys.checked(c, ["udevadm", "control", "--reload-rules"])?
   Ok()
