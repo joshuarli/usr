@@ -1,8 +1,34 @@
 ##! Handle a removable filesystem event.
 
+## Identify the disk attachment used to scope automount inhibition.
+export type DiskAttachment = {diskseq: Str, device: Str}
+
 error AutomountError = Invalid
 
-proc inhibit(directory: Path) -> Result[Bool, Error] {
+## Translate a block event into the disk attachment used by inhibit markers.
+export proc attachment_for_event(dev: Str, diskseq: Str, devtype: Str, devpath: Str) -> DiskAttachment {
+  let device = if dev == "" { "" } else if devtype == "partition" {
+    if devpath == "" { "" } else { Path(devpath).parent().name() }
+  } else { Path(dev).name() }
+  DiskAttachment(diskseq:, device:)
+}
+
+proc marker_inhibits(marker: Path, attachment: DiskAttachment) -> Result[Bool, Error] {
+  let contents = marker.read_text()?
+  return Ok(true) when contents == ""
+  let targets = contents.lines()
+  if targets.len() != 2 or !rx"^D:[0-9]+$".matches(targets[0]) or !rx"^N:[A-Za-z0-9._-]+$".matches(targets[1]) {
+    return Ok(true)
+  }
+  if attachment.diskseq != "" {
+    return Ok(true) unless rx"^[0-9]+$".matches(attachment.diskseq)
+    return Ok(targets[0] == f"D:{attachment.diskseq}")
+  }
+  return Ok(true) unless rx"^[A-Za-z0-9._-]+$".matches(attachment.device)
+  Ok(targets[1] == f"N:{attachment.device}")
+}
+
+proc inhibit(directory: Path, attachment: DiskAttachment) -> Result[Bool, Error] {
   return Ok(false) unless directory.kind(follow_symlinks: true)? == "dir"
   for entry in fs.children(directory)? {
     continue unless rx"^[0-9]+$".matches(entry.name)
@@ -16,12 +42,20 @@ proc inhibit(directory: Path) -> Result[Bool, Error] {
       }
     }
   }
-  for entry in fs.children(directory)? { return Ok(true) }
+  for entry in fs.children(directory)? {
+    return Ok(true) unless rx"^[0-9]+$".matches(entry.name)
+    if let Ok(pid) = entry.name.parse_int() {
+      if pid <= 0 { return Ok(true) }
+    } else {
+      return Ok(true)
+    }
+    return Ok(true) when marker_inhibits(entry.path, attachment)?
+  }
   Ok(false)
 }
 
-## Handle an event using the supplied mount table, inhibition directory, and media root.
-export proc handle(dev: Str, action: Str, fstype: Str, raw: Str, uuid: Str, vfat: Str,
+## Handle an event using the supplied mount table, inhibit directory, media root, and disk attachment.
+export proc handle(dev: Str, action: Str, fstype: Str, raw: Str, uuid: Str, vfat: Str, attachment: DiskAttachment,
                    mounts_file: Path, inhibit_dir: Path, media: Path) -> Result[Unit, Error] {
   return Ok() when dev == ""
   let name = Path(dev).name()
@@ -39,7 +73,7 @@ export proc handle(dev: Str, action: Str, fstype: Str, raw: Str, uuid: Str, vfat
     }
     return Ok()
   }
-  return Ok() when inhibit(inhibit_dir)?
+  return Ok() when inhibit(inhibit_dir, attachment)?
   return Ok() when fstype == "swap"
   let opts = if fstype in ["iso9660", "udf"] { "ro" } else if fstype == "vfat" {
     vfat
