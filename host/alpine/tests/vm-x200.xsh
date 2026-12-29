@@ -299,7 +299,7 @@ proc type_at(rig: guest.Rig, prompt: Str, text: Str) -> Result[Unit, Error] {
 }
 
 proc wait_for_colour(rig: guest.Rig, rgb: Str) -> Result[Unit, Error] {
-  let frame = fp"{rig.work}/browser.ppm"
+  let frame = fp"{rig.work}/application.ppm"
   let stripe = bytes.from_text(rgb.repeat(100)?)
   for _ in range(90) {
     vm_qemu.screendump(fp"{rig.work}/qmp.sock", frame)?
@@ -323,7 +323,7 @@ proc use_browser(rig: guest.Rig) -> Result[Unit, Error] {
   shortcut(socket, ["ctrl", "v"])?
   vm.qmp_run(socket, vm_qemu.type_steps("0")?, MINUTE)?
   wait_for_colour(rig, "sAm")?
-  guest.must(rig, "seen=0; for p in /proc/[0-9]*; do grep -aq -- '--type=renderer' \"$p/cmdline\" 2>/dev/null || continue; grep -q '^Seccomp:[[:space:]]*2$' \"$p/status\" && grep -q '^NoNewPrivs:[[:space:]]*1$' \"$p/status\" && test \"$(readlink \"$p/ns/pid\")\" != \"$(readlink /proc/1/ns/pid)\" || exit 1; seen=1; done; test $seen = 1")?
+  guest.must(rig, "(seen=0; for p in /proc/[0-9]*; do tr '\\000' '\\n' < \"$p/cmdline\" | grep -qx -- '--type=renderer' || continue; grep -q '^Seccomp:[[:space:]]*2$' \"$p/status\" && grep -q '^NoNewPrivs:[[:space:]]*1$' \"$p/status\" && grep -q '^NSpid:[[:space:]]*[0-9]*[[:space:]][[:space:]]*[0-9]' \"$p/status\" || exit 1; seen=1; done; test $seen = 1)")?
   shortcut(socket, ["ctrl", "a"])?
   shortcut(socket, ["ctrl", "c"])?
   shortcut(socket, ["meta_l", "ret"])?
@@ -336,20 +336,38 @@ proc use_browser(rig: guest.Rig) -> Result[Unit, Error] {
   say("Chromium rendered the page and exchanged clipboard text with foot in a sandboxed session")
 }
 
-# Log in at the screen, which starts the graphical session, and use its terminal. The screen has no 3D, so wlroots draws in software.
+proc use_files(rig: guest.Rig) -> Result[Unit, Error] {
+  let socket = fp"{rig.work}/qmp.sock"
+  shortcut(socket, ["shift", "ret"])?
+  guest.must(rig, "for i in $(seq 60); do pidof tinyland-launcher && break; sleep 1; done; pidof tinyland-launcher")?
+  vm.qmp_run(socket, vm_qemu.type_steps("files\n")?, MINUTE)?
+  guest.must(rig, "for i in $(seq 60); do pidof view && break; sleep 1; done; pidof view")?
+  time.sleep(2s)?
+  shortcut(socket, ["meta_l", "k"])?
+  guest.must(rig, "mkdir /tmp/photos && echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AFYydAHeAP3sBZbwAAAAAElFTkSuQmCC | base64 -d >/tmp/photos/frame.png && ! pidof view")?
+  vm.qmp_run(socket, vm_qemu.type_steps("view /tmp/photos\n")?, MINUTE)?
+  guest.must(rig, "for i in $(seq 60); do pidof view && break; sleep 1; done; pidof view")?
+  time.sleep(2s)?
+  shortcut(socket, ["ret"])?
+  wait_for_colour(rig, "V2t")?
+  guest.must(rig, "pidof see")?
+  say("the launcher opened Files and see displayed the selected PNG")
+}
+
+# Log in through tty1 and interact with the seat on nonaccelerated virtio graphics.
 proc use_screen(rig: guest.Rig) -> Result[Unit, Error] {
   let started = time.monotonic()?
-  guest.must(rig, "echo 'export WLR_RENDERER=pixman' > /etc/profile.d/00-vm-renderer.sh")?
   type_at(rig, "login:", "josh")?
   type_at(rig, "Password:", PASSWORD)?
-  let session = "pidof dwl && pidof foot && test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh"
-  guest.must(rig, f"for i in $(seq 180); do {session} && break; sleep 1; done; {session} || {{ cat /run/user/*/dwl.log; false; }}", 10 * MINUTE)?
+  let session = "pidof tinyland && pidof tinyland-bar && pidof foot && test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh"
+  guest.must(rig, f"for i in $(seq 180); do {session} && break; sleep 1; done; {session} || {{ cat /run/user/*/tinyland.log; false; }}", 10 * MINUTE)?
   time.sleep(10s)?
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("touch /tmp/typed-in-foot\n")?, MINUTE)?
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "for i in $(seq 60); do test -e /tmp/typed-in-foot && break; sleep 1; done; test \"$(stat -c %U /tmp/typed-in-foot)\" = josh", 2 * MINUTE)?
   say(f"{seconds_since(started)?}s from the login at the screen to a command in its terminal")?
-  use_browser(rig)
+  use_browser(rig)?
+  use_files(rig)
 }
 
 proc enjoy(test: Test) -> Result[Unit, Error] {

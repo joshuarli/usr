@@ -3,6 +3,7 @@ use prov_cli
 use prov_ctrs
 use prov_sys
 use prov_tasks
+use prov_tinyland
 use sync_inventory
 use tuning
 
@@ -154,7 +155,7 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   let old: Map[Str] = {SYNC_CPU: "portable"}
   for case in [
     {mode: "server", dropped: ["ctrs", "mold-link"], added: []},
-    {mode: "desktop", dropped: ["ctrs", "mold-link", "ghostty", "helium", "bridge"], added: ["terminal"]},
+    {mode: "desktop", dropped: ["ctrs", "mold-link", "ghostty", "helium", "bridge"], added: ["terminal", "files-entry", "browser-entry", "tinyland"]},
     {mode: "control-plane", dropped: [], added: []},
   ] {
     let c = context(rig, rig.scratch, case.mode, "x86_64")?
@@ -179,6 +180,34 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   }
   expect("ripgrep" not in prov_sys.packages(c)?, "a modern CPU gets ripgrep from sync")?
   print "ok: a CPU older than x86-64-v3 drops what it cannot run, names it, and installs what sync leaves to Alpine"
+  Ok()
+}
+
+proc tinyland_generations(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "desktop-generations")?
+  let c = context(rig, box.root, "desktop", "x86_64")?
+  let source = fp"{box.dir}/payload"
+  source.mkdir()?
+  let bundle = fp"{box.dir}/bundle.tar.gz"
+  let current = fp"{box.root}/usr/local/lib/home-tinyland/current"
+  var members: List[Path] = []
+  for name in ["tinyland", "tinyland-launcher", "tinyland-bar", "view", "see", "desktop.conf", "LICENSE", "LICENSING.md"] {
+    members += [Path(name)]
+    fp"{source}/{name}".write(name, if "." in name or name == "LICENSE" { 0o644 } else { 0o755 })?
+  }
+  archive.create(bundle, source, members, .Tar, .Gzip)?
+  let first = digest_of(bundle.display())?
+  prov_tinyland.activate(c, bundle, first)?
+  prov_tinyland.activate(c, bundle, first)?
+  same("active desktop", current.read_text()?, first + "\n")?
+  bundle.remove()?
+  archive.create(bundle, source, [p"view"], .Tar, .Gzip)?
+  expect(prov_tinyland.activate(c, bundle, first) is Err(_), "reject a changed archive")?
+  expect(prov_tinyland.activate(c, bundle, digest_of(bundle.display())?) is Err(_), "reject a partial desktop")?
+  same("failed upgrade preserves desktop", current.read_text()?, first + "\n")?
+  current.write("unmanaged\n")?
+  expect(prov_tinyland.probe(c)?.conflict, "refuse an unknown generation pointer")?
+  print "ok: Tinyland activation preserves the prior generation on invalid upgrades"
   Ok()
 }
 
@@ -1850,6 +1879,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "graph shape", graph_shape(rig))
   failed = note(failed, "old CPU graph", portable_graph(rig))
   failed = note(failed, "graph order", graph_order_matches_graphlib(rig))
+  failed = note(failed, "Tinyland generations", tinyland_generations(rig))
   failed = note(failed, "failed probe", failed_probe_is_a_failed_check(rig))
   failed = note(failed, "checkout preflight", recognizes_a_checkout(rig))
   failed = note(failed, "check before change", check_before_change(rig))

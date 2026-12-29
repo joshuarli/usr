@@ -4,6 +4,7 @@ use dag
 use launcher_pins
 use prov_ctrs
 use prov_sys
+use prov_tinyland
 use sync_net
 use sync_report
 use tuning
@@ -1132,6 +1133,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "udev" => udev_probe(c)
     "automount" => automount_probe(c)
     "dwl" => dwl_probe(c)
+    "tinyland" => prov_tinyland.probe(c)
     "ghostty" => ghostty_probe(c)
     "helium" => helium_probe(c)
     "home-runtime-conf" => conf_probe(c)
@@ -1189,6 +1191,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "desktop-packages" => desktop_packages_apply(c, t.items)
     "udev" => udev_apply(c)
     "automount" => automount_apply(c)
+    "tinyland" => prov_tinyland.install(c)
     "dwl" => {
       let _ = prov_sys.checked(c, ["sh", "build/dwl.sh"])?
       Ok()
@@ -1369,7 +1372,14 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     }
   }
   if portable {
-    if c.mode == "desktop" { tasks += [managed_task("terminal", ["desktop-packages"], "/usr/local/bin/ghostty-custom", 0o755, "config/terminal-portable")] }
+    if c.mode == "desktop" {
+      tasks += [
+        managed_task("terminal", ["desktop-packages"], "/usr/local/bin/ghostty-custom", 0o755, "config/terminal-portable"),
+        managed_task("files-entry", ["desktop-packages"], "/usr/share/applications/home-view.desktop", 0o644, "config/home-view.desktop"),
+        managed_task("browser-entry", ["browser"], "/usr/share/applications/home-browser.desktop", 0o644, "config/home-browser.desktop"),
+        dag.task("tinyland", ["terminal", "files-entry", "browser-entry", "volume", "home-session", "seat"], "tinyland", []),
+      ]
+    }
     let omitted = [row[0] for row in NEEDS_V3]
     tasks = [dag.needing(t, [need for need in t.needs if need not in omitted]) for t in tasks if t.name not in omitted]
   }
