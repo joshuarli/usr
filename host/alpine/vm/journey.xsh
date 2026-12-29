@@ -125,6 +125,7 @@ export const DESKTOP_FILES = [
   "host/alpine/config/home-session",
   "host/alpine/config/99-automount-usb.rules",
   "host/alpine/config/automount-usb",
+  "host/alpine/automount.xsh",
   "host/alpine/config/udev.conf",
   "host/alpine/config/volume",
   "host/alpine/services/home-runtime",
