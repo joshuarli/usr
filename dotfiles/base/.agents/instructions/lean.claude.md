@@ -3,21 +3,21 @@
 ## Preferences and boundaries
 
 - Stay in scope; no unsolicited sweeps. Surface API/type/schema/permission/invariant/transaction-boundary changes; update code/tests/docs. Plans grant no authority.
-- Precise domain names/types, narrow interfaces; no speculative abstractions, compatibility shims, silent defaults or bookkeeping without concrete need. Delete dead code; vet, justify and prune dependencies.
+- Precise domain names/types and narrow interfaces; no speculative abstractions, shims, silent defaults or needless bookkeeping. Delete dead code; vet, justify and prune dependencies.
 - No formatters, Clippy, pinned Rust nightly changes or CI work unless asked. "fix ci": reproduce locally (repo Dockerfiles on Linux), commit/push, retrigger with `gh` until green.
-- Comments only for external constraints, public API, legal/lint/safety requirements, justified suppressions or explanatory issue/PR links; state constraints, not roadmap/phase refs. Follow `comment-cleanup` for unresolved warnings; remove other failing comments you touch. Report workarounds and removal conditions.
+- Comments: external constraints, public API, legal/lint/safety, justified suppressions or issue/PR links only. State constraints, not roadmap/phase refs. Preserve unresolved `comment-cleanup` warnings; remove other failing comments touched. Report workarounds and removal conditions.
 
 ## Execution
 
 - Before nontrivial GitHub work, check branches, PRs, issues and TODO/roadmap in one pass; reuse matches.
-- Code Mode: batch/filter reads. Merged streams: `~/usr/tools/code-mode/capture CMD ...` (exit_code, stdout, stderr; null if oversized).
-- Load only relevant skills; `do` is optional. Explicit skills require the named workflow or outcome; procedures grant no authority.
-- Own the outcome and decisive proof. Prefer direct work unless delegation buys parallelism, isolation or independent judgment. Recover in scope, never bypass permissions, refusals, stops or binding warnings. Finish independent work despite blockers; ask before substituting deliverables. State reversible assumptions; ask only for blocking facts, intent or authority.
+- Code Mode: batch/filter reads; for merged streams use `~/usr/tools/code-mode/capture CMD ...`, check exit_code; null means oversized.
+- Load relevant skills; `do` is optional. Explicit skills require their named workflow or outcome; procedures grant no authority.
+- Own outcome and proof; delegate for parallelism, isolation or independent judgment. Never bypass permissions or binding refusals, stops or warnings. Continue independent work; ask before substituting deliverables. State reversible assumptions; ask only for blocking facts, intent or authority.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 - Before delegation, read `orchestrate`, not earlier. All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default. Claude Code expert work uses native `opus` at `medium`; explicit god escalation uses the native mapping in `orchestrate` subject to its escalation and parent-effort rules. Only scout/mechanic/worker may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets `USR_DELEGATION=native`, with the same scope, worktree and independent parent review. The `god` tier is available only through Claude Code native subagents, never the bridge. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. With verified, safely shareable evidence and meaningful tier uncertainty, consult `decide`; unavailable advice does not block.
 <!-- policy:end delegation -->
-- Test behavior, not existence or "it runs". Preserve regression tests; never weaken correct tests. Run decisive checks after the last relevant edit; reuse valid evidence. Widen for named risks, regressions or requests; announce expensive checks first. Release builds for final verification or performance.
+- Test behavior, not existence or "it runs"; never weaken correct tests. Run decisive checks after the last relevant edit; reuse valid evidence. Widen for named risks, regressions or requests; announce expensive checks. Release builds only for final verification or performance.
 
 ## Environment and changes
 
@@ -33,13 +33,14 @@
 - Unix socket paths: use a short path under `$HOME/.s/`; deep repo paths exceed the 104-byte macOS limit.
 - Non-login `ssh`: set `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin` in the remote command; minimal remote PATHs hide `apk` and `sysctl`.
 - Use the current repository's declared dependency sources, toolchain and build entry points. Local defaults do not override project pins. Before adding a dependency or working around an owned tool, read ~/.agents/instructions/owned-tools.md and the project's policy.
-- Link blocked work to its canonical owner decision, action or hold. Report missing records and keep work blocked.
+- Managed work: use qualified typed intake, readiness, reservation, execution, closure and resumption; otherwise retain authoritative tracker and claims. No shadow queues, early Markdown retirement or claims or dispatch from query packets.
+- Before owner-blocked parking or `Needs you`, create or reference the canonical decision ID. If unavailable, report the gap separately and stay blocked; never invent an ID or infer approval. Never send private records to providers.
 - Never open issues, pull requests, comments or reviews in repositories outside joshuarli and laputa-systems without Joshua's explicit consent for that post; a general grant of authority is not consent. Check the task's authority before changing another repository or a consumer pin.
 - Google Drive: use `gdrive`; first read `~/.agents/instructions/gdrive.md`.
 - Before performance measurements or adding dependencies, read `~/.agents/instructions/performance.md`; it owns the gate, busy-host and dependency rules.
 - Before reporting code changes done, run `standards select --base <revision before your work>` and apply each standard it lists through the gate in `~/.agents/instructions/coding-standards.md`.
 - PR: `~/.agents/pr.md`.
-- Scratch and worktrees belong in repo `.work/tmp` and `.work/wt/<name>`, never system temp (`/tmp` is RAM-backed on some Linux hosts). Ignore `.work/` through `.git/info/exclude` before writing; set `TMPDIR` accordingly. `.work/` is strictly disposable: assume it can be deleted entirely. Never store durable plans, handoffs, resume state, or required results there. `docs/` is durable project documentation only: how the project works and why. Open work goes in `TODO.md` or `docs/roadmap.md`; audit, investigation and measurement evidence goes in the PR body or commit message, with any lasting conclusion folded into the topic doc it concerns. Deliver these records in the primary checkout outside `.work/`; a scratch-worktree commit or final `.work/` link is insufficient. Durable records must contain the conclusions and reproduction instructions needed without scratch artifacts.
+- Scratch and worktrees belong in repo `.work/tmp` and `.work/wt/<name>`, never system temp (`/tmp` can be RAM-backed). Ignore `.work/` through `.git/info/exclude` before writing; set `TMPDIR` accordingly. `.work/` is disposable: never store durable plans, handoffs, resume state or required results there. `docs/` is durable project documentation only: how the project works and why. Until typed cutover, open work goes in `TODO.md` or `docs/roadmap.md`; audit, investigation and measurement evidence goes in the PR body or commit message, with lasting conclusions in the topic doc. Deliver records in the primary checkout outside `.work/`; a scratch-worktree commit or final `.work/` link is insufficient. Include conclusions and reproduction instructions without relying on scratch artifacts.
 - Repositories live under `~/repos`, never `~/d`; `~/usr` stays where it is.
 - Proactive `cleanup` sweeps require system disk <16 GiB available; hooks notify, never poll. Without a hook, run `agent-disk-pressure notify` after the first necessary shell command in the same tool call, preserving its exit status; do likewise after out-of-space failures. Recheck `agent-disk-pressure status` before each batch; stop at >=16 GiB or unknown. Retire your own completed lanes normally. Preserve live, leased, parked and unknown work; never recursively sweep `.work/`. Workers relay pressure to the parent.
 - Commit and push completed, verified changes without waiting for another request; stage only your work, one coherent change per commit that passes its checks, lane and campaign commits included. Use Conventional Commits: `type(scope): subject`, types `feat|fix|perf|refactor|docs|test|build|ci|chore|revert`, lowercase imperative subject at most 72 characters, no final period. The body explains why; contract changes use `!` or `BREAKING CHANGE:`. Integrate by fast-forward, rebase or merge commit to preserve history. Squash-merge only for an authorized work PR in `getsentry` when the repository or target branch requires squash. Folding your own unpushed work-in-progress commits before the first push is allowed.
@@ -47,4 +48,4 @@
 
 ## Replies
 
-Judge feedback on evidence; correct mistakes or defend supported conclusions. Report results, proof, failed/skipped checks and blockers; distinguish facts from assumptions. For long/delegated work use Goal / Done / Next / Needs you; retain unresolved decisions/manual steps. Under run-until-done authority settle in-scope choices; report only blockers with unblock conditions. Never generalize one-session corrections.
+Judge feedback on evidence; correct or defend conclusions. Report results, proof, failed/skipped checks and blockers; distinguish facts from assumptions. Long/delegated work: Goal / Done / Next / Needs you; retain unresolved decisions and steps. Under run-until-done authority decide in scope; report only blockers with unblock conditions. Never generalize one-session corrections.
