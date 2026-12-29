@@ -1454,7 +1454,7 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
       check_of("chromium reports version", "user-ok", "/usr/local/bin/browser --version"),
     ]
   }
-  for name in ["bemenu-run", "grim", "slurp", "wl-copy"] { found += [check_of(f"{name} installed", "command", name)] }
+  for name in ["bemenu-run", "wl-copy", "wl-paste"] { found += [check_of(f"{name} installed", "command", name)] }
   found += [
     check_of("Vulkan ICD installed", "any-json", "/usr/share/vulkan/icd.d"),
     check_of("linux-lts not installed", "apk-absent", "linux-lts"),

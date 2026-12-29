@@ -778,7 +778,7 @@ independent and retain optimized modern releases.
    seatd and the existing automounter. Keep one owner of each device.
 3. Use the shared Tinyland profile with the behavior of `host/alpine/config/dwl.h`
    and `dwl-relative-tags.patch`. Test all modifiers, pointer actions, previous
-   and all tags, wraparound, moving without following, capture to clipboard,
+   and all tags, wraparound, moving without following, two-way clipboard,
    volume and lock. Keep dwl available until the replacement passes.
 4. Exercise startup, terminal input, launcher, browser, files and image opening
    through `sh host/alpine/tests/vm-x200.sh --desktop`. Check repeat setup,

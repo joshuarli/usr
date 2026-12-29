@@ -298,6 +298,44 @@ proc type_at(rig: guest.Rig, prompt: Str, text: Str) -> Result[Unit, Error] {
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(text + "\n")?, MINUTE)
 }
 
+proc wait_for_colour(rig: guest.Rig, rgb: Str) -> Result[Unit, Error] {
+  let frame = fp"{rig.work}/browser.ppm"
+  let stripe = bytes.from_text(rgb.repeat(100)?)
+  for _ in range(90) {
+    vm_qemu.screendump(fp"{rig.work}/qmp.sock", frame)?
+    if frame.read_bytes()?.find(stripe) != null { return Ok() }
+    time.sleep(2s)?
+  }
+  Err(failed(f"missing RGB {bytes.from_text(rgb).hex()} in {frame}"))
+}
+
+proc shortcut(socket: Path, keys: List[Str]) -> Result[Unit, Error] {
+  let chord = json.encode({keys: [{type: "qcode", data: key} for key in keys]})?
+  vm.qmp_run(socket, [.QmpExecute("send-key", chord, vm.QmpMutation)], MINUTE)?
+  time.sleep(1s)
+}
+
+proc use_browser(rig: guest.Rig) -> Result[Unit, Error] {
+  let socket = fp"{rig.work}/qmp.sock"
+  guest.must(rig, "echo '<body style=\"background:#416b52\"><input autofocus oninput=\"if(this.value===&quot;x200&quot;)document.body.style.background=&quot;#73416d&quot;\">' >/tmp/page.html")?
+  vm.qmp_run(socket, vm_qemu.type_steps("wl-copy x20\nbrowser --no-first-run --user-data-dir=/tmp/x200-profile /tmp/page.html\n")?, MINUTE)?
+  wait_for_colour(rig, "AkR")?
+  shortcut(socket, ["ctrl", "v"])?
+  vm.qmp_run(socket, vm_qemu.type_steps("0")?, MINUTE)?
+  wait_for_colour(rig, "sAm")?
+  guest.must(rig, "seen=0; for p in /proc/[0-9]*; do grep -aq -- '--type=renderer' \"$p/cmdline\" 2>/dev/null || continue; grep -q '^Seccomp:[[:space:]]*2$' \"$p/status\" && grep -q '^NoNewPrivs:[[:space:]]*1$' \"$p/status\" && test \"$(readlink \"$p/ns/pid\")\" != \"$(readlink /proc/1/ns/pid)\" || exit 1; seen=1; done; test $seen = 1")?
+  shortcut(socket, ["ctrl", "a"])?
+  shortcut(socket, ["ctrl", "c"])?
+  shortcut(socket, ["meta_l", "ret"])?
+  guest.must(rig, "for i in $(seq 60); do test $(pidof foot | wc -w) -ge 2 && break; sleep 1; done; test $(pidof foot | wc -w) -ge 2", 2 * MINUTE)?
+  time.sleep(3s)?
+  vm.qmp_run(socket, vm_qemu.type_steps("touch /tmp/from-browser-")?, MINUTE)?
+  shortcut(socket, ["ctrl", "shift", "v"])?
+  vm.qmp_run(socket, vm_qemu.type_steps("\n")?, MINUTE)?
+  guest.must(rig, "for i in $(seq 30); do test -f /tmp/from-browser-x200 && break; sleep 1; done; test -f /tmp/from-browser-x200")?
+  say("Chromium rendered the page and exchanged clipboard text with foot in a sandboxed session")
+}
+
 # Log in at the screen, which starts the graphical session, and use its terminal. The screen has no 3D, so wlroots draws in software.
 proc use_screen(rig: guest.Rig) -> Result[Unit, Error] {
   let started = time.monotonic()?
@@ -310,7 +348,8 @@ proc use_screen(rig: guest.Rig) -> Result[Unit, Error] {
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("touch /tmp/typed-in-foot\n")?, MINUTE)?
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "for i in $(seq 60); do test -e /tmp/typed-in-foot && break; sleep 1; done; test \"$(stat -c %U /tmp/typed-in-foot)\" = josh", 2 * MINUTE)?
-  say(f"{seconds_since(started)?}s from the login at the screen to a command in its terminal")
+  say(f"{seconds_since(started)?}s from the login at the screen to a command in its terminal")?
+  use_browser(rig)
 }
 
 proc enjoy(test: Test) -> Result[Unit, Error] {

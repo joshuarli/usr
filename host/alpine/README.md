@@ -450,7 +450,6 @@ starts the desktop.
 | --- | --- |
 | Super+Return, Ctrl+Return | ghostty-custom |
 | Shift+Return | bemenu-run |
-| Super+p | screenshot a region to the clipboard |
 | Super+k | close window |
 | Super+m | fullscreen |
 | Super+f | toggle floating |
@@ -708,7 +707,9 @@ sync there. An instruction that
 the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
 
 `--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
-of the graphical session, and starts the installed Codex and OpenCode. The screen is a virtio one without 3D, where wlroots draws in software.
+of the graphical session, checks Chromium's renderer confinement, pastes text into
+a local page and copies the edited value into another terminal. It also starts
+the installed Codex and OpenCode. The screen is a virtio one without 3D.
 The test replaces an old OpenCode installation record through sync. After the home
 snapshot checks it stages a digest-checked fixture from opencode-build and installs
 OpenSSL in the guest if needed. On the offline boot, OpenCode's embedded runtime
@@ -898,7 +899,7 @@ The VM test does not cover these. Check them after provisioning the laptop.
 - [ ] `vainfo` reports `VAProfileH264` and Helium uses `VaapiVideoDecoder` for
       H.264 or VP8; VP9 and HEVC stay on software.
 - [ ] Ctrl+Alt+F2 reaches a login and Ctrl+Alt+F1 returns to dwl.
-- [ ] Super+p screenshot lands in the clipboard.
+- [ ] Paste terminal text in the browser with Ctrl+V. Copy changed text with Ctrl+C and paste into foot with Ctrl+Shift+V.
 - [ ] Closing the lid suspends, and opening it resumes with Wi-Fi, the panel and
       sound working. The power use while suspended is that of S3 when
       `/sys/power/mem_sleep` shows `[deep]`.
