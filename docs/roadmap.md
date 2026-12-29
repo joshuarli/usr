@@ -787,9 +787,9 @@ renderer sandbox, copying text in both directions, launching Files, renaming
 a PNG, undoing the rename and opening it in see. It repeats sync, compares
 the home directory and boots without a network to check offline use.
 
-The public installer passed at `d666372a` before the file editing checks.
-The expanded journey passed at `3a2f99d6` on emulated Penryn starting from
-an Alpine virt 3.24.3 installation. Reproduce that run with
+The expanded journey passed through the public installer with `4b918560`
+on main, using Alpine virt 3.24.3 on emulated Penryn. The separate path
+from an installed Alpine system passed with
 `sh host/alpine/tests/vm-x200.sh --desktop --revision 3a2f99d6`.
 The [Alpine guide](../host/alpine/README.md)
 has the interactive steps and recovery commands.
