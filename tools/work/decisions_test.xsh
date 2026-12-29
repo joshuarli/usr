@@ -3,6 +3,10 @@
 type Projection = {schema: Str, repo: Str, revision: Str, decisions: List[Decision]}
 type Decision = {id: Str, status: Str, fingerprint: Str}
 type Proposal = {schema: Str, authority: Str, id: Str, option: Str, fingerprint: Str}
+type GateReason = {code: Str, decision_id: Str?, fingerprint: Str?}
+type TicketReadiness = {status: Str, reasons: List[GateReason]}
+type TicketRow = {readiness: TicketReadiness}
+type TicketSnapshot = {schema: Str, tickets: List[TicketRow]}
 
 let revision = "1111111111111111111111111111111111111111"
 let launcher = p"tools/work/work"
@@ -44,4 +48,42 @@ tempdir dir {
   file.write(fixture.replace("\"prerequisites\":[]", with: "\"prerequisites\":[\"WRK-2/absent\"]"))?
   let missing = run.capture --text $launcher decisions $dir --source fixture/usr $revision
   assert ! missing.status.ok and missing.stdout == ""
+}
+
+tempdir dir {
+  let tickets = dir / "tickets"
+  let decisions = dir / "decisions"
+  tickets.mkdir()?
+  decisions.mkdir()?
+  let base = p"tools/work/compact/standalone/WRK-1.json".read_text()?
+  let record = base.replace("\"version\": 2", with: "\"decision_ids\": [\"WRK-1/limits\",\"WRK-1/other\"], \"depends_on\": [{\"repo\":\"fixture/usr\",\"id\":\"WRK-2\"}], \"version\": 2")
+  (tickets / "ticket.json").write(record)?
+  (decisions / "first.json").write(fixture)?
+  (decisions / "second.json").write(fixture.replace("WRK-1/limits", with: "WRK-1/other"))?
+  let snapshot = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets --decisions $decisions
+  assert snapshot.status.ok
+  let parsed = json.decode(snapshot.stdout)?.require(TicketSnapshot)?
+  assert parsed.schema == "work-snapshot/3" and parsed.tickets[0].readiness.status == "blocked"
+  let reasons = parsed.tickets[0].readiness.reasons
+  assert [reason.code for reason in reasons] == ["owner-decision", "owner-decision", "dependency-missing"]
+  assert reasons[0].decision_id == "WRK-1/limits" and reasons[1].decision_id == "WRK-1/other"
+  assert reasons[0].fingerprint == "cf589a832d24b1b2e29373e7a1f3ff6ef650d31de559a5e2448ec458d7925b05"
+  assert reasons[2].decision_id == null
+  let omitted = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets
+  assert omitted.status.ok
+  let blocked = json.decode(omitted.stdout)?.require(TicketSnapshot)?
+  assert blocked.tickets[0].readiness.status == "blocked"
+  (decisions / "second.json").remove()?
+  let absent = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets --decisions $decisions
+  assert absent.status.ok
+  let absent_rows = json.decode(absent.stdout)?.require(TicketSnapshot)?
+  assert absent_rows.tickets[0].readiness.reasons[1].code == "owner-decision-missing"
+  (decisions / "first.json").write(fixture.replace("\"id\":\"WRK-1\"", with: "\"id\":\"WRK-9\""))?
+  let wrong_scope = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets --decisions $decisions
+  assert wrong_scope.status.ok
+  let scoped = json.decode(wrong_scope.stdout)?.require(TicketSnapshot)?
+  assert scoped.tickets[0].readiness.reasons[0].code == "owner-decision-scope"
+  (decisions / "first.json").remove()?
+  let empty = run.capture --text $launcher snapshot-v2 --source fixture/usr $revision $tickets --decisions $decisions
+  assert ! empty.status.ok and empty.stdout == ""
 }

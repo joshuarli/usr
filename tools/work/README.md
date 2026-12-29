@@ -82,8 +82,16 @@ independently bind them to trusted input. Empty or inaccessible directories fail
 prints a `work-answer-proposal/1` with the source revision, option, proposal
 fingerprint and `authority: "none"`. It writes nothing and does not answer a
 decision, release a blocker, or execute an action. An authenticated answer
-writer and verification, history, fulfillment transitions, and integration
-with ticket readiness are not implemented. Existing snapshots are unchanged.
+writer and verification, history, and fulfillment transitions are not implemented.
+
+Compact tickets may declare `decision_ids`. Each declared ID blocks the ticket
+even when no decision directory is supplied. With `snapshot-v2 --source REPO
+REVISION DIR --decisions DECISION-DIR`, the `work-snapshot/3` projection expands
+each gate to a reason with `decision_id` and the proposal `fingerprint`. The
+codes distinguish an unresolved decision, a missing decision, and a decision
+whose blocked references do not include the ticket. Ordinary reasons have null
+decision fields. No decision is resolved by this reader. Ungated v1 and v2
+snapshots keep their existing bytes.
 
 ## Checks
 

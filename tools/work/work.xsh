@@ -60,6 +60,7 @@ type Records = {
   gates: Map[Gate],
   tickets: Map[Ticket],
   evidence: Map[Evidence],
+  decision_ids: Map[List[Str]],
 }
 
 type Reason = {code: Str, ref: Ref}
@@ -111,6 +112,12 @@ type DecisionRow = {
   options: List[DecisionOption], reason: Str, risk: Str, recommendation: Str?,
   blocked: List[Ref], evidence: List[DecisionEvidence], prerequisites: List[Str],
   answers: List[Str], fulfillment: List[DecisionEvidence], fingerprint: Str, status: DecisionStatus,
+}
+type DecisionReason = {code: Str, ref: Ref, decision_id: Str?, fingerprint: Str?}
+type DecisionReadiness = {status: Str, reasons: List[DecisionReason]}
+type DecisionTicketRow = {
+  ref: Ref, campaign: Str?, title: Str, priority: Str?, state: Str, scope: List[Str],
+  gate_ids: List[Str], depends_on: List[Ref], readiness: DecisionReadiness,
 }
 
 const USAGE = """
@@ -289,6 +296,7 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
   var gates = records.gates
   var tickets = records.tickets
   var evidence = records.evidence
+  var decision_ids = records.decision_ids
   match kind {
     "campaign" => {
       let campaign = campaign_record(raw)?
@@ -303,6 +311,7 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
     "ticket" => {
       let ticket = if version == 2 {
         let record = compact_record(fields, records.project.repo)?
+        decision_ids = decision_ids.set(reference_key(record.ref), record.decision_ids)
         if record.resolution == "accepted" {
           return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
         }
@@ -336,7 +345,7 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
     else => return Err(WorkError.Invalid(f"unexpected record kind {kind}"))
   }
 
-  Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:))
+  Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:, decision_ids:))
 }
 
 proc load(directory: Path, compact: Bool, source: SourcePin?) -> Result[Records, Error] {
@@ -366,7 +375,7 @@ proc load(directory: Path, compact: Bool, source: SourcePin?) -> Result[Records,
     return Err(WorkError.Invalid("invalid project identity, revision or capabilities"))
   }
 
-  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {})
+  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {}, decision_ids: {})
   for location in listed.children {
     continue when location.name() == "project.json"
     if ! location.name().ends_with(".json") { return Err(WorkError.Invalid(f"unexpected record entry {location}")) }
@@ -434,6 +443,8 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
   let untriaged = ticket.state == "open" and ticket.scope.is_empty()
   var issues: List[Reason] = []
   var eligibility: List[Reason] = []
+  let required_decisions = records.decision_ids.get(reference_key(ticket.ref)) ?? []
+  if ! required_decisions.is_empty() { issues += [reason("owner-decision", ticket.ref)] }
   if let id = ticket.campaign {
     if let Ok(current) = records.campaigns.get(id) {
       if ! within_scope(ticket.scope, current.scope) { issues += [reason("campaign-scope", ticket.ref)] }
@@ -592,6 +603,7 @@ type CompactRecord = {
   gate_ids: List[Str],
   depends_on: List[Ref],
   capabilities: List[Str],
+  decision_ids: List[Str],
 }
 
 proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error] {
@@ -609,6 +621,7 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
     "gate_ids",
     "depends_on",
     "capabilities",
+    "decision_ids",
   ]
   if ! [key for key in fields.keys() if key not in keys].is_empty() {
     return Err(WorkError.Invalid("unexpected compact ticket field"))
@@ -660,11 +673,16 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
     } else {
       []
     },
+    decision_ids: if let Ok(value) = fields.get("decision_ids") {
+      value.require()?
+    } else {
+      []
+    },
   )
   if ticket.kind != "ticket" or ticket.version != 2 or ticket.ref.repo != repo or ! is_ticket(ticket.ref.id)
     or ! is_text(ticket.title) or ! valid_refs(ticket.depends_on) or ! names(ticket.gate_ids) or ! names(
       ticket.capabilities,
-    ) {
+    ) or ! unique(ticket.decision_ids) or ! [id for id in ticket.decision_ids if ! decision_id(id)].is_empty() {
     return Err(WorkError.Invalid("invalid compact ticket identity or requirements"))
   }
 
@@ -796,6 +814,10 @@ proc main() {
   let supplied = command in ["snapshot-v2", "ready", "show"] and args.len() > source_at and args[source_at] == "--source"
   let compact = command == "snapshot-v2" or supplied
   let primary = if supplied { source_at + 3 } else { source_at }
+  let with_decisions = args.len() >= primary + 3 and args[args.len() - 2] == "--decisions"
+  if with_decisions and (command != "snapshot-v2" or ! supplied) {
+    return Err(WorkError.Usage("--decisions requires snapshot-v2 and --source"))
+  }
   if command not in ["validate", "snapshot", "snapshot-v2", "ready", "show"] or args.len() <= primary
     or (showing and ! is_ticket(args[1])) {
     return Err(WorkError.Usage(USAGE))
@@ -804,7 +826,8 @@ proc main() {
   let source = if supplied { SourcePin(repo: args[source_at + 1], revision: args[source_at + 2]) } else { null }
   var catalogs: Map[Records] = {}
   var root = ""
-  for argument in args[primary..args.len()] {
+  let end = if with_decisions { args.len() - 2 } else { args.len() }
+  for argument in args[primary..end] {
     let records = load(fp"{argument}", compact, if root == "" { source } else { null }) ?? {
       return Err(WorkError.Invalid(f"{argument}: {.message}"))
     }
@@ -819,7 +842,33 @@ proc main() {
   return show(local, args[1], done) when showing
   let tickets = [entry.row for entry in done.values() if entry.row.ref.repo == local.project.repo]
   let {project: {repo, revision, ..}, ..} = local
-  if command == "ready" {
+  if with_decisions {
+    let decisions = decision_rows(fp"{args[args.len() - 1]}", repo, revision)?
+    let rows: List[DecisionTicketRow] = collect {
+      for row in tickets {
+        let ids = local.decision_ids.get(reference_key(row.ref)) ?? []
+        let reasons: List[DecisionReason] = collect {
+          for id in ids {
+            let found = [decision for decision in decisions if decision.id == id]
+            let code = if found.is_empty() { "owner-decision-missing" } else if row.ref not in found[0].blocked {
+              "owner-decision-scope"
+            } else { "owner-decision" }
+            let fingerprint = if found.is_empty() { null } else { found[0].fingerprint }
+            yield DecisionReason(code:, ref: row.ref, decision_id: id, fingerprint:)
+          }
+          for item in row.readiness.reasons {
+            if item.code != "owner-decision" {
+              yield DecisionReason(code: item.code, ref: item.ref, decision_id: null, fingerprint: null)
+            }
+          }
+        }
+        yield DecisionTicketRow(ref: row.ref, campaign: row.campaign, title: row.title, priority: row.priority,
+          state: row.state, scope: row.scope, gate_ids: row.gate_ids, depends_on: row.depends_on,
+          readiness: DecisionReadiness(status: row.readiness.status, reasons:))
+      }
+    }
+    print ${json.encode({schema: "work-snapshot/3", repo: repo, revision: revision, tickets: rows})?}
+  } else if command == "ready" {
     let ready = [row for row in tickets if row.readiness.status == "ready"]
     print ${json.encode({repo: repo, revision: revision, tickets: ready})?}
   } else if command == "snapshot" or compact {
