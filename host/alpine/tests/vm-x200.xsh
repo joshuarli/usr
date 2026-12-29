@@ -351,7 +351,9 @@ proc use_browser(rig: guest.Rig) -> Result[Unit, Error] {
   shortcut(socket, ["ctrl", "v"])?
   vm.qmp_run(socket, vm_qemu.type_steps("0")?, MINUTE)?
   wait_for_colour(rig, "sAm")?
-  guest.must(rig, "(seen=0; for p in /proc/[0-9]*; do tr '\\000' '\\n' < \"$p/cmdline\" | grep -qx -- '--type=renderer' || continue; grep -q '^Seccomp:[[:space:]]*2$' \"$p/status\" && grep -q '^NoNewPrivs:[[:space:]]*1$' \"$p/status\" && grep -q '^NSpid:[[:space:]]*[0-9]*[[:space:]][[:space:]]*[0-9]' \"$p/status\" || exit 1; seen=1; done; test $seen = 1)")?
+  let renderers = "ps -o pid,comm,args | awk '$2 == \"chromium\" && $4 == \"--type=renderer\" {print $1}'"
+  let confined = "awk '/^Seccomp:/ {s=$2} /^NoNewPrivs:/ {n=$2} /^NSpid:/ {ids=NF-1} END {exit !(s==2 && n==1 && ids>1)}'"
+  guest.must(rig, f"{renderers} | (seen=0; while read -r pid; do p=/proc/$pid/status; grep -E '^(NSpid|NoNewPrivs|Seccomp|Uid):' \"$p\"; {confined} \"$p\" || exit 1; seen=1; done; test $seen = 1 || {{ echo 'no Chromium renderers'; exit 1; }})")?
   shortcut(socket, ["ctrl", "a"])?
   shortcut(socket, ["ctrl", "c"])?
   shortcut(socket, ["meta_l", "ret"])?
