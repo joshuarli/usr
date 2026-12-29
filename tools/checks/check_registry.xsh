@@ -64,6 +64,7 @@ const BRIDGE = Area(label: "`tools/subagent-bridge`")
 const PI_PROFILE = Area(label: "Pi profile and extensions")
 const DAG = Area(label: "`sync` DAG/bootstrap")
 const CHECK_PLANNING = Area(label: "`sync check` planner and check registry")
+const WORK = Area(label: "compact work intake")
 const INSTALLER = Area(label: "Private tool installer")
 const OWNED_HELP = Area(label: "owned shell tool help")
 const CTRS = Area(label: "`docker` (ctrs) launcher, ctrs install, or shell PATH")
@@ -201,6 +202,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
   let TY = f"ty@{pins.ty}"
   let USR_HOOK_RELEASE_INPUTS = [if entry == "tools/usr-hook" { "tools/usr-hook/" } else { entry } for entry in fp"{root}/tools/sync/usr-hook-release-inputs.txt".read_text()?.fields()]
   Ok([
+    chk("work-intake", [WORK], ["sh", "tools/work/test.sh"], ["tools/work/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-checker.lock", "dotfiles/base/.local/bin/xsht"], tmpdir: true),
     chk("sync-checks", [CHECK_PLANNING], ["sh", "tools/checks/tests/test.sh"], ["tools/checks/", "bootstrap/python-lint.pin", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", ".github/workflows/pi-offline-verify.yml", "lint"], tmpdir: true),
     chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
@@ -661,7 +663,7 @@ export pure costed() -> List[Str] {
 
 ## The checks `make test` runs.
 export const SUITE = [
-  "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
+  "work-intake", "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
   "xsh-tools-release", "xsh-tools-xfx", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign", "skills-fixtures",
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",

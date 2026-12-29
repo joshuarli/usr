@@ -140,7 +140,5 @@ a temporary directory and an error after publication can leave the edit applied.
 Re-read the catalog before retrying. Do not cut over a live catalog until the single-writer,
 recovery and acceptance gates are qualified.
 
-For the local native tests, set `INTAKE_SCRIPT` to the absolute path of
-`tools/work/intake.xsh`. Create an `xsht-config.ini` in a scratch directory with
-`test_roots = /absolute/path/to/usr/tools/work`, change to that directory, and run
-`xsht test intake_test.xsh` with `WORK_XSH` and `TMPDIR` set as above.
+Run the native tests with `sh sync check --only work-intake` from the repository
+root. The runner acquires the pinned XSH and XSHT before discovering the suite.
