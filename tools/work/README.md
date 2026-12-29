@@ -110,7 +110,39 @@ timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh
 ```
 
-## Experimental compact intake
+## Compact intake
+
+For a Git checkout, use `git` mode with its absolute physical root, GitHub
+repository identity and exact HEAD. The checkout's `work/tickets` and
+`work/decisions` inputs must be clean. Commit each change before the next
+operation. For example:
+
+```sh
+"$WORK_XSH" tools/work/intake.xsh -- git capture /path/to/checkout OWNER/REPO HEAD PREFIX - '{"title":"Investigate"}'
+"$WORK_XSH" tools/work/intake.xsh -- git triage /path/to/checkout OWNER/REPO HEAD ID FINGERPRINT '{"scope":["src/file"],"priority":"P1"}'
+"$WORK_XSH" tools/work/intake.xsh -- git cancel /path/to/checkout OWNER/REPO HEAD ID FINGERPRINT '{}'
+"$WORK_XSH" tools/work/intake.xsh -- git resume /path/to/checkout OWNER/REPO HEAD ID FINGERPRINT '{}'
+```
+
+Substitute the full commit ID for `HEAD`. Git mode checks the root, GitHub
+origin, revision and clean inputs under the writer lock and again before
+publication. It rejects symlinked roots and work directories. `triage` and
+`edit` accept `title`, `scope`, `priority`, `campaign`, `gate_ids`,
+`depends_on`, and `decision_ids`; references to campaigns, gates and
+dependencies require nonempty scope. The reader rejects malformed records,
+missing or unavailable references and decisions that do not block the ticket.
+Existing decision IDs cannot be removed by intake. Cross-repository dependencies
+are unavailable to this single-checkout interface and are rejected.
+
+Capture creates missing work directories and refuses ignored ticket paths.
+Git mode uses a per-worktree lock in the Git directory. Use only Git mode
+for a live catalog. The lock coordinates writers on this host. External Git commands,
+editors or path replacement can race these checks; use a single writer and a
+trusted checkout. This operation does not commit, verify acceptance, answer an
+owner decision, claim work or grant dispatch. An outdated fingerprint, HEAD or
+dirty work input exits 3; other failures exit 1.
+
+The standalone fixture interface remains available:
 
 `intake.xsh` writes compact open and cancelled tickets. It does not accept work,
 answer owner decisions, claim work, or grant dispatch. Set `WORK_XSH` to the
@@ -125,7 +157,7 @@ verified absolute runtime path and `TMPDIR` to a disposable directory. Invoke:
 
 Capture allocates a random stable ID from the supplied prefix. A caller may
 instead supply an exact unused ID. Each success prints the ID and SHA-256 of
-the new record; pass that fingerprint to the next operation. Edit accepts only
+the new record; pass that fingerprint to the next operation. Standalone edit accepts only
 `title` and `scope`; all other fields, including owner gates, are preserved.
 An outdated fingerprint exits 3; other failures exit 1.
 The complete staged catalog must pass the canonical reader before publication.
@@ -137,8 +169,8 @@ The fingerprint is rechecked under that lock. External editors that ignore the
 lock can race the final replacement; this is not a filesystem compare-and-swap
 or a multi-machine claim. Capture uses no-replace publication; a crash can leave
 a temporary directory and an error after publication can leave the edit applied.
-Re-read the catalog before retrying. Do not cut over a live catalog until the single-writer,
-recovery and acceptance gates are qualified.
+Re-read the catalog before retrying. Git mode uses the same publication and recovery behavior.
+Do not cut over a live catalog until the single-writer, recovery and acceptance gates are qualified.
 
 Run the native tests with `sh sync check --only work-intake` from the repository
 root. The runner acquires the pinned XSH and XSHT before discovering the suite.

@@ -2,11 +2,11 @@ type Object = Map[Str, Any]
 type Outcome = {ok: Bool, code: Int, stdout: Str}
 
 const repo = "example/test"
-const revision = "1111111111111111111111111111111111111111"
+const fixture_revision = "1111111111111111111111111111111111111111"
 
 proc invoke(runtime: Path, action: Str, dir: Path, id: Str, fingerprint: Str, payload: Str) -> Result[Outcome, Error] {
   let script = fp"{e"INTAKE_SCRIPT"?}"
-  let result = run.capture --text --timeout=30s WORK_XSH=$runtime $runtime $script "--" $action $dir $repo $revision $id $fingerprint $payload
+  let result = run.capture --text --timeout=30s WORK_XSH=$runtime $runtime $script "--" $action $dir $repo $fixture_revision $id $fingerprint $payload
   Ok(Outcome(result.status.ok, result.status.exit_code()?, result.stdout))
 }
 
@@ -16,7 +16,7 @@ test capture_edit_cancel_and_resume_reject_stale_and_gate_changes { |ctx|
   let first = invoke(runtime, "capture", dir, "TEST-1", "-", "{\"title\":\"new\"}")?
   assert first.ok
   let reader = fp"{e"INTAKE_SCRIPT"?}".parent() / "work.xsh"
-  let triage = run.capture --text $runtime $reader "--" snapshot-v2 --source $repo $revision $dir
+  let triage = run.capture --text $runtime $reader "--" snapshot-v2 --source $repo $fixture_revision $dir
   assert triage.status.ok
   let first_snapshot = json.decode(triage.stdout)?.require(Object)?
   let first_ticket = first_snapshot.get("tickets")?.require(List[Object])?[0]
@@ -29,7 +29,7 @@ test capture_edit_cancel_and_resume_reject_stale_and_gate_changes { |ctx|
   assert !invoke(runtime, "edit", dir, "TEST-1", initial, "{\"scope\":[\"../bad\"]}")?.ok
   let edited = invoke(runtime, "edit", dir, "TEST-1", initial, "{\"scope\":[\"src/a\"]}")?
   assert edited.ok
-  let ready = run.capture --text $runtime $reader "--" snapshot-v2 --source $repo $revision $dir
+  let ready = run.capture --text $runtime $reader "--" snapshot-v2 --source $repo $fixture_revision $dir
   assert ready.status.ok
   let ready_snapshot = json.decode(ready.stdout)?.require(Object)?
   let ready_ticket = ready_snapshot.get("tickets")?.require(List[Object])?[0]
@@ -90,4 +90,90 @@ test rejects_symlinks_and_duplicate_ticket_identity { |ctx|
   fp"{dir}/link.json".symlink(to: file)
   let linked = invoke(runtime, "edit", dir, "TEST-1", before.sha256().hex(), "{\"title\":\"changed\"}")?
   assert !linked.ok and file.read_bytes()? == before
+}
+
+proc live(runtime: Path, action: Str, root: Path, revision: Str, id: Str, fingerprint: Str, payload: Str) -> Result[Outcome, Error] {
+  let script = fp"{e"INTAKE_SCRIPT"?}"
+  let result = run.capture --text --timeout=30s WORK_XSH=$runtime $runtime $script "--" git $action $root fixture/usr $revision $id $fingerprint $payload
+  Ok(Outcome(result.status.ok, result.status.exit_code()?, result.stdout))
+}
+
+test git_bound_transitions_and_conflicts { |ctx|
+  let runtime = fp"{e"WORK_XSH"?}"
+  let root = test.temp_dir(ctx, name: "intake-git")?
+  run git init -q $root
+  run git -C $root config user.email "test@example.com"
+  run git -C $root config user.name Test
+  run git -C $root remote add origin https://github.com/fixture/usr.git
+  run mkdir -p $root/work/tickets $root/work/decisions
+  let fixture = fp"{e"INTAKE_SCRIPT"?}".parent()
+  (fixture / "decisions/fixture.json").copy(to: root / "work/decisions/fixture.json")
+  let file = root / "work/tickets/WRK-1.json"
+  file.write(json.encode({kind: "ticket", version: 2, ref: {repo: "fixture/usr", id: "WRK-1"}, title: "held", state: "open", decision_ids: ["WRK-1/limits"]})?)
+  (root / "work/tickets/WRK-3.json").write(json.encode({kind: "ticket", version: 2, ref: {repo: "fixture/usr", id: "WRK-3"}, title: "prerequisite", state: "open", campaign: "reader", scope: ["src"]})?)
+  (root / "work/tickets/gate.json").write(json.encode({kind: "gate", version: 1, id: "check", scope: ["src"], targets: ["linux-x86-64"], tool: "fixture@1"})?)
+  (root / "work/tickets/campaign.json").write(json.encode({kind: "campaign", version: 1, id: "reader", objective: "Example", disposition: "active", required_tickets: [{repo: "fixture/usr", id: "WRK-3"}], scope: ["src"], gate_ids: ["check"]})?)
+  run git -C $root add work
+  run git -C $root commit -qm initial
+  let revision = (run.text git -C $root rev-parse HEAD).trim()
+  let before = file.read_bytes()?
+  let fingerprint = before.sha256().hex()
+  run git -C $root remote set-url origin https://github.com/other/repo.git
+  assert !live(runtime, "capture", root, revision, "WRK-2", "-", "{\"title\":\"new\"}")?.ok
+  run git -C $root remote set-url origin https://github.com/fixture/usr.git
+  let link = root.parent() / "intake-git-link"
+  link.symlink(to: root)
+  assert !live(runtime, "capture", link, revision, "WRK-2", "-", "{\"title\":\"new\"}")?.ok
+  link.remove()
+  assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"decision_ids\":[]}")?.ok
+  assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"src/a\"],\"gate_ids\":[\"missing\"]}")?.ok
+  assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"other\"],\"gate_ids\":[\"check\"]}")?.ok
+  assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"other\"],\"campaign\":\"reader\"}")?.ok
+  assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"src/a\"],\"depends_on\":[{\"repo\":\"fixture/usr\",\"id\":\"WRK-9\"}]}")?.ok
+  assert file.read_bytes()? == before
+  assert live(runtime, "triage", root, "1111111111111111111111111111111111111111", "WRK-1", fingerprint, "{\"scope\":[\"src/a\"]}")?.code == 3
+  let edited = live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"src/a\"],\"priority\":\"P1\",\"campaign\":\"reader\",\"gate_ids\":[\"check\"],\"depends_on\":[{\"repo\":\"fixture/usr\",\"id\":\"WRK-3\"}]}")?
+  assert edited.ok
+  let updated = json.decode(file.read_text()?)?.require(Object)?
+  assert updated.get("decision_ids")?.require(List[Str])? == ["WRK-1/limits"]
+  let current = json.decode(edited.stdout)?.require(Object)?.get("fingerprint")?.require(Str)?
+  assert live(runtime, "cancel", root, revision, "WRK-1", current, "{}")?.code == 3
+  run git -C $root add work/tickets
+  run git -C $root commit -qm triage
+  let next = (run.text git -C $root rev-parse HEAD).trim()
+  let cancelled = live(runtime, "cancel", root, next, "WRK-1", current, "{}")?
+  assert cancelled.ok
+  run git -C $root add work/tickets
+  run git -C $root commit -qm cancel
+  let resumed_at = (run.text git -C $root rev-parse HEAD).trim()
+  let closed = json.decode(cancelled.stdout)?.require(Object)?.get("fingerprint")?.require(Str)?
+  assert live(runtime, "resume", root, resumed_at, "WRK-1", closed, "{}")?.ok
+  run git -C $root add work/tickets
+  run git -C $root commit -qm resume
+  let capture_at = (run.text git -C $root rev-parse HEAD).trim()
+  let captures = ["first", "second"] |> par-map(jobs: 2) { |title|
+    live(runtime, "capture", root, capture_at, "WRK-2", "-", json.encode({title})?)?
+  }
+  assert [result for result in captures if result.ok].len() == 1
+  run git -C $root add work/tickets
+  run git -C $root rm -q work/decisions/fixture.json
+  run git -C $root commit -qm "remove decision fixture"
+  let missing_at = (run.text git -C $root rev-parse HEAD).trim()
+  let existing = (root / "work/tickets/WRK-2.json").read_bytes()?.sha256().hex()
+  assert !live(runtime, "edit", root, missing_at, "WRK-2", existing, "{\"decision_ids\":[\"WRK-2/missing\"]}")?.ok
+}
+
+test capture_bootstraps_only_a_visible_ticket { |ctx|
+  let root = test.temp_dir(ctx, name: "empty-catalog")?
+  run git init -q $root
+  run git -C $root remote add origin https://github.com/fixture/usr.git
+  (root / ".gitignore").write("work/tickets/WRK-1.json\n")
+  run git -C $root add .gitignore
+  run git -C $root -c "user.email=test@example.invalid" -c user.name=Fixture commit -qm initial
+  let revision = (run.text git -C $root rev-parse HEAD).trim()
+  let runtime = fp"{e"WORK_XSH"?}"
+  assert !live(runtime, "capture", root, revision, "WRK-1", "-", "{\"title\":\"ignored\"}")?.ok
+  assert live(runtime, "capture", root, revision, "WRK-2", "-", "{\"title\":\"visible\"}")?.ok
+  let files = run.text git -C $root ls-files --others --exclude-standard
+  assert files.trim() == "work/tickets/WRK-2.json"
 }
