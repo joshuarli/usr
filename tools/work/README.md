@@ -59,12 +59,40 @@ Cross-repository dispatch requires verified dependency revisions. Until those
 gates clear, use these reports for inspection and keep the existing tracker
 authoritative.
 
+## Owner decision inspection
+
+`tools/work/work decisions DIR --source OWNER/REPO REVISION` reads one version-1
+record per JSON file. [The inert fixture](decisions/fixture.json) defines the
+fields. Decision IDs have the form `WRK-1/name`; blocked references identify
+exact tickets and may point to another repository. Several decisions may block
+the same ticket. Source revisions are 40 lowercase hexadecimal characters.
+Evidence status is `ready`, `pending`, `stale`, or `unavailable`. A missing
+prerequisite, cycle, malformed record, duplicate ID, or nonempty answer history
+invalidates the export. Prerequisites remain unresolved in this reader.
+
+The `work-decisions/1` output sorts rows by ID. Each row contains the record,
+`status`, and a SHA-256 `fingerprint` over the compact, sorted-key JSON encoding
+of the proposal fields excluding `answers` and `fulfillment`. Status is
+`standing-hold`, `waiting-on-evidence`, `owner-action`, or `answerable-now`.
+These are inspection results: the supplied source revision and evidence statuses
+are declarations, not authenticated or freshness-checked facts. The caller must
+independently bind them to trusted input. Empty or inaccessible directories fail.
+
+`tools/work/work decision answer DIR ID OPTION --source OWNER/REPO REVISION`
+prints a `work-answer-proposal/1` with the source revision, option, proposal
+fingerprint and `authority: "none"`. It writes nothing and does not answer a
+decision, release a blocker, or execute an action. An authenticated answer
+writer and verification, history, fulfillment transitions, and integration
+with ticket readiness are not implemented. Existing snapshots are unchanged.
+
 ## Checks
 
 Run the CLI controls on Linux with the locked XSH runtime and `jq`. Use `xsht` from the same XSH release for source checks.
 
 ```sh
 xsht check tools/work/work.xsh
+xsht check tools/work/decisions_test.xsh
+"$WORK_XSH" tools/work/decisions_test.xsh
 xsht lint --runless tools/work/work.xsh
 timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh

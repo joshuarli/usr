@@ -84,6 +84,35 @@ type Evaluation = {row: Row, accepted: Bool}
 
 type Prerequisite = {ref: Ref, ticket: Row?, accepted: Bool?}
 
+enum DecisionKind: Str { Decision = "decision", OwnerAction = "action", StandingHold = "hold" }
+enum DecisionEvidenceStatus: Str { Ready = "ready", Pending = "pending", Stale = "stale", Unavailable = "unavailable" }
+enum DecisionStatus: Str { Answerable = "answerable-now", Waiting = "waiting-on-evidence", Hold = "standing-hold", Action = "owner-action" }
+type DecisionOption = {id: Str, label: Str}
+type DecisionEvidence = {ref: Str, revision: Str, status: DecisionEvidenceStatus}
+type DecisionRecord = {
+  version: Int,
+  id: Str,
+  repo: Str,
+  question: Str,
+  kind: DecisionKind,
+  options: List[DecisionOption],
+  reason: Str,
+  risk: Str,
+  recommendation: Str?,
+  blocked: List[Ref],
+  evidence: List[DecisionEvidence],
+  prerequisites: List[Str],
+  answers: List[Str],
+  fulfillment: List[DecisionEvidence],
+}
+
+type DecisionRow = {
+  version: Int, id: Str, repo: Str, question: Str, kind: DecisionKind,
+  options: List[DecisionOption], reason: Str, risk: Str, recommendation: Str?,
+  blocked: List[Ref], evidence: List[DecisionEvidence], prerequisites: List[Str],
+  answers: List[Str], fulfillment: List[DecisionEvidence], fingerprint: Str, status: DecisionStatus,
+}
+
 const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot) DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work (snapshot-v2|ready) [--source REPO REVISION] DIR [DEP-DIR...]
@@ -660,8 +689,108 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
   Err(WorkError.Invalid("invalid compact ticket state or proof"))
 }
 
+proc decision_id(value: Str) -> Bool {
+  matches(value, "^[A-Z]{3,4}-[1-9][0-9]*/[a-z0-9][a-z0-9._-]*$")
+}
+
+proc decision_rows(directory: Path, repo: Str, revision: Str) -> Result[List[DecisionRow], Error] {
+  return Err(WorkError.Invalid("invalid source")) when ! is_repo(repo) or ! is_revision(revision)
+  let root = fs.open_root(directory)?
+  let listed = root.children(p".", max_entries: 1024)?
+  if ! listed.enumeration_succeeded or listed.state != "complete" {
+    return Err(WorkError.Unavailable("cannot list complete decision directory"))
+  }
+  var records: Map[DecisionRecord] = {}
+  for location in listed.children {
+    return Err(WorkError.Invalid("unexpected decision entry")) unless location.name().ends_with(".json")
+    let raw = decode_record(read_bytes(root, location)?)?
+    let record = raw.require_exact(DecisionRecord)?
+    let option_ids = [option.id for option in record.options]
+    if record.version != 1 or record.repo != repo or ! decision_id(record.id)
+      or ! is_text(record.question)
+      or ! is_text(record.reason) or ! is_text(record.risk) or ! names(option_ids)
+      or ! [option for option in record.options if ! is_text(option.label)].is_empty()
+      or ! valid_refs(record.blocked) or record.blocked.is_empty()
+      or ! unique(record.prerequisites) or ! [id for id in record.prerequisites if ! decision_id(id)].is_empty()
+      or ! record.answers.is_empty() {
+      return Err(WorkError.Invalid(f"invalid decision {record.id}"))
+    }
+    if let recommended = record.recommendation {
+      return Err(WorkError.Invalid("unknown recommendation")) when recommended not in option_ids
+    }
+    if record.kind == .Decision and record.options.is_empty() {
+      return Err(WorkError.Invalid("decision has no options"))
+    }
+    for item in record.evidence + record.fulfillment {
+      if ! is_text(item.ref) or ! is_revision(item.revision) {
+        return Err(WorkError.Invalid("invalid decision evidence"))
+      }
+    }
+    return Err(WorkError.Invalid(f"duplicate decision {record.id}")) when record.id in records
+    records = records.set(record.id, record)
+  }
+  return Err(WorkError.Invalid("decision directory is empty")) when records.is_empty()
+  var pending = records
+  var checked: List[Str] = []
+  while ! pending.is_empty() {
+    var next: Map[DecisionRecord] = {}
+    for entry in pending {
+      let missing = [id for id in entry.value.prerequisites if id not in records]
+      return Err(WorkError.Invalid("missing decision prerequisite")) unless missing.is_empty()
+      if ! [id for id in entry.value.prerequisites if id not in checked].is_empty() {
+        next = next.set(entry.key, entry.value)
+      } else {
+        checked += [entry.key]
+      }
+    }
+    return Err(WorkError.Cycle("decision-cycle")) when next.len() == pending.len()
+    pending = next
+  }
+  let rows: List[DecisionRow] = collect {
+    for record in records.values() {
+      let proposal = {version: record.version, id: record.id, repo: record.repo, question: record.question,
+        kind: record.kind, options: record.options, reason: record.reason, risk: record.risk,
+        recommendation: record.recommendation, blocked: record.blocked, evidence: record.evidence,
+        prerequisites: record.prerequisites}
+      let fingerprint = hash.sha256(bytes.from_text(json.encode(proposal)?)).hex()
+      let status = if record.kind == .StandingHold { Hold } else if record.evidence.is_empty()
+        or ! [item for item in record.evidence if item.status != .Ready].is_empty()
+        or ! record.prerequisites.is_empty() { Waiting } else if record.kind == .OwnerAction {
+        Action
+      } else { Answerable }
+      yield DecisionRow(...record, fingerprint:, status:)
+    }
+  }
+  Ok(rows)
+}
+
+proc decisions() {
+  if args.len() != 5 or args[2] != "--source" { return Err(WorkError.Usage("usage: work decisions DIR --source REPO REVISION")) }
+  let rows = decision_rows(fp"{args[1]}", args[3], args[4])?
+  print ${json.encode({schema: "work-decisions/1", repo: args[3], revision: args[4], decisions: rows})?}
+  Ok()
+}
+
+proc decision_proposal() {
+  if args.len() != 8 or args[1] != "answer" or args[5] != "--source" {
+    return Err(WorkError.Usage("usage: work decision answer DIR ID OPTION --source REPO REVISION"))
+  }
+  let rows = decision_rows(fp"{args[2]}", args[6], args[7])?
+  let selected = [row for row in rows if row.id == args[3]]
+  return Err(WorkError.Invalid("unknown decision")) when selected.len() != 1
+  let row = selected[0]
+  if row.status != .Answerable or args[4] not in [option.id for option in row.options] {
+    return Err(WorkError.Invalid("decision is not answerable or option is unknown"))
+  }
+  print ${json.encode({schema: "work-answer-proposal/1", repo: args[6], revision: args[7], id: row.id,
+    fingerprint: row.fingerprint, option: args[4], authority: "none"})?}
+  Ok()
+}
+
 proc main() {
   let command = if ! args.is_empty() { args[0] } else { "" }
+  if command == "decisions" { return decisions() }
+  if command == "decision" { return decision_proposal() }
   let showing = command == "show"
   let source_at = if showing { 2 } else { 1 }
   let supplied = command in ["snapshot-v2", "ready", "show"] and args.len() > source_at and args[source_at] == "--source"
