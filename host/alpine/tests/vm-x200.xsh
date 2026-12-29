@@ -18,7 +18,7 @@ const DISK = "/dev/sda"
 const DISK_SIZE = "40G"
 const SSH_PORT = 22200
 const MINUTE = 60000
-const SETUP = "wget -O - https://17166969.xyz/setup.sh | sh"
+const FETCH_SETUP = "wget -O - https://17166969.xyz/setup.sh"
 const CHECKOUT = "/home/josh/usr"
 const UNDER_TEST = "refs/x200/under-test"
 const STAGES: List[Stage] = [.Installed, .Provisioned]
@@ -50,7 +50,7 @@ const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/st
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
 type Test = {rig: guest.Rig, revision: Str, mode: Mode}
-type Options = {from: Stage?, until: Stage?, revision: Str, mode: Mode}
+type Options = {from: Stage?, until: Stage?, revision: Str, mode: Mode, live: Bool}
 type Answer = {prompt: Str, reply: Str}
 
 proc say(message: Str) -> Result[Unit, Error] {
@@ -68,9 +68,14 @@ pure stage_named(name: Str) -> Result[Stage, Error] {
 }
 
 pure options(words: List[Str]) -> Result[Options, Error] {
-  var chosen = Options(from: null, until: null, revision: "", mode: .Server)
+  var chosen = Options(from: null, until: null, revision: "", mode: .Server, live: false)
   var index = 0
   while index < words.len() {
+    if words[index] == "--live" {
+      chosen = {...chosen, live: true}
+      index += 1
+      continue
+    }
     if words[index] == "--desktop" {
       chosen = {...chosen, mode: .Desktop}
       index += 1
@@ -85,6 +90,9 @@ pure options(words: List[Str]) -> Result[Options, Error] {
       else => { return Err(failed(f"unknown option {words[index]}")) }
     }
     index += 2
+  }
+  if chosen.live and (chosen.from != null or chosen.until == .Installed or chosen.revision != "") {
+    return Err(failed("--live starts from the published installer and a blank disk; only --until provisioned is available"))
   }
   Ok(chosen)
 }
@@ -158,7 +166,7 @@ proc type_command(rig: guest.Rig, command: Str, minutes: Int, answers: List[Answ
 
 # The setup command, or the setup.sh of the revision under test when there is one.
 pure setup_command(test: Test) -> Str {
-  if test.revision == "" { SETUP } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
+  if test.revision == "" { FETCH_SETUP + " | sh" } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
 }
 
 proc boot(test: Test) -> Result[vm.Guest, Error] {
@@ -221,12 +229,32 @@ proc plant_checkout(rig: guest.Rig) -> Result[Unit, Error] {
   guest.must(rig, f"su josh -c 'cd {CHECKOUT} && git fetch -q bundle && git reset -q --hard bundle/under-test'", 15 * MINUTE)
 }
 
+proc blank_disk(rig: guest.Rig) -> Result[Path, Error] {
+  let iso = guest.ensure_iso(rig)?
+  let _ = run.text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" $DISK_SIZE?
+  Ok(iso)
+}
+
+proc live_install(test: Test) -> Result[Unit, Error] {
+  let rig = test.rig
+  let iso = blank_disk(rig)?
+  let installer = f"{FETCH_SETUP} | KERNELOPTS='console=ttyS0,115200 loglevel=7' INSTALL_DISK={DISK} SETUP_ALPINE_FILE=/media/share/answers INSTALL_MODE={test.mode} USER_NAME=josh SETUP_SKIP=github sh"
+  let first = guest.install_restarting(rig, iso, installer, prepare: ["setup-interfaces -a -r"], timeout_ms: 60 * MINUTE)?
+  vm.stop(first)?
+  fp"{rig.work}/console.log".rename(to: fp"{rig.work}/installer.log", overwrite: true)?
+  let running = guest.start(rig)?
+  errdefer { let _ = vm.stop(running) }
+  if converse(rig, 0, [], [COMPLETE] + STOPPED, 240)? != 0 { return Err(failed("live setup stopped before provisioning finished")) }
+  let _ = guest.wait_for(rig, 0, "homevm login:", 15 * MINUTE)?
+  guest.login(rig)?
+  guest.must(rig, f"grep -q ' / xfs ' /proc/mounts && test ! -d /sys/firmware/efi && git -c safe.directory={CHECKOUT} -C {CHECKOUT} rev-parse HEAD")?
+  keep(test, running, .Provisioned)
+}
+
 proc install(test: Test) -> Result[Unit, Error] {
   let rig = test.rig
   let started = time.monotonic()?
-  let iso = guest.ensure_iso(rig)?
-  let made = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" $DISK_SIZE?
-  if !made.status.ok { return Err(failed(made.stderr.trim())) }
+  let iso = blank_disk(rig)?
   let stable = f"{guest.MIRROR}/v3.24"
   # The console of these tests is the serial port, and it must show the kernel's reports of a missing instruction.
   guest.install(rig, iso, installer: f"APKREPOSOPTS='{stable}/main {stable}/community' KERNELOPTS='console=ttyS0,115200 loglevel=7' DISKOPTS='-m sys -k lts {DISK}' ERASE_DISKS={DISK} setup-alpine -f /media/share/answers", timeout_ms: 60 * MINUTE)?
@@ -441,10 +469,10 @@ proc main() -> Result[Unit, Error] {
   let rig = guest.Rig(work:, arch: "x86_64", config:, firmware: null, mirror: "", root_password: PASSWORD, user_password: PASSWORD,
                       nic: f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22", devices: ["-smp", "2"] + (if asked.mode == .Desktop { SCREEN } else { [] }))
   let test = Test(rig:, revision: asked.revision, mode: asked.mode)
-  if asked.from == null { install(test)? }
-  var begun = asked.from == null
+  if asked.live { live_install(test)? } else if asked.from == null { install(test)? }
+  var begun = asked.from == null and !asked.live
   for stage in STAGES {
-    if stage == asked.from { begun = true }
+    if stage == asked.from or (asked.live and stage == .Provisioned) { begun = true }
     if !begun { continue }
     if stage == asked.until { return Ok() }
     disk_from(rig, stage)?
