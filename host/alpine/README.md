@@ -424,15 +424,15 @@ The desktop layer runs its own preflight checks before the first change, then:
   `busybox-mdev-openrc` remains installed by `alpine-base`; the `udev` task's
   probe and verify require udev, udev-trigger and udev-settle to be enabled and
   running, the udev daemon to be alive, and mdev neither enabled nor running,
-- mounts removable filesystems automatically with no udisks2, D-Bus or polkit:
+- mounts USB and other removable filesystems automatically with no udisks2, D-Bus or polkit:
   `/etc/udev/rules.d/99-automount-usb.rules` runs
   `/usr/local/libexec/automount-usb`, installed rendered for the configured
   user, on plug and removal. It runs on the verified pinned XSH installed beside
   `automount.xsh`; filesystems land at `/media/<label>` read-write
   (read-only for iso9660/udf, vfat owned by the user) and unmount on removal;
-  while any live process has a marker in `/run/tool-disk-automount-inhibit/`
-  (as `tool disk` leaves during raw-access runs) the helper mounts nothing and
-  prunes markers whose process is gone,
+  while `tool disk` holds a marker in `/run/tool-disk-automount-inhibit/`, the
+  helper skips only the matching disk by attachment sequence (or device name
+  on kernels without `DISKSEQ`) and prunes markers whose process is gone,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers,
 - on portable x86_64, installs the pinned Tinyland bundle and Alpine's foot
