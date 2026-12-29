@@ -118,19 +118,17 @@ tar -xJf "$tmp/ghostty.txz" -C "$tmp"
 }
 
 apk add --quiet --virtual .home-ghostty-build "$packages"
-install -o root -g root -m 0755 "$tmp/ghostty" "$target"
-echo "home: installed $target ($tag)"
-
-mkdir -p "$tagdir"
-printf '%s\n' "$tag" > "$tagfile.tmp"
-install -o root -g root -m 0644 "$tagfile.tmp" "$tagfile"
-rm -f "$tagfile.tmp"
-
-# ghostty exposes its generated terminfo only through +ssh, which compiles it
-# into ~/.terminfo on the remote host, so point that at a local shim and a
-# scratch home, then install the entries system-wide.
-ssh_shim=$tmp/ssh
-cat >"$ssh_shim" <<'EOF'
+if ldd "$tmp/ghostty" 2>&1 | grep -q "not found"; then
+	echo "home: ghostty has unresolved libraries" >&2
+	exit 1
+fi
+"$tmp/ghostty" --version >/dev/null
+"$tmp/ghostty" +show-config >/dev/null
+mkdir "$tmp/home"
+if [ "$tag" = release-4bdd99c4e85b10eb496437eb5bf67d8d7a44d1be ]; then
+	# Remove this legacy export when the last release without +show-terminfo retires.
+	ssh_shim=$tmp/ssh
+	cat >"$ssh_shim" <<'EOF'
 #!/bin/sh
 if [ "$1" = -G ]; then
 	printf 'user root\nhostname local\nport 22\n'
@@ -139,28 +137,22 @@ fi
 for arg do last=$arg; done
 exec /bin/sh -c "$last"
 EOF
-chmod 0755 "$ssh_shim"
-mkdir "$tmp/home"
-HOME=$tmp/home "$target" +ssh --terminfo=true --cache=false --ssh="$ssh_shim" localhost true </dev/null >/dev/null 2>&1 &&
-	[ -f "$tmp/home/.terminfo/x/xterm-ghostty" ] || {
-	echo "home: ghostty terminfo install failed" >&2
-	exit 1
-}
+	chmod 0755 "$ssh_shim"
+	HOME=$tmp/home "$tmp/ghostty" +ssh --terminfo=true --cache=false --ssh="$ssh_shim" localhost true </dev/null >/dev/null 2>&1
+else
+	"$tmp/ghostty" +show-terminfo >"$tmp/ghostty.info"
+	tic -x -o "$tmp/home/.terminfo" "$tmp/ghostty.info"
+fi
+infocmp -x -A "$tmp/home/.terminfo" xterm-ghostty >/dev/null
 cp -R "$tmp/home/.terminfo/." /usr/share/terminfo/
-
-ldd "$target" 2>&1 | grep -q "not found" && {
-	echo "home: $target has unresolved libraries" >&2
-	exit 1
-}
-"$target" --version >/dev/null 2>&1 || {
-	echo "home: $target --version failed" >&2
-	exit 1
-}
-"$target" +show-config >/dev/null 2>&1 || {
-	echo "home: $target +show-config failed" >&2
-	exit 1
-}
 [ -f /usr/share/terminfo/x/xterm-ghostty ] || {
 	echo "home: ghostty terminfo is missing after install" >&2
 	exit 1
 }
+install -o root -g root -m 0755 "$tmp/ghostty" "$target"
+echo "home: installed $target ($tag)"
+
+mkdir -p "$tagdir"
+printf '%s\n' "$tag" > "$tagfile.tmp"
+install -o root -g root -m 0644 "$tagfile.tmp" "$tagfile"
+rm -f "$tagfile.tmp"

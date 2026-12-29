@@ -127,6 +127,16 @@
         }
       }
     },
+    "xtty": {
+      "repository": "laputa-systems/xtty",
+      "tag": "release-b7679207baa4727528dd422bf2f98fc1d01c8754",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "XTTY-aarch64-apple-darwin.dmg",
+          "sha256": "073191fb79126d74ccc6f5be9693181737be03364c76ef2c6f692098960e5bfe"
+        }
+      }
+    },
     "ghostty-custom": {
       "repository": "joshuarli/ghostty",
       "tag": "release-4bdd99c4e85b10eb496437eb5bf67d8d7a44d1be",

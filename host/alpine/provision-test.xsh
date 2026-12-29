@@ -724,55 +724,68 @@ proc automount_task(rig: Rig) -> Result[Unit, Error] {
 
 proc automount_events(rig: Rig) -> Result[Unit, Error] {
   let box = sand(rig, "automount-events")?
+  let partition_attachment = automount.attachment_for_event("/dev/sde1", "35", "partition", "/devices/virtual/block/sde/sde1")
+  expect(partition_attachment.diskseq == "35" and partition_attachment.device == "sde", "a partition event must identify its whole disk attachment")?
+  let fallback_attachment = automount.attachment_for_event("/dev/sde1", "", "partition", "/devices/virtual/block/sde/sde1")
+  expect(fallback_attachment.diskseq == "" and fallback_attachment.device == "sde", "a kernel without DISKSEQ must identify the whole disk by name")?
   let log = fp"{box.dir}/mount.log"
   fake(box, "mount", f"printf '%s\\n' \"$*\" >> '{log}'\n")?
   let mounts = fp"{box.dir}/mounts"
   let media = fp"{box.dir}/media"
   let inhibit = fp"{box.dir}/inhibit"
+  let attachment = automount.DiskAttachment(diskseq: "26", device: "sdb")
   mounts.write("")?
   inhibit.mkdir()?
   let vfat = "rw,uid=1000,gid=1000,umask=0022"
   let marker = inhibit / f"{process.current_pid()?}"
   marker.write("")?
-  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, attachment, mounts, inhibit, media)? }?
   expect(!(log.exists()?), "a live inhibitor must prevent the mount")?
   marker.remove()?
   (inhibit / "0").write("")?
-  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, attachment, mounts, inhibit, media)? }?
   expect(!(log.exists()?), "an unclassifiable inhibitor must prevent the mount")?
   (inhibit / "0").remove()?
   if process.kill(1, signal: "0") is Err(is PermissionDenied) {
     (inhibit / "1").write("")?
-    env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+    env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, attachment, mounts, inhibit, media)? }?
     expect(!(log.exists()?), "a permission-denied process must preserve inhibition")?
     (inhibit / "1").remove()?
   }
   if p"/proc/self".exists()? { (inhibit / "99999999").write("")? }
-  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, attachment, mounts, inhibit, media)? }?
   if p"/proc/self".exists()? { expect(!(inhibit / "99999999").exists()?, "a stale inhibitor must be removed")? }
   expect(f"-t vfat -o {vfat} /dev/sdb1 {media}/A_B_C" in log.read_text()?, "the label and options must reach mount")?
-  env (path_with(box)?) { automount.handle("/dev/sdb2", "add", "iso9660", "", "", vfat, mounts, inhibit, media)? }?
+  let before_inhibited = log.read_text()?
+  marker.write("D:26\nN:sdb\n")?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, attachment, mounts, inhibit, media)? }?
+  expect(log.read_text()? == before_inhibited, "a matching disk attachment must remain inhibited")?
+  let unrelated = automount.DiskAttachment(diskseq: "35", device: "sde")
+  env (path_with(box)?) { automount.handle("/dev/sde1", "add", "vfat", "Other", "", vfat, unrelated, mounts, inhibit, media)? }?
+  contains("an unrelated disk must mount while another disk is inhibited", log.read_text()?, "/dev/sde1")?
+  marker.remove()?
+  env (path_with(box)?) { automount.handle("/dev/sdb2", "add", "iso9660", "", "", vfat, attachment, mounts, inhibit, media)? }?
   expect(f"-t iso9660 -o ro /dev/sdb2 {media}/sdb2" in log.read_text()?, "an unlabeled optical filesystem must use a read-only device name")?
   let before_swap = log.read_text()?
-  env (path_with(box)?) { automount.handle("/dev/sdb3", "add", "swap", "swap", "", vfat, mounts, inhibit, media)? }?
+  env (path_with(box)?) { automount.handle("/dev/sdb3", "add", "swap", "swap", "", vfat, attachment, mounts, inhibit, media)? }?
   expect(log.read_text()? == before_swap, "swap must not be mounted")?
   let unmount_log = fp"{box.dir}/umount.log"
   fake(box, "umount", f"printf '%s\\n' \"$*\" >> '{unmount_log}'\n[ \"$1\" = -l ]\n")?
   fake(box, "rmdir", "exit 0\n")?
   mounts.write(f"/dev/sdb1 {media}/A_B_C vfat rw 0 0\n")?
-  env (path_with(box)?) { automount.handle("/dev/sdb1", "remove", "", "", "", vfat, mounts, inhibit, media)? }?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "remove", "", "", "", vfat, attachment, mounts, inhibit, media)? }?
   same("unmount fallback", unmount_log.read_text()?, "/dev/sdb1\n-l /dev/sdb1\n")?
   mounts.write("")?
   let target = media / "linked"
   target.symlink(to: fp"{box.dir}/elsewhere")?
-  let linked = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "linked", "", vfat, mounts, inhibit, media) }?
+  let linked = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "linked", "", vfat, attachment, mounts, inhibit, media) }?
   expect(linked is Err(_), "a symlink destination must be refused")?
-  let dots = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "..", "", vfat, mounts, inhibit, media) }?
+  let dots = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "..", "", vfat, attachment, mounts, inhibit, media) }?
   expect(dots is Err(_), "dot-dot must not name a mount destination")?
-  let dot = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", ".", "", vfat, mounts, inhibit, media) }?
+  let dot = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", ".", "", vfat, attachment, mounts, inhibit, media) }?
   expect(dot is Err(_), "dot must not name a mount destination")?
   mounts.write(f"/dev/other {media}/used xfs rw 0 0\n/dev/third {media}/used-sdb1 xfs rw 0 0\n")?
-  let occupied = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "used", "", vfat, mounts, inhibit, media) }?
+  let occupied = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "used", "", vfat, attachment, mounts, inhibit, media) }?
   expect(occupied is Err(_), "an occupied suffixed destination must be refused")?
   Ok()
 }

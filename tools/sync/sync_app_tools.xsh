@@ -1,4 +1,4 @@
-##! Install the Antigravity, Muse, fx, agent-desktop and Ghostty Custom tools as Python sync's installer does.
+##! Install the Antigravity, Muse, fx, agent-desktop and terminal tools as Python sync's installer does.
 
 use sync_bundles
 use sync_fetch
@@ -18,7 +18,7 @@ const GHOSTTY_NAMES = ["ghostty", "ghostty-custom"]
 const DESKTOP_HELPER = "agent-desktop-macos-helper"
 
 ## The tools this module installs.
-export const TOOLS = ["antigravity", "agy", "muse", "fx", "agent-desktop", "ghostty", "ghostty-custom"]
+export const TOOLS = ["antigravity", "agy", "muse", "fx", "agent-desktop", "ghostty", "ghostty-custom", "xtty"]
 
 ## A failure Python reports as a specific `OSError` subclass or as a `ValueError`.
 export error AppError = Exists | IsDirectory | Value
@@ -524,9 +524,9 @@ proc install_fx(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effect
   Ok(sync_locked.Effect(claims: effect.claims, removed: [], changed: effect.changed or wrote))
 }
 
-proc leave_staged(root: Path, staged: Path) -> Result[Unit, Error] {
+proc leave_staged(root: Path, staged: Path, tool: Str) -> Result[Unit, Error] {
   let suffix = staged.basename().replace(".tmp", with: "")
-  staged.rename(to: fp"{root}/.ghostty-custom.{suffix}", overwrite: false)
+  staged.rename(to: fp"{root}/.{tool}.{suffix}", overwrite: false)
 }
 
 proc detach_and_remove(site: sync_locked.Site, mountpoint: Path) -> Result[Unit, Error] {
@@ -538,58 +538,63 @@ proc detach_and_remove(site: sync_locked.Site, mountpoint: Path) -> Result[Unit,
   Ok()
 }
 
-proc copy_application(site: sync_locked.Site, image: Path, mountpoint: Path, staged_app: Path) -> Result[Str, Error] {
+proc copy_application(site: sync_locked.Site, image: Path, mountpoint: Path, staged_app: Path, binary: Str) -> Result[Str, Error] {
   let attached = launch(site, ["hdiutil", "attach", "-nobrowse", "-mountpoint", mountpoint.display(), image.display()], {}, true)?
   return Ok("release image is invalid") when !attached.ok
-  let copied = launch(site, ["ditto", fp"{mountpoint}/Ghostty Custom.app".display(), staged_app.display()], {}, false)?
-  if !copied.ok or !sync_locked.followed_file(fp"{staged_app}/Contents/MacOS/ghostty") { return Ok("release archive is invalid") }
+  let copied = launch(site, ["ditto", fp"{mountpoint}/{staged_app.basename()}".display(), staged_app.display()], {}, false)?
+  if !copied.ok or !sync_locked.followed_file(fp"{staged_app}/Contents/MacOS/{binary}") { return Ok("release archive is invalid") }
   Ok("")
 }
 
-proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
-  let tool = "ghostty-custom"
+proc install_terminal(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
+  let xtty = tool == "xtty"
+  let repository = if xtty { "laputa-systems/xtty" } else { "joshuarli/ghostty" }
+  let bundle = if xtty { "XTTY.app" } else { "Ghostty Custom.app" }
+  let binary = if xtty { "xtty" } else { "ghostty" }
+  let asset = if xtty { "XTTY-aarch64-apple-darwin.dmg" } else { GHOSTTY_ASSET }
+  let expected_id = if xtty { "com.laputa-systems.xtty" } else { GHOSTTY_BUNDLE_ID }
   if site.platform != "darwin" { return Err(sync_locked.skip(site, tool, "macOS only")) }
   if arch_of(site) != "aarch64" { return Err(sync_locked.skip(site, tool, "only aarch64 prereleases are published")) }
   var pinned_tag = ""
   var pinned_sha = ""
   if let held = sync_locked.pinned_release(site, tool)? {
-    if held.repository != "joshuarli/ghostty" {
-      return Err(sync_locked.skip(site, tool, f"build.pin.json pins ghostty-custom to {held.repository}, not joshuarli/ghostty"))
+    if held.repository != repository {
+      return Err(sync_locked.skip(site, tool, f"build.pin.json pins {tool} to {held.repository}, not {repository}"))
     }
     let wanted = match held.assets.get(site.triple) {
       Ok(found) => found
-      Err(_) => { return Err(sync_locked.skip(site, tool, f"build.pin.json pins no {site.triple} asset for ghostty-custom")) }
+      Err(_) => { return Err(sync_locked.skip(site, tool, f"build.pin.json pins no {site.triple} asset for {tool}")) }
     }
-    if wanted.name != GHOSTTY_ASSET {
-      return Err(sync_locked.skip(site, tool, f"pinned ghostty-custom release {held.tag} lists {wanted.name}, not {GHOSTTY_ASSET}"))
+    if wanted.name != asset {
+      return Err(sync_locked.skip(site, tool, f"pinned {tool} release {held.tag} lists {wanted.name}, not {asset}"))
     }
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
   var tag = pinned_tag
   if tag == "" {
-    let choice = sync_release.newest_complete(site, tool, "joshuarli/ghostty", "release-", [GHOSTTY_ASSET])?
+    let choice = sync_release.newest_complete(site, tool, repository, "release-", [asset])?
     return unchecked(site, tool, "no prerelease found") when choice.examined.len() == 0
-    return unchecked(site, tool, sync_release.unavailable(site, GHOSTTY_ASSET, choice)) when choice.tag == ""
+    return unchecked(site, tool, sync_release.unavailable(site, asset, choice)) when choice.tag == ""
     tag = choice.tag
   }
-  let base = f"https://github.com/joshuarli/ghostty/releases/download/{tag}"
-  let url = f"{base}/{GHOSTTY_ASSET}"
+  let base = f"https://github.com/{repository}/releases/download/{tag}"
+  let url = f"{base}/{asset}"
   let record = sync_release.asset_record(url)?
   if record == "" {
-    return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}; pinned release {tag}: {sync_release.holds(base)}") when pinned_tag != ""
-    return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}")
+    return unchecked(site, tool, f"{asset} is not available in {tag}; pinned release {tag}: {sync_release.holds(base)}") when pinned_tag != ""
+    return unchecked(site, tool, f"{asset} is not available in {tag}")
   }
-  let configured = env.get_or("GHOSTTY_APPLICATIONS_DIR", "")?
+  let configured = env.get_or(if xtty { "SYNC_APPLICATIONS_DIR" } else { "GHOSTTY_APPLICATIONS_DIR" }, "")?
   let apps = Path(if configured == "" { "/Applications" } else { configured })
-  let app = fp"{apps}/Ghostty Custom.app"
-  let executable = fp"{app}/Contents/MacOS/ghostty"
+  let app = fp"{apps}/{bundle}"
+  let executable = fp"{app}/Contents/MacOS/{binary}"
   let installed_id = sync_locked.state_text(site, tool)
-  let launcher = fp"{site.dest}/ghostty-custom"
+  let launcher = fp"{site.dest}/{tool}"
   let launcher_target = sync_locked.link_text(launcher)
   let linked = launcher_target == executable.display()
   if (app.is_dir() ?? false) and !(app.is_symlink() ?? false) and installed_id == record and sync_inventory.runnable(executable) and linked {
-    sync_locked.current(site, f"ghostty-custom is current ({tag})")
+    sync_locked.current(site, f"{tool} is current ({tag})")
     return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", app), sync_locked.owned("F", launcher), sync_locked.owned("F", fp"{site.state}/{tool}")],
                                  removed: [], changed: false))
   }
@@ -599,37 +604,37 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   if sync_locked.lexists(launcher) and !linked {
     return Err(sync_locked.skip(site, tool, f"existing {launcher} is not managed by dl"))
   }
-  sync_locked.fetching(site, f"Downloading {GHOSTTY_ASSET} ({tag}) ...")
+  sync_locked.fetching(site, f"Downloading {asset} ({tag}) ...")
   let temporary = env.get_or("TMPDIR", "")?
   let scratch = fs.tempdir_in(Path(if temporary == "" { "/tmp" } else { temporary }))?
-  let image = fp"{scratch.host_path()?}/ghostty-custom.dmg"
+  let image = fp"{scratch.host_path()?}/{tool}.dmg"
   if !download_file(url, image) { return Err(sync_locked.skip(site, tool, "download failed")) }
   var expected = pinned_sha
   if expected == "" {
     let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
       return Err(sync_locked.skip(site, tool, "SHA256SUMS download failed"))
     }
-    expected = sync_release.sums_for(sums.utf8() ?? "", GHOSTTY_ASSET)
+    expected = sync_release.sums_for(sums.utf8() ?? "", asset)
   }
   if expected.count_chars() != 64 or hash.sha256(image)?.hex() != expected { return Err(sync_locked.skip(site, tool, "checksum mismatch")) }
   var claims = sync_locked.claim_dirs(site, apps)?
   apps.mkdir(parents: true)?
   let holder = fs.tempdir_in(apps)?
   let staged = holder.host_path()?
-  let staged_app = fp"{staged}/Ghostty Custom.app"
+  let staged_app = fp"{staged}/{bundle}"
   let mountpoint = fp"{scratch.host_path()?}/mount"
   mountpoint.mkdir()?
-  let copied = copy_application(site, image, mountpoint, staged_app)
+  let copied = copy_application(site, image, mountpoint, staged_app, binary)
   detach_and_remove(site, mountpoint)?
   let problem = match copied {
     Ok(found) => found
     Err(failure) => {
-      leave_staged(apps, staged)?
+      leave_staged(apps, staged, tool)?
       return Err(failure)
     }
   }
   if problem != "" {
-    leave_staged(apps, staged)?
+    leave_staged(apps, staged, tool)?
     return Err(sync_locked.skip(site, tool, problem))
   }
   image.unlink()?
@@ -637,13 +642,13 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   let bundle_id = match identified {
     Ok(ran) => ran.out.trim()
     Err(failure) => {
-      leave_staged(apps, staged)?
+      leave_staged(apps, staged, tool)?
       return Err(failure)
     }
   }
-  if bundle_id != GHOSTTY_BUNDLE_ID {
-    leave_staged(apps, staged)?
-    return Err(sync_locked.skip(site, tool, f"bundle id {if bundle_id == "" { "unknown" } else { bundle_id }} does not match {GHOSTTY_BUNDLE_ID}"))
+  if bundle_id != expected_id {
+    leave_staged(apps, staged, tool)?
+    return Err(sync_locked.skip(site, tool, f"bundle id {if bundle_id == "" { "unknown" } else { bundle_id }} does not match {expected_id}"))
   }
   var previous: Path? = null
   if app.is_dir() ?? false {
@@ -653,7 +658,7 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     match app.rename(to: name, overwrite: false) {
       Ok(_) => { previous = name }
       Err(_) => {
-        leave_staged(apps, staged)?
+        leave_staged(apps, staged, tool)?
         return Err(sync_locked.skip(site, tool, "cannot move previous application"))
       }
     }
@@ -662,7 +667,7 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     Ok(_) => {}
     Err(_) => {
       if let held = previous { held.rename(to: app, overwrite: false)? }
-      leave_staged(apps, staged)?
+      leave_staged(apps, staged, tool)?
       return Err(sync_locked.skip(site, tool, "cannot install application"))
     }
   }
@@ -1092,6 +1097,7 @@ export proc install(site: sync_locked.Site, root: Path, tool: Str) -> Result[syn
   if tool == "muse" { return install_muse(site) }
   if tool == "fx" { return install_fx(site, root) }
   if tool == "agent-desktop" { return install_desktop(site) }
-  if tool in GHOSTTY_NAMES { return install_ghostty(site) }
+  if tool == "xtty" { return install_terminal(site, tool) }
+  if tool in GHOSTTY_NAMES { return install_terminal(site, "ghostty-custom") }
   Err(sync_locked.skip(site, tool, "not an application tool"))
 }

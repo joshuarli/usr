@@ -121,11 +121,6 @@
       "state": "apply"
      },
      {
-      "detail": "missing ghostty-custom",
-      "name": "tool:ghostty-custom",
-      "state": "apply"
-     },
-     {
       "detail": "missing git, git-shell, git-upload-archive, git-upload-pack, git-receive-pack",
       "name": "tool:git",
       "state": "apply"
@@ -248,6 +243,11 @@
      {
       "detail": "missing view",
       "name": "tool:view",
+      "state": "apply"
+     },
+     {
+      "detail": "missing xtty",
+      "name": "tool:xtty",
       "state": "apply"
      },
      {
