@@ -18,6 +18,4 @@ fontconfig
 freetype
 harfbuzz
 bemenu
-grim
-slurp
 wl-clipboard

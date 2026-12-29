@@ -18,7 +18,7 @@ const DISK = "/dev/sda"
 const DISK_SIZE = "40G"
 const SSH_PORT = 22200
 const MINUTE = 60000
-const SETUP = "wget -O - https://17166969.xyz/setup.sh | sh"
+const FETCH_SETUP = "wget -O - https://17166969.xyz/setup.sh"
 const CHECKOUT = "/home/josh/usr"
 const UNDER_TEST = "refs/x200/under-test"
 const STAGES: List[Stage] = [.Installed, .Provisioned]
@@ -50,7 +50,7 @@ const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/st
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
 type Test = {rig: guest.Rig, revision: Str, mode: Mode}
-type Options = {from: Stage?, until: Stage?, revision: Str, mode: Mode}
+type Options = {from: Stage?, until: Stage?, revision: Str, mode: Mode, live: Bool}
 type Answer = {prompt: Str, reply: Str}
 
 proc say(message: Str) -> Result[Unit, Error] {
@@ -68,9 +68,14 @@ pure stage_named(name: Str) -> Result[Stage, Error] {
 }
 
 pure options(words: List[Str]) -> Result[Options, Error] {
-  var chosen = Options(from: null, until: null, revision: "", mode: .Server)
+  var chosen = Options(from: null, until: null, revision: "", mode: .Server, live: false)
   var index = 0
   while index < words.len() {
+    if words[index] == "--live" {
+      chosen = {...chosen, live: true}
+      index += 1
+      continue
+    }
     if words[index] == "--desktop" {
       chosen = {...chosen, mode: .Desktop}
       index += 1
@@ -85,6 +90,9 @@ pure options(words: List[Str]) -> Result[Options, Error] {
       else => { return Err(failed(f"unknown option {words[index]}")) }
     }
     index += 2
+  }
+  if chosen.live and (chosen.from != null or chosen.until == .Installed or chosen.revision != "") {
+    return Err(failed("--live starts from the published installer and a blank disk; only --until provisioned is available"))
   }
   Ok(chosen)
 }
@@ -158,7 +166,7 @@ proc type_command(rig: guest.Rig, command: Str, minutes: Int, answers: List[Answ
 
 # The setup command, or the setup.sh of the revision under test when there is one.
 pure setup_command(test: Test) -> Str {
-  if test.revision == "" { SETUP } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
+  if test.revision == "" { FETCH_SETUP + " | sh" } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
 }
 
 proc boot(test: Test) -> Result[vm.Guest, Error] {
@@ -221,12 +229,32 @@ proc plant_checkout(rig: guest.Rig) -> Result[Unit, Error] {
   guest.must(rig, f"su josh -c 'cd {CHECKOUT} && git fetch -q bundle && git reset -q --hard bundle/under-test'", 15 * MINUTE)
 }
 
+proc blank_disk(rig: guest.Rig) -> Result[Path, Error] {
+  let iso = guest.ensure_iso(rig)?
+  let _ = run.text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" $DISK_SIZE?
+  Ok(iso)
+}
+
+proc live_install(test: Test) -> Result[Unit, Error] {
+  let rig = test.rig
+  let iso = blank_disk(rig)?
+  let installer = f"{FETCH_SETUP} | KERNELOPTS='console=ttyS0,115200 loglevel=7' INSTALL_DISK={DISK} SETUP_ALPINE_FILE=/media/share/answers INSTALL_MODE={test.mode} USER_NAME=josh SETUP_SKIP=github sh"
+  let first = guest.install_restarting(rig, iso, installer, prepare: ["setup-interfaces -a -r"], timeout_ms: 60 * MINUTE)?
+  vm.stop(first)?
+  fp"{rig.work}/console.log".rename(to: fp"{rig.work}/installer.log", overwrite: true)?
+  let running = guest.start(rig)?
+  errdefer { let _ = vm.stop(running) }
+  if converse(rig, 0, [], [COMPLETE] + STOPPED, 240)? != 0 { return Err(failed("live setup stopped before provisioning finished")) }
+  let _ = guest.wait_for(rig, 0, "homevm login:", 15 * MINUTE)?
+  guest.login(rig)?
+  guest.must(rig, f"grep -q ' / xfs ' /proc/mounts && test ! -d /sys/firmware/efi && git -c safe.directory={CHECKOUT} -C {CHECKOUT} rev-parse HEAD")?
+  keep(test, running, .Provisioned)
+}
+
 proc install(test: Test) -> Result[Unit, Error] {
   let rig = test.rig
   let started = time.monotonic()?
-  let iso = guest.ensure_iso(rig)?
-  let made = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" $DISK_SIZE?
-  if !made.status.ok { return Err(failed(made.stderr.trim())) }
+  let iso = blank_disk(rig)?
   let stable = f"{guest.MIRROR}/v3.24"
   # The console of these tests is the serial port, and it must show the kernel's reports of a missing instruction.
   guest.install(rig, iso, installer: f"APKREPOSOPTS='{stable}/main {stable}/community' KERNELOPTS='console=ttyS0,115200 loglevel=7' DISKOPTS='-m sys -k lts {DISK}' ERASE_DISKS={DISK} setup-alpine -f /media/share/answers", timeout_ms: 60 * MINUTE)?
@@ -298,19 +326,78 @@ proc type_at(rig: guest.Rig, prompt: Str, text: Str) -> Result[Unit, Error] {
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(text + "\n")?, MINUTE)
 }
 
-# Log in at the screen, which starts the graphical session, and use its terminal. The screen has no 3D, so wlroots draws in software.
+proc wait_for_colour(rig: guest.Rig, rgb: Str) -> Result[Unit, Error] {
+  let frame = fp"{rig.work}/application.ppm"
+  let stripe = bytes.from_text(rgb.repeat(100)?)
+  for _ in range(90) {
+    vm_qemu.screendump(fp"{rig.work}/qmp.sock", frame)?
+    if frame.read_bytes()?.find(stripe) != null { return Ok() }
+    time.sleep(2s)?
+  }
+  Err(failed(f"missing RGB {bytes.from_text(rgb).hex()} in {frame}"))
+}
+
+proc shortcut(socket: Path, keys: List[Str]) -> Result[Unit, Error] {
+  let chord = json.encode({keys: [{type: "qcode", data: key} for key in keys]})?
+  vm.qmp_run(socket, [.QmpExecute("send-key", chord, vm.QmpMutation)], MINUTE)?
+  time.sleep(1s)
+}
+
+proc use_browser(rig: guest.Rig) -> Result[Unit, Error] {
+  let socket = fp"{rig.work}/qmp.sock"
+  guest.must(rig, "echo '<body style=\"background:#416b52\"><input autofocus oninput=\"if(this.value===&quot;x200&quot;)document.body.style.background=&quot;#73416d&quot;\">' >/tmp/page.html")?
+  vm.qmp_run(socket, vm_qemu.type_steps("wl-copy x20\nbrowser --no-first-run --user-data-dir=/tmp/x200-profile /tmp/page.html\n")?, MINUTE)?
+  wait_for_colour(rig, "AkR")?
+  shortcut(socket, ["ctrl", "v"])?
+  vm.qmp_run(socket, vm_qemu.type_steps("0")?, MINUTE)?
+  wait_for_colour(rig, "sAm")?
+  let renderers = "ps -o pid,comm,args | awk '$2 == \"chromium\" && $4 == \"--type=renderer\" {print $1}'"
+  let confined = "awk '/^Seccomp:/ {s=$2} /^NoNewPrivs:/ {n=$2} /^NSpid:/ {ids=NF-1} END {exit !(s==2 && n==1 && ids>1)}'"
+  guest.must(rig, f"{renderers} | (seen=0; while read -r pid; do p=/proc/$pid/status; grep -E '^(NSpid|NoNewPrivs|Seccomp|Uid):' \"$p\"; {confined} \"$p\" || exit 1; seen=1; done; test $seen = 1 || {{ echo 'no Chromium renderers'; exit 1; }})")?
+  shortcut(socket, ["ctrl", "a"])?
+  shortcut(socket, ["ctrl", "c"])?
+  shortcut(socket, ["meta_l", "ret"])?
+  guest.must(rig, "for i in $(seq 60); do test $(pidof foot | wc -w) -ge 2 && break; sleep 1; done; test $(pidof foot | wc -w) -ge 2", 2 * MINUTE)?
+  time.sleep(3s)?
+  vm.qmp_run(socket, vm_qemu.type_steps("touch /tmp/from-browser-")?, MINUTE)?
+  shortcut(socket, ["ctrl", "shift", "v"])?
+  vm.qmp_run(socket, vm_qemu.type_steps("\n")?, MINUTE)?
+  guest.must(rig, "for i in $(seq 30); do test -f /tmp/from-browser-x200 && break; sleep 1; done; test -f /tmp/from-browser-x200")?
+  say("Chromium rendered the page and exchanged clipboard text with foot in a sandboxed session")
+}
+
+proc use_files(rig: guest.Rig) -> Result[Unit, Error] {
+  let socket = fp"{rig.work}/qmp.sock"
+  shortcut(socket, ["shift", "ret"])?
+  guest.must(rig, "for i in $(seq 60); do pidof tinyland-launcher && break; sleep 1; done; pidof tinyland-launcher")?
+  vm.qmp_run(socket, vm_qemu.type_steps("files\n")?, MINUTE)?
+  guest.must(rig, "for i in $(seq 60); do pidof view && break; sleep 1; done; pidof view")?
+  time.sleep(2s)?
+  shortcut(socket, ["meta_l", "k"])?
+  guest.must(rig, "mkdir /tmp/photos && echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AFYydAHeAP3sBZbwAAAAAElFTkSuQmCC | base64 -d >/tmp/photos/frame.png && ! pidof view")?
+  vm.qmp_run(socket, vm_qemu.type_steps("view /tmp/photos\n")?, MINUTE)?
+  guest.must(rig, "for i in $(seq 60); do pidof view && break; sleep 1; done; pidof view")?
+  time.sleep(2s)?
+  shortcut(socket, ["ret"])?
+  wait_for_colour(rig, "V2t")?
+  guest.must(rig, "pidof see")?
+  say("the launcher opened Files and see displayed the selected PNG")
+}
+
+# Log in through tty1 and interact with the seat on nonaccelerated virtio graphics.
 proc use_screen(rig: guest.Rig) -> Result[Unit, Error] {
   let started = time.monotonic()?
-  guest.must(rig, "echo 'export WLR_RENDERER=pixman' > /etc/profile.d/00-vm-renderer.sh")?
   type_at(rig, "login:", "josh")?
   type_at(rig, "Password:", PASSWORD)?
-  let session = "pidof dwl && pidof foot && test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh"
-  guest.must(rig, f"for i in $(seq 180); do {session} && break; sleep 1; done; {session} || {{ cat /run/user/*/dwl.log; false; }}", 10 * MINUTE)?
+  let session = "pidof tinyland && pidof tinyland-bar && pidof foot && test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh"
+  guest.must(rig, f"for i in $(seq 180); do {session} && break; sleep 1; done; {session} || {{ cat /run/user/*/tinyland.log; false; }}", 10 * MINUTE)?
   time.sleep(10s)?
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("touch /tmp/typed-in-foot\n")?, MINUTE)?
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "for i in $(seq 60); do test -e /tmp/typed-in-foot && break; sleep 1; done; test \"$(stat -c %U /tmp/typed-in-foot)\" = josh", 2 * MINUTE)?
-  say(f"{seconds_since(started)?}s from the login at the screen to a command in its terminal")
+  say(f"{seconds_since(started)?}s from the login at the screen to a command in its terminal")?
+  use_browser(rig)?
+  use_files(rig)
 }
 
 proc enjoy(test: Test) -> Result[Unit, Error] {
@@ -384,10 +471,10 @@ proc main() -> Result[Unit, Error] {
   let rig = guest.Rig(work:, arch: "x86_64", config:, firmware: null, mirror: "", root_password: PASSWORD, user_password: PASSWORD,
                       nic: f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22", devices: ["-smp", "2"] + (if asked.mode == .Desktop { SCREEN } else { [] }))
   let test = Test(rig:, revision: asked.revision, mode: asked.mode)
-  if asked.from == null { install(test)? }
-  var begun = asked.from == null
+  if asked.live { live_install(test)? } else if asked.from == null { install(test)? }
+  var begun = asked.from == null and !asked.live
   for stage in STAGES {
-    if stage == asked.from { begun = true }
+    if stage == asked.from or (asked.live and stage == .Provisioned) { begun = true }
     if !begun { continue }
     if stage == asked.until { return Ok() }
     disk_from(rig, stage)?

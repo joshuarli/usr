@@ -4,6 +4,7 @@ use dag
 use launcher_pins
 use prov_ctrs
 use prov_sys
+use prov_tinyland
 use sync_net
 use sync_report
 use tuning
@@ -1196,6 +1197,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "udev" => udev_probe(c)
     "automount" => automount_probe(c)
     "dwl" => dwl_probe(c)
+    "tinyland" => prov_tinyland.probe(c)
     "ghostty" => ghostty_probe(c)
     "helium" => helium_probe(c)
     "home-runtime-conf" => conf_probe(c)
@@ -1253,6 +1255,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "desktop-packages" => desktop_packages_apply(c, t.items)
     "udev" => udev_apply(c)
     "automount" => automount_apply(c)
+    "tinyland" => prov_tinyland.install(c)
     "dwl" => {
       let _ = prov_sys.checked(c, ["sh", "build/dwl.sh"])?
       Ok()
@@ -1414,7 +1417,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
   if launcher_wanted(c)? { tasks += [dag.task("launcher", [], "launcher", [])] }
   if c.mode == "desktop" {
     tasks += [
-      dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),
+      dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot", "chromium"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),
       dag.task("udev", ["desktop-packages"], "udev", []),
       dag.task("automount", ["udev"], "automount", []),
       dag.holding(dag.task("dwl", ["desktop-packages", "clang-config"], "dwl", []), ["apk"]),
@@ -1428,9 +1431,19 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
       dag.task("lid", ["tools"], "lid", []),
       dag.task("bridge", ["tools"], "bridge", []),
     ]
+    if c.arch == "x86_64" {
+      tasks += [managed_task("browser", ["desktop-packages"], "/usr/local/bin/browser", 0o755, if portable { "config/browser-portable" } else { "config/browser" })]
+    }
   }
   if portable {
-    if c.mode == "desktop" { tasks += [managed_task("terminal", ["desktop-packages"], "/usr/local/bin/ghostty-custom", 0o755, "config/terminal-portable")] }
+    if c.mode == "desktop" {
+      tasks += [
+        managed_task("terminal", ["desktop-packages"], "/usr/local/bin/ghostty-custom", 0o755, "config/terminal-portable"),
+        managed_task("files-entry", ["desktop-packages"], "/usr/share/applications/home-view.desktop", 0o644, "config/home-view.desktop"),
+        managed_task("browser-entry", ["browser"], "/usr/share/applications/home-browser.desktop", 0o644, "config/home-browser.desktop"),
+        dag.task("tinyland", ["terminal", "files-entry", "browser-entry", "volume", "home-session", "seat"], "tinyland", []),
+      ]
+    }
     let omitted = [row[0] for row in NEEDS_V3]
     tasks = [dag.needing(t, [need for need in t.needs if need not in omitted]) for t in tasks if t.name not in omitted]
   }
@@ -1509,8 +1522,13 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
     check_of("ghostty build dependencies removed", "apk-absent", ".home-ghostty-build"),
     check_of("amixer installed", "command", "amixer"),
   ]
-  if portable { found = [check for check in found if !check.label.starts_with("ghostty")] + [check_of("foot installed", "command", "foot")] }
-  for name in ["bemenu-run", "grim", "slurp", "wl-copy"] { found += [check_of(f"{name} installed", "command", name)] }
+  if portable {
+    found = [check for check in found if !check.label.starts_with("ghostty")] + [
+      check_of("foot installed", "command", "foot"),
+      check_of("chromium reports version", "user-ok", "/usr/local/bin/browser --version"),
+    ]
+  }
+  for name in ["bemenu-run", "wl-copy", "wl-paste"] { found += [check_of(f"{name} installed", "command", name)] }
   found += [
     check_of("Vulkan ICD installed", "any-json", "/usr/share/vulkan/icd.d"),
     check_of("linux-lts not installed", "apk-absent", "linux-lts"),

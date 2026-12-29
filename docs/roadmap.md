@@ -762,6 +762,32 @@ Validate current upstream availability, revision, license, claims and applicabil
 - [pared](https://github.com/4evy/pared), [RemoveMacAI](https://github.com/omlahore/RemoveMacAI): investigate optional model assets and restriction policy; private APIs are not assumed safe or persistent.
 - Current `host/macos/lean.xsh` and [macOS preferences](macos-preferences.md): existing personal observations and seed classifications only.
 
+## Campaign: Alpine workstation on the X200
+
+Joshua's 2026-12-28 target is the public setup command on fresh Alpine x86_64,
+choosing desktop on a Penryn X200. Keep APK, OpenRC, ALSA and a native Wayland
+session. No X220 lane or performance work. Keep server and control-plane modes
+independent and retain optimized modern releases.
+
+1. Install Alpine community Chromium alongside foot on portable desktops only.
+   Its linked desktop libraries are a browser exception. Keep the sandbox,
+   require input and rendered output, and try Alpine Firefox ESR if Chromium
+   fails. Keep modern Helium. No new browser builds or glibc environment.
+2. Build Tinyland and its launcher, bar, view and see off-device from one
+   pinned source. Qualify the baseline bundle on Penryn. Start with Alpine
+   seatd and the existing automounter. Keep one owner of each device.
+3. Use the shared Tinyland profile with the behavior of `host/alpine/config/dwl.h`
+   and `dwl-relative-tags.patch`. Test all modifiers, pointer actions, previous
+   and all tags, wraparound, moving without following, two-way clipboard,
+   volume and lock. Keep dwl available until the replacement passes.
+4. Exercise startup, terminal input, launcher, browser, files and image opening
+   through `sh host/alpine/tests/vm-x200.sh --desktop`. Check repeat setup,
+   interrupted upgrades and console recovery before retiring dwl. Repeat from
+   the published entry point. The virtual GPU cannot qualify the laptop panel.
+5. On hardware check i915, TrackPoint, Wi-Fi, sound, brightness, battery, USB,
+   lid suspend, resume and VT return. Qualify Player, drives and the Rust broker
+   separately before switching their respective defaults.
+
 ## Campaign: X200 compatibility
 
 **Owner direction, 2026-12-25:** run the ordinary `host/setup.sh` on the ThinkPad X200 (Core 2 Duo P8600, Penryn: SSE4.1, no SSE4.2, POPCNT, AVX or AES) and get a usable usr environment. This is the oldest supported hardware, not a second distribution: no wider CI matrix, no second crypto library in XSH, no change to modern builds.
