@@ -124,7 +124,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" sh tools/ci-campaign/tests/test.sh` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" sh tools/session/tests/test.sh` |
 | `xfx-adopt` legacy FX session adoption (`tools/xfx-adopt`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adopt/tests/test.sh` |
-| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --lint`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-d6/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-xd/test.sh`, and `TMPDIR="$PWD/.work/tmp" sh tools/xfx-telemetry/tests/test.sh` |
+| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --lint`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-d6/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-xd/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-replacement/test.sh`, and `TMPDIR="$PWD/.work/tmp" sh tools/xfx-telemetry/tests/test.sh` |
 | `tools/grok-pilot` Grok Build runner, lab and qualification gates | `TMPDIR="$PWD/.work/tmp" sh tools/grok-pilot/tests/test.sh` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh macos-test.xsh` and `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh lean-test.xsh` |
 <!-- checks:end -->
