@@ -37,6 +37,7 @@
 - Unix socket paths: use a short path under `$HOME/.s/`; deep repo paths exceed the 104-byte macOS limit.
 - Non-login `ssh`: set `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin` in the remote command; minimal remote PATHs hide `apk` and `sysctl`.
 - Use the current repository's declared dependency sources, toolchain and build entry points. Local defaults do not override project pins. Before adding a dependency or working around an owned tool, read ~/.agents/instructions/owned-tools.md and the project's policy.
+- When adding or changing an owner decision, owner-only action, or standing hold that blocks work, reference its canonical owner-blocker record from the affected work. If that record or its tracker is unavailable, preserve the blocker, report the missing reference, and do not treat it as approval or as cleared.
 - Never open issues, pull requests, comments or reviews in repositories outside joshuarli and laputa-systems without Joshua's explicit consent for that post; a general grant of authority is not consent. Check the task's authority before changing another repository or a consumer pin.
 - Google Drive: use `gdrive`; first read `~/.agents/instructions/gdrive.md`.
 - Before performance measurements or adding dependencies, read `~/.agents/instructions/performance.md`; it owns the gate, busy-host and dependency rules.

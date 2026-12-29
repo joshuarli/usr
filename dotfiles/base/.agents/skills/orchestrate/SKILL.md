@@ -128,6 +128,8 @@ Carry forward findings and failed approaches. Every child gets:
 - Proportionate checks, an attempt limit, and a stopping condition.
 - The current campaign ruling, plus a duty to report misleading metrics, repeated gate failures, or shared blockers rather than work around them.
 
+Carry each owner decision, owner-only action, or standing hold that blocks a lane by its canonical owner-blocker reference in its brief and handoff. If the record or tracker is unavailable, preserve and report the blocker; do not infer approval or dispatch through it.
+
 ## Worktree lifecycle
 
 The parent owns each child worktree from creation through removal. Create child worktrees under `.work/wt/`. Give every parallel writer its own with `git worktree add .work/wt/<name> -b <branch>`. Name the assigned worktree in the brief as the only place the child may write. Record its exact path, its branch when it has one, and the integration worktree at creation, including harness-created worktrees. Every skill that removes worktrees or branches follows this section. A child finishing does not remove its worktree. Remove only the recorded path, never every entry under `.work/wt/`.
