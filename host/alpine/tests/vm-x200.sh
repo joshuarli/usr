@@ -4,13 +4,14 @@
 set -eu
 usage() {
 	cat <<'EOF'
-usage: vm-x200.sh [--desktop] [--revision REVISION] [--from STAGE] [--until STAGE] [--keep]
+usage: vm-x200.sh [--desktop] [--live | --revision REVISION] [--from STAGE] [--until STAGE] [--keep]
 
 Install stock Alpine on ext4 in an emulated Core 2 Duo, run the public setup command from the
 console once, answer what it asks, wait while it restarts and carries on by itself, and then use
 the result: checks, repeated sync, and sync without a network.
 
   --desktop            choose desktop, not server, and use the graphical session
+  --live               run the public setup command on the ISO with a blank disk
   --revision REVISION  test this committed revision of the checkout, such as HEAD, not what is
                        published
   --keep               keep the disks in .work/x200, about 8 GiB
@@ -34,7 +35,7 @@ while [ "$1" != -- ]; do
 	case $1 in
 	-h | --help) usage; exit 0 ;;
 	--keep) keep=1; shift ;;
-	--desktop) set -- "$@" "$1"; shift ;;
+	--desktop | --live) set -- "$@" "$1"; shift ;;
 	--revision | --from | --until)
 		[ "$2" != -- ] || die "$1 needs a value"
 		[ "$1" = --revision ] || keep=1

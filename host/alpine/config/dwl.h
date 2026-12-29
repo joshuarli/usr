@@ -67,7 +67,6 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_Return,      spawn,            {.v = termcmd} },
 	{ WLR_MODIFIER_CTRL,         XKB_KEY_Return,      spawn,            {.v = termcmd} },
 	{ WLR_MODIFIER_SHIFT,        XKB_KEY_Return,      spawn,            {.v = menucmd} },
-	{ MODKEY,                    XKB_KEY_p,           spawn,            SHCMD("grim -g \"$(slurp -d)\" - | wl-copy") },
 	{ MODKEY,                    XKB_KEY_k,           killclient,       {0} },
 	{ MODKEY,                    XKB_KEY_m,           togglefullscreen, {0} },
 	{ MODKEY,                    XKB_KEY_f,           togglefloating,   {0} },

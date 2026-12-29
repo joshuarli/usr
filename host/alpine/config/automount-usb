@@ -1,0 +1,8 @@
+#!/usr/local/libexec/xsh-__XSH_DIGEST__
+use automount
+
+let configured = env.get_or("DEVNAME", "")?
+let dev = if configured == "" and !args.is_empty() { args[0] } else { configured }
+automount.handle(dev, env.get_or("ACTION", "")?, env.get_or("ID_FS_TYPE", "")?,
+  env.get_or("ID_FS_LABEL", "")?, env.get_or("ID_FS_UUID", "")?, "rw,uid=__HOME_UID__,gid=__HOME_GID__,umask=0022",
+  p"/proc/mounts", p"/run/tool-disk-automount-inhibit", p"/media")?

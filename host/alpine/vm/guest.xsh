@@ -200,7 +200,7 @@ proc answer_installer(rig: Rig, offset: Int, finished: Str, timeout_ms: Int) -> 
     let tail = console_text(rig)?[offset..]
     if finished in tail { return Ok(()) }
     if "SETUP=" in tail { return Err(failed("setup.sh install failed")) }
-    if "Install Alpine to /dev/vda" in tail and !confirmed {
+    if ("Install Alpine to /dev/vda " in tail or "Install Alpine to /dev/sda " in tail) and !confirmed {
       send(rig, "y")?
       confirmed = true
     }

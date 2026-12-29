@@ -8,6 +8,25 @@ if [ ! -d "$runtime" ] || [ -L "$runtime" ] || [ "$(stat -c %u:%a "$runtime")" !
 fi
 export XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland PATH="$HOME/.local/bin:$PATH"
 unset DISPLAY
+base=/usr/local/lib/home-tinyland
+if [ -f "$base/current" ] && [ "${HOME_DESKTOP:-tinyland}" = tinyland ]; then
+	IFS= read -r generation < "$base/current"
+	desktop=$base/$generation
+	export PATH="$desktop:$PATH" TINYLAND_MEDIA_ROOT=/media LIBSEAT_BACKEND=seatd
+	card=/dev/dri/card0
+	for device in /sys/bus/pci/drivers/i915/*/drm/card[0-9]*; do
+		[ -c "/dev/dri/${device##*/}" ] || continue
+		card=/dev/dri/${device##*/}
+		break
+	done
+	log=$runtime/tinyland.log
+	status=0
+	"$desktop/tinyland" --seat --drm-device "$card" --desktop "$desktop/desktop.conf" -- foot >"$log" 2>&1 || status=$?
+	if [ "$status" -ne 0 ]; then
+		echo "home-session: Tinyland exited with status $status; see $log. Run HOME_DESKTOP=dwl home-session for recovery." >&2
+	fi
+	exit "$status"
+fi
 log=$runtime/dwl.log
 status=0
 /usr/local/bin/dwl -s 'ghostty-custom -e ish <&-' >"$log" 2>&1 || status=$?

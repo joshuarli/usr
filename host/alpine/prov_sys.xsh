@@ -275,7 +275,8 @@ export proc packages(c: Context) -> Result[List[Str], Error] {
   Ok(list_file(c, "packages.txt")? + list_file(c, f"packages-{c.arch}.txt")? + portable)
 }
 
-proc committed(c: Context, source: Path, actual: Bytes) -> Result[Bool, Error] {
+## Whether bytes match a committed version of the source file.
+export proc committed(c: Context, source: Path, actual: Bytes) -> Result[Bool, Error] {
   let git = ["git", "-c", f"safe.directory={c.usr}", "-C", c.usr]
   let relative = source.relative_to(Path(c.usr)).display()
   let log = capture(c, git + ["log", "--follow", "--format=%H", "--name-only", "--", relative])?.stdout

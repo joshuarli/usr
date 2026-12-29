@@ -2,10 +2,11 @@
 
 Post-install provisioner for a stock Alpine Linux edge install with
 `linux-stable`. It installs a headless server base and, layered on top, a
-minimal dwl + ghostty-custom desktop with LLVM/clang 23 or newer. It is not an
+Wayland desktop with LLVM/clang 23 or newer. It is not an
 installer, image, or distribution.
 It lives at `host/alpine/` in the [usr](https://github.com/joshuarli/usr) checkout; clone that one repository to get it.
-The target is a Dell XPS 13 9343 (x86_64); aarch64 is supported for VM testing.
+The x86_64 targets are a Dell XPS 13 9343 and a ThinkPad X200. The latter
+uses the [portable desktop](#a-cpu-older-than-x86-64-v3). Aarch64 is supported for VM testing.
 
 ## 1. Install Alpine
 
@@ -34,6 +35,12 @@ The installed system then runs the service on the console, which carries on
 through provisioning by itself: one `setup.sh` invocation installs and
 provisions the machine. A failure while placing the checkout leaves a bootable
 installed system and says how to continue by hand.
+
+If the installed system reports HTTP 403 for Codex release metadata and
+GitHub's anonymous API quota is exhausted, wait for the quota to reset.
+When setup says it will retry at the next start, reboot the installed disk.
+Do not repeat the disk installation. A fresh install needs release metadata
+to verify the download. Later offline sync keeps a working, recognized Codex.
 
 The same install by hand:
 
@@ -204,9 +211,10 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   `packages-x86_64.txt` on x86_64) with the clang toolchain, Docker, Tailscale,
   the dotfile links, and the minimal server tool profile in
   `tools-server.txt`. It installs no Wayland, graphics, or seatd packages.
-- `desktop` runs the server install first, then layers `packages-desktop.txt`,
-  udev, dwl, ghostty-custom, seatd, and the tty1 session on top of it. It also
-  installs the full default `sync tools` tool set.
+- `desktop` adds `packages-desktop.txt`, udev, seatd and a tty1 session to
+  the server base. Portable x86_64 uses Tinyland, foot and Alpine Chromium.
+  Modern x86_64 uses dwl, ghostty-custom and Helium. The CPU also determines
+  which desktop tools `sync tools` installs.
 - `control-plane` is for a small host that only coordinates others:
   `packages-control-plane.txt` (OpenSSH, tmux, Tailscale, Git, curl and chrony),
   the dotfile links and the same performance settings. It has nothing to compile
@@ -409,20 +417,30 @@ names resolve on the machine.
 The desktop layer runs its own preflight checks before the first change, then:
 
 - installs the packages in `packages-desktop.txt` (including the Vulkan, font,
-  and ALSA runtime that Player needs) and removes `foot` if an older install
-  left it behind,
+  and ALSA runtime that Player needs) and keeps `foot` on portable systems,
 - switches the device manager to udev with `setup-devd udev`, removes mdev
   from the runlevels and stops it, and drops mdev's `dev` provide through
   `/etc/rc.conf.d/10-home-udev.conf` so OpenRC cannot fall back to mdev while
   `busybox-mdev-openrc` remains installed by `alpine-base`; the `udev` task's
   probe and verify require udev, udev-trigger and udev-settle to be enabled and
   running, the udev daemon to be alive, and mdev neither enabled nor running,
+- mounts removable filesystems automatically with no udisks2, D-Bus or polkit:
+  `/etc/udev/rules.d/99-automount-usb.rules` runs
+  `/usr/local/libexec/automount-usb`, installed rendered for the configured
+  user, on plug and removal. It runs on the verified pinned XSH installed beside
+  `automount.xsh`; filesystems land at `/media/<label>` read-write
+  (read-only for iso9660/udf, vfat owned by the user) and unmount on removal;
+  while any live process has a marker in `/run/tool-disk-automount-inhibit/`
+  (as `tool disk` leaves during raw-access runs) the helper mounts nothing and
+  prunes markers whose process is gone,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers,
-- downloads the newest `release-*` ghostty-custom Wayland binary for the
+- on portable x86_64, installs the pinned Tinyland bundle and Alpine's foot
+  and Chromium packages, keeping dwl for recovery,
+- on modern CPUs, downloads the newest `release-*` ghostty-custom Wayland binary for the
   machine architecture with `build/ghostty.sh`, verifies its SHA256SUMS and
   installs it to `/usr/local/bin/ghostty-custom` with its terminfo,
-- downloads the newest `helium-*` prerelease for x86_64 with
+- on modern x86_64, downloads the newest `helium-*` prerelease with
   `build/helium.sh`, verifies its SHA-256 and acceptance sidecar, and installs
   it under `/usr/local/lib/helium` with `/usr/local/bin/helium`; the same step
   installs the Intel i965 VA-API driver for hardware H.264 and VP8 decode on
@@ -432,7 +450,7 @@ The desktop layer runs its own preflight checks before the first change, then:
 - adds the user to the `seat` group and starts `seatd` and `home-runtime`,
 - makes closing the lid [suspend to memory](#lid) on a machine that has one.
 
-Log out, then log in on tty1. dwl starts with a ghostty-custom terminal running
+Log out, then log in on tty1. On modern x86_64, dwl starts with a ghostty-custom terminal running
 ish. Interactive logins for the provisioned user also hand off to ish after
 profile startup. The account shell stays `/bin/ash`: ish is purely interactive,
 so it cannot handle OpenSSH's `-c` remote commands or read the profile that
@@ -440,9 +458,8 @@ starts the desktop.
 
 | Keys | Action |
 | --- | --- |
-| Super+Return, Ctrl+Return | ghostty-custom |
-| Shift+Return | bemenu-run |
-| Super+p | screenshot a region to the clipboard |
+| Super+Return, Ctrl+Return | terminal |
+| Shift+Return | launcher |
 | Super+k | close window |
 | Super+m | fullscreen |
 | Super+f | toggle floating |
@@ -457,7 +474,7 @@ starts the desktop.
 | Super+1..5, Super+Shift+1..5 | view tag, move window to tag |
 | XF86AudioMute | toggle mute |
 | XF86AudioLowerVolume, XF86AudioRaiseVolume | volume down, up |
-| Super+Escape | quit dwl |
+| Super+Escape | quit to the console |
 
 ### A CPU older than x86-64-v3
 
@@ -469,7 +486,24 @@ desktop, `codex`; on a server run `sh sync tools codex`. Lid close works even wh
 `tools` step is skipped, because the lid step installs `zzz` itself. `packages-portable.txt` adds Alpine's builds of the shell tools
 that sync would install, without `jaq`, which only edge testing has. Logins start bash with
 ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
-place and name.
+place and name. Run `browser` from the terminal or Shift+Enter launcher.
+On older x86_64 CPUs this starts Alpine's Chromium on Wayland. APK maintains
+the browser and its library dependencies. Modern x86_64 desktops use Helium.
+
+On the X200 choose `desktop` in setup and log in on tty1. Tinyland starts
+with its bar and a foot terminal. Super+B opens Chromium. Super+Shift+E opens
+Files (`view`). Enter on a PNG or JPEG opens `see`, and m shows removable
+drives in `/media`. Shift+Enter opens the application launcher. Use Ctrl+C
+and Ctrl+V in the browser and Ctrl+Shift+C and Ctrl+Shift+V in foot.
+The five tag shortcuts above apply to Tinyland too. The session has no
+password verifier for screen locking. Suspending does not secure the session.
+Press Super+Escape and then type `exit` at the console to log out.
+
+The `tinyland` task downloads the baseline musl release pinned in
+`prov_tinyland.xsh` and checks its SHA-256 before unpacking it. It activates
+the complete generation under `/usr/local/lib/home-tinyland` by replacing
+the `current` file. Running sessions keep their original binaries. Log out
+and back in to pick up an update. Alpine seatd brokers device access.
 
 ## Performance
 
@@ -681,6 +715,11 @@ it writes to the OpenCode database.
 
 ### An emulated ThinkPad X200
 
+`sh tests/vm-x200.sh --desktop --live` boots the Alpine installer with a
+blank SATA disk and runs the published setup script. It supplies the guest's
+disk, user and answer file, confirms the erase prompt inside the VM and
+boots the installed disk without the CD to exercise continuation.
+
 `sh tests/vm-x200.sh` proves that the public setup command works on a processor older
 than x86-64-v3. It is opt-in: run it by hand after a change to setup, the provisioner, sync
 or the XSH pin that such a machine could notice. No hook, default check or CI job runs it.
@@ -698,7 +737,9 @@ sync there. An instruction that
 the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
 
 `--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
-of the graphical session, and starts the installed Codex and OpenCode. The screen is a virtio one without 3D, where wlroots draws in software.
+of the graphical session, checks Chromium's renderer confinement, pastes text into
+a local page and copies the edited value into another terminal. It also starts
+the installed Codex and OpenCode. The screen is a virtio one without 3D.
 The test replaces an old OpenCode installation record through sync. After the home
 snapshot checks it stages a digest-checked fixture from opencode-build and installs
 OpenSSL in the guest if needed. On the offline boot, OpenCode's embedded runtime
@@ -791,8 +832,9 @@ is sealed, with the digest of the residue contract that examined it.
 
 ## 4. Recover
 
-Quitting or crashing dwl returns tty1 to a normal shell; the exit status and
-log path (`/run/user/$UID/dwl.log`) are printed. tty2 to tty6 are ordinary
+Quitting or crashing the compositor returns tty1 to a shell. Inspect
+`/run/user/$(id -u)/tinyland.log` or `dwl.log` there. Run
+`HOME_DESKTOP=dwl home-session` for the recovery desktop. tty2 to tty6 are ordinary
 logins (Ctrl+Alt+F2). The desktop starts only for an interactive tty1 login of
 a `seat` member, so `doas delgroup "$USER" seat` disables it.
 
@@ -882,13 +924,13 @@ The VM test does not cover these. Check them after provisioning the laptop.
       broke XPS Wi-Fi once before, and a past mdev-to-eudev switch lost the
       interface until `iwlwifi` was listed in `/etc/modules`.
 - [ ] `intel-ucode` is applied at boot (`dmesg | grep microcode`).
-- [ ] i915 drives the panel; dwl starts on tty1 without errors in `dwl.log`.
+- [ ] i915 drives the panel and the selected desktop starts on tty1.
 - [ ] Keyboard, including Super bindings, and touchpad tap and two-finger scroll.
-- [ ] dwl renders with GLES on i915 (the VM test forces the pixman renderer).
-- [ ] `vainfo` reports `VAProfileH264` and Helium uses `VaapiVideoDecoder` for
+- [ ] On the X200, launch Files, open a photo and browse a page in Chromium.
+- [ ] On modern x86_64, `vainfo` reports `VAProfileH264` and Helium uses `VaapiVideoDecoder` for
       H.264 or VP8; VP9 and HEVC stay on software.
-- [ ] Ctrl+Alt+F2 reaches a login and Ctrl+Alt+F1 returns to dwl.
-- [ ] Super+p screenshot lands in the clipboard.
+- [ ] Ctrl+Alt+F2 reaches a login and Ctrl+Alt+F1 returns to the desktop.
+- [ ] Paste terminal text in the browser with Ctrl+V. Copy changed text with Ctrl+C and paste into foot with Ctrl+Shift+V.
 - [ ] Closing the lid suspends, and opening it resumes with Wi-Fi, the panel and
       sound working. The power use while suspended is that of S3 when
       `/sys/power/mem_sleep` shows `[deep]`.
