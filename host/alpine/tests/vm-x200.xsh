@@ -375,13 +375,18 @@ proc use_files(rig: guest.Rig) -> Result[Unit, Error] {
   time.sleep(2s)?
   shortcut(socket, ["meta_l", "k"])?
   guest.must(rig, "mkdir /tmp/photos && echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AFYydAHeAP3sBZbwAAAAAElFTkSuQmCC | base64 -d >/tmp/photos/frame.png && ! pidof view")?
+  guest.must(rig, "chown josh /tmp/photos /tmp/photos/frame.png")?
   vm.qmp_run(socket, vm_qemu.type_steps("view /tmp/photos\n")?, MINUTE)?
   guest.must(rig, "for i in $(seq 60); do pidof view && break; sleep 1; done; pidof view")?
   time.sleep(2s)?
+  vm.qmp_run(socket, vm_qemu.type_steps("nphoto.png\n")?, MINUTE)?
+  guest.must(rig, "cd /tmp/photos && for i in $(seq 30); do test -f photo.png && break; sleep 1; done; test -f photo.png && test ! -e frame.png")?
+  shortcut(socket, ["u"])?
+  guest.must(rig, "cd /tmp/photos && for i in $(seq 30); do test -f frame.png && break; sleep 1; done; test -f frame.png && test ! -e photo.png")?
   shortcut(socket, ["ret"])?
   wait_for_colour(rig, "V2t")?
   guest.must(rig, "pidof see")?
-  say("the launcher opened Files and see displayed the selected PNG")
+  say("the launcher opened Files, rename and undo restored the PNG, and see displayed it")
 }
 
 # Log in through tty1 and interact with the seat on nonaccelerated virtio graphics.

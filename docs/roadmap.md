@@ -772,21 +772,27 @@ session. No X220 lane or performance work. Keep server and control-plane modes
 independent and retain optimized modern releases.
 
 **Delivered for the trial.** Portable desktops use the baseline musl bundle
-from [Tinyland #118](https://github.com/laputa-systems/tinyland/pull/118),
+from [Tinyland dfe7d72](https://github.com/laputa-systems/tinyland/releases/tag/release-dfe7d72e1624199d6a8a9d8aca1d980917f9dca0),
 Alpine seatd, foot and Alpine Chromium. Chromium's libraries are a scoped
 exception. The upstream profile carries the five dwl tags, previous and all
 tags, relative moves without following, pointer focus and layout bindings.
 The USB helper uses the same verified runtime as provisioning. Modern x86_64
-keeps dwl, ghostty-custom and Helium.
+keeps dwl, ghostty-custom and Helium. Files now refreshes on directory and
+mount changes and supports regular-file rename, copy, move and one undo.
+The stock Alpine browser does not use the Tinyland picker.
 
 **Reproduce** from the repo root with
 `sh host/alpine/tests/vm-x200.sh --desktop --live`. This boots a blank BIOS
 SATA guest, supplies installer answers and exercises the public setup command.
 After reboot it checks the tty1 session, terminal input, browser rendering,
-renderer sandbox, copying text in both directions, launching Files and
-displaying a selected PNG in see. It repeats sync, compares the home directory
-and boots without a network to check offline use. The run passed at
-`d666372a` on emulated Penryn with Alpine virt 3.24.3 installation media.
+renderer sandbox, copying text in both directions, launching Files, renaming
+a PNG, undoing the rename and opening it in see. It repeats sync, compares
+the home directory and boots without a network to check offline use.
+
+The expanded journey passed through the public installer with `4b918560`
+on main, using Alpine virt 3.24.3 on emulated Penryn. The separate path
+from an installed Alpine system passed with
+`sh host/alpine/tests/vm-x200.sh --desktop --revision 3a2f99d6`.
 The [Alpine guide](../host/alpine/README.md)
 has the interactive steps and recovery commands.
 
