@@ -203,4 +203,5 @@ reject "$scratch/empty" snapshot "$scratch/empty"
 cp "$base/project.json" "$scratch/empty/project.json"
 reject 'project has no tickets' snapshot "$scratch/empty"
 
+(cd ../.. && "$WORK_XSH" tools/work/decisions_test.xsh)
 printf '%s\n' 'work pilot checks passed'

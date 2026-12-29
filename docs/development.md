@@ -38,6 +38,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 <!-- checks:begin -->
 | Changed | Run |
 | --- | --- |
+| compact work intake | `TMPDIR="$PWD/.work/tmp" sh tools/work/test.sh` |
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" sh tools/checks/tests/test.sh` |
 | `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx` and on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx --live` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" sh tools/decide/tests/test.sh` |

@@ -9,7 +9,9 @@ A deferred item is a ticket in a committed file, not a code comment, a chat repl
 
 ## Backlog
 
-`TODO.md` at the repo root is the source of truth. Create an absent file with `Prefix: ABC` and `Next: 1`; choose a 3–4 uppercase letter prefix from the repo name and never change it. Use `todo list --json` to find possible matches and `todo show ABC-123 --json` for the full record. Use `todo add --json -` and `todo edit ABC-123 --json -` with JSON on standard input, and `todo close ABC-123` when done. `todo ready` lists tickets nothing blocks, and `todo tree ABC-123` shows what blocks one. Run `todo check` after changes. A campaign that keeps its own backlog beside `TODO.md` names it with `todo --file NAME` before the subcommand; give that file its own prefix. See `tools/todo/README.md` in the dotfiles repository for the record schema and commands. The CLI allocates IDs and orders tickets; never manually rewrite the backlog for these operations. Areas describe the affected domain, including Delegation.
+For managed projects that have qualified and adopted typed work intake and mutation, use that project's authoritative typed tracker and its qualified operations. A read-only snapshot cannot file or close a ticket. Until the relevant cutover is qualified, use the existing backlog below; do not maintain both as writable queues or delete Markdown early.
+
+Where the legacy backlog remains authoritative, `TODO.md` at the repo root is the source of truth. Create an absent file with `Prefix: ABC` and `Next: 1`; choose a 3–4 uppercase letter prefix from the repo name and never change it. Use `todo list --json` to find possible matches and `todo show ABC-123 --json` for the full record. Use `todo add --json -` and `todo edit ABC-123 --json -` with JSON on standard input, and `todo close ABC-123` when done. `todo ready` lists tickets nothing blocks, and `todo tree ABC-123` shows what blocks one. Run `todo check` after changes. A campaign that keeps its own backlog beside `TODO.md` names it with `todo --file NAME` before the subcommand; give that file its own prefix. See `tools/todo/README.md` in the dotfiles repository for the record schema and commands. The CLI allocates IDs and orders tickets; never manually rewrite the backlog for these operations. Areas describe the affected domain, including Delegation.
 
 Each ticket needs a problem title, area, evidence locations, problem and impact, smallest recommendation, acceptance, implementation skill or `none`, and S/M/L effort. Acceptance names the check or observation that shows the ticket is done, so that someone starting cold can tell. Add it to an older ticket that lacks it when you work on it. Say `unproven` for a P1 or P2 you could not prove. Link a design RFC when needed.
 
@@ -22,6 +24,8 @@ Rate by impact times likelihood, never by effort.
 - **P4, optional:** cheap, and never a nitpick.
 
 ## Filing
+
+These commands apply to the legacy backlog while it remains authoritative.
 
 - **Filing is not doing.** Read only enough to fill `Where`, and make no code change for the ticket. File one ticket per independent item, and extend a match found with `todo list` and `todo show` instead of duplicating it.
 - **Record blockers in the Blocked by field, not in prose.** When a ticket cannot start until something else happens, run `todo block ABC-2 ABC-1` for another ticket here, `todo block ABC-2 owner/repo:XYZ-4` for one in another repository, `todo block ABC-2 repo#12` for an issue, and `todo block ABC-2 'owner: TEXT'`, `'hardware: TEXT'` or `'external: TEXT'` for a decision, machine or outside event no ticket tracks. Do not write "blocked on" or "after X" into Problem or Recommendation. Unblock a condition with `todo unblock` when it is met; closing a ticket unblocks its dependents.
