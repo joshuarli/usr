@@ -7,15 +7,19 @@ qualifies, in isolation and without changing source defaults, the
 configuration that replaces FX, Pi and Codex with the pinned XFX worker route
 and the XD durable lane.
 
-`run.sh [NAMESPACE]` builds a disposable namespace under `<repo>/.work/tmp/`
-and runs `fixture.xsh`. It needs the XFX and XD source checkouts (`XFX_SRC`,
-default `~/repos/xfx`; `XD_SRC`, default `~/repos/laputa-systems/xd`), the
-pinned XFX release archive (`XFX_REAL_ARTIFACT`, default
-`$XFX_SRC/out/xfx-<target>.tar.xz`) and the XFX XMCP module tree
-(`XFX_MODULES` or the installed payload/dev cache). `test.sh` skips with a
-diagnostic when the checkouts or the archive are absent, so the offline suite
-stays green elsewhere; it runs `test.xsh` under the repository's pinned XSH
-runtime otherwise.
+`test.sh` and `run.sh` are the narrow pinned-runtime bootstraps (`bootstrap/xsh-run`);
+`replacement_inputs.xsh` resolves the inputs in XSH: the XFX and XD source
+checkouts (`XFX_SRC`, default `~/repos/xfx`; `XD_SRC`, default
+`~/repos/laputa-systems/xd`), the pinned XFX release archive (`XFX_REAL_ARTIFACT`,
+default `$XFX_SRC/out/xfx-<target>.tar.xz`) and the XFX XMCP module tree
+(`XFX_MODULES` or the installed payload/dev cache). `test.sh` runs `test.xsh`,
+which skips with a diagnostic when the checkouts or the archive are absent so
+the offline suite stays green elsewhere, and otherwise drives `run.sh NAMESPACE`
+over a disposable empty namespace under `<repo>/.work/tmp/`.
+
+`run.sh NAMESPACE` runs `fixture.xsh` over an existing empty namespace directory
+under `<repo>/.work/tmp/` (create one with `mkdir -p .work/tmp/name` to debug by
+hand); the fixture resolves its inputs the same way.
 
 The fixture installs the verified pinned archive as `xfx` in the namespace
 `$HOME/.local/bin`, puts `fx`, `pi` and `codex` trap executables beside it that

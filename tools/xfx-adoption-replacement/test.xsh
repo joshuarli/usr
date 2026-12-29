@@ -2,6 +2,7 @@
 ##! the worker lifecycle over the replacement routes (commit, automatic compaction, sealed journal segment,
 ##! usage totals), the XD lane, the denied-executable traps and isolation from the caller HOME and production state.
 
+use replacement_inputs
 use xsh_test
 
 const SESSION_ID = rx"^usrw_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
@@ -46,27 +47,19 @@ proc fingerprint(location: Path) -> Result[List[Str], Error] {
   fingerprint_dir(location, "")
 }
 
-proc runtime_cache() -> Result[Str, Error] {
-  let given = env.get_or("XFX_XD_RUNTIME_CACHE", "") ?? ""
-  if given != "" { return Ok(given) }
-  let home = env.get("HOME")?
-  let xdg = env.get_or("XDG_CACHE_HOME", f"{home}/.cache") ?? f"{home}/.cache"
-  Ok(f"{xdg}/usr-xsh")
-}
-
-proc fixture_env(outer: Path, cache: Str) -> Map[Str] {
+proc fixture_env(outer: Path, inputs: replacement_inputs.Inputs) -> Map[Str] {
   var overlay: Map[Str] = {
     HOME: outer.display(), XDG_CACHE_HOME: f"{outer}/.cache", XDG_STATE_HOME: f"{outer}/.local/state",
-    SYNC_XSH_CACHE: cache, XFX_XD_RUNTIME_CACHE: cache,
-    XFX_SRC: env.get("XFX_SRC")?, XD_SRC: env.get("XD_SRC")?, XFX_REAL_ARTIFACT: env.get("XFX_REAL_ARTIFACT")?,
+    SYNC_XSH_CACHE: inputs.cache, XFX_XD_RUNTIME_CACHE: inputs.cache,
+    XFX_SRC: inputs.xfx_src, XD_SRC: inputs.xd_src, XFX_REAL_ARTIFACT: inputs.artifact,
+    XSH_PREPARED_CACHE: f"{temp}/prepared",
   }
-  let modules = env.get_or("XFX_MODULES", "") ?? ""
-  if modules != "" { overlay["XFX_MODULES"] = modules }
+  if inputs.modules != "" { overlay["XFX_MODULES"] = inputs.modules }
   overlay
 }
 
-proc run_fixture(outer: Path, cache: Str, ns: Str = "") -> Result[xsh_test.Run, Error] {
-  let overlay = fixture_env(outer, cache)
+proc run_fixture(outer: Path, inputs: replacement_inputs.Inputs, ns: Str = "") -> Result[xsh_test.Run, Error] {
+  let overlay = fixture_env(outer, inputs)
   let drop = [name for name in [@SECRETS, "XSH_MODULE_PATH"] if name not in overlay]
   let run_script = (source / "tools/xfx-adoption-replacement/run.sh").display()
   var words = ["/bin/sh", run_script]
@@ -94,8 +87,7 @@ proc outer_home() -> Result[Path, Error] {
   Ok(outer)
 }
 
-proc lane_case() -> Result[Unit, Error] {
-  let cache = runtime_cache()?
+proc lane_case(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
   let outer = outer_home()?
   let outer_before = fingerprint(outer)?
   let production_before = fingerprint(production_state_dir(source)?)?
@@ -104,7 +96,7 @@ proc lane_case() -> Result[Unit, Error] {
 
   let ns_path = temp / "ns"
   ns_path.mkdir(parents: true)?
-  let ran = run_fixture(outer, cache, ns_path.display())?
+  let ran = run_fixture(outer, inputs, ns_path.display())?
   xsh_test.same_int(f"fixture exit: {ran.err}", ran.code, 0)?
   let summary = json.decode(ran.out)?.require(Map[Any])?
   xsh_test.same("fixture", at(summary, ["fixture"]), "xfx-replacement")?
@@ -200,19 +192,24 @@ proc lane_case() -> Result[Unit, Error] {
   Ok(())
 }
 
-proc refuses_outside() -> Result[Unit, Error] {
-  let cache = runtime_cache()?
+proc refuses_outside(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
   let outer = outer_home()?
   let bad = temp.parent().parent() / "outside-xfx-replacement-namespace"
   xsh_test.expect(!bad.exists()?, "the outside test path already exists")?
-  let ran = run_fixture(outer, cache, bad.display())?
-  xsh_test.same_int(f"outside exit: {ran.err}", ran.code, 2)?
+  let ran = run_fixture(outer, inputs, bad.display())?
+  xsh_test.same_int(f"outside exit: {ran.err}", ran.code, 1)?
   xsh_test.expect(!bad.exists()?, "the refused namespace was created")?
   xsh_test.has("outside message", ran.err, "namespace must be under")
 }
 
+let resolution = replacement_inputs.discover()?
+if !resolution.ready {
+  io.write_stderr(f"skip xfx-adoption-replacement: {resolution.reason}\n")?
+  exit 0
+}
+let inputs = resolution.inputs
 var failures = 0
-if !xsh_test.report("replacement-configuration-worker-lifecycle-and-isolation", lane_case()) { failures += 1 }
-if !xsh_test.report("namespace-outside-work-tmp-is-refused", refuses_outside()) { failures += 1 }
+if !xsh_test.report("replacement-configuration-worker-lifecycle-and-isolation", lane_case(inputs)) { failures += 1 }
+if !xsh_test.report("namespace-outside-work-tmp-is-refused", refuses_outside(inputs)) { failures += 1 }
 exit 1 when failures > 0
 print "2 cases passed"

@@ -6,6 +6,7 @@
 ##! the caller's production bridge state was touched.
 
 use bridge_checkout
+use replacement_inputs
 use xsh_test
 
 error FixtureError = Failed(message: Str)
@@ -403,13 +404,17 @@ proc switch_copy(switches: Map[Any], name: Str) -> Str {
 proc main() -> Result[Unit, Error] {
   if args.len() < 2 { return Err(failed("usage: fixture.xsh REPO NAMESPACE")) }
   let repo = fp"{args[0]}".resolve()?
-  let xfx_src = fp"{env.get("XFX_SRC")?}".resolve()?
-  let xd_src = fp"{env.get("XD_SRC")?}".resolve()?
-  let artifact = fp"{env.get("XFX_REAL_ARTIFACT")?}".resolve()?
-  let modules = env.get_or("XFX_MODULES", "") ?? ""
+  let resolution = replacement_inputs.discover()?
+  if !resolution.ready { return Err(failed(f"xfx-adoption-replacement: {resolution.reason}")) }
+  let source_inputs = resolution.inputs
+  let xfx_src = fp"{source_inputs.xfx_src}"
+  let xd_src = fp"{source_inputs.xd_src}"
+  let artifact = fp"{source_inputs.artifact}"
+  let modules = source_inputs.modules
   let base = repo / ".work/tmp"
   base.mkdir(parents: true)?
   let base_real = base.resolve()?
+  expect(fp"{args[1]}".display().starts_with(base_real.display() + "/"), f"namespace must be under {base_real.display()}/")?
   let ns = fp"{args[1]}".resolve()?
   expect(ns.display().starts_with(base_real.display() + "/"), f"namespace must be under {base_real.display()}/")?
   expect([entry.name for entry in fs.children(ns)?].is_empty(), "namespace must be an empty directory")?
@@ -448,12 +453,7 @@ proc main() -> Result[Unit, Error] {
 
   let triple = host_triple()?
   let digest = runtime_digest(repo, triple)?
-  var active = env.get_or("XFX_XD_RUNTIME_CACHE", "") ?? ""
-  if active == "" {
-    let caller_home = env.get("HOME")?
-    let xdg = env.get_or("XDG_CACHE_HOME", f"{caller_home}/.cache") ?? f"{caller_home}/.cache"
-    active = f"{xdg}/usr-xsh"
-  }
+  let active = source_inputs.cache
   let source_product = fp"{active}/{digest}"
   expect(source_product.exists() ?? false, f"pinned XSH runtime is not installed at {source_product}; run one pinned XSH command first")?
   let product = cache / digest
