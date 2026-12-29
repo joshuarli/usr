@@ -499,6 +499,18 @@ The five tag shortcuts above apply to Tinyland too. The session has no
 password verifier for screen locking. Suspending does not secure the session.
 Press Super+Escape and then type `exit` at the console to log out.
 
+Files refreshes on directory and mount changes. Select a regular file,
+press **n**, type a new name and press Enter to rename. Press **c** to copy
+or **x** to cut, then **v** in the destination folder. Moves stay on one
+filesystem. A copy requires support for unnamed temporary files, which some
+USB filesystems lack. Existing files are never overwritten. **u** undoes
+the last action. It moves a copy aside as `.view-undo-INODE` so the data
+remains recoverable. The picker stays read-only.
+
+The portable bundle includes the versioned picker interface. Alpine's
+stock Chromium does not include the Laputa browser adapter. The installer
+does not install Play or enable automatic video previews.
+
 The `tinyland` task downloads the baseline musl release pinned in
 `prov_tinyland.xsh` and checks its SHA-256 before unpacking it. It activates
 the complete generation under `/usr/local/lib/home-tinyland` by replacing
@@ -738,8 +750,10 @@ the processor lacks fails the run, and so does a file of a tool that such a mach
 
 `--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
 of the graphical session, checks Chromium's renderer confinement, pastes text into
-a local page and copies the edited value into another terminal. It also starts
-the installed Codex and OpenCode. The screen is a virtio one without 3D.
+a local page and copies the edited value into another terminal. It opens Files,
+renames a PNG, checks both filenames on disk before and after undo, and opens
+the restored image in see. It also starts the installed Codex and OpenCode.
+The screen is a virtio one without 3D.
 The test replaces an old OpenCode installation record through sync. After the home
 snapshot checks it stages a digest-checked fixture from opencode-build and installs
 OpenSSL in the guest if needed. On the offline boot, OpenCode's embedded runtime
