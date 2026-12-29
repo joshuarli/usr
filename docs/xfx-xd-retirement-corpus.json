@@ -2,14 +2,14 @@
   "schema": 1,
   "frozen": "2026-12-26",
   "campaign": "Campaign: XFX + XD adoption and harness retirement",
-  "authority": "Frozen 2026-12-26 by principal steering (request 641325df) and amended 2026-12-26 (request b0e86d1f, roadmap a1968da on main, xfx 1a9fec3): retirement covers FX, Pi and Codex, Claude Code stays native, and the ChatGPT subscription provider route (XFX X6) is in scope. Changing a required item, replacement, acceptance or gate needs principal approval.",
-  "retirement_rule": "FX, Pi and Codex are retired only after every required item passes with its replacement working without them, live approved provider checks and recovery evidence are recorded, independent read-only review approves, the rollout is reversible and opt-in, and the principal approves the production default change and the retirement. Claude Code stays native and unaffected. Until then FX stays the production default on scout, mechanic and worker, Pi stays installed as the fallback and the only expert route, and Codex stays installed and enabled.",
+  "authority": "Frozen 2026-12-26 by principal steering (request 641325df) and amended 2026-12-26 (request b0e86d1f, roadmap a1968da on main, xfx 1a9fec3): retirement covers FX, Pi and Codex, Claude Code stays native, and the ChatGPT subscription provider route (XFX X6) is in scope. Changing a required item, replacement, acceptance or gate needs principal approval. Amended 2026-12-29 by principal steering (owner review 6aefca7a): functional qualification of the replacement is separated from authorized production activation; the consumer status `verified` records a functionally verified replacement capability whose production activation awaits the principal's G6/G7 decision, and all 105 requirements are unchanged.",
+  "retirement_rule": "FX, Pi and Codex are retired only after every required item passes with its replacement working without them, live approved provider checks and recovery evidence are recorded, independent read-only review approves, the rollout is reversible and opt-in, and the principal approves the production default change and the retirement. Claude Code stays native and unaffected. Functional qualification of the replacement never waits on that approval: a required item whose replacement capability is functionally verified on the isolated retirement branch is `verified` until the principal approves activation, and G1 counts pass and verified alike. Until then FX stays the production default on scout, mechanic and worker, Pi stays installed as the fallback and the only expert route, and Codex stays installed and enabled.",
   "gates": [
     {
       "id": "G1",
       "name": "corpus-complete",
       "required": true,
-      "acceptance": "Every required item in this corpus passes with FX, Pi and Codex absent or unused by the replacement path (Claude Code stays native); the qualification runner prints one pass line per item and exits 0."
+      "acceptance": "Every required item in this corpus is functionally qualified with FX, Pi and Codex absent or unused by the replacement path (Claude Code stays native): each row is `pass`, or `verified` where the replacement capability is functionally verified (including on the isolated retirement branch) while production activation awaits the principal's G6/G7 decision, and no row is pending, blocked, failed or missing. The qualification runner prints one line per item and counts pass and verified alike; it exits 0 only when every row is pass. Functional qualification of the replacement does not require G7 approval."
     },
     {
       "id": "G2",
@@ -45,7 +45,7 @@
       "id": "G7",
       "name": "principal-retirement",
       "required": true,
-      "acceptance": "The principal explicitly approves retiring FX, retiring Pi and retiring Codex after G1-G6 and G9 pass (G8 stays deferred); Claude Code stays native."
+      "acceptance": "The principal explicitly approves retiring FX, retiring Pi and retiring Codex once functional qualification is complete (G1: every required item is pass or verified) and G1-G6 and G9 pass (G8 stays deferred); Claude Code stays native. Approval is the activation authorization: it flips the verified activation rows to pass. Functional qualification is never blocked on this approval."
     },
     {
       "id": "G8",
