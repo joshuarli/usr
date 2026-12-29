@@ -25,7 +25,7 @@ type ResultSnapshot = {tickets: List[ResultTicket]}
 error IntakeError = Conflict
 
 proc validate(reader: Path, runtime: Path, directory: Path, repo: Str, revision: Str, decisions: Path?, id: Str, live: Bool) {
-  var extra: List[Str] = []
+  var extra = []
   if let path = decisions { extra = ["--decisions", path.display()] }
   let result = run.capture --text --timeout=30s XSH_PREPARED_CACHE=off $runtime $reader "--" snapshot-v2 --source $repo $revision $directory @extra
   fail f"reader rejected catalog: {result.stderr}" unless result.status.ok
@@ -66,8 +66,7 @@ proc run_intake() {
   let input = if live { args[1..] } else { args }
   let action: Action = match input[0] {
     "capture" => Capture,
-    "edit" => Edit,
-    "triage" => Edit,
+    "edit" | "triage" => Edit,
     "cancel" => Cancel,
     "resume" => Resume,
     else => { fail "unknown action" },
@@ -144,7 +143,12 @@ proc run_intake() {
     }
     let reference = record.get("ref")?.require(Object)?
     fail "ticket identity mismatch" unless reference.get("repo")?.require(Str)? == repo and reference.get("id")?.require(Str)? == id
-    fail "not a compact ticket" unless record.get("kind")? is "ticket" and record.get("version")? is 2
+    let version = record.get("version")?.require(Int)?
+    fail "unsupported ticket" unless record.get("kind")? is "ticket" and (version == 2 or (live and version == 1))
+    if version == 1 {
+      fail "full tickets cannot carry decision_ids" when Decisions in fields
+      fail "cannot modify an acceptance" unless record.get("acceptance")? is null
+    }
     let state = record.get("state")?.require(TicketState)?
     var updated = record
     if action == .Edit {
@@ -156,7 +160,8 @@ proc run_intake() {
       updated = updated.set("state", "closed").set("resolution", "cancelled")
     } else {
       fail "only cancelled tickets can resume" unless state == .Closed and record.get("resolution")? is "cancelled"
-      updated = updated.set("state", "open").remove("resolution")
+      updated = updated.set("state", "open")
+      updated = if version == 1 { updated.set("resolution", null) } else { updated.remove("resolution") }
     }
     if live and ![key for key in ["campaign", "gate_ids", "depends_on"] if key in updated].is_empty() {
       fail "references require scope" unless "scope" in updated and !updated.get("scope")?.require(List[Str])?.is_empty()
@@ -167,7 +172,7 @@ proc run_intake() {
   if live and fs.stat(decision_path, follow_symlinks: false) is Ok(_) {
     fail "decision directory contains symlinks" unless decision_path.resolve()? == decision_path
   }
-  let decisions: Path? = if live and decision_path.exists()? { decision_path } else { null }
+  let decisions: Path? = if live and decision_path.exists() { decision_path } else { null }
   if live and decisions == null {
     let candidate = json.decode(fp"{target}/{id}.json".read_text()?)?.require(Object)?
     if let Ok(value) = candidate.get("decision_ids") {
