@@ -109,3 +109,36 @@ xsht lint --runless tools/work/work.xsh
 timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh
 ```
+
+## Experimental compact intake
+
+`intake.xsh` writes compact open and cancelled tickets. It does not accept work,
+answer owner decisions, claim work, or grant dispatch. Set `WORK_XSH` to the
+verified absolute runtime path and `TMPDIR` to a disposable directory. Invoke:
+
+```sh
+"$WORK_XSH" tools/work/intake.xsh -- capture DIR OWNER/REPO REVISION PREFIX - '{"title":"Investigate"}'
+"$WORK_XSH" tools/work/intake.xsh -- edit DIR OWNER/REPO REVISION ID FINGERPRINT '{"scope":["src/file"]}'
+"$WORK_XSH" tools/work/intake.xsh -- cancel DIR OWNER/REPO REVISION ID FINGERPRINT '{}'
+"$WORK_XSH" tools/work/intake.xsh -- resume DIR OWNER/REPO REVISION ID FINGERPRINT '{}'
+```
+
+Capture allocates a random stable ID from the supplied prefix. A caller may
+instead supply an exact unused ID. Each success prints the ID and SHA-256 of
+the new record; pass that fingerprint to the next operation. Edit accepts only
+`title` and `scope`; all other fields, including owner gates, are preserved.
+An outdated fingerprint exits 3; other failures exit 1.
+The complete staged catalog must pass the canonical reader before publication.
+Source identity and revision are caller-supplied and are not authenticated by
+this command. It never executes ticket metadata.
+
+Writers using this command serialize on a lock beside the canonical directory.
+The fingerprint is rechecked under that lock. External editors that ignore the
+lock can race the final replacement; this is not a filesystem compare-and-swap
+or a multi-machine claim. Capture uses no-replace publication; a crash can leave
+a temporary directory and an error after publication can leave the edit applied.
+Re-read the catalog before retrying. Do not cut over a live catalog until the single-writer,
+recovery and acceptance gates are qualified.
+
+Run the native tests with `sh sync check --only work-intake` from the repository
+root. The runner acquires the pinned XSH and XSHT before discovering the suite.
