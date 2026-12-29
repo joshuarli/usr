@@ -170,6 +170,9 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   let tasks = env (old) { prov_tasks.graph(c)? }?
   let desktop = [t for t in tasks if t.name == "desktop-packages"][0]
   expect(desktop.kind == "apk" and "foot" in desktop.items, "an old CPU's desktop must install foot, not remove it")?
+  expect("chromium" in desktop.items, "a portable desktop needs Alpine Chromium")?
+  let modern = [t for t in prov_tasks.graph(c)? if t.name == "desktop-packages"][0]
+  expect("chromium" not in modern.items, "modern desktops already install Helium")?
   let packages = [t for t in tasks if t.name == "packages"][0].items
   for row in sync_inventory.ALPINE_TOOLS {
     expect(row[1] in packages, f"sync leaves {row[0]} to the Alpine package {row[1]}, which no list installs")?
@@ -536,6 +539,7 @@ proc desktop_checks(rig: Rig) -> Result[Unit, Error] {
   let old = env (merged(path_with(box)?, {SYNC_CPU: "portable"})) { [check.label for check in prov_tasks.checks(desktop)?] }?
   let absent = [label for label in old if "ghostty" in label or "helium" in label or "VA-API" in label]
   expect(absent.is_empty() and "foot installed" in old and "gh installed" in old, f"an old CPU verifies {old.join(", ")}")?
+  expect("chromium reports version" in old, "verify the portable browser as the login user")?
   print "ok: an old CPU verifies the packages that replace what it leaves out"
   Ok()
 }
@@ -1574,12 +1578,13 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
 
 const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "ctrs", "sysctl", "login-hook", "tailscale"]
 const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "ctrs", "sysctl", "udev", "dwl", "ghostty", "helium",
-                        "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "automount", "home-runtime-conf", "seat", "tailscale"]
+                        "volume", "home-session", "home-runtime", "browser", "login-hook", "lid", "bridge", "automount", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
   for arch in ["x86_64", "aarch64"] {
     same_list(f"the server order on {arch}", graph_names(rig, "server", arch)?, GOLDEN_SERVER)?
-    same_list(f"the desktop order on {arch}", graph_names(rig, "desktop", arch)?, GOLDEN_DESKTOP)?
+    let expected = [name for name in GOLDEN_DESKTOP if arch == "x86_64" or name != "browser"]
+    same_list(f"the desktop order on {arch}", graph_names(rig, "desktop", arch)?, expected)?
   }
   print "ok: the graph order is the order graphlib gave the Python provisioner"
   let control = graph_names(rig, "control-plane", "x86_64")?
