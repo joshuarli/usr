@@ -36,6 +36,12 @@ through provisioning by itself: one `setup.sh` invocation installs and
 provisions the machine. A failure while placing the checkout leaves a bootable
 installed system and says how to continue by hand.
 
+If the installed system reports HTTP 403 for Codex release metadata and
+GitHub's anonymous API quota is exhausted, wait for the quota to reset.
+When setup says it will retry at the next start, reboot the installed disk.
+Do not repeat the disk installation. A fresh install needs release metadata
+to verify the download. Later offline sync keeps a working, recognized Codex.
+
 The same install by hand:
 
 ```sh
@@ -205,9 +211,10 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   `packages-x86_64.txt` on x86_64) with the clang toolchain, Docker, Tailscale,
   the dotfile links, and the minimal server tool profile in
   `tools-server.txt`. It installs no Wayland, graphics, or seatd packages.
-- `desktop` runs the server install first, then layers `packages-desktop.txt`,
-  udev, dwl, ghostty-custom, seatd, and the tty1 session on top of it. It also
-  installs the full default `sync tools` tool set.
+- `desktop` adds `packages-desktop.txt`, udev, seatd and a tty1 session to
+  the server base. Portable x86_64 uses Tinyland, foot and Alpine Chromium.
+  Modern x86_64 uses dwl, ghostty-custom and Helium. The CPU also determines
+  which desktop tools `sync tools` installs.
 - `control-plane` is for a small host that only coordinates others:
   `packages-control-plane.txt` (OpenSSH, tmux, Tailscale, Git, curl and chrony),
   the dotfile links and the same performance settings. It has nothing to compile
@@ -417,21 +424,24 @@ The desktop layer runs its own preflight checks before the first change, then:
   `busybox-mdev-openrc` remains installed by `alpine-base`; the `udev` task's
   probe and verify require udev, udev-trigger and udev-settle to be enabled and
   running, the udev daemon to be alive, and mdev neither enabled nor running,
-- mounts removable filesystems automatically with no udisks2, D-Bus or polkit:
+- mounts USB and other removable filesystems automatically with no udisks2, D-Bus or polkit:
   `/etc/udev/rules.d/99-automount-usb.rules` runs
   `/usr/local/libexec/automount-usb`, installed rendered for the configured
   user, on plug and removal. It runs on the verified pinned XSH installed beside
   `automount.xsh`; filesystems land at `/media/<label>` read-write
   (read-only for iso9660/udf, vfat owned by the user) and unmount on removal;
-  while any live process has a marker in `/run/tool-disk-automount-inhibit/`
-  (as `tool disk` leaves during raw-access runs) the helper mounts nothing and
-  prunes markers whose process is gone,
+  while `tool disk` holds a marker in `/run/tool-disk-automount-inhibit/`, the
+  helper skips only the matching disk by attachment sequence (or device name
+  on kernels without `DISKSEQ`) and prunes markers whose process is gone,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers,
-- downloads the newest `release-*` ghostty-custom Wayland binary for the
+- on portable x86_64, installs the pinned Tinyland bundle and Alpine's foot
+  and Chromium packages, keeping dwl for recovery,
+- on modern CPUs, downloads the newest `release-*` ghostty-custom Wayland binary for the
   machine architecture with `build/ghostty.sh`, verifies its SHA256SUMS and
-  installs it to `/usr/local/bin/ghostty-custom` with its terminfo,
-- downloads the newest `helium-*` prerelease for x86_64 with
+  installs it to `/usr/local/bin/ghostty-custom` with its terminfo compiled by
+  `tic -x` from `+show-terminfo` (the November 29 release still needs the local SSH shim),
+- on modern x86_64, downloads the newest `helium-*` prerelease with
   `build/helium.sh`, verifies its SHA-256 and acceptance sidecar, and installs
   it under `/usr/local/lib/helium` with `/usr/local/bin/helium`; the same step
   installs the Intel i965 VA-API driver for hardware H.264 and VP8 decode on
@@ -487,7 +497,20 @@ Files (`view`). Enter on a PNG or JPEG opens `see`, and m shows removable
 drives in `/media`. Shift+Enter opens the application launcher. Use Ctrl+C
 and Ctrl+V in the browser and Ctrl+Shift+C and Ctrl+Shift+V in foot.
 The five tag shortcuts above apply to Tinyland too. The session has no
-password verifier for screen locking. Log out before leaving it unattended.
+password verifier for screen locking. Suspending does not secure the session.
+Press Super+Escape and then type `exit` at the console to log out.
+
+Files refreshes on directory and mount changes. Select a regular file,
+press **n**, type a new name and press Enter to rename. Press **c** to copy
+or **x** to cut, then **v** in the destination folder. Moves stay on one
+filesystem. A copy requires support for unnamed temporary files, which some
+USB filesystems lack. Existing files are never overwritten. **u** undoes
+the last action. It moves a copy aside as `.view-undo-INODE` so the data
+remains recoverable. The picker stays read-only.
+
+The portable bundle includes the versioned picker interface. Alpine's
+stock Chromium does not include the Laputa browser adapter. The installer
+does not install Play or enable automatic video previews.
 
 The `tinyland` task downloads the baseline musl release pinned in
 `prov_tinyland.xsh` and checks its SHA-256 before unpacking it. It activates
@@ -728,8 +751,10 @@ the processor lacks fails the run, and so does a file of a tool that such a mach
 
 `--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
 of the graphical session, checks Chromium's renderer confinement, pastes text into
-a local page and copies the edited value into another terminal. It also starts
-the installed Codex and OpenCode. The screen is a virtio one without 3D.
+a local page and copies the edited value into another terminal. It opens Files,
+renames a PNG, checks both filenames on disk before and after undo, and opens
+the restored image in see. It also starts the installed Codex and OpenCode.
+The screen is a virtio one without 3D.
 The test replaces an old OpenCode installation record through sync. After the home
 snapshot checks it stages a digest-checked fixture from opencode-build and installs
 OpenSSL in the guest if needed. On the offline boot, OpenCode's embedded runtime

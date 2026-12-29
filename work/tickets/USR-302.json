@@ -1,0 +1,1 @@
+{"kind":"ticket","version":2,"ref":{"repo":"joshuarli/usr","id":"USR-302"},"title":"OpenCode Go qualification for FX-01, PI-01, PI-04, CX-01, FX-08 and XD-06","state":"open","scope":["docs/xfx-xd-retirement-corpus.json","docs/verification/xfx-xd-retirement-2026-12-26.md"],"decision_ids":["USR-302/opencode-go"]}

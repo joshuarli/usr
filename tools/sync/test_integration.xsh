@@ -924,8 +924,8 @@ proc desktop_apply_attempts_every_default_tool_on_macos(c: xp.Case) -> Result[Un
       found = found.set(parts[2], parts[3])
     }
   }
-  for tool in ["mactop", "view", "ghostty-custom"] {
-    let reason = if tool == "ghostty-custom" { "no prerelease found" } else { "no release found" }
+  for tool in ["mactop", "view", "xtty"] {
+    let reason = if tool == "xtty" { "no prerelease found" } else { "no release found" }
     xp.same(f"tool:{tool}", found.get(f"tool:{tool}")?, f"RuntimeError: install {tool} skipped: {reason}")?
   }
   xp.expect(!xp.has_entry(fp"{rig.home}/Applications"), "an application directory was created")?

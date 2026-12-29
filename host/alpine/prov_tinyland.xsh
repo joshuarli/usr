@@ -3,8 +3,8 @@
 use prov_sys
 use sync_fetch
 
-const REVISION = "b5ceddf4ed9f637263321f71cde2bd9cb56d0a6e"
-const DIGEST = "c664340ddf79d2cc6f7cd3c050fe6ddda88a23d5671ba70a0c383539b88eedb3"
+const REVISION = "dfe7d72e1624199d6a8a9d8aca1d980917f9dca0"
+const DIGEST = "46ad17b8b1d565dac009526aee7185a280b2544a61128e7db85d3cfcac6d281d"
 const ROOT = "/usr/local/lib/home-tinyland"
 const FILES = ["tinyland", "tinyland-launcher", "tinyland-bar", "view", "see", "desktop.conf", "LICENSE", "LICENSING.md"]
 

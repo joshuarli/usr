@@ -12,7 +12,7 @@ This is the single plan for this repository: all current and future work, and th
 
 - **Grok Build 2.x qualification (2026-12-24):** the opt-in harness is implemented and off by default: a pinned 2.0.25 installer, configuration that ignores other harnesses, doctor checks, a bounded headless runner, a 12-task lab and one `qualify` command. No model has run. Outstanding: the owner's login, the live gates and the FX/Pi comparison, all described in [tools/grok-pilot](../tools/grok-pilot/README.md). See the [campaign](#queued-campaign-grok-build-qualification).
 
-- **ThinkPad X200: ready for the laptop (owner direction 2026-12-25).** The ordinary `host/setup.sh` gives an emulated Penryn machine a usable server or desktop environment, with everything from published files and `main`. Only the physical X200 is left. See the [campaign](#campaign-x200-compatibility).
+- **ThinkPad X200 ready for a hardware trial.** The [workstation campaign](#campaign-alpine-workstation-on-the-x200) now covers a blank disk, the public installer, Tinyland, sandboxed Chromium and two-way clipboard on emulated Penryn.
 
 - **Activated 2026-12-19 (explicit owner request "start the macOS userspace atlas and debloat campaign", followed by "go as far as you can without needing me"):** [campaign](#campaign-macos-userspace-atlas-and-debloat). Standalone crate at `tools/debloat-mac` (moved into usr 2026-12-19; no remote, no submodule — self-contained, no usr runtime dependency). MAC-0..6, MAC-8 landed; MAC-7 judge implemented (VM leg gated). **89 tests green.** Seven vertical slices (Intelligence, iCloud, Telemetry, Spotlight, Media, Hardware, Networking, System) + MobileAsset/background-task collectors + unified `inventory-all`. Catalog is data-driven and integrated: `inventory --catalog` enriches from JSON shards; necessity/control/qualification are independent dimensions decoupled from disposition. Corpus: 1,594 unique entries (898 launchd labels, 458 XPC, 200 frameworks, 42 feature-flag domains), 215 protected, 0 suppressible (qualification is MAC-7 only). MAC-1..3 are *initial implementations, not exhaustive* (XPC and framework collectors exist; MobileAsset/background-task collectors pending): surface accounting now tracks 13 discovery surfaces separately (launchd 487/487 agents + 425/425 daemons; dyld cache 4,113 entries via `dyld_info`; Mach services 1,375 user + 699 system; PrivateFrameworks 2,496; Frameworks 340; Extensions 722; `.xpc` dirs 464), with unmeasured surfaces reported explicitly rather than as zero. Live pilot 2026-12-19: `com.apple.ap.adprivacyd` applied and restored via `debloat-mac apply/restore` (known gap: prior `Absent` restores as explicit `enabled` — no public unset-override API). First classification shard: telemetry (20 entries, evidence-only). Next: more shards, offline-image analysis, MAC-7 VM qualification. **Host-change hold retained:** no further live mutation without separate explicit authorization.
 
@@ -685,7 +685,7 @@ The local proof of an installed runtime is `sh tools/pi/tests/test.sh`: `sdk_cas
 
 **Owner direction:** replace FX, Pi and Codex as runtime dependencies for the retained daily workflows; consume the ChatGPT subscription through XFX's official Sign in with ChatGPT integration. Claude stays native to Claude Code, with its normal subscription/authentication and existing usr tooling. Historical FX/Pi/Codex readers remain read-only for audit, handoff and retention. Do not delete historical transcripts, credentials or installed rollback artifacts during planning. Other harnesses and current model policy are unchanged unless the owner explicitly approves a later route decision.
 
-Producer plans: [XFX X6 subscription provider](https://github.com/laputa-systems/xfx/blob/main/docs/roadmap.md#x6--chatgpt-subscription-provider-and-codex-retirement-qualification-owner-direction), [XD durable execution](https://github.com/laputa-systems/xd/blob/main/docs/roadmap.md). Gate U is met; D4/D5 have landed. D6 controlled pilot, live-provider checks and D7 promotion remain separately owner-approved; this amendment authorizes scope/planning and offline implementation, not live spend, authentication on the owner's behalf or default routing. Do not make D6 wait for unrelated TUI/ChatGPT work. The end-state must work with FX/Pi/Codex binaries denied or absent, including existing native Claude Code coordination; no third-party Claude subscription integration.
+Producer plans: [XFX X6 subscription provider](https://github.com/laputa-systems/xfx/blob/main/docs/roadmap.md#x6--chatgpt-subscription-provider-and-codex-retirement-qualification-owner-direction), [XD durable execution](https://github.com/laputa-systems/xd/blob/main/docs/roadmap.md). Gate U is met; D4/D5 have landed. D6 controlled pilot, live-provider checks and D7 promotion remain separately owner-approved; this amendment authorizes scope/planning and offline implementation, not live spend, authentication on the owner's behalf or default routing. Do not make D6 wait for unrelated TUI/ChatGPT work. The end-state must work with FX/Pi/Codex binaries denied or absent, including existing native Claude Code coordination; no third-party Claude subscription integration. The [typed work records](../work/tickets/) identify these owner gates. G2 provider holds are decision:USR-302/opencode-go, decision:USR-303/gateway and decision:USR-304/openrouter. Subscription consent is decision:USR-305/subscription-login. The separate live check stays under decision:USR-306/subscription-live. G6 defaults require decision:USR-307/xfx-default and decision:USR-308/worker-default for their respective switches. G7 tracks each runtime separately under decision:USR-309/fx-retirement, decision:USR-310/pi-retirement and decision:USR-311/codex-retirement. The frozen corpus defines acceptance. A parked removal branch grants no approval.
 
 - **A0 — freeze actual consumer inventory and retirement corpus.** Inspect exact usr main, installed pins and XFX/XD releases, generated harness settings, all FX/Pi/Codex routes (including expert, fallback, Token Pass, OpenRouter restrictions, native delegation, hooks, skills, extensions, ACP/CLI, model/effort/budget and auth policy), qwen4 and actual operator workflows. Map each retained contract to XFX, XD or existing usr functionality; explicitly approve exclusions. Pin references and freeze profiles/negative controls independently; old native readers and reference fixtures are not runtime dependencies. Keep rollback pinned.
 - **A1 — first-class XFX install and observation.** Buildlib verified relocatable closure and common XSH runtime with XD; canonical private XDG state distinct from FX (explicit migration, no overwrite). Versioned producer observation API, not a parallel transcript parser: stable session/host/workspace/lineage identity, timestamps, committed vs attempted history, tool calls/results, skills/Code Mode, permissions, per-request token/cache usage, interrupted work, XD task and effect receipts. Integrate sync/doctor, session-inspect, resume-session, session-handoff, cleanup-sessions, usage, stats and audit-jstack. Preserve bounded source-host read-only audits and unknowns; count actual spent work even on abandoned turns and avoid double counting. Retention must refuse deletion of active or unresolved durable sessions and referenced evidence; prove backup/restore and interrupted activation, preserve historical stores.
@@ -693,7 +693,7 @@ Producer plans: [XFX X6 subscription provider](https://github.com/laputa-systems
 - **A3 — ChatGPT subscription route.** Adopt XFX X6 using official Sign in with ChatGPT OSS flow, direct public Responses API, user consent, entitlement discovery, trusted credential lifecycle and keyless worker transport; no legacy Codex login token reuse, Codex app-server or API-key fallback. Use stable distinct host IDs and authorized account/workspace identity; retain existing usr policy as authority over provider/model/effort and budgets. Qualify native offline auth/inference fixtures, account revocation/expiry/limits, session resume and durable tool boundaries; then separately approved bounded live subscription checks. Match every admitted Codex CLI/worker/interactive workflow before retiring its runtime. No assumption of unlimited allowance, parity of model catalogs, server-side history or cache controls.
 - **A4 — retirement and opt-in rollout.** After XFX complete admitted functional qualification, A1–A3, XD D6 and representative real-provider qualification, exercise all required daily workflows without FX/Pi/Codex installed or executable. Test Linux musl amd64/arm64 and macOS arm64 native, including Claude Code remaining functional, fallback exhaustion, session audit/handoff/resume, rollback and host sync. Submit independently reviewed exact release/pin, closure and proof report, reversible opt-in per host, then explicit owner approval for default changes and eventual removal of runtime dependencies/legacy launchers. Keep history and historical readers. No retirement by deleting tests or treating an unsupported route as success.
 
-**Acceptance corpus (frozen 2026-12-26, before implementation):** [xfx-xd-retirement-corpus.json](xfx-xd-retirement-corpus.json) holds 105 required consumer items (`FX-01..23`, `PI-01..25`, `CX-01..14`, `CG-01..13`, `OB-01..12`, `XD-01..12`, `SY-01..06`) and 9 gates (`G1` corpus completeness, `G2` live approved providers, `G3` recovery evidence, `G4` independent review, `G5` reversible opt-in rollout, `G6` principal production-default approval, `G7` principal retirement approval, `G8` performance deferred, `G9` ChatGPT subscription integration and cache telemetry). A0 freezes the inventory against it; A1–A4 own the item evidence, the qualification runner and per-item pass records. Changing a required item, replacement, acceptance or gate needs explicit owner approval. The cache hillclimb target (>=90% reuse of eligible unchanged prefixes on warm turns) is aspirational and measured only after 100% admitted functional correctness; cache telemetry and deterministic prefix correctness are part of that functional correctness.
+**Acceptance corpus (frozen 2026-12-26, before implementation):** [xfx-xd-retirement-corpus.json](xfx-xd-retirement-corpus.json) holds 105 required consumer items (`FX-01..23`, `PI-01..25`, `CX-01..14`, `CG-01..13`, `OB-01..12`, `XD-01..12`, `SY-01..06`) and 9 gates (`G1` corpus completeness, `G2` live approved providers, `G3` recovery evidence, `G4` independent review, `G5` reversible opt-in rollout, `G6` principal production-default approval, `G7` principal retirement approval, `G8` performance deferred, `G9` ChatGPT subscription integration and cache telemetry). A0 freezes the inventory against it; A1–A4 own the item evidence, the qualification runner and per-item pass records. Changing a required item, replacement, acceptance or gate needs explicit owner approval (amended 2026-12-29 by principal steering, owner review 6aefca7a: functional qualification is separated from authorized production activation; consumer status `verified` records a functionally verified replacement capability whose production activation awaits the principal's G6/G7 decision, G1 counts `pass` and `verified` alike, and approval flips verified rows to `pass`). The cache hillclimb target (>=90% reuse of eligible unchanged prefixes on warm turns) is aspirational and measured only after 100% admitted functional correctness; cache telemetry and deterministic prefix correctness are part of that functional correctness.
 
 **Cache evidence and sequencing.** XFX owns deterministic provider projection and request-level usage receipts; usr owns aggregation and audit. Record returned input/cached-input/cache-write/output/reasoning tokens separately, actual request and lineage identity, retries and unknown usage. Measure token-weighted cache reuse and unchanged eligible prefix, not averages of percentages or inferred savings. Preserve stable prefixes across resumed sessions where semantics allow, but never weaken policy/compaction or send extra inference to warm a cache. After full admitted native functional correctness, compare with exact installed Codex using matched entitled model/effort/tasks, cold/warm, tool chains, compaction, idle/restart/XD resume and approved host transitions, with independently reviewed quality, quota and time/token evidence. XFX X6 owns the cache experiment, usr consumes its metrics and tests the audit. No performance gates or tuning before whole-surface correctness, including retirement corpus; no cache-hit promise. Reference or incidental measurements are informational.
 
@@ -769,24 +769,37 @@ choosing desktop on a Penryn X200. Keep APK, OpenRC, ALSA and a native Wayland
 session. No X220 lane or performance work. Keep server and control-plane modes
 independent and retain optimized modern releases.
 
-1. Install Alpine community Chromium alongside foot on portable desktops only.
-   Its linked desktop libraries are a browser exception. Keep the sandbox,
-   require input and rendered output, and try Alpine Firefox ESR if Chromium
-   fails. Keep modern Helium. No new browser builds or glibc environment.
-2. Build Tinyland and its launcher, bar, view and see off-device from one
-   pinned source. Qualify the baseline bundle on Penryn. Start with Alpine
-   seatd and the existing automounter. Keep one owner of each device.
-3. Use the shared Tinyland profile with the behavior of `host/alpine/config/dwl.h`
-   and `dwl-relative-tags.patch`. Test all modifiers, pointer actions, previous
-   and all tags, wraparound, moving without following, two-way clipboard,
-   volume and lock. Keep dwl available until the replacement passes.
-4. Exercise startup, terminal input, launcher, browser, files and image opening
-   through `sh host/alpine/tests/vm-x200.sh --desktop`. Check repeat setup,
-   interrupted upgrades and console recovery before retiring dwl. Repeat from
-   the published entry point. The virtual GPU cannot qualify the laptop panel.
-5. On hardware check i915, TrackPoint, Wi-Fi, sound, brightness, battery, USB,
-   lid suspend, resume and VT return. Qualify Player, drives and the Rust broker
-   separately before switching their respective defaults.
+**Delivered for the trial.** Portable desktops use the baseline musl bundle
+from [Tinyland dfe7d72](https://github.com/laputa-systems/tinyland/releases/tag/release-dfe7d72e1624199d6a8a9d8aca1d980917f9dca0),
+Alpine seatd, foot and Alpine Chromium. Chromium's libraries are a scoped
+exception. The upstream profile carries the five dwl tags, previous and all
+tags, relative moves without following, pointer focus and layout bindings.
+The USB helper uses the same verified runtime as provisioning. Modern x86_64
+keeps dwl, ghostty-custom and Helium. Files now refreshes on directory and
+mount changes and supports regular-file rename, copy, move and one undo.
+The stock Alpine browser does not use the Tinyland picker.
+
+**Reproduce** from the repo root with
+`sh host/alpine/tests/vm-x200.sh --desktop --live`. This boots a blank BIOS
+SATA guest, supplies installer answers and exercises the public setup command.
+After reboot it checks the tty1 session, terminal input, browser rendering,
+renderer sandbox, copying text in both directions, launching Files, renaming
+a PNG, undoing the rename and opening it in see. It repeats sync, compares
+the home directory and boots without a network to check offline use.
+
+The expanded journey passed through the public installer with `4b918560`
+on main, using Alpine virt 3.24.3 on emulated Penryn. The separate path
+from an installed Alpine system passed with
+`sh host/alpine/tests/vm-x200.sh --desktop --revision 3a2f99d6`.
+The [Alpine guide](../host/alpine/README.md)
+has the interactive steps and recovery commands.
+
+**Next on the physical X200.** Check i915 panel output, TrackPoint, keyboard
+and volume keys, Wi-Fi, sound, brightness, battery, USB, lid suspend, resume
+and VT return. Verify the five-tag workflow with real input. Keep dwl for
+recovery. Log out before leaving the machine unattended until a password
+verifier is integrated. Qualify Player, drives, the Rust seat broker and
+other distribution profiles separately.
 
 ## Campaign: X200 compatibility
 

@@ -1,6 +1,6 @@
 # agent-goal
 
-`agent-goal` provides the behavior of Pi's `pi-goal` extension on XFX without a native goal tool: scoped MCP tools, a `Stop` hook that continues an active goal, and owner-side record commands. XFX's recipe is [hooks.md](https://github.com/laputa-systems/xfx/blob/28c69ec/docs/hooks.md) ("Goal mode without a native goal tool"). The launcher is [`dotfiles/base/.local/bin/agent-goal`](../../dotfiles/base/.local/bin/agent-goal); the tool is `tools/agent-goal/agent_goal.xsh`.
+`agent-goal` provides the behavior of Pi's `pi-goal` extension on XFX without a native goal tool: scoped MCP tools, a `Stop` hook that continues an active goal, and owner-side record commands. XFX's recipe is [hooks.md](https://github.com/laputa-systems/xfx/blob/1ed6d7d/docs/hooks.md) ("Goal mode without a native goal tool"). The launcher is [`dotfiles/base/.local/bin/agent-goal`](../../dotfiles/base/.local/bin/agent-goal); the tool is `tools/agent-goal/agent_goal.xsh`.
 
 ## Record
 
@@ -32,7 +32,7 @@ One goal record lives at `<FX_HOME>/goal.json` (mode `0600` under a mode `0700` 
 - `mcp.json` exposes `agent-mail` and `goal` (`agent-goal mcp`) stdio servers; XFX exposes the goal tools to the model as `mcp_goal_create_goal`, `mcp_goal_get_goal` and `mcp_goal_update_goal`, and the agent-mail tools as `mcp_agent-mail_*`.
 - The generated non-scout profiles allow the three goal and six agent-mail MCP tools in their permission map; scouts stay read-only and deny them.
 
-`xfx ask`, `xfx tui` and `xfx acp` load profile `mcp.json` servers. XFX `28c69ec` (`e594696`) starts profile `mcp.json` and trusted project `.mcp.json` children in ACP `session/new`/`resume` alongside client-supplied `mcpServers` (the bridge sends `[]`), and a saved-session Stop-hook re-ask journals `effect_pending` before its next `turn_pending` so the continuation commits once. XMCP `release-49899bf…-modules` accepts a server announcing `2025-06-18` (agent-mail) while the `agent-goal` server announces `2025-11-25`.
+`xfx ask`, `xfx tui` and `xfx acp` load profile `mcp.json` servers. XFX `1ed6d7d` (`e594696`) starts profile `mcp.json` and trusted project `.mcp.json` children in ACP `session/new`/`resume` alongside client-supplied `mcpServers` (the bridge sends `[]`), and a saved-session Stop-hook re-ask journals `effect_pending` before its next `turn_pending` so the continuation commits once. XMCP `release-49899bf…-modules` accepts a server announcing `2025-06-18` (agent-mail) while the `agent-goal` server announces `2025-11-25`.
 
 ## Checks
 
