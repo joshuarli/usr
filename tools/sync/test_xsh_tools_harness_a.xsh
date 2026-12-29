@@ -344,6 +344,12 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   rig.feed(c, "laputa-systems/zzz", [["release-1", "2026-01-02T00:00:00Z"]])?
   rig.put(c, f"{base}/{asset}.tar.xz", zzz, {etag: "\"one\""})?
   rig.put_text(c, f"{base}/SHA256SUMS", f"{rig.digest(zzz)}  {asset}.tar.xz\n")?
+  let ish_asset = "ish-x86_64-unknown-linux-musl-portable-static"
+  let ish_base = "https://github.com/joshuarli/ish/releases/download/release-1"
+  let ish_bundle = rig.packed(c, [rig.text_file(ish_asset, "#!/bin/sh\necho ish-portable 0.0.0\n")])?
+  rig.feed(c, "joshuarli/ish", [["release-1", "2026-01-02T00:00:00Z"]])?
+  rig.put(c, f"{ish_base}/{ish_asset}.tar.xz", ish_bundle, {etag: "\"ish-one\""})?
+  rig.put_text(c, f"{ish_base}/SHA256SUMS", f"{rig.digest(ish_bundle)}  {ish_asset}.tar.xz\n")?
   codex_default(c)?
   let refused = rig.tools_run(c, ["codex", "pi"], 1)?
   xp.has("refusal", refused.err, "this CPU is older than x86-64-v3")?
@@ -353,6 +359,7 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   xp.has("report", ran.out, "pi")?
   xp.expect(xp.kind_at(rig.home(c, ".local/bin/zzz")) == "file", "missing zzz")?
   xp.expect(xp.kind_at(rig.home(c, ".local/bin/opencode")) == "file", "missing portable OpenCode launcher")?
+  xp.expect(xp.kind_at(rig.home(c, ".local/bin/ish")) == "file", "missing portable ish")?
   let state = rig.home(c, ".local/state/dl/opencode")
   state.write("opencode-2.6.7-portable-old\n")?
   let updated = rig.tools_run(c, ["opencode"], 0)?
@@ -364,6 +371,11 @@ proc an_old_cpu_installs_the_portable_defaults(c: xp.Case) -> Result[Unit, Error
   xp.has("current plan", rig.sync(c, ["plan"], 0)?.out, "installed 2.6.7 (portable)")?
   rig.home(c, ".opencode/bin/opencode").remove()?
   xp.has("missing plan", rig.sync(c, ["plan"], 0)?.out, "portable OpenCode needs installation")?
+  rig.write(c, ".local/bin/ish", "#!/bin/sh\nkill -s SEGV $$\n")?
+  xp.has("broken ish plan", rig.sync(c, ["plan"], 0)?.out, "portable ish needs installation")?
+  let ish_again = rig.tools_run(c, ["ish"], 0)?
+  xp.has("ish reinstall", ish_again.err + ish_again.out, "Downloading")?
+  xp.expect("ish-portable" in rig.home(c, ".local/bin/ish").read_text()?, "portable ish was not restored")?
   let missing = rig.tools_run(c, ["opencode"], 1)?
   xp.has("missing", missing.err + missing.out, "download failed")?
   xp.expect(xp.kind_at(rig.home(c, ".local/bin/codex")) == "symlink", "codex was not installed")?

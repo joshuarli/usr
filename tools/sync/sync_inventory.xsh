@@ -125,7 +125,7 @@ export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
 }
 
 ## Tools whose x86-64 build runs on a CPU older than x86-64-v3.
-export const PORTABLE_TOOLS = ["codex", "opencode", "zzz"]
+export const PORTABLE_TOOLS = ["codex", "ish", "opencode", "zzz"]
 
 ## Those of `tools` that sync installs on a CPU older than x86-64-v3.
 export pure portable(tools: List[Str]) -> List[Str] {

@@ -1512,6 +1512,9 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
   if "nodejs" in tools {
     for name in ["node", "npm", "pnpm"] { found += [check_of(f"{name} runs", "user-ok", f"PATH='{home}/.local/bin':$PATH '{home}/.local/bin/{name}' --version")] }
   }
+  if "ish" in tools {
+    found += [check_of("ish reports version", "user-ok", f"'{home}/.local/bin/ish' --version")]
+  }
   if c.mode != "desktop" { return Ok(found) }
   found += [
     check_of("dwl shared libraries resolve", "libraries", "/usr/local/bin/dwl"),

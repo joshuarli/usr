@@ -11,6 +11,9 @@ case $- in *i*)
 			/usr/local/bin/home-session
 		fi
 	fi
+	if [ "$(cat "/proc/$PPID/comm" 2>/dev/null)" != ish ] && [ -x "$HOME/.local/bin/ish" ]; then
+		exec "$HOME/.local/bin/ish"
+	fi
 	if [ -z "${BASH_VERSION:-}" ]; then
 		[ ! -x /bin/bash ] || exec /bin/bash --rcfile "$hook" -i
 	fi

@@ -3,6 +3,7 @@
 use sync_fetch
 use sync_inventory
 use sync_locked
+use sync_net
 use sync_ownership
 use sync_release
 
@@ -196,6 +197,18 @@ proc artifact_target(site: sync_locked.Site, prog: Str) -> Result[Str, Error] {
   Ok(f"{arch}-apple-darwin")
 }
 
+## Whether a portable host's installed ish cannot run here: missing, or killed by an instruction it lacks.
+export proc portable_ish_needs_install(site: sync_locked.Site) -> Result[Bool, Error] {
+  if site.platform != "linux" or arch_of(site) != "x86_64" or !sync_net.portable()? { return Ok(false) }
+  let binary = fp"{site.dest}/ish"
+  if !sync_inventory.runnable(binary) { return Ok(true) }
+  let ran = process.run(process.command_argv(binary.display(), [binary.display(), "--version"], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", timeout: 10s))
+  match ran {
+    Ok(status) => Ok(status.signaled() or !status.exited_with(0)),
+    Err(_) => Ok(true),
+  }
+}
+
 ## Install a release binary by its latest GitHub tag, as Python's `install_release` does.
 export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_locked.Effect, Error] {
   let owner = owner_of(prog)
@@ -204,7 +217,8 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   let install_name = if prog == "shuck" { "shellcheck" } else { prog }
   let prefix = if prog in ["vault", "syncthing", "shuck"] { "release-" } else { "" }
   let target = artifact_target(site, prog)?
-  let asset_base = f"{prog}-{target}"
+  let portable_ish = prog == "ish" and site.platform == "linux" and arch_of(site) == "x86_64" and sync_net.portable()?
+  let asset_base = if portable_ish { "ish-x86_64-unknown-linux-musl-portable-static" } else { f"{prog}-{target}" }
   var candidates = [asset_base]
   if prog != "stuff" and site.platform == "linux" and target.ends_with("musl") and prog not in ["ish", "slsk", "shuck"] {
     candidates = candidates.push(asset_base + "-static")
@@ -236,7 +250,8 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   }
   return unchecked(site, prog, sync_release.unavailable(site, f"{asset_base} archive", choice)) when asset == ""
   let inner = if prog == "bylaws" { prog } else { asset }
-  if is_current(site, install_name, record) {
+  let still_current = is_current(site, install_name, record) and !(portable_ish and portable_ish_needs_install(site)?)
+  if still_current {
     sync_locked.current(site, f"{install_name} is current ({tag})")
     return Ok(sync_locked.Effect(claims: current_claims(site, install_name), removed: [], changed: false))
   }

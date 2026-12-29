@@ -51,6 +51,9 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
   if tool == "opencode" and sync_net.portable()? and sync_harness_tools.portable_opencode_needs_install(site)? {
     return Ok(check_graph.Probe(current: false, detail: "portable OpenCode needs installation", conflict: false))
   }
+  if tool == "ish" and sync_release_tools.portable_ish_needs_install(site)? {
+    return Ok(check_graph.Probe(current: false, detail: "portable ish needs installation", conflict: false))
+  }
   if tool == "ctrs" and missing.len() == 0 {
     let absent = sync_archive_tools.absent_ctrs_parts(site)?
     return Ok(check_graph.Probe(current: false, detail: "missing " + absent.join(separator: ", "), conflict: false)) when absent.len() > 0
