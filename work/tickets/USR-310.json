@@ -1,0 +1,1 @@
+{"kind":"ticket","version":2,"ref":{"repo":"joshuarli/usr","id":"USR-310"},"title":"Retire the Pi runtime dependency","state":"open","scope":["docs/xfx-xd-retirement-corpus.json","docs/verification/xfx-xd-retirement-2026-12-26.md"],"decision_ids":["USR-310/pi-retirement"]}
