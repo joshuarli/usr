@@ -56,7 +56,7 @@ export proc activate(c: prov_sys.Context, bundle: Path, digest: Str) -> Result[U
   prov_sys.write_atomic(c, fp"{root}/current", bytes.from_text(digest + "\n"), 0o644)
 }
 
-## Fetch the pinned baseline musl binaries on portable desktops.
+## Fetch the pinned baseline musl binaries on x86_64 desktops.
 export proc install(c: prov_sys.Context) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }

@@ -213,7 +213,9 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   `tools-server.txt`. It installs no Wayland, graphics, or seatd packages.
 - `desktop` adds `packages-desktop.txt`, udev, seatd and a tty1 session to
   the server base. Portable x86_64 uses Tinyland, foot and Alpine Chromium.
-  Modern x86_64 uses dwl, ghostty-custom and Helium. The CPU also determines
+  Modern x86_64 uses Tinyland with foot as the default session, plus
+  ghostty-custom and Helium; dwl stays installed for explicit recovery
+  (`HOME_DESKTOP=dwl`). The CPU also determines
   which desktop tools `sync tools` installs.
 - `control-plane` is for a small host that only coordinates others:
   `packages-control-plane.txt` (OpenSSH, tmux, Tailscale, Git, curl and chrony),
@@ -434,9 +436,9 @@ The desktop layer runs its own preflight checks before the first change, then:
   helper skips only the matching disk by attachment sequence (or device name
   on kernels without `DISKSEQ`) and prunes markers whose process is gone,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
-  the build-only headers,
-- on portable x86_64, installs the pinned Tinyland bundle and Alpine's foot
-  and Chromium packages, keeping dwl for recovery,
+  the build-only headers; dwl is retained only for explicit recovery,
+- on x86_64, installs the pinned Tinyland bundle as the default session;
+  portable x86_64 also installs Alpine's foot and Chromium packages,
 - on modern CPUs, downloads the newest `release-*` ghostty-custom Wayland binary for the
   machine architecture with `build/ghostty.sh`, verifies its SHA256SUMS and
   installs it to `/usr/local/bin/ghostty-custom` with its terminfo compiled by
@@ -451,8 +453,8 @@ The desktop layer runs its own preflight checks before the first change, then:
 - adds the user to the `seat` group and starts `seatd` and `home-runtime`,
 - makes closing the lid [suspend to memory](#lid) on a machine that has one.
 
-Log out, then log in on tty1. On modern x86_64, dwl starts with a ghostty-custom terminal running
-ish. Interactive logins for the provisioned user also hand off to ish after
+Log out, then log in on tty1. On x86_64, Tinyland starts with a foot terminal running
+ish; `HOME_DESKTOP=dwl` starts the recovery dwl session with ghostty-custom instead. Interactive logins for the provisioned user also hand off to ish after
 profile startup. The account shell stays `/bin/ash`: ish is purely interactive,
 so it cannot handle OpenSSH's `-c` remote commands or read the profile that
 starts the desktop.

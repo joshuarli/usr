@@ -140,7 +140,7 @@ proc graph_shape(rig: Rig) -> Result[Unit, Error] {
   before(tasks, "tools", "login-hook")?
   before(tasks, "packages", "ctrs")?
   before(tasks, "clang-config", "dwl")?
-  before(tasks, "dwl", "seat")?
+  before(tasks, "tinyland", "seat")?
   same("the last task", desktop[desktop.len() - 1], "tailscale")?
   print "ok: tasks run in dependency order and tailscale runs last"
 
@@ -156,7 +156,7 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   let old: Map[Str] = {SYNC_CPU: "portable"}
   for case in [
     {mode: "server", dropped: ["ctrs", "mold-link"], added: []},
-    {mode: "desktop", dropped: ["ctrs", "mold-link", "ghostty", "helium", "bridge"], added: ["terminal", "files-entry", "browser-entry", "tinyland"]},
+    {mode: "desktop", dropped: ["ctrs", "mold-link", "ghostty", "helium", "bridge"], added: ["terminal", "files-entry", "browser-entry"]},
     {mode: "control-plane", dropped: [], added: []},
   ] {
     let c = context(rig, rig.scratch, case.mode, "x86_64")?
@@ -1739,12 +1739,12 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
 
 const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "ctrs", "sysctl", "login-hook", "tailscale"]
 const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "ctrs", "sysctl", "udev", "dwl", "ghostty", "helium",
-                        "volume", "home-session", "home-runtime", "browser", "login-hook", "lid", "bridge", "automount", "home-runtime-conf", "seat", "tailscale"]
+                        "volume", "home-session", "home-runtime", "browser", "login-hook", "lid", "bridge", "automount", "tinyland", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
   for arch in ["x86_64", "aarch64"] {
     same_list(f"the server order on {arch}", graph_names(rig, "server", arch)?, GOLDEN_SERVER)?
-    let expected = [name for name in GOLDEN_DESKTOP if arch == "x86_64" or name != "browser"]
+    let expected = [name for name in GOLDEN_DESKTOP if arch == "x86_64" or name not in ["browser", "tinyland"]]
     same_list(f"the desktop order on {arch}", graph_names(rig, "desktop", arch)?, expected)?
   }
   print "ok: the graph order is the order graphlib gave the Python provisioner"

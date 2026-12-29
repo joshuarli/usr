@@ -1428,12 +1428,13 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
       managed_task("home-session", ["desktop-packages"], "/usr/local/bin/home-session", 0o755, "config/home-session"),
       managed_task("home-runtime", ["desktop-packages"], "/etc/init.d/home-runtime", 0o755, "services/home-runtime"),
       dag.task("home-runtime-conf", ["home-runtime"], "home-runtime-conf", []),
-      dag.task("seat", ["home-runtime-conf", "home-session", "udev", "dwl", "ghostty"], "seat", []),
+      dag.task("seat", ["home-runtime-conf", "home-session", "udev"] + (if c.arch == "x86_64" { ["tinyland"] } else { ["dwl", "ghostty"] }), "seat", []),
       dag.task("lid", ["tools"], "lid", []),
       dag.task("bridge", ["tools"], "bridge", []),
     ]
     if c.arch == "x86_64" {
       tasks += [managed_task("browser", ["desktop-packages"], "/usr/local/bin/browser", 0o755, if portable { "config/browser-portable" } else { "config/browser" })]
+      tasks += [dag.task("tinyland", ["home-session", "volume"] + (if portable { ["terminal", "files-entry", "browser-entry"] } else { [] }), "tinyland", [])]
     }
   }
   if portable {
@@ -1442,7 +1443,6 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
         managed_task("terminal", ["desktop-packages"], "/usr/local/bin/ghostty-custom", 0o755, "config/terminal-portable"),
         managed_task("files-entry", ["desktop-packages"], "/usr/share/applications/home-view.desktop", 0o644, "config/home-view.desktop"),
         managed_task("browser-entry", ["browser"], "/usr/share/applications/home-browser.desktop", 0o644, "config/home-browser.desktop"),
-        dag.task("tinyland", ["terminal", "files-entry", "browser-entry", "volume", "home-session", "seat"], "tinyland", []),
       ]
     }
     let omitted = [row[0] for row in NEEDS_V3]
