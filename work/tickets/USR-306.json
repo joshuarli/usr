@@ -1,0 +1,1 @@
+{"kind":"ticket","version":2,"ref":{"repo":"joshuarli/usr","id":"USR-306"},"title":"Bounded subscription qualification for CG-07 and G9","state":"open","scope":["docs/xfx-xd-retirement-corpus.json","docs/verification/xfx-xd-retirement-2026-12-26.md"],"decision_ids":["USR-306/subscription-live"]}

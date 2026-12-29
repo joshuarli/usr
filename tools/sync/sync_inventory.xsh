@@ -92,7 +92,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "gdrive", "img", "gluon", "lz", "ctrs", "zig"] }
   if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools = tools.push("zzz") }
   if host.platform == "darwin" {
-    tools += ["mactop", "view", "ghostty-custom"]
+    tools += ["mactop", "view", "xtty"]
     if host.arch == "aarch64" { tools += ["agent-desktop", "mold"] }
   }
   if host.platform == "darwin" or host.rustup { tools += ["cargo-mutants", "cargo-llvm-cov"] }
