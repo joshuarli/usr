@@ -41,13 +41,13 @@ replace the configured native harness permissions.
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` bridge tier has no enabled route and is blocked. Devin is native-only and never supplies bridge workers. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` bridge tier has no enabled route and is blocked. Devin is native-only and never supplies bridge workers. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. No bridge routes are enabled. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 
 | Tier | Primary | Fallback (in order) |
 | --- | --- | --- |
-| scout | FX `opencode-go/deepseek-v4.1-flash` (`low`, runtime `0.0.21`) | FX `gateway/deepseek/deepseek-v4.1-flash-1214` (`low`, runtime `0.0.21`) |
-| mechanic | FX `opencode-go/deepseek-v4.1-flash` (`high`, runtime `0.0.21`) | FX `gateway/deepseek/deepseek-v4.1-flash-1214` (`high`, runtime `0.0.21`) |
-| worker | FX `opencode-go/deepseek-v4.1-flash` (`high`, runtime `0.0.21`) | FX `gateway/deepseek/deepseek-v4.1-flash-1214` (`high`, runtime `0.0.21`) |
+| scout | **Blocked. No enabled route.** | **None. Fail closed.** |
+| mechanic | **Blocked. No enabled route.** | **None. Fail closed.** |
+| worker | **Blocked. No enabled route.** | **None. Fail closed.** |
 | expert | **Blocked. No enabled route.** | **None. Fail closed.** |
 <!-- policy:end routing-summary -->
 

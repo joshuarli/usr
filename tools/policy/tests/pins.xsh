@@ -220,7 +220,8 @@ proc xfx_subscription_route() -> Result[Unit, Error] {
   for tier in data.TIERS {
     for route in shipped.routes[tier] { xsh_test.expect(!(route is data.XfxRoute(_)), f"{tier} has an XFX route in the shipped default")? }
     if tier in LOWER {
-      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "fx:opencode-go fx:gateway")?
+      # FX, Codex and Pi are retired and the XFX switches ship off, so the shipped ladder has no route.
+      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "")?
     }
   }
   let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?

@@ -39,7 +39,7 @@
 - Use task-specific skills when useful. Do not load `do` solely because work is substantive, and never to answer a question you can answer directly; keep straightforward edits and one-step information requests on the short path.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-- Before delegation, read `orchestrate`, not earlier. All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default. Claude Code expert work uses native `opus` at `medium`; explicit god escalation uses the native mapping in `orchestrate` subject to its escalation and parent-effort rules. Only scout/mechanic/worker may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets `USR_DELEGATION=native`, with the same scope, worktree and independent parent review. The `god` tier is available only through Claude Code native subagents, never the bridge. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
+- Before delegation, read `orchestrate`, not earlier. Bridge delegation is blocked; use only the Claude Code native lanes. The `god` tier is available only through Claude Code native subagents, never the bridge. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
 <!-- policy:end delegation -->
 <!-- policy:begin routing-advice -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->

@@ -17,6 +17,8 @@ let tiers = json.get(policy, ["tiers"], []).require(List[Str])?
 let harness = json.get(policy, ["harnesses"], {}).require(Map[Bool])?
 let banned = json.get(policy, ["bannedModels"], []).require(List[Str])?
 let bridge = harness["subagent-bridge"]
+# A bridge route needs an enabled route switch; with fx, fx-worker, codex, codex-bridge-worker, pi and the XFX switches off, none is admitted.
+let routed = bridge and ((harness["fx"] and harness["fx-worker"]) or (harness["xfx"] and harness["xfx-worker"]) or (harness["codex"] and harness["codex-bridge-worker"]) or (harness["pi"] and harness["opencode-go"]))
 let contract_paths = ["dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md",
                       "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
 let global_paths = ["dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
@@ -687,9 +689,11 @@ proc native_subagents_cover_claude_code(fx: Fixture) -> Result[Unit, Error] {
     }
     for relative in contract_paths {
       let generated = body(html_blocks(relative)?, "delegation", relative)?
-      if bridge {
+      if bridge and routed {
         xsh_test.has(relative, generated, "`USR_DELEGATION=native`")?
         xsh_test.expect("quota" in generated or "exhaust" in generated, f"{relative}: no quota or exhaust wording")?
+      } else if bridge {
+        xsh_test.has(relative, generated, "Bridge delegation is blocked; use only the Claude Code native lanes")?
       } else {
         xsh_test.has(relative, generated, "native subagents directly")?
         xsh_test.has(relative, generated, "without bridge probes, fallback or lane registration")?

@@ -373,7 +373,13 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
   # The shared normal contract is generated for Claude; a retired Codex switch leaves no codex adapter to check.
   if codex_on { adapters += [Adapter(harness: "codex", relative: ".agents/instructions/AGENTS.md")] }
   let enabled = json.get(switches, ["subagent-bridge"], false).require(Bool)?
-  let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
+  # A bridge route needs an enabled route switch; with fx, fx-worker, codex, codex-bridge-worker and the XFX switches off, none is admitted.
+  var routed = false
+  for pair in [["fx", "fx-worker"], ["xfx", "xfx-worker"], ["codex", "codex-bridge-worker"]] {
+    if json.get(switches, [pair[0]], false).require(Bool)? and json.get(switches, [pair[1]], false).require(Bool)? { routed = true }
+  }
+  routed = routed and enabled
+  let claude_rule = if enabled and routed { "Claude Code expert work" } else if enabled { "Bridge delegation is blocked; use only the Claude Code native lanes" } else { "Use the Claude Code native tier mappings" }
   let rules = [Rule(owner: "opencode", text: "A top-level OpenCode session"), Rule(owner: "devin", text: "A top-level Devin session"),
                Rule(owner: "antigravity", text: "A top-level Antigravity CLI session"),
                Rule(owner: "copilot", text: "A top-level Copilot CLI session"), Rule(owner: "muse", text: "A top-level Muse session"),
@@ -397,8 +403,12 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
       xsh_test.lacks(harness, text, "`subagent-bridge` by default")?
       xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
       xsh_test.expect(!rx"(?:^|\W)worker_(?:model_check|start|status|resume)(?:\W|$)".matches(text), f"{harness}: a bridge worker tool is named")?
-    } else if harness not in ["opencode", "devin", "antigravity", "copilot", "muse"] {
+    } else if routed {
       xsh_test.has(harness, text, "`subagent-bridge` by default")?
+    } else if harness == "claude" {
+      xsh_test.has(harness, text, "Bridge delegation is blocked; use only the Claude Code native lanes")?
+    } else if harness == "grok" {
+      xsh_test.has(harness, text, "Delegation is blocked: no harness lane is enabled")?
     }
     for each in rules {
       present(f"{harness} {each.owner}", text, each.text, each.owner == harness and active)?
@@ -412,9 +422,12 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     present(f"{harness} lean", text, claude_rule, harness == "claude" and json.get(switches, [harness], false).require(Bool)?)?
     if !json.get(switches, [harness], false).require(Bool)? {
       xsh_test.has(harness, text, "this harness is disabled in harnesses.json")?
-    } else if enabled {
+    } else if enabled and routed {
       xsh_test.has(harness, text, "`subagent-bridge` by default")?
       xsh_test.has(harness, text, "`USR_DELEGATION=native`")?
+    } else if enabled {
+      xsh_test.has(harness, text, "Bridge delegation is blocked; use only the Claude Code native lanes")?
+      xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
     } else {
       xsh_test.has(harness, text, "native subagents directly")?
       xsh_test.has(harness, text, "without bridge probes, fallback or lane registration")?

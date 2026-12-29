@@ -39,7 +39,6 @@ If the user explicitly wants to reopen the original agent, provide the correct h
 | Muse Code | `muse resume <ID>` |
 | OpenCode | `opencode --session <ID>` |
 | Antigravity CLI | `agy --conversation <ID>` |
-| fx | `fx resume <ID>` |
 | Devin | `devin --resume <ID>` |
 <!-- policy:end resume-commands -->
 
