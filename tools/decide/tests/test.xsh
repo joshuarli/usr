@@ -959,7 +959,8 @@ proc test_all_coding_harnesses_share_one_routing_policy(root: Path) -> Result[Un
   for name in ["lean.md", "lean.claude.md"] {
     let lean = read_text(root, "dotfiles/base/.agents/instructions/" + name)?
     expect(name + " reads orchestrate", "Before delegation, read `orchestrate`" in lean)?
-    expect(name + " names the bridge", "subagent-bridge" in lean)?
+    # With every bridge route switch off (the retired state) the policy says bridge delegation is blocked instead of naming subagent-bridge.
+    expect(name + " names the bridge", "subagent-bridge" in lean or "Bridge delegation is blocked" in lean)?
     expect(name + " consults decide", "consult `decide`" in lean)?
   }
   let instructions = read_text(root, "dotfiles/base/.agents/instructions/AGENTS.md")?

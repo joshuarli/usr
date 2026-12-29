@@ -213,6 +213,10 @@ proc main() -> Result[Unit, Error] {
   product.chmod(0o700)?
 
   bridge_checkout.install(repo, checkout)?
+  # The fixture needs the FX bridge routes on, and the retired defaults keep fx and fx-worker off.
+  var isolated_switches = json.read(checkout / "harnesses.json")?.require(Map[Any])?
+  for name in ["fx", "fx-worker", "opencode-go", "subagent-bridge"] { isolated_switches = isolated_switches.set(name, true) }
+  (checkout / "harnesses.json").write(json.encode(isolated_switches)?)?
   xsh_test.write_exec(bin / "fx", FX_WRAPPER)?
   xsh_test.write_exec(bin / "xfx", FAKE_XFX)?
   (repo / "tools/subagent-bridge/test/fx-acp-fixture.sh").copy(to: home / "fx-acp-fixture.sh")?
