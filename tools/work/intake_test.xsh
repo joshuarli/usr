@@ -163,6 +163,58 @@ test git_bound_transitions_and_conflicts { |ctx|
   assert !live(runtime, "edit", root, missing_at, "WRK-2", existing, "{\"decision_ids\":[\"WRK-2/missing\"]}")?.ok
 }
 
+test git_maintains_full_tickets_without_dropping_registration_or_proof { |ctx|
+  let runtime = fp"{e"WORK_XSH"?}"
+  let root = test.temp_dir(ctx, name: "migrated-campaign")?
+  run git init -q $root
+  run git -C $root config user.email "test@example.invalid"
+  run git -C $root config user.name "Fixture"
+  run git -C $root remote add origin https://github.com/fixture/usr.git
+  let dir = root / "work/tickets"
+  dir.mkdir()
+  let file = dir / "WRK-1.json"
+  let ref = {repo: "fixture/usr", id: "WRK-1"}
+  let ticket: Object = {
+    kind: "ticket", version: 1, ref, title: "migrated", campaign: "reader", priority: "P0",
+    scope: ["src"], gate_ids: ["check"], depends_on: [], capabilities: [], state: "open", resolution: null, acceptance: null,
+  }
+  file.write(json.encode(ticket)?)
+  (dir / "campaign.json").write(json.encode({kind: "campaign", version: 1, id: "reader", objective: "Example",
+    disposition: "active", required_tickets: [ref], scope: ["src"], gate_ids: ["check"]})?)
+  (dir / "check.json").write(json.encode({kind: "gate", version: 1, id: "check", scope: ["src"],
+    targets: ["linux-aarch64"], tool: "fixture@1"})?)
+  run git -C $root add work
+  run git -C $root commit -qm initial
+  let revision = (run.text git -C $root rev-parse HEAD).trim()
+  let old = file.read_bytes()?.sha256().hex()
+  for denied in ["{\"acceptance\":{}}", "{\"decision_ids\":[]}", "{\"gate_ids\":[\"unknown\"]}", "{\"version\":2}"] {
+    assert !live(runtime, "edit", root, revision, "WRK-1", old, denied)?.ok
+  }
+  assert live(runtime, "edit", root, revision, "WRK-1", old, "{\"title\":\"qualified scope\"}")?.ok
+  let edited = ticket.set("title", "qualified scope")
+  assert json.decode(file.read_text()?)?.require(Object)? == edited
+  run git -C $root commit -qam edit
+  let after = (run.text git -C $root rev-parse HEAD).trim()
+  assert live(runtime, "cancel", root, after, "WRK-1", old, "{}")?.code == 3
+  assert live(runtime, "cancel", root, after, "WRK-1", file.read_bytes()?.sha256().hex(), "{}")?.ok
+  run git -C $root commit -qam cancel
+  let cancelled = (run.text git -C $root rev-parse HEAD).trim()
+  assert live(runtime, "resume", root, cancelled, "WRK-1", file.read_bytes()?.sha256().hex(), "{}")?.ok
+  assert json.decode(file.read_text()?)?.require(Object)? == edited
+  file.write(json.encode(edited.set("state", "closed").set("resolution", "accepted").set("acceptance", {
+    source_revision: revision, input_digest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    evidence_ids: ["receipt"],
+  }))?)
+  run git -C $root commit -qam claim
+  let claimed = (run.text git -C $root rev-parse HEAD).trim()
+  let accepted = file.read_bytes()?
+  for action in ["edit", "cancel", "resume"] {
+    let payload = if action == "edit" { "{\"title\":\"changed\"}" } else { "{}" }
+    assert !live(runtime, action, root, claimed, "WRK-1", accepted.sha256().hex(), payload)?.ok
+  }
+  assert file.read_bytes()? == accepted
+}
+
 test capture_bootstraps_only_a_visible_ticket { |ctx|
   let root = test.temp_dir(ctx, name: "empty-catalog")?
   run git init -q $root
