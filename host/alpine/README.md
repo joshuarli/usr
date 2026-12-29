@@ -485,8 +485,8 @@ ghostty-custom, helium and the agent bridge, and `plan`, `apply` and `verify` li
 `skipped` with the reason. Sync still installs the plain x86-64 `zzz` release and, on the
 desktop, `codex`; on a server run `sh sync tools codex`. Lid close works even when the
 `tools` step is skipped, because the lid step installs `zzz` itself. `packages-portable.txt` adds Alpine's builds of the shell tools
-that sync would install, without `jaq`, which only edge testing has. Logins start bash with
-ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
+that sync would install, without `jaq`, which only edge testing has. Logins start the portable ish build instead of bash, with bash and then ash
+as the fallback when ish is missing, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
 place and name. Run `browser` from the terminal or Shift+Enter launcher.
 On older x86_64 CPUs this starts Alpine's Chromium on Wayland. APK maintains
 the browser and its library dependencies. Modern x86_64 desktops use Helium.

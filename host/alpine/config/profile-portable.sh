@@ -1,4 +1,4 @@
-# For a CPU that cannot run ish: a login shell reads this from /etc/profile.d, and any other interactive shell through ENV.
+# For a CPU older than x86-64-v3: a login shell reads this from /etc/profile.d, and any other interactive shell through ENV. Interactive shells hand off to the portable ish build; see also ~/.config/sh/config.sh, which carries the same handoff for hosts whose /etc hook predates it.
 case $- in *i*)
 	hook=/etc/profile.d/home-session.sh
 	[ ! -r "$HOME/.config/sh/config.sh" ] || . "$HOME/.config/sh/config.sh"
