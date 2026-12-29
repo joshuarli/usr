@@ -704,10 +704,32 @@ proc automount_events(rig: Rig) -> Result[Unit, Error] {
   env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
   expect(!(log.exists()?), "a live inhibitor must prevent the mount")?
   marker.remove()?
-  (inhibit / "99999999").write("")?
+  (inhibit / "0").write("")?
   env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
-  expect(!(inhibit / "99999999").exists()?, "a stale inhibitor must be removed")?
+  expect(!(log.exists()?), "an unclassifiable inhibitor must prevent the mount")?
+  (inhibit / "0").remove()?
+  if process.kill(1, signal: "0") is Err(is PermissionDenied) {
+    (inhibit / "1").write("")?
+    env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+    expect(!(log.exists()?), "a permission-denied process must preserve inhibition")?
+    (inhibit / "1").remove()?
+  }
+  if p"/proc/self".exists()? { (inhibit / "99999999").write("")? }
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "A@B?C", "", vfat, mounts, inhibit, media)? }?
+  if p"/proc/self".exists()? { expect(!(inhibit / "99999999").exists()?, "a stale inhibitor must be removed")? }
   expect(f"-t vfat -o {vfat} /dev/sdb1 {media}/A_B_C" in log.read_text()?, "the label and options must reach mount")?
+  env (path_with(box)?) { automount.handle("/dev/sdb2", "add", "iso9660", "", "", vfat, mounts, inhibit, media)? }?
+  expect(f"-t iso9660 -o ro /dev/sdb2 {media}/sdb2" in log.read_text()?, "an unlabeled optical filesystem must use a read-only device name")?
+  let before_swap = log.read_text()?
+  env (path_with(box)?) { automount.handle("/dev/sdb3", "add", "swap", "swap", "", vfat, mounts, inhibit, media)? }?
+  expect(log.read_text()? == before_swap, "swap must not be mounted")?
+  let unmount_log = fp"{box.dir}/umount.log"
+  fake(box, "umount", f"printf '%s\\n' \"$*\" >> '{unmount_log}'\n[ \"$1\" = -l ]\n")?
+  fake(box, "rmdir", "exit 0\n")?
+  mounts.write(f"/dev/sdb1 {media}/A_B_C vfat rw 0 0\n")?
+  env (path_with(box)?) { automount.handle("/dev/sdb1", "remove", "", "", "", vfat, mounts, inhibit, media)? }?
+  same("unmount fallback", unmount_log.read_text()?, "/dev/sdb1\n-l /dev/sdb1\n")?
+  mounts.write("")?
   let target = media / "linked"
   target.symlink(to: fp"{box.dir}/elsewhere")?
   let linked = env (path_with(box)?) { automount.handle("/dev/sdb1", "add", "vfat", "linked", "", vfat, mounts, inhibit, media) }?

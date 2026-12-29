@@ -6,8 +6,15 @@ proc inhibit(directory: Path) -> Result[Bool, Error] {
   return Ok(false) unless directory.kind(follow_symlinks: true)? == "dir"
   for entry in fs.children(directory)? {
     continue unless rx"^[0-9]+$".matches(entry.name)
-    let live = if let Ok(pid) = entry.name.parse_int() { process.kill(pid, signal: "0") is Ok(_) } else { false }
-    if !live { entry.path.remove()? }
+    if let Ok(pid) = entry.name.parse_int() {
+      if pid <= 0 { continue }
+      let liveness = process.kill(pid, signal: "0")
+      if liveness is Err(is PermissionDenied) { continue }
+      if liveness is Err(_) {
+        return Err(AutomountError.Invalid("cannot verify inhibitor liveness")) unless p"/proc/self".exists()?
+        if !(fp"/proc/{pid}".exists()?) { entry.path.remove()? }
+      }
+    }
   }
   for entry in fs.children(directory)? { return Ok(true) }
   Ok(false)
