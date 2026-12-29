@@ -1,4 +1,9 @@
 type Object = Map[Str, Any]
+enum Mode { Fixture, Checkout }
+enum Field: Str {
+  Title = "title", Scope = "scope", Priority = "priority", Campaign = "campaign",
+  Gates = "gate_ids", Dependencies = "depends_on", Decisions = "decision_ids",
+}
 enum Action: Str { Capture = "capture", Edit = "edit", Cancel = "cancel", Resume = "resume" }
 enum TicketState: Str { Open = "open", Closed = "closed" }
 enum ReasonCode: Str {
@@ -52,8 +57,12 @@ proc check_git(root: Path, repo: Str, revision: Str) {
 }
 
 proc run_intake() {
-  let live = args.len() == 8 and args[0] == "git"
-  fail "usage: intake [git] ACTION DIR REPO REVISION ID EXPECTED JSON" unless args.len() == 7 or live
+  let mode: Mode = match args.len() {
+    7 => Fixture,
+    8 => match args[0] { "git" => Checkout, else => { fail "unknown intake mode" } },
+    else => { fail "usage: intake [git] ACTION DIR REPO REVISION ID EXPECTED JSON" },
+  }
+  let live = mode == .Checkout
   let input = if live { args[1..] } else { args }
   let action: Action = match input[0] {
     "capture" => Capture,
@@ -81,8 +90,11 @@ proc run_intake() {
   }
   fail "invalid ticket ID" unless rx"^[A-Za-z][A-Za-z0-9_-]*-[0-9]+$".matches(id)
   let patch = json.decode(input[6])?.require(Object)?
-  let fields = if live { ["title", "scope", "priority", "campaign", "gate_ids", "depends_on", "decision_ids"] } else { ["title", "scope"] }
-  fail "unsupported field" unless [key for key in patch.keys() if key not in fields].is_empty()
+  let keys: Any = patch.keys()
+  let fields = keys.require(List[Field])?
+  if mode == .Fixture {
+    fail "unsupported field" unless [field for field in fields if field != .Title and field != .Scope].is_empty()
+  }
   fail "unexpected patch" when (action == .Cancel or action == .Resume) and !patch.is_empty()
   let lock_path = if live {
     let git_dir = (run.text git -C $root rev-parse --absolute-git-dir).trim()
@@ -118,14 +130,14 @@ proc run_intake() {
   if action == .Capture {
     fail "capture requires absent fingerprint" unless expected == "-"
     fail "ticket already exists" unless fs.stat(file, follow_symlinks: false) is Err(is NotFound)
-    fail "capture requires only title" unless patch.keys() == ["title"]
+    fail "capture requires only title" unless fields == [Title]
     let record: Object = {kind: "ticket", version: 2, ref: {repo, id}, title: patch.get("title")?, state: "open"}
     fp"{target}/{id}.json".write(json.encode(record)?)
   } else {
     let old = file.read_bytes()?
     return Err(IntakeError.Conflict("stale fingerprint")) unless old.sha256().hex() == expected
     let record = json.decode(old as Str)?.require(Object)?
-    if "decision_ids" in patch {
+    if Decisions in fields {
       let existing = if let Ok(value) = record.get("decision_ids") { value.require(List[Str])? } else { [] }
       let replacement = patch.get("decision_ids")?.require(List[Str])?
       fail "cannot remove owner blockers" unless [blocker for blocker in existing if blocker not in replacement].is_empty()
