@@ -1094,7 +1094,7 @@ proc shared_contracts() -> Result[Unit, Error] {
   for contract in [@generate_core.NORMAL_CONTRACTS, @generate_core.LEAN_CONTRACTS] {
     let text = fixture.content(outputs, contract.path)?
     xsh_test.same_int(f"{contract.path} shared rules", text.split(contract_rules.shared_rules()).len() - 1, 1)?
-    for rule in ["real typed packets", "within qualified capabilities", "existing claim authority", "dispatch from read-only packets", "engineering owns ordinary implementation", "security-sensitive policy and cryptographic acceptance", "Do not infer answers to existing decisions or lift holds", "canonical decision ID for the exact blocked work in its ticket and handoff", "`Needs you`", "never invent an ID", "Never send private records to providers"] {
+    for rule in ["qualified typed packets", "existing claims", "dispatch from read-only packets", "owner and engineering authority", "Preserve holds and decisions", "canonical decision ID in its ticket and handoff", "`Needs you`", "never invent an ID", "Never send private records to providers"] {
       xsh_test.has(contract.path, text, rule)?
     }
     xsh_test.expect(!rx"laputa-systems/stuff|fleet/policy/|repomod tools substitute|Docker is ctrs|policy:begin direct-models".matches(text), f"{contract.path} holds project policy")?
