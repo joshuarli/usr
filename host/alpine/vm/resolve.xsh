@@ -136,6 +136,7 @@ proc worlds(root: Path, arch: Str, arch_list: Str) -> Result[List[List[Str]], Er
   let installed = INSTALLER_PACKAGES + JOURNEY_PACKAGES
   let server = installed + listed(root, PACKAGE_LISTS[0])? + listed(root, arch_list)?
   var desktop = [name for name in server if name != MDEV_PACKAGE] + listed(root, PACKAGE_LISTS[1])? + SETUP_DEVD_PACKAGES
+  if arch == "x86_64" { desktop += ["foot"] }
   for script in BUILD_SCRIPTS { desktop += script_lines(root, script, arch, "--packages")? }
   Ok([installed, server, desktop])
 }

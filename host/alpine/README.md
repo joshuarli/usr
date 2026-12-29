@@ -419,7 +419,7 @@ names resolve on the machine.
 The desktop layer runs its own preflight checks before the first change, then:
 
 - installs the packages in `packages-desktop.txt` (including the Vulkan, font,
-  and ALSA runtime that Player needs) and keeps `foot` on portable systems,
+  and ALSA runtime that Player needs),
 - switches the device manager to udev with `setup-devd udev`, removes mdev
   from the runlevels and stops it, and drops mdev's `dev` provide through
   `/etc/rc.conf.d/10-home-udev.conf` so OpenRC cannot fall back to mdev while
@@ -437,8 +437,8 @@ The desktop layer runs its own preflight checks before the first change, then:
   on kernels without `DISKSEQ`) and prunes markers whose process is gone,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers; dwl is retained only for explicit recovery,
-- on x86_64, installs the pinned Tinyland bundle as the default session;
-  portable x86_64 also installs Alpine's foot and Chromium packages,
+- on x86_64, installs the pinned Tinyland bundle and Alpine's foot terminal
+  for the default session. Portable x86_64 also installs Alpine Chromium,
 - on modern CPUs, downloads the newest `release-*` ghostty-custom Wayland binary for the
   machine architecture with `build/ghostty.sh`, verifies its SHA256SUMS and
   installs it to `/usr/local/bin/ghostty-custom` with its terminfo compiled by

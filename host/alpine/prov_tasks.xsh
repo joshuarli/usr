@@ -1418,7 +1418,11 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
   if launcher_wanted(c)? { tasks += [dag.task("launcher", [], "launcher", [])] }
   if c.mode == "desktop" {
     tasks += [
-      dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot", "chromium"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),
+      dag.holding(if c.arch == "x86_64" {
+        dag.task("desktop-packages", ["packages"], "apk", specs + ["foot"] + (if portable { ["chromium"] } else { [] }))
+      } else {
+        dag.task("desktop-packages", ["packages"], "desktop-packages", specs)
+      }, ["apk"]),
       dag.task("udev", ["desktop-packages"], "udev", []),
       dag.task("automount", ["udev"], "automount", []),
       dag.holding(dag.task("dwl", ["desktop-packages", "clang-config"], "dwl", []), ["apk"]),
@@ -1526,9 +1530,9 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
     check_of("ghostty build dependencies removed", "apk-absent", ".home-ghostty-build"),
     check_of("amixer installed", "command", "amixer"),
   ]
+  if c.arch == "x86_64" { found += [check_of("foot installed", "command", "foot")] }
   if portable {
     found = [check for check in found if !check.label.starts_with("ghostty")] + [
-      check_of("foot installed", "command", "foot"),
       check_of("chromium reports version", "user-ok", "/usr/local/bin/browser --version"),
     ]
   }

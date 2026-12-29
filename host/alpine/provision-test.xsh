@@ -174,6 +174,7 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   expect(desktop.kind == "apk" and "foot" in desktop.items, "an old CPU's desktop must install foot, not remove it")?
   expect("chromium" in desktop.items, "a portable desktop needs Alpine Chromium")?
   let modern = [t for t in prov_tasks.graph(c)? if t.name == "desktop-packages"][0]
+  expect(modern.kind == "apk" and "foot" in modern.items, "Tinyland needs foot on modern x86_64")?
   expect("chromium" not in modern.items, "modern desktops already install Helium")?
   let packages = [t for t in tasks if t.name == "packages"][0].items
   for row in sync_inventory.ALPINE_TOOLS {
@@ -559,6 +560,7 @@ proc desktop_checks(rig: Rig) -> Result[Unit, Error] {
   for id in ["0x1af4", "0x8086"] {
     vendor.write(id + "\n")?
     let shown = env (path_with(box)?) { [check.label for check in prov_tasks.checks(desktop)?] }?
+    expect("foot installed" in shown, "verify Tinyland's terminal on modern x86_64")?
     expect("VA-API H.264 decode available to user" in shown, f"VA-API decode check must be listed for GPU vendor {id}")?
     let available = env (path_with(box)?) { prov_tasks.capability_available(desktop, "intel-dri")? }?
     expect(available == (id == "0x8086"), f"intel-dri capability for GPU vendor {id}")?
