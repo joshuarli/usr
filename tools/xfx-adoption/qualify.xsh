@@ -631,7 +631,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     gate_index += 1
   }
 
-  var verified: List[CheckResult] = []
+  var verify_results: List[CheckResult] = []
   if verify_mode and failures.len() == 0 {
     var ordered: List[Str] = []
     var seen_checks: Map[Bool] = {}
@@ -646,7 +646,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     }
     for check_id in ordered {
       let result = run_check(root, check_id)?
-      verified = verified.push(result)
+      verify_results = verify_results.push(result)
       if !result.ok {
         for entry in items + gates {
           if (is_status(entry, .Pass) or is_status(entry, .Verified)) and check_id in check_references(entry.evidence) {
@@ -677,7 +677,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     }
   }
   if counts.verified > 0 and is_status(gate_map.get("G7") ?? missing_entry("G7"), .Pass) {
-    gate_unmet += [f"{counts.verified} verified rows remain after G7 pass; flip them to pass"]
+    failures += [f"{counts.verified} verified rows remain after G7 pass; flip them to pass"]
   }
 
   var code = 1
@@ -714,7 +714,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     out_lines += [f"activation: {counts.verified} verified rows await the principal's G6/G7 decision ({verified_ids.join(separator: ", ")})"]
   }
   out_lines += [f"pending: {open_count} of {items.len()} required items not pass or verified"]
-  for result in verified {
+  for result in verify_results {
     out_lines += [f"verify {result.id}: {result.detail}"]
   }
   var gate_parts: List[Str] = []

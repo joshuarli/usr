@@ -9,7 +9,7 @@
       "id": "G1",
       "name": "corpus-complete",
       "required": true,
-      "acceptance": "Every required item in this corpus is functionally qualified with FX, Pi and Codex absent or unused by the replacement path (Claude Code stays native): each row is `pass`, or `verified` where the replacement capability is functionally verified (including on the isolated retirement branch) while production activation awaits the principal's G6/G7 decision, and no row is pending, blocked, failed or missing. The qualification runner prints one line per item and counts pass and verified alike; it exits 0 only when every row is pass. Functional qualification of the replacement does not require G7 approval."
+      "acceptance": "Every required item in this corpus is functionally qualified with FX, Pi and Codex absent or unused by the replacement path (Claude Code stays native): each row is `pass`, or `verified` where the replacement capability is functionally verified while production activation awaits the principal's G6/G7 decision, and no row is pending, blocked, failed or missing. The qualification runner prints one line per item and counts pass and verified alike; it exits 0 only when every row is pass. Functional qualification of the replacement does not require G7 approval."
     },
     {
       "id": "G2",
