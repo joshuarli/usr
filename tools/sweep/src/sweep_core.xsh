@@ -6,10 +6,11 @@ export error Stop = Interrupted
 ## A refusal or failure that is reported against one path or step and does not stop the sweep.
 export error Sweep = Failed
 
-## What a run needs to know about the user, the clock and the options.
-export type Settings = {home: Path, device: Int, uid: Int, now_ms: Int, cutoff_ms: Int, dry_run: Bool, jobs: Int, darwin: Bool}
+## What a run needs to know about the user, the clock and the options. The root is the directory
+## the scan is limited to; it is the home directory unless the user named another directory.
+export type Settings = {home: Path, root: Path, device: Int, uid: Int, now_ms: Int, cutoff_ms: Int, dry_run: Bool, jobs: Int, darwin: Bool}
 
-## A project cache or a staged deletion found by the home scan.
+## A project cache or a staged deletion found by the sweep root scan.
 export type Candidate = {path: Path, dev: Int, ino: Int, ctime_ns: Int, mtime_ns: Int, uid: Int, origin: Path?}
 
 ## The candidates and Git repository markers a home scan found.
@@ -88,7 +89,8 @@ pure strictly_inside(base: Path, target: Path) -> Bool {
   target.normalize().starts_with(base.normalize()) and !same_path(base, target)
 }
 
-pure inside_home(home: Path, target: Path) -> Bool {
+## True when the target is the home directory or a path below it.
+export pure inside_home(home: Path, target: Path) -> Bool {
   target.normalize().starts_with(home.normalize())
 }
 
@@ -254,8 +256,9 @@ proc staged_origin(target: Path, uid: Int, dev: Int, ino: Int, owner: Int) -> Re
   Ok(fp"{target.parent()}/{origin}")
 }
 
-## Finds project caches, staged deletions and Git repository markers below the home directory.
-export proc scan_home(settings: Settings) -> Result[Scan, Error] {
+## Finds project caches, staged deletions and Git repository markers below the sweep root,
+## including the root itself when it is a project cache or a staged deletion.
+export proc scan_root(settings: Settings) -> Result[Scan, Error] {
   var names = [".git", "HEAD"]
   var skip = [".*", "/Library"]
   var keep = [".work"]
@@ -266,15 +269,27 @@ export proc scan_home(settings: Settings) -> Result[Scan, Error] {
   if settings.darwin {
     for name in PRIVACY { skip += [f"/{name}"] }
   }
-  let found = match fs.discover(settings.home, names, skip:, keep:) {
+  let found = match fs.discover(settings.root, names, skip:, keep:) {
     Ok(rows) => rows
     Err(failure) => {
       check_interrupt()?
-      return Err(Sweep.Failed(f"could not scan {settings.home}: {failure.message}"))
+      return Err(Sweep.Failed(f"could not scan {settings.root}: {failure.message}"))
     }
   }
   var caches: List[Candidate] = []
   var markers: List[Path] = []
+  match fs.stat(settings.root) {
+    Ok(info) => {
+      if info.dev == settings.device and info.kind == "dir" {
+        let origin = staged_origin(settings.root, info.uid, info.dev, info.ino, settings.uid)?
+        if stem_of(settings.root.name()) != null or origin != null {
+          caches += [Candidate(path: settings.root.normalize(), dev: info.dev, ino: info.ino, ctime_ns: info.ctime_ns, mtime_ns: info.mtime_ns, uid: info.uid, origin: origin)]
+        }
+      }
+    }
+    Err(is NotFound) => {}
+    Err(failure) => { return Err(failure) }
+  }
   for row in found {
     if row.error != null { continue }
     let target = row.path.normalize()
@@ -1181,8 +1196,10 @@ proc reported(settings: Settings, label: Str, outcome: Result[Bool, Error]) -> R
   }
 }
 
-## Prunes npm, uv and Go build caches; returns whether any step failed.
+## Prunes npm, uv and Go build caches when the sweep root is the home directory; a run scoped
+## to another directory leaves the package caches alone. Returns whether any step failed.
 export proc sweep_package_caches(settings: Settings) -> Result[Bool, Error] {
+  if !same_path(settings.root, settings.home) { return Ok(false) }
   let uv_given = env.get("UV_CACHE_DIR") ?? ""
   let xdg = env.get("XDG_CACHE_HOME") ?? ""
   let uv_cache = if uv_given != "" { Path(uv_given) } else if xdg != "" { fp"{xdg}/uv" } else { fp"{settings.home}/.cache/uv" }
@@ -1197,13 +1214,13 @@ export proc sweep_package_caches(settings: Settings) -> Result[Bool, Error] {
   Ok(failed)
 }
 
-## Scans the home directory, removes stale project caches and collects garbage in Git repositories.
-export proc sweep_home(settings: Settings, remover: proc(target: Path) -> Result[Unit, Error]) -> Result[Bool, Error] {
-  let scan = match scan_home(settings) {
+## Scans the sweep root, removes stale project caches and collects garbage in Git repositories.
+export proc sweep_root(settings: Settings, remover: proc(target: Path) -> Result[Unit, Error]) -> Result[Bool, Error] {
+  let scan = match scan_root(settings) {
     Ok(found) => found
     Err(failure) => {
       if stopped(failure) { return Err(failure) }
-      eprint f"Skip home scan: {failure.message}"
+      eprint f"Skip root scan: {failure.message}"
       return Ok(true)
     }
   }

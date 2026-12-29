@@ -2,11 +2,11 @@
 
 use sweep_core
 
-const USAGE = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS]
+const USAGE = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS] [DIR]
 """
-const HELP = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS]
+const HELP = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS] [DIR]
 
-Clean npm's download cache, prune uv and Go build caches, remove old Git-ignored project caches, delete merged local branches, and run git gc in Git repositories under HOME. Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, .ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). Discovery skips hidden directories other than .work, ~/Library and other volumes. On macOS it also skips ~/Desktop, ~/Documents, ~/Downloads, ~/Movies, ~/Music and ~/Pictures. Project caches under .work are removed regardless of age. Bare repositories are included; linked worktrees sharing one object store are collected once. A nested repository whose files are tracked by an enclosing repository is skipped. A repository whose own config, includes counted, sets gc.auto=0 is left alone: run git config gc.auto 0 in it to keep sweep from running git gc there. A global gc.auto=0 does not count. uv, Go cache and Git repository locations must resolve inside HOME.
+Clean npm's download cache, prune uv and Go build caches, remove old Git-ignored project caches, delete merged local branches, and run git gc in Git repositories under HOME, or under DIR when one is given. With DIR, only DIR is swept: project caches and Git repositories outside it are left alone, and the npm, uv and Go cache pruning is skipped unless DIR is the home directory. DIR must resolve inside HOME. Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, .ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). Discovery skips hidden directories other than .work, ~/Library and other volumes. On macOS it also skips ~/Desktop, ~/Documents, ~/Downloads, ~/Movies, ~/Music and ~/Pictures. Project caches under .work are removed regardless of age. Bare repositories are included; linked worktrees sharing one object store are collected once. A nested repository whose files are tracked by an enclosing repository is skipped. A repository whose own config, includes counted, sets gc.auto=0 is left alone: run git config gc.auto 0 in it to keep sweep from running git gc there. A global gc.auto=0 does not count. uv, Go cache and Git repository locations must resolve inside HOME.
 
 Before git gc, sweep deletes local branches that are merged into the default branch named by origin/HEAD. It never fetches: it acts only when the local default branch and its origin tracking ref are the same commit, and skips shallow repositories and repositories with a merge, rebase or similar operation in progress. The default branch, branches checked out in any worktree, and branches git branch -d would refuse are kept. Remote branches are never deleted. gc.auto=0 also turns this off for a repository.
 
@@ -17,10 +17,13 @@ options:
   --days DAYS      minimum age of Go and project caches outside .work
                    (default: 7)
   -j, --jobs JOBS  parallel project and Git workers (default: 4)
+  DIR              only sweep this directory, which must resolve inside
+                   HOME (default: HOME)
 
 Examples
   sweep --dry-run
   sweep
+  sweep ~/repos/project --dry-run
 
 Ctrl-C finishes any directory deletion in progress and stops git gc children (shell status 130). Exit status: 0 completed, 1 cleanup failed, 2 invalid usage.
 
@@ -38,7 +41,7 @@ const DAY_MS = 86400000
 
 error UsageError = Invalid
 
-type Parsed = {help: Bool, dry_run: Bool, days: Int, jobs: Int, extra: List[Str]}
+type Parsed = {help: Bool, dry_run: Bool, days: Int, jobs: Int, dir: Str?, extra: List[Str]}
 
 pure option_like(arg: Str) -> Bool {
   arg.starts_with("-") and arg.byte_len() > 1 and !NEGATIVE_NUMBER.matches(arg)
@@ -81,20 +84,20 @@ pure parse_args(argv: List[Str]) -> Result[Parsed, Error] {
   var dry_run = false
   var days = 7
   var jobs = 4
+  var dir: Str? = null
   var extra: List[Str] = []
   var only_positional = false
   var index = 0
-  let helped = Parsed(help: true, dry_run: false, days: 7, jobs: 4, extra: [])
+  let helped = Parsed(help: true, dry_run: false, days: 7, jobs: 4, dir: null, extra: [])
   while index < argv.len() {
     let arg = argv[index]
     index += 1
     if !only_positional and arg == "--" {
       only_positional = true
-      extra += [arg]
       continue
     }
     if only_positional or !option_like(arg) {
-      extra += [arg]
+      if dir == null { dir = arg } else { extra += [arg] }
       continue
     }
     var option = ""
@@ -152,7 +155,7 @@ pure parse_args(argv: List[Str]) -> Result[Parsed, Error] {
     let number = parse_int(option, text)?
     if option == "--days" { days = number } else { jobs = number }
   }
-  Ok(Parsed(help: false, dry_run: dry_run, days: days, jobs: jobs, extra: extra))
+  Ok(Parsed(help: false, dry_run: dry_run, days: days, jobs: jobs, dir: dir, extra: extra))
 }
 
 proc usage_failure(message: Str) -> Int {
@@ -193,17 +196,17 @@ proc home_directory() -> Result[Path, Error] {
   given.resolve()
 }
 
-proc sweep_locked(parsed: Parsed, uid: Int, home: Path, skew_ms: Int, remover: proc(target: Path) -> Result[Unit, Error]) -> Result[Int, Error] {
+proc sweep_locked(parsed: Parsed, root: Path, uid: Int, home: Path, skew_ms: Int, remover: proc(target: Path) -> Result[Unit, Error]) -> Result[Int, Error] {
   let device = fs.stat(home, follow_symlinks: true)?.dev
   let now_ms = time.now() + skew_ms
   let span = parsed.days * DAY_MS
   let cutoff_ms = if span > now_ms { 0 } else { now_ms - span }
   let darwin = system.uname()?.sysname == "Darwin"
-  let settings = sweep_core.Settings(home: home, device: device, uid: uid, now_ms: now_ms, cutoff_ms: cutoff_ms,
+  let settings = sweep_core.Settings(home: home, root: root, device: device, uid: uid, now_ms: now_ms, cutoff_ms: cutoff_ms,
                                      dry_run: parsed.dry_run, jobs: parsed.jobs, darwin: darwin)
   var failed = sweep_core.sweep_package_caches(settings)?
-  eprint f"Scanning {home} for stale project caches and Git repositories"
-  failed = sweep_core.sweep_home(settings, remover)? or failed
+  eprint f"Scanning {root} for stale project caches and Git repositories"
+  failed = sweep_core.sweep_root(settings, remover)? or failed
   Ok(if failed { 1 } else { 0 })
 }
 
@@ -211,6 +214,20 @@ proc sweep_run(parsed: Parsed, skew_ms: Int, remover: proc(target: Path) -> Resu
   let uid = user.current()?.uid
   if uid == 0 { return Ok(usage_failure("run as your regular user")) }
   let home = home_directory()?
+  var root = home
+  if parsed.dir != null {
+    let given = parsed.dir ?? ""
+    let wanted = path.absolute(Path(given))?
+    match fs.stat(wanted, follow_symlinks: true) {
+      Ok(info) => {
+        if info.kind != "dir" { return Ok(usage_failure(f"not a directory: {given}")) }
+        root = wanted.resolve()?
+      }
+      Err(is NotFound) => { return Ok(usage_failure(f"directory does not exist: {given}")) }
+      Err(failure) => { return Err(failure) }
+    }
+    if !sweep_core.inside_home(home, root) { return Ok(usage_failure(f"directory is outside HOME: {given}")) }
+  }
   unix.signal_setup(["INT", "TERM"])?
   let held = fs.lock(home, nonblocking: true)
   match held {
@@ -223,7 +240,7 @@ proc sweep_run(parsed: Parsed, skew_ms: Int, remover: proc(target: Path) -> Resu
       return Err(failure)
     }
   }
-  sweep_locked(parsed, uid, home, skew_ms, remover)
+  sweep_locked(parsed, root, uid, home, skew_ms, remover)
 }
 
 ## Runs the sweep command line. skew_ms moves the clock and remover deletes a staged tree; the real command passes 0 and sweep_core.plain_remove.
