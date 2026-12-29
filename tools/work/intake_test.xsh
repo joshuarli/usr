@@ -127,6 +127,8 @@ test git_bound_transitions_and_conflicts { |ctx|
   link.remove()
   assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"decision_ids\":[]}")?.ok
   assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"src/a\"],\"gate_ids\":[\"missing\"]}")?.ok
+  assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"other\"],\"gate_ids\":[\"check\"]}")?.ok
+  assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"other\"],\"campaign\":\"reader\"}")?.ok
   assert !live(runtime, "triage", root, revision, "WRK-1", fingerprint, "{\"scope\":[\"src/a\"],\"depends_on\":[{\"repo\":\"fixture/usr\",\"id\":\"WRK-9\"}]}")?.ok
   assert file.read_bytes()? == before
   assert live(runtime, "triage", root, "1111111111111111111111111111111111111111", "WRK-1", fingerprint, "{\"scope\":[\"src/a\"]}")?.code == 3
@@ -159,4 +161,19 @@ test git_bound_transitions_and_conflicts { |ctx|
   let missing_at = (run.text git -C $root rev-parse HEAD).trim()
   let existing = (root / "work/tickets/WRK-2.json").read_bytes()?.sha256().hex()
   assert !live(runtime, "edit", root, missing_at, "WRK-2", existing, "{\"decision_ids\":[\"WRK-2/missing\"]}")?.ok
+}
+
+test capture_bootstraps_only_a_visible_ticket { |ctx|
+  let root = test.temp_dir(ctx, name: "empty-catalog")?
+  run git init -q $root
+  run git -C $root remote add origin https://github.com/fixture/usr.git
+  (root / ".gitignore").write("work/tickets/WRK-1.json\n")
+  run git -C $root add .gitignore
+  run git -C $root -c "user.email=test@example.invalid" -c user.name=Fixture commit -qm initial
+  let revision = (run.text git -C $root rev-parse HEAD).trim()
+  let runtime = fp"{e"WORK_XSH"?}"
+  assert !live(runtime, "capture", root, revision, "WRK-1", "-", "{\"title\":\"ignored\"}")?.ok
+  assert live(runtime, "capture", root, revision, "WRK-2", "-", "{\"title\":\"visible\"}")?.ok
+  let files = run.text git -C $root ls-files --others --exclude-standard
+  assert files.trim() == "work/tickets/WRK-2.json"
 }

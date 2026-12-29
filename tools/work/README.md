@@ -134,7 +134,9 @@ missing or unavailable references and decisions that do not block the ticket.
 Existing decision IDs cannot be removed by intake. Cross-repository dependencies
 are unavailable to this single-checkout interface and are rejected.
 
-The lock coordinates intake writers on this host only. External Git commands,
+Capture creates missing work directories and refuses ignored ticket paths.
+Git mode uses a per-worktree lock in the Git directory. Use only Git mode
+for a live catalog. The lock coordinates writers on this host. External Git commands,
 editors or path replacement can race these checks; use a single writer and a
 trusted checkout. This operation does not commit, verify acceptance, answer an
 owner decision, claim work or grant dispatch. An outdated fingerprint, HEAD or

@@ -30,7 +30,7 @@ proc validate(reader: Path, runtime: Path, directory: Path, repo: Str, revision:
       continue unless ticket.ref.id == id
       for reason in ticket.readiness.reasons {
         let code = reason.code
-        let unresolved: List[ReasonCode] = [.CampaignMissing, .GateMissing, .DependencyMissing, .DependencyUnavailable, .OwnerDecisionMissing, .OwnerDecisionScope]
+        let unresolved: List[ReasonCode] = [.CampaignMissing, .CampaignScope, .GateMissing, .GateScope, .DependencyMissing, .DependencyUnavailable, .OwnerDecisionMissing, .OwnerDecisionScope]
         fail f"unresolved reference: {code}" when code in unresolved or (code == .OwnerDecision and decisions == null)
       }
     }
@@ -67,7 +67,6 @@ proc run_intake() {
   let root = supplied.resolve()?
   fail "root must be an absolute path without symlinks" when live and supplied.display() != root.display()
   let directory = if live { root / "work/tickets" } else { root }
-  if live { fail "ticket directory contains symlinks" unless directory.resolve()? == directory }
   let repo = input[2]
   let revision = input[3]
   var id = input[4]
@@ -85,8 +84,24 @@ proc run_intake() {
   let fields = if live { ["title", "scope", "priority", "campaign", "gate_ids", "depends_on", "decision_ids"] } else { ["title", "scope"] }
   fail "unsupported field" unless [key for key in patch.keys() if key not in fields].is_empty()
   fail "unexpected patch" when (action == .Cancel or action == .Resume) and !patch.is_empty()
-  let lock = fs.lock(fp"{directory}.intake.lock")?
-  if live { check_git(root, repo, revision) }
+  let lock_path = if live {
+    let git_dir = (run.text git -C $root rev-parse --absolute-git-dir).trim()
+    fp"{git_dir}/work-intake.lock"
+  } else {
+    fp"{directory}.intake.lock"
+  }
+  let lock = fs.lock(lock_path)?
+  if live {
+    check_git(root, repo, revision)
+    for path in [root / "work", directory] {
+      if action == .Capture and fs.stat(path, follow_symlinks: false) is Err(is NotFound) {
+        path.mkdir()
+      }
+      fail "ticket directory contains symlinks" unless path.resolve()? == path
+    }
+    let ignored = run.capture --text git -C $root check-ignore -q -- "work/tickets/${id}.json"
+    fail "ignored ticket path or unreadable ignore rules" unless ignored.status.exit_code()? == 1
+  }
   let runtime = fp"{e"WORK_XSH"?}"
   fail "WORK_XSH must be absolute" unless runtime.starts_with(p"/")
   let reader = process.script_path()?.parent() / "work.xsh"
