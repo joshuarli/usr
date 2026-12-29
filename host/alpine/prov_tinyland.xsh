@@ -4,7 +4,14 @@ use prov_sys
 use sync_fetch
 
 const REVISION = "dfe7d72e1624199d6a8a9d8aca1d980917f9dca0"
-const DIGEST = "46ad17b8b1d565dac009526aee7185a280b2544a61128e7db85d3cfcac6d281d"
+
+## The SHA-256 of the pinned Tinyland bundle archive.
+export const DIGEST = "46ad17b8b1d565dac009526aee7185a280b2544a61128e7db85d3cfcac6d281d"
+
+## Where the pinned Tinyland bundle is downloaded from.
+export pure bundle_url() -> Str {
+  f"https://github.com/laputa-systems/tinyland/releases/download/release-{REVISION}/tinyland-x86_64-linux-musl-portable.tar.gz"
+}
 const ROOT = "/usr/local/lib/home-tinyland"
 const FILES = ["tinyland", "tinyland-launcher", "tinyland-bar", "view", "see", "desktop.conf", "LICENSE", "LICENSING.md"]
 
@@ -61,7 +68,6 @@ export proc install(c: prov_sys.Context) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let bundle = fp"{scratch.host_path()?}/tinyland.tar.gz"
-  let url = f"https://github.com/laputa-systems/tinyland/releases/download/release-{REVISION}/tinyland-x86_64-linux-musl-portable.tar.gz"
-  sync_fetch.download_https(url, 67108864, bundle, 600s, 60s)?
+  sync_fetch.download_https(bundle_url(), 67108864, bundle, 600s, 60s)?
   activate(c, bundle, DIGEST)
 }
