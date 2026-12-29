@@ -17,5 +17,9 @@ case "$host" in
 esac
 cd "$root"
 bootstrap=$root/bootstrap
+if [ "$name" = su-exec ]; then
+    exec sh "$bootstrap/xsh-library-run" "$triple" "$bootstrap/xsh-runtime.lock" \
+        "$bootstrap/xsh-library.lock" "$root/dotfiles/$name-test.xsh" "$@"
+fi
 exec sh "$bootstrap/xsh-run" "$triple" "$bootstrap/xsh-runtime.lock" \
     "$root/dotfiles/$name-test.xsh" "$@"
