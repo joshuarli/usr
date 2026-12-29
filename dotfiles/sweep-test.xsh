@@ -36,8 +36,8 @@ proc scans(home: Path) -> Result[Str, Error] {
   let device = fs.stat(home, follow_symlinks: true)?.dev
   var found: Map[List[Str]] = {}
   for darwin in [true, false] {
-    let settings = sweep_core.Settings(home: home, device: device, uid: user.current()?.uid, now_ms: 0, cutoff_ms: 0, dry_run: true, jobs: 2, darwin: darwin)
-    let scan = sweep_core.scan_home(settings)?
+    let settings = sweep_core.Settings(home: home, root: home, device: device, uid: user.current()?.uid, now_ms: 0, cutoff_ms: 0, dry_run: true, jobs: 2, darwin: darwin)
+    let scan = sweep_core.scan_root(settings)?
     found[if darwin { "darwin" } else { "linux" }] = [candidate.path.display() for candidate in scan.caches |> sort-by .path]
   }
   json.encode(found)
@@ -640,6 +640,79 @@ proc second_sweep_is_refused_while_one_holds_the_home(s: Scratch) -> Result[Unit
   xsh_test.expect("Scanning" not in result.err, "the refused sweep scanned the home")
 }
 
+proc directory_scope_limits_the_sweep(s: Scratch) -> Result[Unit, Error] {
+  stub(fp"{s.tools}/lsof", "#!/bin/sh\nexit 0\n")?
+  let in_root = fp"{s.home}/in-scope"
+  let out_root = fp"{s.home}/out-scope"
+  let inside = fp"{in_root}/project"
+  let outside = fp"{out_root}/project"
+  for project in [inside, outside] {
+    project.mkdir(parents: true)?
+    git(["init", "-q", project.display()])?
+    fp"{project}/.gitignore".write("node_modules/\n")?
+    fp"{project}/package.json".write("{}")?
+    fp"{project}/package-lock.json".write("{}")?
+    fp"{project}/node_modules".mkdir()?
+    fp"{project}/node_modules/file".write("dependency")?
+  }
+  fp"{s.home}/.npm/_cacache".mkdir(parents: true)?
+  fp"{s.home}/.cache/uv".mkdir(parents: true)?
+  let log = fp"{s.home}/package-log"
+  stub(fp"{s.tools}/npm", "#!/bin/sh\nprintf ran >> \"$SWEEP_PACKAGE_LOG\"\n")?
+  stub(fp"{s.tools}/uv", "#!/bin/sh\nprintf ran >> \"$SWEEP_PACKAGE_LOG\"\n")?
+  let vars: Map[Str] = {GOCACHE: "off", SWEEP_PACKAGE_LOG: log.display(), UV_CACHE_DIR: "", XDG_CACHE_HOME: ""}
+  let inside_modules = fp"{inside}/node_modules"
+  let outside_modules = fp"{outside}/node_modules"
+  let preview = run_sweep(s, ["--dry-run", in_root.display()], vars, runner: "week")?
+  xsh_test.same_int(preview.err, preview.code, 0)?
+  xsh_test.has("stdout", preview.out, f"Would remove {inside_modules}")?
+  xsh_test.expect(f"{outside_modules}" not in preview.out, "the preview planned the outside cache")?
+  xsh_test.expect(inside.display() in planned_gc(preview.out), "the preview did not plan the inside repository")?
+  xsh_test.expect(outside.display() not in planned_gc(preview.out), "the preview planned the outside repository")?
+  xsh_test.expect("Would run npm cache clean" not in preview.out, "the preview planned the npm cache")?
+  xsh_test.expect("Would run uv cache prune" not in preview.out, "the preview planned the uv cache")?
+  xsh_test.expect(!log.exists()?, "the preview ran a package cache command")?
+  let cache_root = run_sweep(s, ["--dry-run", inside_modules.display()], vars, runner: "week")?
+  xsh_test.same_int(cache_root.err, cache_root.code, 0)?
+  xsh_test.has("stdout", cache_root.out, f"Would remove {inside_modules}")?
+  let relative = run_sweep(s, ["--dry-run", "--", "in-scope"], vars, runner: "week", dir: s.home)?
+  xsh_test.same_int(relative.err, relative.code, 0)?
+  xsh_test.has("stdout", relative.out, f"Would remove {inside_modules}")?
+  let home_preview = run_sweep(s, ["--dry-run", s.home.display()], vars, runner: "week")?
+  xsh_test.same_int(home_preview.err, home_preview.code, 0)?
+  xsh_test.has("stdout", home_preview.out, "Would run npm cache clean")?
+  xsh_test.has("stdout", home_preview.out, "Would run uv cache prune")?
+  xsh_test.has("stdout", home_preview.out, f"Would remove {outside_modules}")?
+  xsh_test.expect(outside.display() in planned_gc(home_preview.out), "the home preview did not plan the outside repository")?
+  let applied = run_sweep(s, [in_root.display()], vars, runner: "week")?
+  xsh_test.same_int(applied.err, applied.code, 0)?
+  xsh_test.expect(!inside_modules.exists()?, "the inside dependencies remain")?
+  xsh_test.expect(fp"{outside_modules}/file".is_file()?, "the outside dependencies were removed")?
+  xsh_test.has("stdout", applied.out, f"Ran git gc in {inside}")?
+  xsh_test.expect(f"{outside}" not in applied.out, "the scoped run touched the outside repository")?
+  xsh_test.expect(!log.exists()?, "the scoped run ran a package cache command")?
+  let missing = run_sweep(s, [fp"{s.home}/nope".display()], {GOCACHE: "off"})?
+  xsh_test.same_int("missing directory", missing.code, 2)?
+  xsh_test.has("stderr", missing.err, "sweep: error: directory does not exist:")?
+  fp"{s.home}/afile".write("")?
+  let file = run_sweep(s, [fp"{s.home}/afile".display()], {GOCACHE: "off"})?
+  xsh_test.same_int("file as directory", file.code, 2)?
+  xsh_test.has("stderr", file.err, "sweep: error: not a directory:")?
+  let external = fs.tempdir()?
+  defer { external.close()? }
+  let external_root = external.host_path()?.resolve()?
+  let outside_home = run_sweep(s, [external_root.display()], {GOCACHE: "off"})?
+  xsh_test.same_int("directory outside HOME", outside_home.code, 2)?
+  xsh_test.has("stderr", outside_home.err, "sweep: error: directory is outside HOME:")?
+  let _ = shell(f"ln -s '{external_root.display()}' '{s.home.display()}/escape-link'")?
+  let escape = run_sweep(s, [fp"{s.home}/escape-link".display()], {GOCACHE: "off"})?
+  xsh_test.same_int("symlink escaping HOME", escape.code, 2)?
+  xsh_test.has("stderr", escape.err, "sweep: error: directory is outside HOME:")?
+  let two = run_sweep(s, [in_root.display(), out_root.display()], {GOCACHE: "off"})?
+  xsh_test.same_int("two directories", two.code, 2)?
+  xsh_test.has("stderr", two.err, "sweep: error: unrecognized arguments:")
+}
+
 proc gc_auto_zero_keeps_a_repository(s: Scratch) -> Result[Unit, Error] {
   let origin = fp"{s.home}/origin"
   git(["init", "-q", origin.display()])?
@@ -974,6 +1047,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "open-projects-are-kept-by-the-real-lsof" => open_projects_are_kept_by_the_real_lsof(s)
     "project-cleanup-finds-system-lsof-off-path" => project_cleanup_finds_system_lsof_off_path(s)
     "second-sweep-is-refused-while-one-holds-the-home" => second_sweep_is_refused_while_one_holds_the_home(s)
+    "directory-scope-limits-the-sweep" => directory_scope_limits_the_sweep(s)
     "merged-branches-are-consolidated-before-gc" => merged_branches_are_consolidated_before_gc(s)
     "branch-consolidation-requires-matching-default-and-clean-state" => branch_consolidation_requires_matching_default_and_clean_state(s)
     "branch-consolidation-honors-upstream-and-concurrent-changes" => branch_consolidation_honors_upstream_and_concurrent_changes(s)
@@ -993,6 +1067,7 @@ let cases = if args.len() > 0 { args } else {[
   "interrupt-stops-package-cache-child", "interrupt-stops-git-gc-child", "project-cleanup",
   "open-projects-are-kept", "open-projects-are-kept-by-the-real-lsof",
   "project-cleanup-finds-system-lsof-off-path", "second-sweep-is-refused-while-one-holds-the-home",
+  "directory-scope-limits-the-sweep",
   "merged-branches-are-consolidated-before-gc", "branch-consolidation-requires-matching-default-and-clean-state",
   "branch-consolidation-honors-upstream-and-concurrent-changes", "branch-consolidation-covers-bare-detached-and-linked-worktrees",
   "branch-consolidation-planning-is-constant-in-branch-count", "branch-consolidation-survives-a-refused-batch",
