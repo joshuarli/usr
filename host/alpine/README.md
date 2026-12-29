@@ -439,7 +439,8 @@ The desktop layer runs its own preflight checks before the first change, then:
   and Chromium packages, keeping dwl for recovery,
 - on modern CPUs, downloads the newest `release-*` ghostty-custom Wayland binary for the
   machine architecture with `build/ghostty.sh`, verifies its SHA256SUMS and
-  installs it to `/usr/local/bin/ghostty-custom` with its terminfo,
+  installs it to `/usr/local/bin/ghostty-custom` with its terminfo compiled by
+  `tic -x` from `+show-terminfo` (the November 29 release still needs the local SSH shim),
 - on modern x86_64, downloads the newest `helium-*` prerelease with
   `build/helium.sh`, verifies its SHA-256 and acceptance sidecar, and installs
   it under `/usr/local/lib/helium` with `/usr/local/bin/helium`; the same step
