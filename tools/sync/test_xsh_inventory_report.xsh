@@ -1,0 +1,49 @@
+use sync_inventory
+use xsh_prepared as xp
+
+let temp = fs.tempdir()?
+defer { temp.close()? }
+let home = temp.host_path()?
+let managed = fp"{home}/.local/bin"
+let alternate = fp"{home}/other"
+managed.mkdir(parents: true)?
+alternate.mkdir()?
+fp"{managed}/fd".write("fixture", mode: 0o755)?
+fp"{alternate}/rg".write("fixture", mode: 0o755)?
+fp"{alternate}/fd".symlink(to: fp"{managed}/fd")?
+let package = fp"{home}/package"
+fp"{package}/bin".mkdir(parents: true)?
+fp"{package}/codex-path".mkdir()?
+fp"{package}/bin/codex".write("fixture", mode: 0o755)?
+fp"{package}/codex-path/rg".write("fixture", mode: 0o755)?
+fp"{managed}/codex".symlink(to: fp"{package}/bin/codex")?
+let rows = sync_inventory.observations(["fd", "rg", "gh"], home, alternate.display())?
+xp.expect(rows[0].local_bin, "local fd")?
+xp.expect(!rows[0].alternate, "a symlink to the managed fd is not another provider")?
+xp.expect(!rows[1].local_bin, "missing rg launcher")?
+xp.expect(rows[1].alternate, "alternate rg")?
+xp.expect(rows[1].bundled, "bundled rg")?
+xp.expect(!rows[2].alternate, "missing gh")?
+fp"{package}/codex-path/rg".remove()?
+let missing = sync_inventory.observations(["rg"], home, "")?
+xp.expect(!missing[0].bundled, "unverified bundle")?
+xp.expect(!missing[0].alternate, "no alternate")?
+let root = xp.repository()?
+let found = xp.environment(home, home: home, search: [alternate])?
+let argv = [root.display(), f"{root}/tools/sync/tools.lock.json", "x86_64-unknown-linux-musl", "list", "--inventory"]
+let script = fp"{root}/tools/sync/sync.xsh"
+let first = xp.run_script(script, argv, found, root)?
+let second = xp.run_script(script, argv, found, root)?
+xp.same_int("report exit", first.code, 0)?
+xp.same("report reproducible", first.out, second.out)?
+let report = json.decode(first.out)?.require(Map[Any])?
+let profiles = report.get("profiles")?.require(List[sync_inventory.ProfileInventory])?
+xp.same_int("desktop profile assumptions", profiles.len(), 10)?
+for profile in profiles {
+  xp.expect("fd" in profile.tools and "rg" in profile.tools and "gh" in profile.tools, "desktop selection omits a target utility")?
+}
+let results = report.get("observations")?.require(List[sync_inventory.ExecutableObservation])?
+let rg = [row for row in results if row.name == "rg"]
+xp.same_int("rg observation count", rg.len(), 1)?
+xp.expect(!rg[0].local_bin and rg[0].alternate and !rg[0].bundled, "report must distinguish providers")?
+print "inventory observations passed"

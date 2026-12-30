@@ -194,3 +194,42 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   let musl = if platform == "linux" and arch in ["x86_64", "aarch64"] { musl_userland()? } else { false }
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
 }
+
+## Observations do not establish absence outside the locations examined.
+export type ExecutableObservation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool}
+## Declared tools, launchers and prerequisites for a specific host selection.
+export type ProfileInventory = {host: Host, tools: List[Str], declared: List[Str], executables: List[ProfileExecutable]}
+## Launcher names and installation prerequisites for one declared tool.
+export type ProfileExecutable = {tool: Str, names: List[Str], prerequisites: List[Str]}
+
+## Observe local launchers, alternate PATH providers, and the installed Codex rg bundle.
+export proc observations(names: List[Str], home: Path, search: Str) -> Result[List[ExecutableObservation], Error] {
+  let bindir = fp"{home}/.local/bin"
+  let codex = fp"{bindir}/codex".resolve()
+  var rows: List[ExecutableObservation] = []
+  for name in names {
+    let managed = runnable(fp"{bindir}/{name}")
+    var alternate = false
+    for directory in search.split(":") {
+      if directory != "" and Path(directory).normalize() != bindir.normalize() {
+        let candidate = fp"{directory}/{name}"
+        if runnable(candidate) {
+          let managed_target = fp"{bindir}/{name}".resolve()
+          let candidate_target = candidate.resolve()
+          if managed_target is Err(_) or candidate_target is Err(_) or managed_target? != candidate_target? { alternate = true }
+        }
+      }
+    }
+    let bundled = if let Ok(binary) = codex { name == "rg" and runnable(fp"{binary.parent().parent()}/codex-path/rg") } else { false }
+    rows = rows.push(ExecutableObservation(name: name, local_bin: managed, alternate: alternate, bundled: bundled))
+  }
+  Ok(rows)
+}
+
+## Select a profile with the same tool and prerequisite rules as sync.
+export proc profile_inventory(host: Host, server_tools: Path, switches: Map[Bool]) -> Result[ProfileInventory, Error] {
+  let tools = default_tools(host, server_tools, switches)? |> sort
+  let all = declared(tools)
+  let entries = [ProfileExecutable(tool: tool, names: executables(tool), prerequisites: prerequisites(tool)) for tool in all]
+  Ok(ProfileInventory(host: host, tools: tools, declared: all, executables: entries))
+}
