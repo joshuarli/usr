@@ -13,6 +13,6 @@
   },
   "constraints": [{"name": "maxrss_mib", "max": 512}],
   "cases": {"expected": ["todo-list"]},
-  "contract": {"paths": ["experiments/usr-todo-list.json", "tools/bench/bench.sh", "tools/bench/bench.xsh", "tools/bench/fixtures/backlog.md",
+  "contract": {"paths": ["experiments/usr-todo-list.json", "tools/bench/bench.sh", "tools/bench/bench.xsh", "tools/bench/fixtures/backlog.txt",
                          "tools/bench/oracle.xsh", "tools/bench/workload.xsh"]}
 }

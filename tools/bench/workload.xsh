@@ -420,7 +420,7 @@ proc backlog_tree(f: Fixture) -> Result[Path, Error] {
   let tree = fp"{f.scratch}/backlog"
   return Ok(tree) when tree.exists()?
   tree.mkdir()?
-  fp"{tree}/TODO.md".write(oracle.backlog(fp"{f.root}/tools/bench/fixtures/backlog.md".read_text()?, oracle.TICKETS, "BEN")?)?
+  fp"{tree}/TODO.md".write(oracle.backlog(fp"{f.root}/tools/bench/fixtures/backlog.txt".read_text()?, oracle.TICKETS, "BEN")?)?
   git(f, tree, ["init", "-q"])?
   let checked = execute(f, tool_call(f, f"{bin(f)}/todo", ["check", "--json"], tree, null))?
   expect_exit(checked, 0)?

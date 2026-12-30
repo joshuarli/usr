@@ -7,7 +7,7 @@ evidence and the accepted reference.
 
 `usr-todo-list.json` wraps the existing `todo-list` benchmark workload. Its
 `contract.paths` freezes the evaluator (`tools/bench/bench.sh` and the XSH modules it runs), the fixture
-source (`tools/bench/fixtures/backlog.md`) and the definition itself; the todo implementation remains the
+source (`tools/bench/fixtures/backlog.txt`) and the definition itself; the todo implementation remains the
 candidate. The objective is the absolute 512 MiB peak-memory budget enforced by
 the constraint.
 

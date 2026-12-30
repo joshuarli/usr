@@ -212,7 +212,7 @@ proc shipped_definition_is_a_valid_contract() -> Result[Unit, Error] {
   let loaded = definition.from_json(json.decode(fp"{source}/experiments/usr-todo-list.json".read_text()?)?)?
   expect(loaded.metric.kind == "wall_time" and loaded.metric.source == "reported", "metric")?
   expect(loaded.expected == ["todo-list"], "cases")?
-  expect(loaded.paths == ["experiments/usr-todo-list.json", "tools/bench/bench.sh", "tools/bench/bench.xsh", "tools/bench/fixtures/backlog.md",
+  expect(loaded.paths == ["experiments/usr-todo-list.json", "tools/bench/bench.sh", "tools/bench/bench.xsh", "tools/bench/fixtures/backlog.txt",
                           "tools/bench/oracle.xsh", "tools/bench/workload.xsh"], "contract paths " + loaded.paths.join(separator: ","))
 }
 
