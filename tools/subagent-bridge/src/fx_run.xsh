@@ -152,7 +152,7 @@ proc acp_outcome(ran: process_table.Run, job: Job, receipt: Map[Any]) -> Result[
     "provider_stop" => {
       let stop = records.text(receipt, "provider_stop") ?? ""
       require(stop != "", f"Invalid {label(job)} ACP termination receipt")?
-      f"{label(job)} {stop}"
+      if stop == "opencode-go subscription unavailable" { stop } else { f"{label(job)} {stop}" }
     }
     else => f"{reason ?? ""}: {label(job)} ACP run ended without completing (stop reason {shown(receipt, "stop_reason")?})"
   }
