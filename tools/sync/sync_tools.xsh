@@ -260,10 +260,10 @@ proc retire_mactop(home: Path, ownership: Path) -> Result[Unit, Error] {
                     sync_uninstall.Entry(kind: "D", path: fp"{apps}/mactop.app"),
                     sync_uninstall.Entry(kind: "F", path: fp"{site.dest}/mactop"),
                     sync_uninstall.Entry(kind: "F", path: fp"{site.state}/mactop")]
-  let manifest = sync_ownership.load(ownership)?
   var retired: List[sync_uninstall.Entry] = []
   for item in candidates {
     if !sync_ownership.recorded(ownership, item.kind, item.path)? { continue }
+    let manifest = sync_ownership.load(ownership)?
     let stat = match fs.stat(item.path, follow_symlinks: false) {
       Ok(found) => found
       Err(failure) => {
