@@ -500,7 +500,12 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   guest.must(rig, "! pidof Xwayland >/dev/null")?
   guest.must(rig, "kill $(pidof tinyland)")?
   guest.must(rig, "for i in $(seq 90); do ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\" && break; sleep 1; done; ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\"", 120000)?
-  guest.must(rig, "doas -u josh env HOME_DESKTOP=dwl /usr/local/bin/home-session >/dev/null 2>&1 & for i in $(seq 90); do pidof dwl >/dev/null && break; sleep 1; done; pidof dwl >/dev/null", 120000)?
+  vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("HOME_DESKTOP=dwl home-session\n")?, 30000)?
+  let dwl_started = guest.run_code(rig, "for i in $(seq 90); do pidof dwl >/dev/null && break; sleep 1; done; pidof dwl >/dev/null")?
+  if dwl_started != 0 {
+    dump_graphical_state(rig, "dwl recovery session did not start")?
+    return Err(fail("dwl recovery session did not start"))
+  }
   guest.must(rig, "kill $(pidof dwl); for i in $(seq 30); do ! pidof dwl >/dev/null && break; sleep 1; done; ! pidof dwl >/dev/null", 120000)?
   poweroff(rig)?
   record("graphical", marks, started)
