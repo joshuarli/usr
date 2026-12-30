@@ -2,7 +2,7 @@ type Object = Map[Str, Any]
 enum Mode { Fixture, Checkout }
 enum Field: Str {
   Title = "title", Scope = "scope", Priority = "priority", Campaign = "campaign",
-  Gates = "gate_ids", Dependencies = "depends_on", Decisions = "decision_ids",
+  Gates = "gate_ids", Dependencies = "depends_on", Decisions = "decision_ids", Capabilities = "capabilities",
   Problem = "problem", Recommendation = "recommendation", DoneWhen = "done_when",
 }
 enum CloseField: Str { Revision = "revision", Verified = "verified" }

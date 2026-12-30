@@ -296,6 +296,11 @@ test ordinary_ticket_is_filed_closed_and_reopened { |ctx|
   assert closed.get("completion")?.require(Object)?.get("revision")? == fixed
   let ready = run.text $runtime $reader "--" ready --source fixture/usr $closed_at $tickets
   assert "WRK-2" in ready
+  let second = (tickets / "WRK-2.json").read_bytes()?.sha256().hex()
+  assert live(runtime, "edit", root, closed_at, "WRK-2", second, "{\"capabilities\":[\"macos-host\"]}")?.ok
+  let waiting = run.text $runtime $reader "--" show WRK-2 --source fixture/usr $closed_at $tickets
+  assert "capability-unavailable" in waiting
+  (tickets / "WRK-2.json").write(json.encode(dependent)?)
   let reopened = live(runtime, "resume", root, closed_at, "WRK-1", file.read_bytes()?.sha256().hex(), "{}")?
   assert reopened.ok
   let record = json.decode(file.read_text()?)?.require(Object)?
