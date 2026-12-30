@@ -499,7 +499,9 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "! pidof Xwayland >/dev/null")?
   guest.must(rig, "kill $(pidof tinyland)")?
-  guest.must(rig, "for i in $(seq 90); do ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\" && break; sleep 1; done; ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\"", 120000)?
+  # The login shell exists before it can receive QMP keystrokes. Check its prompt on the active console.
+  let ready = "! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\" && tr -s ' \\n' ' ' < /dev/vcs1 | grep -q ' [$] *$'"
+  guest.must(rig, f"for i in $(seq 90); do {ready} && break; sleep 1; done; {ready}", 120000)?
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("HOME_DESKTOP=dwl home-session\n")?, 30000)?
   let dwl_started = guest.run_code(rig, "for i in $(seq 90); do pidof dwl >/dev/null && break; sleep 1; done; pidof dwl >/dev/null")?
   if dwl_started != 0 {

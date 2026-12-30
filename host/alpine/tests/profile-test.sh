@@ -22,7 +22,7 @@ exit 0
 EOF
 cat > "$home/.local/bin/ish" <<'EOF'
 #!/bin/sh
-command -v ish-path-probe >/dev/null
+command -v ish-path-probe >/dev/null && printf '%s\n' 'ish started'
 EOF
 chmod 0755 "$stubs/tty" "$home/.local/bin/ish-path-probe" "$home/.local/bin/ish"
 if ! HOME=$home PATH=$stubs /bin/sh -ic ". \"\$1\"" profile "$root/config/profile.sh" >/dev/null 2>&1; then
@@ -40,6 +40,12 @@ hook=$scratch/portable.sh
 sed "s|^	hook=.*|	hook=$hook|" "$root/config/profile-portable.sh" >"$hook"
 mkdir -p "$home/.config/sh" "$home/.config/ish"
 cp "$usr_root/dotfiles/base/.config/sh/config.sh" "$home/.config/sh/config.sh"
+shown=$(env HOME="$home" ENV='' PATH="$stubs:/usr/bin:/bin" /bin/sh -ic '. "$0"' "$hook" 2>/dev/null)
+if [ "$shown" != 'ish started' ]; then
+	printf '%s\n' 'profile-test: portable login did not start ish' >&2
+	exit 1
+fi
+rm "$home/.local/bin/ish"
 cat >"$home/.config/ish/config.ish" <<'EOF'
 set PAGER less
 alias  greet  printf '%s %s\n' hello
