@@ -346,7 +346,9 @@ proc shortcut(socket: Path, keys: List[Str]) -> Result[Unit, Error] {
 proc use_browser(rig: guest.Rig) -> Result[Unit, Error] {
   let socket = fp"{rig.work}/qmp.sock"
   guest.must(rig, "echo '<body style=\"background:#416b52\"><input autofocus oninput=\"if(this.value===&quot;x200&quot;)document.body.style.background=&quot;#73416d&quot;\">' >/tmp/page.html")?
-  vm.qmp_run(socket, vm_qemu.type_steps("wl-copy x20\nbrowser --no-first-run --user-data-dir=/tmp/x200-profile /tmp/page.html\n")?, MINUTE)?
+  vm.qmp_run(socket, vm_qemu.type_steps("wl-copy x20\n")?, MINUTE)?
+  time.sleep(3s)?
+  vm.qmp_run(socket, vm_qemu.type_steps("browser --no-first-run --user-data-dir=/tmp/x200-profile /tmp/page.html\n")?, MINUTE)?
   wait_for_colour(rig, "AkR")?
   shortcut(socket, ["ctrl", "v"])?
   vm.qmp_run(socket, vm_qemu.type_steps("0")?, MINUTE)?
