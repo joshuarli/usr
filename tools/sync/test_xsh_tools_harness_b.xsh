@@ -15,7 +15,7 @@ const FILE_TYPES = "#!/bin/sh\ncase \"\x24(head -c 5 \"\x242\")\" in MACHO) echo
 
 proc normalize(text: Str) -> Result[Str, Error] {
   let staged = regex.compile("(\\.local/bin/)\\.([\\w-]+)\\.\\w{6,}(?:\\.tmp)?")?
-  let apps = regex.compile("(Applications/\\.(?:mactop|view)(?:-previous)?)\\.\\w{6,}")?
+  let apps = regex.compile("(Applications/\\.view(?:-previous)?)\\.\\w{6,}")?
   let named = regex.compile("(\\.(?:agent-desktop-activate|ghostty-custom-previous|ghostty-custom|agent-desktop))\\.[A-Za-z0-9_]{4,}")?
   let settings = regex.compile("\\.settings\\.json\\.\\d+")?
   let first = staged.replace(text, with: r"${1}." + r"${2}" + ".<stage>")

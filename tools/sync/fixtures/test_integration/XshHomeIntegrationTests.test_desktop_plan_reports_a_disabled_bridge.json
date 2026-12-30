@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 53,
+     "apply": 52,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -153,11 +153,6 @@
      {
       "detail": "missing less",
       "name": "tool:lz",
-      "state": "apply"
-     },
-     {
-      "detail": "missing mactop",
-      "name": "tool:mactop",
       "state": "apply"
      },
      {
