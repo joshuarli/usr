@@ -12,6 +12,8 @@ This is the single plan for this repository: all current and future work, and th
 
 - **XFX + XD adoption and harness retirement (owner direction):** replace FX, Pi and Codex via native XFX, XD and official Sign in with ChatGPT; Claude stays native. [Campaign](#campaign-xfx--xd-adoption-and-harness-retirement). D6/live spend/production routes retain separate approval gates; begin with consumer inventory and independent closing sets.
 
+- **G7 retirement prepared and parked (2026-12-30).** Draft PR [#479](https://github.com/joshuarli/usr/pull/479) (`retire/pi-codex-fx` at `b3310f14`) holds the Pi/Codex/FX retirement and turns `pi`, `codex`, `fx` and `fx-worker` off; its ledger is 81 `pass` / 7 `verified` / 4 `pending` / 13 `blocked` (950 citations). It waits for the principal's G6/G7 answer. The [handoff](#handoff-2026-12-30-the-g7-retirement-is-parked-for-the-principals-g6g7-answer) has the resume steps.
+
 - **Grok Build 2.x qualification (2026-12-24):** the opt-in harness is implemented and off by default: a pinned 2.0.25 installer, configuration that ignores other harnesses, doctor checks, a bounded headless runner, a 12-task lab and one `qualify` command. No model has run. Outstanding: the owner's login, the live gates and the FX/Pi comparison, all described in [tools/grok-pilot](../tools/grok-pilot/README.md). See the [campaign](#queued-campaign-grok-build-qualification).
 
 - **ThinkPad X200 ready for a hardware trial.** The [workstation campaign](#campaign-alpine-workstation-on-the-x200) now covers a blank disk, the public installer, Tinyland, sandboxed Chromium and two-way clipboard on emulated Penryn.
@@ -99,6 +101,28 @@ Open choices for the owner:
 - The questions in [work/decisions](../work/decisions), among them USR-279 to USR-282, USR-288, USR-293 and USR-294.
 
 After PR 423: add the daily-commands test to the Mac job, as a change of its own.
+
+### Handoff, 2026-12-30: the G7 retirement is parked for the principal's G6/G7 answer
+
+**State.** Nothing is running for the XFX + XD qualification. `main` was `2166dd44` when this handoff was committed. Draft PR [#479](https://github.com/joshuarli/usr/pull/479) ("DO NOT MERGE") is the whole prepared retirement, on branch `retire/pi-codex-fx` at `b3310f14`, pushed; its worktree is `.work/wt/retire-g7` on sentry. It is not to be merged until the principal answers G6 (production defaults) and G7 (retirement approval) in [the ledger](verification/xfx-xd-retirement-2026-12-26.md).
+
+**What the branch holds** (30 commits from `b77577e9`; item list in the PR body):
+
+- removes the Pi and Codex installers, auth, doctor checks and home links; `harnesses.json` sets `pi`, `codex`, `fx` and `fx-worker` false; the policy projections regenerate with no shipped bridge route and Claude stays native (the shared `AGENTS.md`/`lean.md` are projected from `.Claude`).
+- removes the Pi SDK host and its JavaScript workers, the FX-only auxiliary accounting (FX-18) and the installed-FX lab (FX-20), the FX worker/supervisor fake tests and checks, and the files only Pi/Codex used.
+- keeps the XFX worker and its shared `fx_acp_supervisor.xsh`/`fx_supervision.xsh`/`fx_run.xsh`, the FX install/policy code behind the off switches (policy retirement follows after G7), the historical `pi_run.xsh`, and the bench `sdk-host.xsh`/`sdk_host.mjs`.
+- main also carries PR #490's `verified` consumer status: G1 counts `pass` and `verified` alike and no longer waits on G7; a `G7` `pass` with `verified` rows still present fails the evidence gate, including `--lint`.
+- branch ledger: **81 pass / 7 verified / 4 pending (FX-07, PI-07, CG-02, XD-09) / 13 blocked**, 950 citations valid, `qualify --lint` exit 0. CI on `b3310f14` was 16 passed / 0 failed (macOS, Ubuntu 1–4, Alpine VM x4, bridges, policy).
+
+**Before merging (after the principal's G6/G7 answer):**
+
+1. Merge current `origin/main` into `retire/pi-codex-fx`. The branch conflicts with `main` since `b3310f14` (main moved 53 commits through `2166dd44`): both modified `docs/agent-setup.md`, `docs/pi.md`, `dotfiles/base/.agents/skills/orchestrate/SKILL.md`, `dotfiles/base/.fx/AGENTS.md`, `dotfiles/base/.grok/AGENTS.md`, `dotfiles/base/.pi/agent/AGENTS.md`, `dotfiles/bridge-routes-test.xsh`, `dotfiles/xfx-worker-test.xsh`, `harnesses.json`, `tools/js-allowlist/allowlist.txt`, `tools/policy/policy.generated.json`, `tools/policy/tests/pins.xsh`, `tools/subagent-bridge/README.md`, `tools/subagent-bridge/src/fx_acp_supervisor.xsh`, `tools/subagent-bridge/src/worker_routes.xsh`; main modified while the branch deletes `dotfiles/bridge_pi.xsh`, `dotfiles/fx-supervisors-test.xsh`, `dotfiles/pi-host-test.xsh`, `tools/pi/codex-api.mjs`, `tools/pi/tests/codex_cases.xsh`, `tools/pi/tests/test_bridge_worker.xsh`, `tools/subagent-bridge/src/child-guard.mjs`, `node_program.xsh`, `pi_host.xsh`, `pi_profile.xsh`, `pi_worker.xsh`, `sdk-worker.mjs`. Re-anchor the ledger's citations where lines moved, then rerun `qualify --lint` and the real-artifact checks.
+2. Flip the 7 `verified` rows (FX-18, FX-20, PI-14, PI-16, PI-19, PI-22, CX-08) to `pass` and recount the header and G1: 88 pass / 4 pending / 13 blocked.
+3. Undraft PR #479, run full CI green, merge.
+
+**Blocked, not part of this branch:** the 13 `blocked` rows are live-provider turns deferred by the principal; FX-07 and PI-07 wait on an owner-gated live session, CG-02 and XD-09 on live qualification. SY-06 release-tag publication and the `release-912f626` publication are owner-gated.
+
+**Also on main, 2026-12-30:** the mactop retirement fixes landed via PR #504 — `b112382c` (a plain comment before non-export `proc retire_mactop`; the `##` doc comment failed the XSH compiler on every fresh-home sync) and `fde6360e` (`retire_mactop` tolerates an unreadable ownership manifest instead of aborting every `sync tools` run with `unexpected end of file`). The CI gap that let the red push land — a push to main runs only the macOS fresh-home job; the Ubuntu shards are pull-request-only — is in the owner queue.
 
 ## Charter
 
