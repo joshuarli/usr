@@ -1,0 +1,21 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-143"
+  },
+  "title": "Qualify external GitHub and download integrations",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Local fixtures and mocks do not establish GitHub branch operations or live installer download behavior. Where: tools/close-stale-prs/src/close_stale_prs.xsh and dotfiles/close-stale-prs-test.xsh; tools/sync XSH installer suites. Blocked by: external: disposable GitHub resources and authorized download endpoints for bounded live installer/branch-operation checks.",
+  "recommendation": "Run bounded checks against disposable GitHub resources and authorized download endpoints, preserving destructive-operation safeguards.",
+  "scope": [
+    "tools/close-stale-prs/src/close_stale_prs.xsh",
+    "dotfiles/close-stale-prs-test.xsh",
+    "tools/sync"
+  ],
+  "capabilities": [
+    "external-dependency"
+  ]
+}

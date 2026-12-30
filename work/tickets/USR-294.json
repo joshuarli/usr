@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-294"
+  },
+  "title": "Installing a tool deletes hidden files beside its launcher",
+  "priority": "P4",
+  "state": "open",
+  "problem": "After it replaces `~/.local/bin/NAME`, sync removes what a killed writer staged there. The pattern also accepts Python `mkstemp` names, any eight of `[a-z0-9_]`, so a user's own `.fd.original` or `.fd.disabled` is deleted without a word when `fd` is installed. The recovery and concurrency tests clean up after a killed Python sync on purpose. Where: tools/sync/sync_ownership.xsh (`is_temporary`). Blocked by: owner: agree that sync no longer cleans up after a killed Python sync.",
+  "recommendation": "Python sync is retired. Accept only the names the XSH executor stages, and drop the Python cases from those tests.",
+  "decision_ids": [
+    "USR-294/python-sync-cleanup"
+  ],
+  "scope": [
+    "tools/sync/sync_ownership.xsh"
+  ]
+}

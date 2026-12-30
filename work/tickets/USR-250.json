@@ -1,0 +1,16 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-250"
+  },
+  "title": "Threadripper writes 3 to 4 TB to its disk each day",
+  "priority": "P2",
+  "state": "open",
+  "problem": "The drive took 9.5 TB in the 3 days to 2026-12-22 and 22.0 TB in the 5.5 days to 2026-12-25. On 2026-12-25 from 09:27 to 10:12 UTC it took 81.3 GB (a rate of 2.6 TB a day): agent sessions outside `agent-admit` (`openrc`) 37%, admitted jobs (`experimental`) 26%, `ctrs` containers 19%, and 17% in no group (filesystem journal and metadata). The largest single writers were one BuildKit container (12.8 GB), the GrapheneOS build in /work/grapheneos (12.3 GB) and builds and tests in three XSH worktrees (about 9 GB). About 10 GB of the `openrc` share was usr's own XSH sync suites, run for this ticket's branch. Kache wrote 1.7 GB, the one running VM 0.2 GB, and logs almost nothing. Since boot `ctrs` wrote 5.6 TB and Niceforge guests 1.0 TB. Where: the root drive (Crucial P3 Plus 2 TB, QLC, ext4, 90% full); /sys/fs/cgroup/*/io.stat; host/alpine/config/sysctl.conf.",
+  "recommendation": "Each change belongs to its owner. XSH: `promote` in src/prepared_cache.rs rewrites a stored program of up to 6 MB to add its proof and renames it over the old one, which makes ext4 write it out at once; keep the proof in its own file. With that rewrite off and the cache removed after each case, three usr suites wrote 83 MB instead of 500 MB. ctrs: record bytes written per build, then find what the BuildKit container rewrites. jfltespr: keep the GrapheneOS `out` directory on a second drive (an owner purchase). Host owner: try `vm.dirty_expire_centisecs` at 12000 for a day, so that build files deleted within two minutes never reach the disk, at the cost of losing up to two minutes of unsynced work in a crash. Do not move scratch to RAM while the host needs 25% of its memory free. Acceptance: `wbytes` of the root io.stat grows by less than 1.5 TB over a working day.",
+  "scope": [
+    "host/alpine/config/sysctl.conf"
+  ]
+}

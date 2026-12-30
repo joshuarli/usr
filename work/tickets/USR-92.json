@@ -1,0 +1,21 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-92"
+  },
+  "title": "Retiring pi-build would still leave the pinned Pi runtime without a producer",
+  "priority": "P4",
+  "state": "open",
+  "problem": "pi-build is the only pinned producer of the Pi 1.10.0 CLI, SDK and pi-subagents 0.90.0 closure. USR-160 removed the agent-intercom companions from usr's consumption and from the pi-build release, so the remaining dependency is the runtime archive itself: dropping pi-build after an FX migration would leave the optional Pi route and its bridge dependency without a verified release source. Where: tools/pi/runtime.pin.json; docs/roadmap.md (Campaign: Pi build); docs/pi.md. Blocked by: owner: decision and a pinned replacement producer for the Pi runtime closure before any pi-build retirement.",
+  "recommendation": "Before any pi-build retirement, move runtime packaging, provenance and pinning to another pinned release source, and verify sh sync tools pi installs and the bridge links to that closure unchanged.",
+  "decision_ids": [
+    "USR-92/pi-build-retirement"
+  ],
+  "scope": [
+    "tools/pi/runtime.pin.json",
+    "docs/roadmap.md",
+    "docs/pi.md"
+  ]
+}

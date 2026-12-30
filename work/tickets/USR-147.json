@@ -1,0 +1,21 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-147"
+  },
+  "title": "Verify macOS setup mutations on a disposable host",
+  "priority": "P4",
+  "state": "open",
+  "problem": "Fixture tests mock preference writes and host commands, so actual macOS setup mutations and recovery are not established by them. Blocked by: hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery.",
+  "recommendation": "Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.",
+  "scope": [
+    "host/macos/sync-test.xsh",
+    "host/macos/macos-test.xsh",
+    "host/macos/lean-test.xsh"
+  ],
+  "capabilities": [
+    "missing-hardware"
+  ]
+}

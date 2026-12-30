@@ -127,7 +127,9 @@ proc a_run_whose_output_fails_validation_exits_nonzero_without_timings() -> Resu
   let copy = fresh("invalid-run")?
   let shim = fp"{copy}/dotfiles/base/.local/bin/todo"
   shim.parent().mkdir(true)?
-  fp"{copy}/TODO.md".write(fp"{source}/TODO.md".read_text()?)?
+  let backlog = p"tools/bench/fixtures/backlog.md"
+  (copy / backlog).parent().mkdir(true)?
+  (copy / backlog).write((source / backlog).read_text()?)?
   shim.write("#!/bin/sh\ncase \"$1\" in\n    check) printf '%s\\n' '{\"ok\":true,\"errors\":[]}' ;;\n    list) printf '%s\\n' '{\"tickets\":[],\"next\":1}' ;;\nesac\n", 493)?
   let ran = bench_cli(copy, ["--only", "todo-list", "--rounds", "1"])?
   expect(ran.code == 1, f"exit {ran.code}: {ran.err}")?

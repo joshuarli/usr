@@ -580,7 +580,7 @@ export proc backlog(source: Str, count: Int, prefix: Str) -> Result[Str, Error] 
     let body = block.split("\n", maxsplit: 1)[1]
     bodies = bodies.push([line for line in body.split("\n") if !line.starts_with("- **Blocked by:**")].join(separator: "\n"))
   }
-  expect(!bodies.is_empty() and bodies.len() == titles.len(), "TODO.md has no parseable tickets to seed the backlog fixture")?
+  expect(!bodies.is_empty() and bodies.len() == titles.len(), "the source backlog has no parseable tickets")?
   var tickets: List[Ticket] = []
   for number in range(1, count + 1) {
     let index = (number - 1) % bodies.len()

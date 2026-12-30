@@ -1,0 +1,25 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-260"
+  },
+  "title": "Install agy on Alpine once Google ships a musl build",
+  "priority": "P4",
+  "state": "open",
+  "problem": "Google publishes no musl manifest for Antigravity: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64_musl.json and linux_arm64_musl.json answered 404 on 2026-12-25, and its own installer refuses musl hosts. Alpine hosts therefore leave agy out of their default tools, and `sh sync tools agy` refuses there. Where: tools/sync/sync_inventory.xsh (`default_tools`); host/alpine/tools-server.txt; tools/sync/sync_app_tools.xsh (`install_antigravity_musl`); docs/antigravity-native.md. Blocked by: external: Google publishes a musl manifest for Antigravity.",
+  "recommendation": "When the manifests answer 200, add agy back to the musl defaults and to host/alpine/tools-server.txt, and correct the docs. The archive layout that `install_antigravity_musl` expects is unproven, because no musl archive has been seen.",
+  "done_when": [
+    "`sh host/alpine/tests/vm.sh --fresh` passes with agy installed in the server and desktop profiles before the change merges."
+  ],
+  "scope": [
+    "tools/sync/sync_inventory.xsh",
+    "host/alpine/tools-server.txt",
+    "tools/sync/sync_app_tools.xsh",
+    "docs/antigravity-native.md"
+  ],
+  "capabilities": [
+    "external-dependency"
+  ]
+}

@@ -126,7 +126,6 @@ const XFX_ADOPT = Area(label: "`xfx-adopt` legacy FX session adoption (`tools/xf
 const XFX_ADOPTION = Area(label: "XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`)")
 const GROK = Area(label: "`tools/grok-pilot` Grok Build runner, lab and qualification gates")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
-const BACKLOG = Area(label: "This repository's backlog (`TODO.md`)")
 const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
 const SWARM = Area(label: "`swarm` agents in boxes environments (`tools/swarm`)",
   note: "`sh tools/swarm/tests/test.sh attacks HOST` needs a machine where boxes runs containers")
@@ -580,7 +579,6 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/todo", @XSH_TEST], tmpdir: true),
     chk("todo", [TODO], ["sh", "tools/todo/tests/parity.sh"], ["tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
-    chk("backlog", [BACKLOG], ["sh", "dotfiles/base/.local/bin/todo", "check"], ["TODO.md", "tools/todo/src/", "dotfiles/base/.local/bin/todo"]),
     chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json",
       "tools/code-mode/bench/xfx_harness.xsh", "tools/code-mode/bench/fx_harness.xsh", "tools/sync/xfx.pin.json", "dotfiles/xsh_test.xsh"], tmpdir: true),

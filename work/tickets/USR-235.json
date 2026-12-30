@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-235"
+  },
+  "title": "OMP sends a fifth of its requests with almost no prompt-cache hit",
+  "priority": "P3",
+  "state": "open",
+  "problem": "In the 2026-12-20 audit, 1,869 of about 9,450 OMP requests read under 10% of their input from the prompt cache. They made up 85% of all uncached input. Nearly all came within 5 minutes of the previous request in the same session, so cache expiry does not explain them. The cause is unknown. Where: tools/sync/omp-config.yml; tools/sync/omp-launch.sh; dotfiles/base/.omp/agent/; OMP session records on the two Macs (usage fields).",
+  "recommendation": "Group the misses by provider, model and what changed since the previous request (tool list, system prompt, model switch, compaction, provider routing). Reproduce the largest group in one scratch session, then fix the setting that breaks the prefix or report it upstream. Acceptance: a repeat of the same count over a later week shows which group moved.",
+  "scope": [
+    "tools/sync/omp-config.yml",
+    "tools/sync/omp-launch.sh",
+    "dotfiles/base/.omp/agent"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-281"
+  },
+  "title": "A ghostty install that stops halfway stops setup or keeps no terminfo",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The script installs the binary, then its tag, then the terminfo entries. Stopped after the binary, the next run calls the binary somebody else's and stops before its first change. Stopped after the tag, the probe reports the release as installed, and the terminfo entries are never written. Where: host/alpine/build/ghostty.sh; host/alpine/prov_tasks.xsh (`ghostty_probe`). Blocked by: owner: approve a change to what the provisioner does on a real host.",
+  "recommendation": "Write the tag last and the binary directly before it, and let the probe look for the terminfo entry.",
+  "decision_ids": [
+    "USR-281/ghostty-install-order"
+  ],
+  "scope": [
+    "host/alpine/build/ghostty.sh",
+    "host/alpine/prov_tasks.xsh"
+  ]
+}

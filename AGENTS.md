@@ -24,7 +24,7 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 ## Where things are
 
 Use the [repository map](docs/development.md#where-things-are) to locate component guides.
-See [roadmap](docs/roadmap.md) for campaigns and [TODO](TODO.md) for deferred work.
+See [roadmap](docs/roadmap.md) for campaigns and [work/tickets](work/tickets) for deferred work.
 
 ## Background work
 
