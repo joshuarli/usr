@@ -72,6 +72,9 @@ export function guardTransport({ key, catalog, placeholder, models, wireEffort, 
         let reserved = 0;
         if (limits) {
             if (violation) throw violation;
+            // OpenAI bills its hosted tools beside the tokens, so the estimate would miss them.
+            const tools = [body, ...(Array.isArray(body.input) ? body.input : [])].flatMap(item => item?.tools ?? []);
+            if (tools.some(tool => tool?.type !== "function" && tool?.type !== "custom")) deny("Direct API request names a hosted tool");
             if (requests >= limits.maxRequests) deny("Direct API request budget exhausted");
             body.max_output_tokens = Math.min(body.max_output_tokens ?? limits.maxOutputTokens, limits.maxOutputTokens);
             const payload = JSON.stringify(body);

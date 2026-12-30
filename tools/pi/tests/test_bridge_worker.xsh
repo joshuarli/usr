@@ -253,7 +253,13 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
       xsh_test.expect(rejected == (name == "rejected") and secret not in text, "wrong rejection or exposed key")?
       if name == "limited" { xsh_test.has("request count", text, "Direct API request budget exhausted")? }
       if name == "costly" { xsh_test.has("spending limit", text, "spending limit")? }
-      if name == "allowed" { xsh_test.has("direct child output", text, "ACCEPTANCE: met")? }
+      if name == "allowed" {
+        xsh_test.has("direct child output", text, "ACCEPTANCE: met")?
+        let hosted = json.encode({model: pin.id, reasoning: {effort: pin.variant}, input: [{type: "additional_tools", tools: [{type: "web_search"}]}]})?
+        let refused = process.capture(process.command_argv("curl", ["curl", "-sS", "--unix-socket", f"{sockets}/api", "-H", "authorization: Bearer sk-pi-codex-api-placeholder",
+                                                                    "-H", "content-type: application/json", "--data", hosted, "http://localhost/v1/responses"], timeout: 20s))?
+        xsh_test.has("a hosted tool", refused.stdout.utf8()?, "names a hosted tool")?
+      }
       return Ok()
     }
     time.sleep(100ms)?

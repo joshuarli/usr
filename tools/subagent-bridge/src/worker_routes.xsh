@@ -88,11 +88,7 @@ export pure ladder(admitted: session_record.Plan, passed: session_record.Target?
       [target for target in original if target.provider == "openrouter"]
   }
   if passed == null { return all }
-  if admitted.kind == "pi-only" {
-    return [] when admitted.directApi == null or passed.provider == "openrouter"
-    return present([if session_record.direct(passed) { null } else { admitted.directApi }, admitted.terminal])
-  }
-  return [] when admitted.kind not in ["fx-fallback", "codex-last", "xfx-fallback"]
+  return [] when admitted.kind == "leaf" or (admitted.kind == "pi-only" and admitted.directApi == null)
   if admitted.kind == "codex-last" and passed.executor == .Codex { return present([admitted.fx]) + admitted.pi + present([admitted.directApi, admitted.terminal]) }
   if admitted.kind == "codex-last" and passed.executor == .Fx { return present([admitted.directApi, admitted.terminal]) }
   after(all, passed)

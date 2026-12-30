@@ -26,6 +26,7 @@ let temp = scratch.host_path()?.resolve()?
 
 const TOKEN_PASS: Map[Str] = {VERCEL_TOKEN_PASS_API_KEY: "token-pass-fixture"}
 const ROUTER_KEY = "sk-or-v1-fixture"
+const VAULT = "#!/bin/sh\n[ \"$*\" = 'get CODEX_API_KEY' ] || exit 1\necho sk-direct-fixture\n"
 const GO_AND_CODEX = ["opencode-go", "vercel-token-pass", "openrouter", "codex", "codex-bridge-worker"]
 
 proc new_lab(name: Str, enabled: List[Str], serving: List[Str]) -> Result[bridge_lab.Lab, Error] {
@@ -256,7 +257,7 @@ proc pi_transition() -> Result[Unit, Error] {
 
 proc direct_lab(name: Str) -> Result[bridge_lab.Lab, Error] {
   let lab = new_lab(name, ["opencode-go", "pi-codex-api", "openrouter"], [])?
-  xsh_test.write_exec(lab.root / ".local/bin/vault", "#!/bin/sh\n[ \"$*\" = 'get CODEX_API_KEY' ] || exit 1\necho sk-direct-fixture\n")?
+  xsh_test.write_exec(lab.root / ".local/bin/vault", VAULT)?
   Ok(lab)
 }
 
@@ -319,6 +320,18 @@ proc direct_fallback() -> Result[Unit, Error] {
   }
   xsh_test.same("terminal admission and turn", gated_start(lab, changes, 2, failed: id)?.join(" "), f"{gate} {gate}")?
   xsh_test.same("confirmed rejection", provider(bridge_lab.ended(lab, id, changes:)?), "openrouter")?
+  let expert = new_lab("direct-expert", ["opencode-go", "vercel-token-pass", "pi-codex-api"], ["opencode-go", "vercel-ai-gateway"])?
+  xsh_test.write_exec(expert.root / ".local/bin/vault", VAULT)?
+  for turn in [1, 2] { bridge_lab.step(expert, "pi", f"fail '{bridge_lab.QUOTA}'", turn:)? }
+  let laddered = bridge_lab.start(expert, tier: "expert", changes: TOKEN_PASS)?
+  var routes = ["opencode-go"]
+  for _ in range(200) {
+    let now = provider(bridge_lab.ask(expert, bridge_lab.about(expert, "status", laddered)?, changes: TOKEN_PASS)?)
+    if now != routes[-1] { routes += [now] }
+    break when now == "openai"
+    time.sleep(50ms)?
+  }
+  xsh_test.same("the expert's routes", routes.join(" "), "opencode-go vercel-ai-gateway openai")?
   let edited = direct_lab("direct-edit")?
   bridge_lab.step(edited, "pi", f"echo partial >'{edited.work}/partial'\n{rejected}")?
   bridge_lab.shows("no replay after edits", bridge_lab.ended(edited, bridge_lab.start(edited)?)?, {state: "blocked_partial_work"})?
