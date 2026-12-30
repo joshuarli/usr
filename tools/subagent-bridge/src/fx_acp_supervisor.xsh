@@ -1,6 +1,7 @@
 ##! Drives one FX ACP worker over newline JSON-RPC and verifies its termination.
 
 use fx_supervision as fx
+use exhaustion
 use host_admission as admission
 use json_record as records
 use process_table
@@ -831,7 +832,12 @@ proc apply_prompt_response() -> Result[Unit, Error] {
     let encoded = stringify_field(response_raw_prompt, response, "error")?
     stderr_text += "ACP prompt failed: " + records.head(encoded, 500)
     let error_value = records.field(response, "error")
-    if named_provider_stream_error(error_value) != null {
+    let error_message = records.text(as_map(error_value) ?? {}, "message") ?? ""
+    if exhaustion.go_entitlement_error(job_provider, error_message) {
+      provider_stop = "opencode-go subscription unavailable"
+      provider_stop_kind = "subscription_unavailable"
+      trigger_stop("provider_stop")
+    } else if named_provider_stream_error(error_value) != null {
       stream_error = PROVIDER_STREAM_ERROR
       trigger_stop("stream_error")
     } else {
@@ -849,6 +855,12 @@ proc apply_prompt_response() -> Result[Unit, Error] {
   }
   let stop_text = stop_reason ?? ""
   let typed_stop = records.text(outcome, "errorCode") ?? ""
+  if stop_text in ["refusal", "refused"] and (exhaustion.go_entitlement_error(job_provider, typed_stop) or exhaustion.go_entitlement_error(job_provider, records.text(outcome, "errorMessage") ?? "")) {
+    provider_stop = "opencode-go subscription unavailable"
+    provider_stop_kind = "subscription_unavailable"
+    trigger_stop("provider_stop")
+    return Ok()
+  }
   if stop_text == "refusal" {
     if typed_stop != "" and provider_stop_message(typed_stop) {
       provider_stop = typed_stop

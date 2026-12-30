@@ -498,6 +498,14 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       record_prompt(args, params)
       if mode == "crash" { exit 0 }
       if mode == "deadline" { pending_prompt = id_value; continue }
+      if mode == "go-expired" {
+        reply(id_value, {stopReason: "refusal", errorCode: "403 An active OpenCode Go subscription is required to use this model."})
+        continue
+      }
+      if mode == "go-forbidden" {
+        reply(id_value, {stopReason: "refusal", errorCode: "403 Forbidden"})
+        continue
+      }
       if mode == "quota" { append_model_call(args, "quota_exhausted")?; pending_prompt = id_value; continue }
       if mode == "rate-limit" { append_model_call(args, "rate_limited")?; pending_prompt = id_value; continue }
       if mode == "gate" {

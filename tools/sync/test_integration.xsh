@@ -694,8 +694,8 @@ proc disabled_and_unported_tools_fail_without_python(c: xp.Case) -> Result[Unit,
 proc bare_tools_attempts_the_macos_app_tools(c: xp.Case) -> Result[Unit, Error] {
   let rig = tools_rig(c)?
   fp"{rig.root}/host/alpine".mkdir(parents: true)?
-  fp"{rig.root}/host/alpine/tools-server.txt".write("fd\nmactop\n")?
-  xp.same_json("tasks", names_of(report(rig, [], status: 1)?)? |> sort() |> collect(), ["tool:fd", "tool:mactop"])?
+  fp"{rig.root}/host/alpine/tools-server.txt".write("fd\nview\n")?
+  xp.same_json("tasks", names_of(report(rig, [], status: 1)?)? |> sort() |> collect(), ["tool:fd", "tool:view"])?
   xp.expect(!xp.has_entry(fp"{rig.home}/Applications"), "an application directory was created")
 }
 
@@ -922,12 +922,11 @@ proc desktop_apply_attempts_every_default_tool_on_macos(c: xp.Case) -> Result[Un
       found = found.set(parts[2], parts[3])
     }
   }
-  for tool in ["mactop", "view", "xtty"] {
+  for tool in ["view", "xtty"] {
     let reason = if tool == "xtty" { "no prerelease found" } else { "no release found" }
     xp.same(f"tool:{tool}", found.get(f"tool:{tool}")?, f"RuntimeError: install {tool} skipped: {reason}")?
   }
-  xp.expect(!xp.has_entry(fp"{rig.home}/Applications"), "an application directory was created")?
-  xp.expect(!xp.has_entry(fp"{rig.home}/Library/LaunchAgents/com.mactop.plist"), "the mactop agent was written")
+  xp.expect(!xp.has_entry(fp"{rig.home}/Applications"), "an application directory was created")
 }
 
 const CASES = [

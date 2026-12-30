@@ -17,6 +17,7 @@ use sync_ownership
 use sync_release
 use sync_release_tools
 use sync_report
+use sync_uninstall
 use sync_usr_hook
 use sync_xfx
 
@@ -240,6 +241,61 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   execute("tools", arguments, ownership, ownership, graph, tasks, skipped)
 }
 
+## Remove only the verified artifacts left by the retired release tool. This runs under
+## the writer lease before any parallel installation task. A path-only claim is insufficient.
+proc retire_mactop(home: Path, ownership: Path) -> Result[Unit, Error] {
+  let site = sync_locked.site(home, ownership, "retired-apple-darwin", ownership)?
+  let configured = env.get_or("SYNC_APPLICATIONS_DIR", "")?
+  let apps = Path(if configured == "" { "/Applications" } else { configured })
+  let agent = fp"{home}/Library/LaunchAgents/com.mactop.plist"
+  let candidates = [sync_uninstall.Entry(kind: "F", path: agent),
+                    sync_uninstall.Entry(kind: "D", path: fp"{apps}/mactop.app"),
+                    sync_uninstall.Entry(kind: "F", path: fp"{site.dest}/mactop"),
+                    sync_uninstall.Entry(kind: "F", path: fp"{site.state}/mactop")]
+  let manifest = sync_ownership.load(ownership)?
+  var retired: List[sync_uninstall.Entry] = []
+  for item in candidates {
+    if !sync_ownership.recorded(ownership, item.kind, item.path)? { continue }
+    let stat = match fs.stat(item.path, follow_symlinks: false) {
+      Ok(found) => found
+      Err(failure) => {
+        if failure.errno == 2 { continue }
+        return Err(failure)
+      }
+    }
+    if stat.kind != (if item.kind == "D" { "dir" } else { "file" }) or item.path.display() not in manifest.keys() or !sync_ownership.owns(ownership, item.kind, item.path)? {
+      sync_locked.warn(site, f"Retired mactop: preserving modified or unverified managed path {item.path}; review it before removing the old installation")
+      return Ok()
+    }
+    retired = retired.push(item)
+  }
+  return Ok() when retired.len() == 0
+  if sync_locked.lexists(agent) and !sync_ownership.recorded(ownership, "F", agent)? {
+    sync_locked.warn(site, f"Retired mactop: preserving installation beside unmanaged LaunchAgent {agent}")
+    return Ok()
+  }
+  sync_uninstall.screened(home, fp"{home}/.local/bin/kache", retired)?
+  for item in retired {
+    if !sync_ownership.owns(ownership, item.kind, item.path)? {
+      return Err(ToolsError.Invalid(f"Retired mactop path changed during cleanup: {item.path}"))
+    }
+    if item.path == agent and system.uname()?.sysname == "Darwin" {
+      let label = f"gui/{unix.id()?.uid}/com.mactop"
+      let running = process.capture(process.command_argv("/bin/launchctl", ["/bin/launchctl", "print", label]))?
+      if running.status.ok {
+        let stopped = process.capture(process.command_argv("/bin/launchctl", ["/bin/launchctl", "bootout", label]))?
+        if !stopped.status.ok {
+          return Err(ToolsError.Invalid(f"Cannot unload retired mactop LaunchAgent: {stopped.stderr.decode_lossy().trim()}"))
+        }
+      }
+    }
+    item.path.remove()?
+    sync_ownership.merge(ownership, [], [item.path])?
+    sync_locked.warn(site, f"Removed retired mactop path {item.path}")
+  }
+  Ok()
+}
+
 ## Reconcile a selected graph under the writer lease at `writer` and the claims lease beside `ownership`, print the `command` report, and return the exit status.
 export proc execute(command: Str, arguments: List[Str], writer: Path, ownership: Path, graph: check_graph.Graph, tasks: Map[check_graph.Task],
                 extra: List[sync_report.TaskLine]) -> Result[Int, Error] {
@@ -255,6 +311,7 @@ export proc execute(command: Str, arguments: List[Str], writer: Path, ownership:
   ownership.parent().mkdir(parents: true)?
   sync_ownership.drop_stale_claims(ownership)?
   let home = env.path("HOME")?
+  retire_mactop(home, ownership)?
   let data = env.path("XDG_DATA_HOME", fallback: fp"{home}/.local/share")?
   let _ = sync_locked.discard_stale_stages(fp"{home}/.local/bin")?
   let _ = sync_archive_tools.discard_stale_staging(home)?

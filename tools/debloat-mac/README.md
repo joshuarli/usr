@@ -1,7 +1,7 @@
 # debloat-mac
 
 Standalone, read-only macOS userspace atlas and capability-driven
-configuration tool. No dependency on usr, kache, ish, mactop, or any
+configuration tool. No dependency on usr, kache, ish, or any
 personal dotfiles. No Homebrew, no daemon, no host changes by default.
 
 Status: **MAC-0..6, MAC-8 landed; MAC-7 judge implemented, VM leg gated**

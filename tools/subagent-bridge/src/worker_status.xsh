@@ -59,7 +59,7 @@ proc go_on(job: worker_record.Job) -> Result[worker_record.Job, Error] {
 proc moved(job: worker_record.Job) -> Result[Moved, Error] {
   let session = job.session
   let observation = worker_session.observe(job)
-  if snapshots.cut_off(observation) and !(session.execution is session_record.Transition(_)) {
+  if snapshots.cut_off(observation, session.target) and !(session.execution is session_record.Transition(_)) {
     let _ = exhaustion.record(job.directory, session.target, snapshots.shown(observation.error), time.now())?
   }
   if snapshots.can_fall_back(session, observation) {

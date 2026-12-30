@@ -3,6 +3,7 @@
 use capabilities as caps
 use codex_run
 use fx_run
+use exhaustion
 use json_record as records
 use lane_git
 use pi_run
@@ -251,8 +252,8 @@ export proc observe(session: session_record.Session, context: Context) -> Observ
 }
 
 ## Whether a session's error says that its provider has cut it off.
-export pure cut_off(observation: Observation) -> Bool {
-  QUOTA.matches(shown(observation.error))
+export pure cut_off(observation: Observation, target: session_record.Target) -> Bool {
+  QUOTA.matches(shown(observation.error)) or exhaustion.go_entitlement_error(target.provider, shown(observation.error))
 }
 
 ## Whether a run ended for want of its provider, so that another route may take over as long as the worktree is untouched.
@@ -260,7 +261,7 @@ export pure can_fall_back(session: session_record.Session, observation: Observat
   return false when session.execution is session_record.Xd(_)
   let error = shown(observation.error)
   let laddered = session.plan.kind in ["fx-fallback", "xfx-fallback"] or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.fx != null))
-  laddered and session.fallback_blocked == null and observation.state == "failed" and (cut_off(observation) or UNAVAILABLE.matches(error))
+  laddered and session.fallback_blocked == null and observation.state == "failed" and (cut_off(observation, session.target) or UNAVAILABLE.matches(error))
 }
 
 pure plain(line: Str) -> Str {
