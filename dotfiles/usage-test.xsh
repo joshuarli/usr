@@ -596,7 +596,7 @@ proc openai_key_budget(rig: Rig) -> Result[Unit, Error] {
   stub(rig, "vault", IDLE)?
   let missing = run_usage(rig, ["openai"])?
   xsh_test.same_int("missing exit", missing.code, 1)?
-  xsh_test.has("missing admin key", missing.err, "vault set OPENAI_ADMIN_KEY")
+  xsh_test.has("missing admin key", missing.err, "at https://platform.openai.com/settings/organization/admin-keys and store it with `vault set OPENAI_ADMIN_KEY`")
 }
 
 proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {

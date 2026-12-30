@@ -47,10 +47,12 @@ pure providers() -> List[Provider] {
 
 pure provider_names() -> List[Str] { [item.name for item in providers()] }
 
+const OPENAI_ADMIN_KEYS = "https://platform.openai.com/settings/organization/admin-keys"
+
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|openai|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, the\nspend limits and month-to-date cost of the OpenAI key in vault CODEX_API_KEY, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|openai|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, the\nspend limits and month-to-date cost of the OpenAI key in vault CODEX_API_KEY, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\nOpenAI needs an Admin API key in vault OPENAI_ADMIN_KEY; create one at\n" + OPENAI_ADMIN_KEYS + "\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -838,7 +840,7 @@ pure gateway_vault_names(provider: Str) -> List[Str] {
 pure gateway_missing(provider: Str) -> Str {
   match provider {
     "openrouter" => "set OPENROUTER_API_KEY or unlock its vault entry"
-    "openai" => "an ordinary API key cannot read its own budget; create an Admin API key in the OpenAI organization settings and store it with `vault set OPENAI_ADMIN_KEY` (scopes api.usage.read and api.management.read)"
+    "openai" => f"an ordinary API key cannot read its own budget; create an Admin API key with the scopes api.usage.read and api.management.read at {OPENAI_ADMIN_KEYS} and store it with `vault set OPENAI_ADMIN_KEY`"
     else => "set AI_GATEWAY_API_KEY (or VERCEL_TOKEN_PASS_API_KEY / VERCEL_OIDC_TOKEN) or unlock the gateway vault entry"
   }
 }
