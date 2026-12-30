@@ -43,12 +43,16 @@ project=$scratch/project
 git init -q --object-format=sha1 "$project"
 cp -R standalone "$project/tickets"
 git -C "$project" -c core.autocrlf=false add tickets
-GIT_AUTHOR_DATE=2026-12-11T00:00:00Z GIT_COMMITTER_DATE=2026-12-11T00:00:00Z \
-    git -C "$project" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
-    -c user.name='Compact fixture' -c user.email=fixture@example.invalid commit -qm 'Freeze inert compact tickets'
+# The caller's Git identity variables override -c user.name and would change the frozen commit ID.
+GIT_AUTHOR_NAME='Compact fixture' GIT_AUTHOR_EMAIL=fixture@example.invalid GIT_AUTHOR_DATE=2026-12-11T00:00:00Z \
+GIT_COMMITTER_NAME='Compact fixture' GIT_COMMITTER_EMAIL=fixture@example.invalid GIT_COMMITTER_DATE=2026-12-11T00:00:00Z \
+    git -C "$project" -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -qm 'Freeze inert compact tickets'
 revision=$(git -C "$project" rev-parse HEAD)
 expected_revision=$(cat source-revision.txt)
-test "$revision" = "$expected_revision"
+if test "$revision" != "$expected_revision"; then
+    printf 'compact work check: fixture commit is %s, expected %s\n' "$revision" "$expected_revision" >&2
+    exit 1
+fi
 ../work snapshot-v2 --source fixture/usr "$revision" "$project/tickets" > "$scratch/first.json"
 ../work snapshot-v2 --source fixture/usr "$revision" "$project/tickets" > "$scratch/second.json"
 cmp standalone-v2.json "$scratch/first.json"
@@ -130,6 +134,14 @@ jq --slurpfile proof ../fixtures/evidence-exact.json '
     .gate_ids = ["linux-fixture"] | .proof = ($proof[0] | .ticket.id = "WRK-21")
 ' "$mixed/compact-scoped.json" > "$bad"
 reject 'compact accepted tickets require an independently locked claim' snapshot-v2 "$mixed"
+jq '.ref.id = "WRK-21" | .state = "closed" | .resolution = "done"' "$mixed/compact-scoped.json" > "$bad"
+reject 'done requires a scope and completion, and no gates or decisions' snapshot-v2 "$mixed"
+edit "$bad" '.completion = {revision:("1" * 40),verified:"Read it"} | .gate_ids = ["linux-fixture"]'
+reject 'done requires a scope and completion, and no gates or decisions' snapshot-v2 "$mixed"
+edit "$bad" 'del(.gate_ids) | .state = "open" | del(.resolution)'
+reject 'completion requires a done ticket' snapshot-v2 "$mixed"
+edit "$bad" 'del(.completion) | .problem = "x" * 2001'
+reject 'invalid compact problem, recommendation or done_when' snapshot-v2 "$mixed"
 rm "$bad"
 edit "$mixed/ticket-1.json" '.depends_on = [{repo:"fixture/usr",id:"WRK-20"}]'
 edit "$mixed/compact-scoped.json" '.depends_on = [{repo:"fixture/usr",id:"WRK-1"}]'

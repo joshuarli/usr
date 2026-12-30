@@ -14,4 +14,5 @@ WORK_XSH=$root/tools/work/test.sh
 INTAKE_SCRIPT=$root/tools/work/intake.xsh
 export WORK_XSH INTAKE_SCRIPT XSH_PREPARED_CACHE=off
 cd "$root/tools/work"
+sh compact/check.sh
 exec sh "$root/dotfiles/base/.local/bin/xsht" test intake_test.xsh
