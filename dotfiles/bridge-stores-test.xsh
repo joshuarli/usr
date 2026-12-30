@@ -8,7 +8,7 @@ const CASES = [
   "a-session-lock-has-one-holder", "a-dead-holder-loses-the-session-lock", "a-late-reclaim-leaves-a-new-holder-alone",
   "a-damaged-session-lock-is-left-alone",
   "a-worktree-lease-has-one-owner", "a-damaged-lease-fails-closed",
-  "a-stated-reset-becomes-a-deadline", "an-absolute-reset-cannot-drift", "a-hold-is-not-extended", "credit-ends-a-whole-account",
+  "a-stated-reset-becomes-a-deadline", "an-absolute-reset-cannot-drift", "a-hold-is-not-extended", "credit-ends-a-whole-account", "go-entitlement-cuts-off-shared-pool",
   "a-limit-source-names-its-pool", "retry-headers-become-deadlines", "one-worker-probes-an-expired-route",
   "a-stale-store-lock-is-reclaimed", "a-held-store-lock-is-refused", "concurrent-records-all-survive", "a-damaged-store-is-refused",
 ]
@@ -24,7 +24,7 @@ var held: Map[session_lock.Held] = {}
 pure target(name: Str) -> session_record.Target {
   let part = name.split(" ")
   let provider = if part[0] == "codex" { null } else { part[1] }
-  let executor: session_record.Executor = match part[0] { "codex" => .Codex, "fx" => .Fx, else => .Pi }
+  let executor: session_record.Executor = match part[0] { "codex" => .Codex, "fx" => .Fx, "xfx" => .Xfx, else => .Pi }
   session_record.Target(executor:, provider:, model: part[-1], effort: "high", runtime: null)
 }
 
@@ -39,6 +39,7 @@ proc step(words: List[Any]) -> Result[Str, Error] {
     "claim" => worktree_lease.claim(home, first, words[2].require(Str)?)?
     "ensure" => worktree_lease.ensure(home, first, words[2].require(Str)?)?
     "free" => { return Ok(f"{worktree_lease.release(home, first, words[2].require(Str)?)?}") }
+    "go-entitlement" => { return Ok(f"{exhaustion.go_entitlement_error(target(first).provider, words[2].require(Str)?)}") }
     "record" => { return Ok(f"{exhaustion.record(home, target(first), words[2].require(Str)?, words[3].require(Int)?)?.until}") }
     "active" => {
       let entry = exhaustion.active(home, target(first), words[2].require(Int)?)?
@@ -247,6 +248,20 @@ proc credit() -> Result[Unit, Error] {
   ], [cut, cut, "open", cut, cut, "open", cut, "open"])
 }
 
+proc go_entitlement() -> Result[Unit, Error] {
+  let place = home("go-entitlement")?
+  let cut = f"{NOW + DAY}"
+  let failure = "403 An active OpenCode Go subscription is required to use this model."
+  says(place, [
+    ["go-entitlement", GO, failure], ["go-entitlement", GO, "403 Forbidden"], ["go-entitlement", GO, "refusal"],
+    ["go-entitlement", ROUTER, failure],
+    ["record", "xfx opencode-go model", failure, NOW],
+    ["active", GO, NOW], ["active", "fx opencode-go other", NOW], ["active", "xfx opencode-go other", NOW],
+    ["active", ROUTER, NOW], ["active", "fx gateway other", NOW],
+    ["active", GO, NOW + DAY + 1],
+  ], ["true", "false", "false", "false", cut, cut, cut, cut, "open", "open", "open"])
+}
+
 pure limited(source_name: Str) -> Str {
   json.encode({error: {message: "insufficient credits right now", metadata: {limit_source: source_name}}})?
 }
@@ -336,6 +351,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "an-absolute-reset-cannot-drift" => absolute()
     "a-hold-is-not-extended" => held()
     "credit-ends-a-whole-account" => credit()
+    "go-entitlement-cuts-off-shared-pool" => go_entitlement()
     "a-limit-source-names-its-pool" => pools()
     "retry-headers-become-deadlines" => headers()
     "one-worker-probes-an-expired-route" => probes()

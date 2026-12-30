@@ -33,6 +33,16 @@ const RESET_TIME = rx"(?i)\bresets at (\d{4}-\d{2}-\d{2}T[\d:.]+Z)"
 const QUOTED_SOURCE = rx"\x22limit_source\x22\s*:\s*\x22([^\x22]+)\x22"
 const PLAIN_SOURCE = rx"(?i)\blimit_source\s*[:=]\s*([a-z0-9_]+)"
 const CREDIT = rx"(?i)\b(?:insufficient credits|credits? exhausted|buy extra usage|billing)\b"
+# OpenCode Console's entitlement-specific response, not a generic 403 or refusal.
+const GO_REQUIRED = rx"(?i)\ban active opencode go subscription is required\b"
+const GO_STANDING = rx"(?i)\x22reason\x22\s*:\s*\x22(subscription_lapsed|subscription_ended|subscription_paused)\x22"
+const GO_POOL = "opencode-go:entitlement"
+
+export pure go_entitlement_error(provider: Str?, error: Str) -> Bool {
+  provider == "opencode-go" and (error == "provider.go-access" or error == "opencode-go subscription unavailable" or
+    GO_REQUIRED.matches(error) or GO_STANDING.matches(error))
+}
+
 const DIGITS = rx"^\d+$"
 const HTTP_DATE = rx"^[A-Za-z]{3}, (\d{2}) ([A-Za-z]{3}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$"
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -56,7 +66,7 @@ pure free_pool(target: session_record.Target) -> Str? {
 
 pure keys_of(target: session_record.Target) -> List[Str] {
   let pool = free_pool(target)
-  [route_key(target), @(if pool == null { [] } else { [pool] }), account_key(target)]
+  [route_key(target), @(if pool == null { [] } else { [pool] }), account_key(target), @(if target.provider == "opencode-go" { [GO_POOL] } else { [] })]
 }
 
 pure field_of(pattern: Regex, text: Str, index: Int = 1) -> Str? {
@@ -212,7 +222,9 @@ proc judged(target: session_record.Target, error: Str, now: Int) -> Verdict {
   let source = limit_source(error) ?? ""
   let stated = stated_until(error, now)
   let pool = free_pool(target) ?? route_key(target)
-  if source == "openrouter_free_tier_daily" {
+  if go_entitlement_error(target.provider, error) {
+    {key: GO_POOL, until: stated ?? now + DAY}
+  } else if source == "openrouter_free_tier_daily" {
     let midnight = next_midnight(now)
     {key: pool, until: if stated != null and stated > midnight { stated } else { midnight }}
   } else if source == "openrouter_free_tier_per_minute" {

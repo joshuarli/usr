@@ -25,7 +25,7 @@ const CASES = [
   "subscription-keyless-broker-and-receipts", "subscription-admission-refusals", "subscription-typed-provider-stops",
   "subscription-cancellation", "subscription-bridge-route-and-resume",
   "gateway-route-materializes-key-and-runs", "openrouter-route-materializes-key-and-runs", "xfx-route-switches-and-order",
-  "a-quota-stop-falls-back-to-the-next-route", "xfx-fallback-exhaustion", "an-admitted-plan-survives-switch-changes",
+  "a-quota-stop-falls-back-to-the-next-route", "go-expiry-falls-through", "xfx-fallback-exhaustion", "an-admitted-plan-survives-switch-changes",
   "expert-admits-xfx-routes-in-order", "an-expert-completes-on-xfx", "an-expert-falls-back-from-xfx-to-pi", "an-expert-stays-pi-only-with-xfx-switches-off",
   "an-xfx-writer-runs-allowed-and-rejected-guards", "an-xfx-scout-permission-request-is-denied",
   "an-xfx-session-hands-off-across-client-restarts", "an-xfx-worker-reports-live-state-and-steers",
@@ -2255,6 +2255,39 @@ proc quota_fallback() -> Result[Unit, Error] {
   Ok()
 }
 
+proc go_expiry_fallback() -> Result[Unit, Error] {
+  for tier in ["scout", "worker"] {
+    let found = new_bridge_lab(f"go-expired-{tier}")?
+    defer { stop_upstream(found.upstream) }
+    let lab = found.lab
+    bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass"])?
+    root_provider_mode(lab.root, PROVIDER, "go-expired")?
+    let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY}
+    let id = bridge_lab.start(lab, tier: tier, scope: {attempt_limit: 2}, changes: changes)?
+    let ended = bridge_lab.ended(lab, id, changes: changes)?
+    bridge_lab.shows("the Go expiry fallback", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+    let record = json.read(lab.state / f"{id}.json")?
+    xsh_test.same("the next provider", at(record, ["execution", "selection", "provider"]), GATEWAY_PROVIDER)?
+    xsh_test.has("the typed failure", at(record, ["fallback_detail"]), "opencode-go subscription unavailable")?
+    let store = json.read(lab.state / "exhaustion.json")?
+    let entries = json.get(store, ["routes"], {}).require(Map[Any])?
+    xsh_test.expect("opencode-go:entitlement" in entries, "Go entitlement pool not recorded")?
+  }
+  let found = new_bridge_lab("go-forbidden")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass"])?
+  root_provider_mode(lab.root, PROVIDER, "go-forbidden")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share", VERCEL_TOKEN_PASS_API_KEY: GATEWAY_KEY}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes)?
+  let ended = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows("an unknown 403 stays terminal", ended, {state: "failed", backend: "xfx"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("no fallback after ambiguous 403", at(record, ["execution", "selection", "provider"]), PROVIDER)?
+  xsh_test.same_int("no gateway request after ambiguous 403", requests_of(found.upstream)?.len(), 0)?
+  Ok()
+}
+
 proc fallback_exhaustion() -> Result[Unit, Error] {
   let found = new_bridge_lab("exhaustion-chain")?
   defer { stop_upstream(found.upstream) }
@@ -3271,6 +3304,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "openrouter-route-materializes-key-and-runs" => openrouter_route()
     "xfx-route-switches-and-order" => switches_order()
     "a-quota-stop-falls-back-to-the-next-route" => quota_fallback()
+    "go-expiry-falls-through" => go_expiry_fallback()
     "xfx-fallback-exhaustion" => fallback_exhaustion()
     "an-admitted-plan-survives-switch-changes" => immutable_plan()
     "expert-admits-xfx-routes-in-order" => expert_order()
