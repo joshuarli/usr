@@ -427,7 +427,25 @@ proc verify_desktop(rig: guest.Rig) -> Result[Unit, Error] {
 # Type one string on tty1 through QMP, then wait for the next tty1 prompt.
 proc type_tty1(rig: guest.Rig, text: Str, prompt: Str) -> Result[Unit, Error] {
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(text + "\n")?, 30000)?
-  guest.must(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$'", 120000)?
+  let waited = guest.run_code(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$'")?
+  if waited != 0 {
+    dump_graphical_state(rig, f"tty1 prompt {prompt} never appeared after typing {text}")?
+    return Err(fail(f"tty1 prompt {prompt} never appeared after typing {text}"))
+  }
+  Ok(())
+}
+
+proc dump_graphical_state(rig: guest.Rig, label: Str) -> Result[Unit, Error] {
+  for command in [
+    "echo --- vcs1 ---; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | tail -30",
+    "echo --- processes ---; ps -o pid,user,tty,args | head -50",
+    "echo --- tinyland log ---; cat /run/user/1000/tinyland.log 2>/dev/null | tail -40; echo --- dwl log ---; cat /run/user/1000/dwl.log 2>/dev/null | tail -20",
+  ] {
+    match capture_text(rig, command) {
+      Ok(reply) => say(f"{label}: {reply.trim()}")?,
+      Err(_) => say(f"{label}: diagnostics command failed: {command}")?,
+    }
+  }
   Ok(())
 }
 
@@ -463,7 +481,10 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
       break
     }
   }
-  if !logged_in { return Err(fail("tty1 login did not start Tinyland")) }
+  if !logged_in {
+    dump_graphical_state(rig, "tty1 login did not start Tinyland")?
+    return Err(fail("tty1 login did not start Tinyland"))
+  }
   guest.must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
     vm.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]})?, vm.QmpMutation)], 30000)?
