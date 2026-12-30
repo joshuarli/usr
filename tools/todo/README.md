@@ -12,7 +12,7 @@ printf '%s' '{"depends_on":[{"repo":"OWNER/REPO","id":"ABC-3"}]}' | todo edit AB
 printf '%s' '{"revision":"FULL-COMMIT-ID","verified":"make test passes"}' | todo close ABC-12 --json -
 ```
 
-`list`, `ready`, `show` and `check` use the [work reader](../work/README.md), which decides what is ready and why not. `add`, `edit` and `close` pass their JSON to [intake](../work/README.md#ticket-intake), the only writer, which wants a clean `work/`: commit each change before the next one. To cancel or reopen a ticket, call intake directly. `block`, `unblock`, `tree` and `fmt` have no typed form: set `depends_on`, `capabilities` or `decision_ids`, and read the reasons in `show`.
+`list`, `ready`, `show` and `check` use the [work reader](../work/README.md), which decides what is ready and why not. `add`, `edit` and `close` pass their JSON to [intake](../work/README.md#ticket-intake), the only writer, which wants a clean `work/`: commit each change before the next one. To cancel or reopen a ticket, call intake directly. These are real typed packets, but reading one reserves nothing: claim managed work first. Before parking work on an owner, put the canonical decision ID for the exact blocked work in its ticket. `block`, `unblock`, `tree` and `fmt` have no typed form: set `depends_on`, `capabilities` or `decision_ids`, and read the reasons in `show`.
 
 `add` takes the next number after every ticket in this checkout, the published default branch and the deleted `TODO.md`'s `Next`, so an ID closed before the conversion is not reused. It needs the full Git history. Two branches can still pick the same number; Git then reports a conflict on the ticket file, and the later one files again.
 
