@@ -130,6 +130,14 @@ jq --slurpfile proof ../fixtures/evidence-exact.json '
     .gate_ids = ["linux-fixture"] | .proof = ($proof[0] | .ticket.id = "WRK-21")
 ' "$mixed/compact-scoped.json" > "$bad"
 reject 'compact accepted tickets require an independently locked claim' snapshot-v2 "$mixed"
+jq '.ref.id = "WRK-21" | .state = "closed" | .resolution = "done"' "$mixed/compact-scoped.json" > "$bad"
+reject 'done requires a scope and completion, and no gates or decisions' snapshot-v2 "$mixed"
+edit "$bad" '.completion = {revision:("1" * 40),verified:"Read it"} | .gate_ids = ["linux-fixture"]'
+reject 'done requires a scope and completion, and no gates or decisions' snapshot-v2 "$mixed"
+edit "$bad" 'del(.gate_ids) | .state = "open" | del(.resolution)'
+reject 'completion requires a done ticket' snapshot-v2 "$mixed"
+edit "$bad" 'del(.completion) | .problem = "x" * 2001'
+reject 'invalid compact problem, recommendation or done_when' snapshot-v2 "$mixed"
 rm "$bad"
 edit "$mixed/ticket-1.json" '.depends_on = [{repo:"fixture/usr",id:"WRK-20"}]'
 edit "$mixed/compact-scoped.json" '.depends_on = [{repo:"fixture/usr",id:"WRK-1"}]'

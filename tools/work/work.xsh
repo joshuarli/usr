@@ -54,6 +54,15 @@ type Evidence = {
   reference: Str,
 }
 
+type Completion = {revision: Str, verified: Str}
+
+type Details = {
+  problem: Str?,
+  recommendation: Str?,
+  done_when: List[Str],
+  completion: Completion?,
+}
+
 type Records = {
   project: Project,
   campaigns: Map[Campaign],
@@ -61,6 +70,7 @@ type Records = {
   tickets: Map[Ticket],
   evidence: Map[Evidence],
   decision_ids: Map[List[Str]],
+  details: Map[Details],
 }
 
 type Reason = {code: Str, ref: Ref}
@@ -297,6 +307,7 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
   var tickets = records.tickets
   var evidence = records.evidence
   var decision_ids = records.decision_ids
+  var details = records.details
   match kind {
     "campaign" => {
       let campaign = campaign_record(raw)?
@@ -312,6 +323,7 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
       let ticket = if version == 2 {
         let record = compact_record(fields, records.project.repo)?
         decision_ids = decision_ids.set(reference_key(record.ref), record.decision_ids)
+        details = details.set(record.ref.id, record.details)
         if record.resolution == "accepted" {
           return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
         }
@@ -345,7 +357,7 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
     else => return Err(WorkError.Invalid(f"unexpected record kind {kind}"))
   }
 
-  Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:, decision_ids:))
+  Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:, decision_ids:, details:))
 }
 
 proc load(directory: Path, compact: Bool, source: SourcePin?) -> Result[Records, Error] {
@@ -375,7 +387,7 @@ proc load(directory: Path, compact: Bool, source: SourcePin?) -> Result[Records,
     return Err(WorkError.Invalid("invalid project identity, revision or capabilities"))
   }
 
-  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {}, decision_ids: {})
+  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {}, decision_ids: {}, details: {})
   for location in listed.children {
     continue when location.name() == "project.json"
     if ! location.name().ends_with(".json") { return Err(WorkError.Invalid(f"unexpected record entry {location}")) }
@@ -524,7 +536,7 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
     depends_on: ticket.depends_on,
     readiness: Readiness(status, if untriaged { [reason("untriaged", ticket.ref)] } else { reasons }),
   )
-  Ok(Evaluation(row, ticket.resolution == "accepted" and issues.is_empty()))
+  Ok(Evaluation(row, (ticket.resolution ?? "") in ["accepted", "done"] and issues.is_empty()))
 }
 
 proc resolve(catalogs: Map[Records]) -> Result[Map[Evaluation], Error] {
@@ -573,7 +585,7 @@ proc show(records: Records, ticket_id: Str, done: Map[Evaluation]) {
     }
   }
   let evidence_ids = if let claim = ticket.acceptance { claim.evidence_ids } else { [] }
-  print ${json.encode({
+  var packet: Map[Str, Any] = {
     repo: records.project.repo,
     revision: records.project.revision,
     ticket: evaluation.row,
@@ -585,7 +597,14 @@ proc show(records: Records, ticket_id: Str, done: Map[Evaluation]) {
     accepted: evaluation.accepted,
     acceptance: ticket.acceptance,
     evidence: [if let Ok(found) = records.evidence.get(id) { found } else { null } for id in evidence_ids],
-  })?}
+  }
+  if let Ok(found) = records.details.get(ticket_id) {
+    if let problem = found.problem { packet = packet.set("problem", problem) }
+    if let recommendation = found.recommendation { packet = packet.set("recommendation", recommendation) }
+    if ! found.done_when.is_empty() { packet = packet.set("done_when", found.done_when) }
+    if let completion = found.completion { packet = packet.set("completion", completion) }
+  }
+  print ${json.encode(packet)?}
   Ok()
 }
 
@@ -604,6 +623,33 @@ type CompactRecord = {
   depends_on: List[Ref],
   capabilities: List[Str],
   decision_ids: List[Str],
+  details: Details,
+}
+
+## Keep prose short enough that a ticket stays a work item, not a document.
+proc is_note(value: Str) -> Bool {
+  is_text(value) and value.byte_len() <= 2000
+}
+
+proc compact_details(fields: Map[Any]) -> Result[Details, Error] {
+  let details = Details(
+    problem: if let Ok(value) = fields.get("problem") { value.require(Str)? } else { null },
+    recommendation: if let Ok(value) = fields.get("recommendation") { value.require(Str)? } else { null },
+    done_when: if let Ok(value) = fields.get("done_when") { value.require(List[Str])? } else { [] },
+    completion: if let Ok(value) = fields.get("completion") { value.require_exact(Completion)? } else { null },
+  )
+  let notes = [note for note in [details.problem, details.recommendation] if note != null]
+  if ! [note for note in notes if ! is_note(note ?? "")].is_empty()
+    or details.done_when.len() > 20 or ! unique(details.done_when)
+    or ! [item for item in details.done_when if ! is_note(item)].is_empty() {
+    return Err(WorkError.Invalid("invalid compact problem, recommendation or done_when"))
+  }
+
+  if let completion = details.completion {
+    return Err(WorkError.Invalid("invalid compact completion")) unless is_revision(completion.revision) and is_note(completion.verified)
+  }
+
+  Ok(details)
 }
 
 proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error] {
@@ -622,6 +668,10 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
     "depends_on",
     "capabilities",
     "decision_ids",
+    "problem",
+    "recommendation",
+    "done_when",
+    "completion",
   ]
   if ! [key for key in fields.keys() if key not in keys].is_empty() {
     return Err(WorkError.Invalid("unexpected compact ticket field"))
@@ -678,6 +728,7 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
     } else {
       []
     },
+    details: compact_details(fields)?,
   )
   if ticket.kind != "ticket" or ticket.version != 2 or ticket.ref.repo != repo or ! is_ticket(ticket.ref.id)
     or ! is_text(ticket.title) or ! valid_refs(ticket.depends_on) or ! names(ticket.gate_ids) or ! names(
@@ -698,6 +749,15 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
     return Err(WorkError.Invalid("invalid compact scope")) unless safe_scope(scope)
   }
 
+  let completion = ticket.details.completion
+  if ticket.resolution == "done" {
+    # A gate or owner decision needs its own authenticated proof, which a completion does not carry.
+    return Ok(ticket) when ticket.state == "closed" and ticket.scope != null and ticket.proof == null
+      and completion != null and ticket.gate_ids.is_empty() and ticket.decision_ids.is_empty()
+    return Err(WorkError.Invalid("done requires a scope and completion, and no gates or decisions"))
+  }
+
+  return Err(WorkError.Invalid("completion requires a done ticket")) when completion != null
   if (ticket.state == "open" and ticket.resolution == null and ticket.proof == null)
     or (ticket.state == "closed" and ticket.resolution == "cancelled" and ticket.proof == null)
     or (ticket.state == "closed" and ticket.resolution == "accepted" and ticket.scope != null and ticket.proof != null) {

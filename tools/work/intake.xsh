@@ -3,8 +3,10 @@ enum Mode { Fixture, Checkout }
 enum Field: Str {
   Title = "title", Scope = "scope", Priority = "priority", Campaign = "campaign",
   Gates = "gate_ids", Dependencies = "depends_on", Decisions = "decision_ids",
+  Problem = "problem", Recommendation = "recommendation", DoneWhen = "done_when",
 }
-enum Action: Str { Capture = "capture", Edit = "edit", Cancel = "cancel", Resume = "resume" }
+enum CloseField: Str { Revision = "revision", Verified = "verified" }
+enum Action: Str { Capture = "capture", Edit = "edit", Cancel = "cancel", Close = "close", Resume = "resume" }
 enum TicketState: Str { Open = "open", Closed = "closed" }
 enum ReasonCode: Str {
   CampaignMissing = "campaign-missing", CampaignScope = "campaign-scope", CampaignPaused = "campaign-paused",
@@ -24,7 +26,7 @@ type ResultTicket = {ref: ResultRef, readiness: ResultReadiness}
 type ResultSnapshot = {tickets: List[ResultTicket]}
 error IntakeError = Conflict
 
-proc validate(reader: Path, runtime: Path, directory: Path, repo: Str, revision: Str, decisions: Path?, id: Str, live: Bool) {
+proc validate(reader: Path, runtime: Path, directory: Path, repo: Str, revision: Str, decisions: Path?, id: Str, live: Bool, startable: Bool) {
   var extra = []
   if let path = decisions { extra = ["--decisions", path.display()] }
   let result = run.capture --text --timeout=30s XSH_PREPARED_CACHE=off $runtime $reader "--" snapshot-v2 --source $repo $revision $directory @extra
@@ -33,6 +35,7 @@ proc validate(reader: Path, runtime: Path, directory: Path, repo: Str, revision:
     let snapshot = json.decode(result.stdout)?.require(ResultSnapshot)?
     for ticket in snapshot.tickets {
       continue unless ticket.ref.id == id
+      fail f"ticket is not ready: {[f"{item.code}" for item in ticket.readiness.reasons].join(", ")}" when startable and !ticket.readiness.reasons.is_empty()
       for reason in ticket.readiness.reasons {
         let code = reason.code
         let unresolved: List[ReasonCode] = [.CampaignMissing, .CampaignScope, .GateMissing, .GateScope, .DependencyMissing, .DependencyUnavailable, .OwnerDecisionMissing, .OwnerDecisionScope]
@@ -56,6 +59,16 @@ proc check_git(root: Path, repo: Str, revision: Str) {
   return Err(IntakeError.Conflict("ignored work inputs")) unless ignored.is_empty()
 }
 
+## Require a commit already in this history that changed the ticket's scope.
+proc check_completion(root: Path, revision: Str, completed: Str, scope: List[Str]) {
+  fail "completion needs a full commit ID" unless rx"^[0-9a-f]{40}$".matches(completed)
+  fail "completion needs a scoped ticket" when scope.is_empty()
+  let ancestor = run.capture --text git --no-replace-objects -C $root merge-base --is-ancestor $completed $revision
+  fail "completion commit is not in this history" unless ancestor.status.ok
+  let changed = run.text git --no-replace-objects --literal-pathspecs -C $root show --format= --name-only --diff-merges=first-parent $completed -- @scope
+  fail "completion commit does not change the ticket scope" when changed.trim().is_empty()
+}
+
 proc run_intake() {
   let mode: Mode = match args.len() {
     7 => Fixture,
@@ -68,6 +81,7 @@ proc run_intake() {
     "capture" => Capture,
     "edit" | "triage" => Edit,
     "cancel" => Cancel,
+    "close" => Close,
     "resume" => Resume,
     else => { fail "unknown action" },
   }
@@ -90,7 +104,14 @@ proc run_intake() {
   fail "invalid ticket ID" unless rx"^[A-Za-z][A-Za-z0-9_-]*-[0-9]+$".matches(id)
   let patch = json.decode(input[6])?.require(Object)?
   let keys: Any = patch.keys()
-  let fields = keys.require(List[Field])?
+  var fields: List[Field] = []
+  if action == .Close {
+    fail "close requires a Git checkout" unless live
+    let supplied_fields = keys.require(List[CloseField])?
+    fail "close requires revision and verified" unless Revision in supplied_fields and Verified in supplied_fields
+  } else {
+    fields = keys.require(List[Field])?
+  }
   if mode == .Fixture {
     fail "unsupported field" unless [field for field in fields if field != .Title and field != .Scope].is_empty()
   }
@@ -129,8 +150,9 @@ proc run_intake() {
   if action == .Capture {
     fail "capture requires absent fingerprint" unless expected == "-"
     fail "ticket already exists" unless fs.stat(file, follow_symlinks: false) is Err(is NotFound)
-    fail "capture requires only title" unless fields == [Title]
-    let record: Object = {kind: "ticket", version: 2, ref: {repo, id}, title: patch.get("title")?, state: "open"}
+    fail "capture requires a title" unless Title in fields
+    var record: Object = {kind: "ticket", version: 2, ref: {repo, id}, title: patch.get("title")?, state: "open"}
+    for item in patch { record = record.set(item.key, item.value) }
     fp"{target}/{id}.json".write(json.encode(record)?)
   } else {
     let old = file.read_bytes()?
@@ -140,6 +162,11 @@ proc run_intake() {
       let existing = if let Ok(value) = record.get("decision_ids") { value.require(List[Str])? } else { [] }
       let replacement = patch.get("decision_ids")?.require(List[Str])?
       fail "cannot remove owner blockers" unless [blocker for blocker in existing if blocker not in replacement].is_empty()
+    }
+    if Gates in fields {
+      let existing = if let Ok(value) = record.get("gate_ids") { value.require(List[Str])? } else { [] }
+      let replacement = patch.get("gate_ids")?.require(List[Str])?
+      fail "cannot remove required gates" unless [gate for gate in existing if gate not in replacement].is_empty()
     }
     let reference = record.get("ref")?.require(Object)?
     fail "ticket identity mismatch" unless reference.get("repo")?.require(Str)? == repo and reference.get("id")?.require(Str)? == id
@@ -158,9 +185,18 @@ proc run_intake() {
     } else if action == .Cancel {
       fail "only open tickets can be cancelled" unless state == .Open
       updated = updated.set("state", "closed").set("resolution", "cancelled")
+    } else if action == .Close {
+      fail "only open compact tickets can be closed as done" unless state == .Open and version == 2
+      let scope = if let Ok(value) = record.get("scope") { value.require(List[Str])? } else { [] }
+      check_completion(root, revision, patch.get("revision")?.require(Str)?, scope)
+      # Judge readiness before closing: a closed ticket no longer reports a paused campaign.
+      let held = root / "work/decisions"
+      validate(reader, runtime, target, repo, revision, if held.exists() { held } else { null }, id, live, true)
+      updated = updated.set("state", "closed").set("resolution", "done").set("completion", patch)
     } else {
-      fail "only cancelled tickets can resume" unless state == .Closed and record.get("resolution")? is "cancelled"
-      updated = updated.set("state", "open")
+      let resolution = if let Ok(value) = record.get("resolution") { value } else { null }
+      fail "only cancelled or done tickets can resume" unless state == .Closed and (resolution is "cancelled" or resolution is "done")
+      updated = updated.set("state", "open").remove("completion")
       updated = if version == 1 { updated.set("resolution", null) } else { updated.remove("resolution") }
     }
     if live and ![key for key in ["campaign", "gate_ids", "depends_on"] if key in updated].is_empty() {
@@ -179,7 +215,7 @@ proc run_intake() {
       fail "decision directory is missing" unless value.require(List[Str])?.is_empty()
     }
   }
-  validate(reader, runtime, target, repo, revision, decisions, id, live)
+  validate(reader, runtime, target, repo, revision, decisions, id, live, false)
   let bytes = fp"{target}/{id}.json".read_bytes()?
   if live { check_git(root, repo, revision) }
   if action == .Capture {

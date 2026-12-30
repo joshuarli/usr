@@ -229,3 +229,71 @@ test capture_bootstraps_only_a_visible_ticket { |ctx|
   let files = run.text git -C $root ls-files --others --exclude-standard
   assert files.trim() == "work/tickets/WRK-2.json"
 }
+
+proc commit(root: Path) -> Result[Str, Error] {
+  run git -C $root add .
+  run git -C $root commit -qm change
+  Ok((run.text git -C $root rev-parse HEAD).trim())
+}
+
+proc close(root: Path, at: Str, id: Str, expected: Str, revision: Str) -> Result[Outcome, Error] {
+  live(fp"{e"WORK_XSH"?}", "close", root, at, id, expected, json.encode({revision, verified: "Read a"})?)
+}
+
+test ordinary_ticket_is_filed_closed_and_reopened { |ctx|
+  let runtime = fp"{e"WORK_XSH"?}"
+  let root = test.temp_dir(ctx, name: "intake-close")?
+  run git init -q $root
+  run git -C $root config user.email "test@example.com"
+  run git -C $root config user.name Test
+  run git -C $root remote add origin https://github.com/fixture/usr.git
+  run mkdir -p $root/src $root/work/tickets
+  (root / "src/a").write("before")
+  (root / "other").write("before")
+  let reader = fp"{e"INTAKE_SCRIPT"?}".parent() / "work.xsh"
+  let tickets = root / "work/tickets"
+  let file = tickets / "WRK-1.json"
+  let initial = commit(root)?
+  let filed = live(runtime, "capture", root, initial, "WRK-1", "-", json.encode({
+    title: "Fix a", problem: "a is wrong", recommendation: "Change a", done_when: ["a is right"], priority: "P2", scope: ["src/a"],
+  })?)?
+  assert filed.ok
+  let dependent = {kind: "ticket", version: 2, ref: {repo: "fixture/usr", id: "WRK-2"}, title: "after", state: "open", scope: ["src"], depends_on: [{repo: "fixture/usr", id: "WRK-1"}]}
+  (tickets / "WRK-2.json").write(json.encode(dependent)?)
+  let gated = {kind: "ticket", version: 2, ref: {repo: "fixture/usr", id: "WRK-3"}, title: "gated", state: "open", scope: ["src/a"], gate_ids: ["check"]}
+  (tickets / "WRK-3.json").write(json.encode(gated)?)
+  (tickets / "gate.json").write(json.encode({kind: "gate", version: 1, id: "check", scope: ["src"], targets: ["linux-x86-64"], tool: "fixture@1"})?)
+  let filed_at = commit(root)?
+  let packet = run.text $runtime $reader "--" show WRK-1 --source fixture/usr $filed_at $tickets
+  let shown = json.decode(packet)?.require(Object)?
+  assert shown.get("problem")? is "a is wrong" and shown.get("recommendation")? is "Change a"
+  assert shown.get("done_when")?.require(List[Str])? == ["a is right"] and "completion" not in shown
+  (root / "other").write("after")
+  let unrelated = commit(root)?
+  (root / "src/a").write("after")
+  let fixed = commit(root)?
+  let fingerprint = file.read_bytes()?.sha256().hex()
+  for refused in [unrelated, "1111111111111111111111111111111111111111", "HEAD"] {
+    assert !close(root, fixed, "WRK-1", fingerprint, refused)?.ok
+  }
+  assert !live(runtime, "close", root, fixed, "WRK-1", fingerprint, json.encode({revision: fixed})?)?.ok
+  assert !close(root, fixed, "WRK-2", (tickets / "WRK-2.json").read_bytes()?.sha256().hex(), fixed)?.ok
+  let gate_fingerprint = (tickets / "WRK-3.json").read_bytes()?.sha256().hex()
+  assert !close(root, fixed, "WRK-3", gate_fingerprint, fixed)?.ok
+  assert !live(runtime, "edit", root, fixed, "WRK-3", gate_fingerprint, "{\"gate_ids\":[]}")?.ok
+  assert file.read_bytes()?.sha256().hex() == fingerprint
+  assert close(root, fixed, "WRK-1", fingerprint, fixed)?.ok
+  let closed_at = commit(root)?
+  let closed_packet = run.text $runtime $reader "--" show WRK-1 --source fixture/usr $closed_at $tickets
+  let closed = json.decode(closed_packet)?.require(Object)?
+  assert closed.get("resolution")? is "done" and closed.get("acceptance")? is null
+  assert closed.get("completion")?.require(Object)?.get("revision")? == fixed
+  let ready = run.text $runtime $reader "--" ready --source fixture/usr $closed_at $tickets
+  assert "WRK-2" in ready
+  let reopened = live(runtime, "resume", root, closed_at, "WRK-1", file.read_bytes()?.sha256().hex(), "{}")?
+  assert reopened.ok
+  let record = json.decode(file.read_text()?)?.require(Object)?
+  assert record.get("state")? is "open" and "completion" not in record and "resolution" not in record
+  let blocked = run.text $runtime $reader "--" ready --source fixture/usr $closed_at $tickets
+  assert "WRK-2" not in blocked
+}
