@@ -3,6 +3,7 @@
 // {id, method, params} for the pi-subagents RPC.
 // stdout: {type: "ready", sessionFile}, {type: "reply", id, reply}, {type: "complete", event} and {type: "error", message}. It ends with stdin.
 import { randomUUID } from "node:crypto"
+import { createServer } from "node:http"
 import { createRequire } from "node:module"
 import { createInterface } from "node:readline"
 import { registerRequiredChildExtensions } from "pi-subagents/required-child-extensions"
@@ -20,32 +21,66 @@ const say = message => {
   write((apiKey ? encoded.replaceAll(apiKey, "[redacted]") : encoded) + "\n")
 }
 
-// Optional direct API setup is supplied by the XSH admission host, never by a worker brief.
-// The private agent directory and isolated environment must be prepared before spawning Node.
-async function directApiRuntime(setup) {
-  const { directApi, provider, model, thinking } = setup
-  if (provider !== "openai" || setup.modelsPath || setup.auth ||
-      !directApi.agentDir || getAgentDir() !== directApi.agentDir ||
-      directApi.wireEffort !== (thinking === "off" ? "none" : thinking))
-    throw new Error("Invalid admitted direct OpenAI API setup")
-  const placeholder = "sk-pi-codex-api-placeholder"
-  const catalog = { base_url: "https://api.openai.com/v1" }
-  apiKey = readCredential({ placeholder })
+const placeholder = "sk-pi-codex-api-placeholder"
+const catalog = { base_url: "https://api.openai.com/v1" }
+
+async function directCatalog(model, thinking) {
   process.env.OPENAI_API_KEY = placeholder
-  // Install after Pi configures its HTTP dispatcher, as in pi-codex-api.
-  const sdkEntry = import.meta.resolve("@earendil-works/pi-coding-agent")
-  const { configureHttpDispatcher } = await import(new URL("./core/http-dispatcher.js", sdkEntry).href)
-  configureHttpDispatcher()
-  guardTransport({ key: apiKey, catalog, placeholder, models: new Set([model]), wireEffort: directApi.wireEffort })
   const noWrite = async () => { throw new Error("Direct API bridge credentials belong in vault") }
   const credentials = { read: async () => undefined, list: async () => [], modify: noWrite, delete: noWrite }
   const runtime = await ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false })
-  const selected = runtime.getModel(provider, model)
-  const used = await runtime.getAuth(provider)
-  if (!selected || selected.api !== "openai-responses" || selected.baseUrl !== catalog.base_url ||
-      !selected.reasoning || used?.auth.apiKey !== placeholder)
-    throw new Error("Pinned direct OpenAI model or placeholder authentication unavailable")
+  const selected = runtime.getModel("openai", model)
+  const used = await runtime.getAuth("openai")
+  if (!selected || selected.id !== model || selected.api !== "openai-responses" || selected.baseUrl !== catalog.base_url ||
+      !selected.reasoning || !thinking || selected.thinkingLevelMap?.[thinking] !== thinking || used?.auth.apiKey !== placeholder)
+    throw new Error("Pinned direct OpenAI model, effort or placeholder authentication unavailable")
+  return { runtime, selected }
+}
+
+async function directApiRuntime({ directApi, provider, model, thinking, modelsPath, auth }) {
+  const { agentDir, socketDir, wireEffort, limits } = directApi
+  if (provider !== "openai" || modelsPath || auth || !agentDir || getAgentDir() !== agentDir ||
+      !socketDir || wireEffort !== thinking || ![limits?.maxRequests, limits?.maxOutputTokens, limits?.maxRequestBytes, limits?.maxUsd].every(value => value > 0))
+    throw new Error("Invalid admitted direct OpenAI API setup")
+  process.umask(0o077)
+  apiKey = readCredential({ placeholder })
+  // Pi installs undici globals on first configuration. Subsequent configurations preserve our wrapper.
+  const sdkEntry = import.meta.resolve("@earendil-works/pi-coding-agent")
+  const { configureHttpDispatcher } = await import(new URL("./core/http-dispatcher.js", sdkEntry).href)
+  configureHttpDispatcher()
+  const { runtime, selected } = await directCatalog(model, thinking)
+  guardTransport({ key: apiKey, catalog, placeholder, models: new Set([model]), wireEffort, limits, price: selected.cost,
+    onRejected: () => say({ type: "directApiRejected", status: 429 }) })
+  await relay(socketDir + "/api", globalThis.fetch)
   return runtime
+}
+
+// pi-subagents calls the model from a detached process. That process gets this socket and never the key, so every request passes the guard here.
+async function relay(socketPath, guarded) {
+  const server = createServer(async (incoming, outgoing) => {
+    const stopped = new AbortController()
+    outgoing.on("close", () => stopped.abort())
+    try {
+      const chunks = []
+      for await (const chunk of incoming) chunks.push(chunk)
+      const { host, connection, expect, "content-length": _length, "transfer-encoding": _encoding, ...headers } = incoming.headers
+      const response = await guarded(new URL(incoming.url, catalog.base_url), {
+        method: incoming.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined, signal: stopped.signal,
+      })
+      const passed = Object.fromEntries(response.headers)
+      for (const name of ["content-length", "content-encoding", "transfer-encoding", "connection"]) delete passed[name]
+      outgoing.writeHead(response.status, passed)
+      for await (const chunk of response.body ?? []) outgoing.write(chunk)
+      outgoing.end()
+    } catch (error) {
+      if (outgoing.headersSent) return outgoing.destroy()
+      outgoing.writeHead(403, { "content-type": "application/json" })
+      outgoing.end(JSON.stringify({ error: { message: String(error?.message ?? error).replaceAll(apiKey, "[redacted]") } }))
+    }
+  })
+  await new Promise((resolve, reject) => { server.once("error", reject).listen(socketPath, resolve) })
+  process.env.USR_BRIDGE_PI_SOCKET = socketPath
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${new URL("./child-guard.mjs", import.meta.url).href}`.trim()
 }
 
 async function open(setup) {
@@ -89,17 +124,40 @@ async function open(setup) {
 }
 
 async function main() {
+  if (process.argv[2] === "--check-direct") {
+    const { selected } = await directCatalog(process.argv[3], process.argv[4])
+    say(selected.cost)
+    return
+  }
   const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]()
   const { session, events, sessionFile } = await open(JSON.parse((await lines.next()).value))
   events.on("subagent:async-complete", event => { say({ type: "complete", event }) })
-  say({ type: "ready", sessionFile })
-  for await (const line of lines) {
-    const { id, method, params } = JSON.parse(line), requestId = randomUUID()
+  let run
+  const call = (method, params, answered) => {
+    const requestId = randomUUID()
     const unsubscribe = events.on("subagents:rpc:v1:reply:" + requestId, reply => {
       unsubscribe()
-      say({ type: "reply", id, reply })
+      answered(reply)
     })
     events.emit("subagents:rpc:v1:request", { version: 1, requestId, method, params })
+  }
+  // On macOS Node never sees the end of a named pipe, so a killed host shows only as a new parent. Its run must not go on spending or editing.
+  const host = process.ppid
+  const watch = setInterval(() => {
+    if (process.ppid === host) return
+    clearInterval(watch)
+    setTimeout(() => process.exit(1), 10_000)
+    if (run) call("stop", { id: run }, () => process.exit(1))
+    else process.exit(1)
+  }, 1000)
+  say({ type: "ready", sessionFile })
+  for await (const line of lines) {
+    const { id, method, params } = JSON.parse(line)
+    call(method, params, reply => {
+      const { asyncId, runId } = reply?.data?.details ?? {}
+      if (method === "spawn" || method === "resume") run = asyncId ?? runId
+      say({ type: "reply", id, reply })
+    })
   }
   session.dispose()
 }

@@ -136,14 +136,14 @@ export pure summary(policy: data.Policy) -> Str {
   if enabled(policy, .Devin) { text += "Devin is native-only and never supplies bridge workers. " }
   if enabled(policy, .Codex) and !enabled(policy, .CodexBridgeWorker) { text += "Codex bridge workers are disabled; native Codex is unaffected. " }
   if data.pi_provider_enabled(.DirectApiProvider, policy.switches) {
-    text += "The opt-in `pi-codex-api` bridge route uses direct OpenAI credits after included routes and before terminal OpenRouter. It requires separate spend admission and permits Astra only for the pinned expert model and effort. "
+    text += "The `pi-codex-api` bridge route uses direct OpenAI API credits after every included route and before terminal OpenRouter. It limits the requests and estimated cost of each turn, and permits Astra only as its pinned expert model and effort. "
   }
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "
   }
   if [route for route in scouts if through_xfx(route)] != [] {
-    let expert_routes = if enabled(policy, .Pi) { " and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes" } else { "" }
-    text += "The opt-in XFX worker runtime puts XFX routes first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route" + expert_routes + ". "
+    let expert_routes = if data.pi_provider_enabled(.DirectApiProvider, policy.switches) { " and both OpenRouter routes follow the direct API route when enabled" } else if enabled(policy, .Pi) { " and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes" } else { "" }
+    text += "The opt-in XFX worker runtime puts XFX OpenCode Go first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route" + expert_routes + ". "
     if [route for route in scouts if through_xfx_provider(route, .XfxGateway)] != [] {
       text += "The XFX gateway and OpenRouter ZDR routes use dedicated key files and require the vercel-token-pass and openrouter switches; the opt-in xfx-subscription route uses the loopback broker and requires the xfx-subscription switch with its single pinned model, effort and local budgets. "
     }

@@ -9,6 +9,7 @@ type Refused = {answers: List[Answer], message: Str}
 type Gate = {ran: xsh_test.Run, seen: List[Seen]}
 
 const CASES = [
+  "direct-key-requires-unlocked-vault",
   "keys-come-from-the-environment-or-the-vault", "the-opencode-login-is-reused", "the-gate-admits-a-funded-key", "the-gate-refuses-everything-else",
   "the-key-goes-only-to-the-key-check", "a-repository-can-refuse-contributor-models", "workers-get-no-coordinator-authority", "only-a-chatgpt-login-counts",
 ]
@@ -18,6 +19,7 @@ const NAMES = ["OPENROUTER_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_AP
 const PROBE = r"""use provider_access as access
 
 match args[0] {
+  "direct" => print (access.direct_key() == "sk-fixture")
   "keys" => print (json.encode({openrouter: access.openrouter_key(), token_pass: access.token_pass_key(), opencode: access.opencode_key()})?)
   "gate" => print (json.encode(access.openrouter_preflight(if args.len() > 2 { args[2] } else { null }, url: args[1])?)?)
   "contributor" => print access.contributor_allowed(fp"{args[1]}")
@@ -262,8 +264,21 @@ proc only_a_chatgpt_login_counts() -> Result[Unit, Error] {
   shows("a Codex command that cannot start", ["codex"], "false")
 }
 
+proc direct_key() -> Result[Unit, Error] {
+  let inherited: Map[Str] = {CODEX_API_KEY: "sk-fixture", OPENAI_API_KEY: "sk-ambient", NODE_OPTIONS: "forbidden"}
+  for response in ["exit 1", "printf 'sk-fixture'; exit 1", "printf 'malformed'", "printf 'sk-pi-codex-api-placeholder'"] {
+    command("vault", response)?
+    shows(response, ["direct"], "false", overlay: inherited)?
+  }
+  command("vault", r"""[ "$*" = 'get CODEX_API_KEY' ] && [ -z "$CODEX_API_KEY$OPENAI_API_KEY$NODE_OPTIONS" ] || exit 1
+printf 'sk-fixture\n'
+""")?
+  shows("vault only", ["direct"], "true", overlay: inherited)
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
+    "direct-key-requires-unlocked-vault" => direct_key()
     "keys-come-from-the-environment-or-the-vault" => keys_come_from_the_environment_or_the_vault()
     "the-opencode-login-is-reused" => the_opencode_login_is_reused()
     "the-gate-admits-a-funded-key" => the_gate_admits_a_funded_key()

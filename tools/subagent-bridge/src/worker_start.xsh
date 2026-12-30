@@ -65,8 +65,11 @@ export proc model_check(cwd: Str, tier: Str) -> Result[Map[Any], Error] {
     xfx: first_of(targets, lanes, "xfx"),
     pi_fallback: first_of(targets, lanes, "pi"), terminal: first_of(targets, lanes, "terminal"),
   }
+  for index in range(targets.len()) {
+    if session_record.direct(targets[index]) { answer["direct_api"] = lanes[index] }
+  }
   if data.plan_of(tier) is data.PiOnly(_) {
-    answer["note"] = "The expert lane admits its pinned Max routes in order; fallback is admission-only, and no other model may substitute."
+    answer["note"] = "The expert lane admits only its pinned routes in order. No model overrides are allowed."
   }
   Ok(answer)
 }

@@ -383,6 +383,7 @@ proc direct_profiles() -> Result[Unit, Error] {
   let switches = lab.checkout / "harnesses.json"
   let dir = lab.root / "profile"
   let base = ["direct", dir.display(), switches.display()]
+  switches.write(json.encode(json.set(json.read(switches)?, ["pi-codex-api"], false)?)?)?
   xsh_test.has("switch off", probe(lab, [@base, "worker"])?, "disabled")?
   switches.write(json.encode(json.set(json.read(switches)?, ["pi-codex-api"], true)?)?)?
   xsh_test.has("god", probe(lab, [@base, "god"])?, "Unapproved")?
@@ -410,6 +411,7 @@ proc direct_profiles() -> Result[Unit, Error] {
     xsh_test.same(name, at(profile, ["thinking"]), pins[index][2])?
     xsh_test.same(name, at(profile, ["allowNestedSubagents"]), "false")?
     xsh_test.same(name, at(profile, ["tools"]), if index == 0 { r"""["read","grep","find","ls"]""" } else { r"""["read","bash","edit","write","grep","find","ls"]""" })?
+    xsh_test.has(name, agent, "\nallowedAgents:\n---\n")?
     xsh_test.same(name, at(settings, ["subagents", "modelScope", "allow"]), json.encode([model])?)?
     xsh_test.same(name, at(settings, ["subagents", "agentOverrides", name, "thinking"]), pins[index][2])?
     xsh_test.expect(!(directory / "auth.json").exists()? and !(directory / "models.json").exists()?, "private profile copied credentials or model overrides")?

@@ -170,7 +170,7 @@ export proc write_direct_api(directory: Path, tier: Str, switches: List[data.Swi
   let description = if tier == "scout" { "Gather evidence. Do not edit." } else { "Complete the assigned work within the authorized scope." }
   let profile = yaml.encode({
     name, description, model, thinking: f"{pin.variant}", tools, allowNestedSubagents: false,
-    maxSubagentDepth: 1, allowedAgents: [], timeoutMs: data.PI_RUN_DEADLINE_MS,
+    maxSubagentDepth: 1, timeoutMs: data.PI_RUN_DEADLINE_MS,
   })?
   let settings = json.encode({
     defaultProvider: pin.providerID, defaultModel: pin.id, defaultThinkingLevel: pin.variant, cacheWarming: "off", packages: [],
@@ -187,5 +187,6 @@ export proc write_direct_api(directory: Path, tier: Str, switches: List[data.Swi
   (directory / "extensions/subagent").mkdir()?
   (directory / "settings.json").write(settings, mode: 0o600)?
   (directory / "extensions/subagent/config.json").write(config, mode: 0o600)?
-  (directory / "agents" / f"{name}.md").write(f"---\n{profile.trim()}\n---\n\n{description} Do not delegate.\n", mode: 0o600)
+  # pi-subagents reads a bare key as an empty list; it takes `[]` and `null` as agent names.
+  (directory / "agents" / f"{name}.md").write(f"---\n{profile.trim()}\nallowedAgents:\n---\n\n{description} Do not delegate.\n", mode: 0o600)
 }

@@ -356,20 +356,20 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
   for tier in LOWER {
     let order = [executor(route) for route in policy.routes[tier]]
-    xsh_test.expect(order == ["xfx", "xfx", "xfx", "xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openai", "openrouter"], f"{tier}: {order.join(", ")}")?
+    xsh_test.expect(order == ["xfx", "xfx", "xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openai", "xfx", "openrouter"], f"{tier}: {order.join(", ")}")?
     same_json(tier, at(document, ["rootRoutes", tier, 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"| {tier} | XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`) |")?
   }
-  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts XFX routes first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes.")?
+  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts XFX OpenCode Go first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route and both OpenRouter routes follow the direct API route when enabled.")?
   xsh_test.lacks("readme", readme, "The FX worker runtime puts an FX route first")?
   xsh_test.has("export", exported, "\"executor\": \"xfx\"")?
   same_json("runtime", at(document, ["xfxWorker", "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
-  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["xfx", "xfx", "xfx", "opencode-go", "vercel-ai-gateway", "openai", "openrouter"], "expert routes")?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["xfx", "xfx", "opencode-go", "vercel-ai-gateway", "openai", "xfx", "openrouter"], "expert routes")?
   xsh_test.has("readme", readme, "| expert | XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`) |")?
   same_json("expert XFX OpenCode Go", at(document, ["rootRoutes", "expert", 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "max", runtimeVersion: "0.0.21"})?
   same_json("expert XFX gateway", at(document, ["rootRoutes", "expert", 1]), {executor: "xfx", provider: "gateway", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
-  same_json("expert XFX OpenRouter", at(document, ["rootRoutes", "expert", 2]), {executor: "xfx", provider: "openrouter", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
-  same_json("expert Pi OpenCode Go", at(document, ["rootRoutes", "expert", 3]), {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"})?
+  same_json("expert XFX OpenRouter", at(document, ["rootRoutes", "expert", 5]), {executor: "xfx", provider: "openrouter", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert Pi OpenCode Go", at(document, ["rootRoutes", "expert", 2]), {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"})?
   let offs: List[List[data.Switch]] = [[.XfxWorker], [.Xfx]]
   for off in offs {
     let disabled = render(f, fixture.without(off))?
@@ -830,6 +830,13 @@ pure preview(text: Str) -> Str {
 }
 
 proc prohibited_models(f: Fixture) -> Result[Unit, Error] {
+  let on = fixture.enabled()
+  fixture.refused("Astra outside direct API", render(f, first_route_model(on, "expert", "gpt-6.3-astra")), "Unapproved Astra bridge route")?
+  for tier in ["expert", "worker"] {
+    let pin = data.PiPin(providerID: .DirectApiProvider, id: "gpt-6.3-astra", variant: if tier == "expert" { .High } else { .Medium })
+    let invalid = {...on, routes: {...on.routes, [tier]: [data.PiRoute(pin)]}}
+    fixture.refused("wrong Astra effort or tier", render(f, invalid), "Unapproved direct API route")?
+  }
   for model in ["gemini-4-carbon-high", "google/gemini-4-carbon-high", "antigravity/gemini-4-carbon-xhigh", "claude-fable-5-2", "anthropic/claude-fable-5-2"] {
     fixture.refused(model, render(f, first_route_model(fixture.enabled(), "worker", model)), "Prohibited model in active policy")?
   }

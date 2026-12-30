@@ -8,7 +8,12 @@ const SWITCHES: Map[Str] = {"opencode-go": "opencode-go", openrouter: "openroute
 
 ## The start of a fake `sdk-worker.mjs`, which reads the setup and says that its session is ready. take waits for the next request and sets
 ## id, method and line; answer, refuse and finish reply to one or end the run; begin_run takes the ping and the dispatch, which it leaves in line.
-export const FAKE = r"""[ "${1##*/}" = sdk-worker.mjs ] && [ "$#" = 1 ] || exit 2
+export const FAKE = r"""[ "${1##*/}" = sdk-worker.mjs ] || exit 2
+if [ "$2" = --check-direct ]; then
+  [ "$#" = 4 ] && [ -n "$3" ] && [ -n "$4" ] && [ -z "$PI_CODEX_API_KEY_FD" ] || exit 2
+  exit 0
+fi
+[ "$#" = 1 ] || exit 2
 IFS= read -r setup
 session=$(printf '%s' "$setup" | sed 's/.*"sessionDir":"\([^"]*\)".*/\1/')/one.jsonl
 take() {

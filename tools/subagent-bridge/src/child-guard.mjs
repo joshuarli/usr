@@ -3,6 +3,24 @@ import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { registerSubagentCapabilityCeiling } from "pi-subagents/capability-ceiling"
 
+// pi-subagents runs a worker in a detached Node process. sdk-worker.mjs preloads this module there, so that a direct API worker can reach the
+// model only through the socket of the process that holds the key. Pi's bundle installs its own fetch when it loads, so an assignment must not win.
+if (process.env.USR_BRIDGE_PI_SOCKET) {
+  const { Agent, fetch: send } = await import("undici")
+  const dispatcher = new Agent({ connect: { socketPath: process.env.USR_BRIDGE_PI_SOCKET }, headersTimeout: 0, bodyTimeout: 0 })
+  delete process.env.USR_BRIDGE_PI_SOCKET
+  delete process.env.NODE_OPTIONS
+  const relayed = async (input, init) => {
+    const request = new Request(input, init)
+    if (request.url !== "https://api.openai.com/v1/responses" || request.method !== "POST")
+      throw new Error("A direct API worker may only call the OpenAI Responses endpoint")
+    return send("http://localhost/v1/responses", {
+      method: "POST", headers: [...request.headers], body: await request.text(), dispatcher, redirect: "error", signal: request.signal,
+    })
+  }
+  Object.defineProperty(globalThis, "fetch", { get: () => relayed, set() {}, configurable: false })
+}
+
 const launcher = fileURLToPath(new URL("../../../dotfiles/base/.local/bin/subagent-bridge", import.meta.url))
 
 function ask(question) {

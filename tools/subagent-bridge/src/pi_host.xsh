@@ -2,6 +2,7 @@
 ##! `sdk-worker.mjs` in it carries messages. This program decides whether the turn may start, starts it, passes on the parent's steers and
 ##! writes the result, which `pi_run.xsh` reads.
 
+use api_job
 use bridge_access
 use fx_supervision as supervision
 use json_record as records
@@ -10,16 +11,18 @@ use pi_access
 use pi_profile
 use pi_result
 use policy_data as data
+use process_table
 use provider_access as access
+use session_record
 
 error HostError = Refused | Lost
 
-type Model = {providerID: Str, id: Str, variant: Str}
+type Model = {providerID: Str, id: Str, variant: Str, credentialClass: Str?}
 type Job = {
   cwd: Str, model: Model, readOnly: Bool, prompt: Str, sessionDir: Str, resultPath: Str, controlPath: Str, receiptPath: Str,
   priorSessionFile: Str?, priorRunId: Str?,
 }
-type Admitted = {agent: Str, models: Path?, gateway: Bool}
+type Admitted = {agent: Str, models: Path?, gateway: Bool, direct: Bool}
 type Adapter = {child: ProcessHandle, input: Int, output: Int}
 type Native = {id: Str, directory: Str?}
 
@@ -33,6 +36,7 @@ const LOOK_EVERY = 1500000000
 # pi-subagents ends a run at its own deadline, and this much later the host stops waiting for it.
 const LAST_LIMIT = data.PI_RUN_DEADLINE_MS * 1000000 + 300 * SECOND
 const WOULD_BLOCK = [11, 35]
+const SOCKETS = rx"^usr-pi-(\d+)$"
 
 let root = supervision.source_root(module.path() ?? p"pi_host.xsh")
 
@@ -43,6 +47,8 @@ var last_id = 0
 var session_file: Str? = null
 var native: Native? = null
 var dispatched = false
+var rejected = false
+var sockets: Path? = null
 
 pure refused(message: Str) -> Error {
   HostError.Refused(message)
@@ -60,26 +66,30 @@ proc switched_on(job: Job) -> Result[data.PiProvider, Error] {
 }
 
 # Everything that must hold before a paid turn starts, checked again here because time has passed since the bridge chose this route.
-proc admitted(job: Job) -> Result[Admitted, Error] {
+proc admitted(job: Job, scratch: Path) -> Result[Admitted, Error] {
   let provider = switched_on(job)?
   let tier = pi_profile.tier_of(provider, job.model.id, job.model.variant, job.readOnly)
   return Err(refused("Unapproved Pi tier, model/effort or tool scope")) when tier == null
   if access.contributor_model(job.model.id) and !access.contributor_allowed(fp"{job.cwd}") {
     return Err(refused("Contributor-model data-use policy forbids this worker; choose a non-contributor route"))
   }
-  let directory = pi_profile.agent_directory()
+  let direct = provider == .DirectApiProvider
+  let expected = if direct { session_record.DIRECT_CREDENTIAL } else { null }
+  return Err(refused("Pi credential class does not match its route")) when job.model.credentialClass != expected
+  let directory = if direct { scratch / "agent" } else { pi_profile.agent_directory() }
+  if direct { pi_profile.write_direct_api(directory, tier, switches()?)? }
   let gateway = provider == .GatewayProvider
   if gateway {
     guard let key = access.token_pass_key() else { return Err(refused(access.TOKEN_PASS_MISSING_KEY)) }
     pi_access.require_native(directory, provider, key)?
   }
-  if job.priorRunId == null or gateway { pi_profile.check(directory, switches()?, provider)? }
+  if !direct and (job.priorRunId == null or gateway) { pi_profile.check(directory, switches()?, provider)? }
   var models: Path? = null
   if provider == .OpenRouterProvider {
     let _ = access.openrouter_preflight(access.openrouter_key())?
     models = pi_access.write_openrouter_models(directory, fp"{job.sessionDir}")?
   }
-  Ok(Admitted(agent: pi_profile.agent_name(provider, tier), models:, gateway:))
+  Ok(Admitted(agent: pi_profile.agent_name(provider, tier), models:, gateway:, direct:))
 }
 
 proc keep(chunk: Bytes) -> Result[Unit, Error] {
@@ -178,14 +188,40 @@ proc answered(method: Str, params: Map[Any]) -> Result[Map[Any], Error] {
   }
 }
 
+# The adapter's socket for a direct API run. Its path must fit in the 104 bytes macOS allows, and a killed host leaves its directory behind.
+proc socket_directory() -> Result[Path, Error] {
+  let base = fp"{env.get("HOME")?}/.s"
+  base.mkdir()?
+  for entry in fs.children(base)? {
+    continue when !SOCKETS.matches(entry.name)
+    if !process_table.exists(SOCKETS.captures(entry.name)[1].parse_int() ?? 0) { let _ = entry.path.remove() }
+  }
+  let name = f"usr-pi-{process.current_pid()?}"
+  with held = fs.open_root(base)? { held.mkdir(fp"{name}".require()?, mode: 0o700) }?
+  sockets = base / name
+  Ok(base / name)
+}
+
 proc connect(job: Job, allowed: Admitted, directory: Path) -> Result[Unit, Error] {
-  var variables = node_program.environment()?
+  var variables = if allowed.direct { node_program.isolated(directory)? } else { node_program.environment()? }
   variables["USR_BRIDGE_PI_AGENT"] = bytes.from_text(allowed.agent)
   let input = supervision.open_fifo(directory, "in")?
   let output = supervision.open_fifo(directory, "out")?
   let argv = node_program.argv()
+  var directApi: Any = null
+  var credential: Int? = null
+  if allowed.direct {
+    guard let key = access.direct_key() else { return Err(refused("vault CODEX_API_KEY unavailable or locked")) }
+    let private = socket_directory()?
+    let fd = api_job.key_descriptor(key)?
+    credential = fd
+    variables["PI_CODEX_API_KEY_FD"] = bytes.from_text(f"{fd}")
+    variables["PI_SUBAGENTS_TEMP_ROOT"] = bytes.from_text(f"{job.sessionDir}/direct-runs")
+    directApi = {agentDir: f"{directory}/agent", socketDir: private.display(), wireEffort: job.model.variant, limits: data.DIRECT_API_LIMITS}
+  }
   let plan = process.command_argv(argv[0], argv, cwd: fp"{job.cwd}", env: variables, env_clear: true, stdin: input.location, stdout: output.location)
   let child = spawn plan
+  if credential != null { api_job.close_fd(credential) }
   supervision.close_fd(input.reader)
   supervision.close_fd(output.holder)
   adapter = Adapter(child: child?, input: input.holder, output: output.reader)
@@ -193,7 +229,7 @@ proc connect(job: Job, allowed: Admitted, directory: Path) -> Result[Unit, Error
   let auth: Any = if allowed.gateway { {origin: GATEWAY, variable: "VERCEL_TOKEN_PASS_API_KEY"} } else { null }
   tell({
     version: PROTOCOL, cwd: job.cwd, sessionDir: job.sessionDir, priorSessionFile: job.priorSessionFile, provider: job.model.providerID,
-    model: job.model.id, thinking: job.model.variant, modelsPath: allowed.models?.display(), auth,
+    model: job.model.id, thinking: job.model.variant, modelsPath: allowed.models?.display(), auth, directApi,
     childExtensions: [
       {id: "usr-nested-tier-guard-v1", path: f"{root}/tools/subagent-bridge/src/child-guard.mjs"},
       {id: "usr-shell-rule-v1", path: f"{extensions}/shell-rule.js"},
@@ -270,6 +306,7 @@ proc watch(job: Job, ran: Native) -> Result[pi_result.Outcome, Error] {
     for message in messages {
       let id = records.integer(message, "id") ?? 0
       match records.text(message, "type") ?? "" {
+        "directApiRejected" => { rejected = records.integer(message, "status") == 429 }
         "complete" => {
           let event = records.object(records.field(message, "event")) ?? {}
           return Ok(completed(job, ran, event)) when names(event, ran.id)
@@ -315,7 +352,7 @@ proc watch(job: Job, ran: Native) -> Result[pi_result.Outcome, Error] {
 }
 
 proc turn(job: Job, directory: Path) -> Result[pi_result.Outcome, Error] {
-  let allowed = admitted(job)?
+  let allowed = admitted(job, directory)?
   connect(job, allowed, directory)?
   watch(job, dispatch(job, allowed)?)
 }
@@ -326,6 +363,7 @@ proc main_turn(location: Path) -> Result[Bool, Error] {
   defer { let _ = scratch.close() }
   let ended = turn(job, scratch.host_path()?)
   disconnect()
+  if sockets != null { let _ = sockets.remove() }
   let outcome = match ended {
     Ok(found) => found
     Err(failure) => {
@@ -339,6 +377,7 @@ proc main_turn(location: Path) -> Result[Bool, Error] {
   let noted = pi_result.with_notes(fp"{job.sessionDir}", run_id ?? "", outcome)
   supervision.write_receipt(job.resultPath, json.encode({
     state: f"{noted.state}", error: noted.error, text: noted.text, usage: noted.usage, runId: run_id, sessionFile: kept,
+    dispatched, firstRequestRejected: rejected,
   })?)?
   Ok(ended is Ok(_))
 }

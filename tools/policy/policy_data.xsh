@@ -224,6 +224,8 @@ export const DIRECT_API_TIER_MODELS: Map[ModelPin] = {
   ...CODEX_TIER_MODELS,
   expert: ModelPin(model: CODEX_FRONTIER, effort: Medium),
 }
+## What one direct API turn may send and spend. The dollars are Pi's catalog estimate, not a bill; the account's own limit is the hard cap.
+export const DIRECT_API_LIMITS = {maxRequests: 200, maxOutputTokens: 32768, maxRequestBytes: 786432, maxUsd: 5.0}
 const CODEX_NATIVE: Map[ModelPin] = {
   ...DIRECT_API_TIER_MODELS,
   god: ModelPin(model: CODEX_FRONTIER, effort: High),
@@ -465,15 +467,21 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
 ## The routes a plan admits under these switches, in order.
 export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState]) -> List[Route] {
   return [] when !on(switches, SubagentBridge)
+  let defer_router = pi_provider_enabled(DirectApiProvider, switches)
+  let router = match plan { PiOnly(only) => XfxRoute(only.xfxOpenRouter), CodexLast(ladder) => XfxRoute(ladder.xfxOpenRouter) }
+  let early = if defer_router { [] } else { [router] }
+  let late = if defer_router { [router] } else { [] }
   let ordered = match plan {
     PiOnly(only) => if xfx_worker_enabled(switches) {
-      [XfxRoute(only.xfx), XfxRoute(only.xfxGateway), XfxRoute(only.xfxOpenRouter), @[PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]]]
+      [XfxRoute(only.xfx), XfxRoute(only.xfxGateway), @early,
+       @[PiRoute(pin) for pin in only.pi], PiRoute(only.directApi), @late, PiRoute(only.terminal)]
     } else {
       [PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]]
     }
     CodexLast(ladder) => if xfx_worker_enabled(switches) {
-      [XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
-       FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.directApi, ladder.terminal]]]
+      [XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), @early, XfxRoute(ladder.xfxSubscription),
+       FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in ladder.pi],
+       PiRoute(ladder.directApi), @late, PiRoute(ladder.terminal)]
     } else if fx_worker_enabled(switches) {
       [FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.directApi, ladder.terminal]]]
     } else {

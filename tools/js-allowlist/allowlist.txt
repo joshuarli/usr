@@ -1,15 +1,15 @@
 # Each line is a TypeScript or JavaScript file that usr still carries and the most bytes it may have. A line that starts with # gives the reason for the paths below it.
 # A limit is a little above the present size. Raise one only for more calls into the JavaScript library that the file needs; decisions belong in XSH.
 
-# SDK-bound: the first holds the Pi SDK session of one bridge run and relays messages, the second is loaded by pi-subagents in each child; both ask XSH for every decision
-tools/subagent-bridge/src/child-guard.mjs 1600
-tools/subagent-bridge/src/sdk-worker.mjs 7300
+# SDK-bound: the first holds the Pi SDK session of one bridge run and relays messages, the second is loaded by pi-subagents in each child and relays a direct API child's requests to the first; both ask XSH for every decision
+tools/subagent-bridge/src/child-guard.mjs 2700
+tools/subagent-bridge/src/sdk-worker.mjs 9900
 
 # SDK-bound: the first opens the Pi session of the API launchers with its own terminal UI and swaps in the vault key, the second checks the model inside each session; XSH writes the policy that both apply
 tools/pi/codex-api-guard.mjs 2000
 tools/pi/codex-api.mjs 13000
 # SDK-bound: one credential pipe reader and exact Responses transport shared with the durable bridge
-tools/pi/codex-api-transport.mjs 4500
+tools/pi/codex-api-transport.mjs 6400
 
 # SDK-bound: sends the first requests of a cold Pi process to a loopback server at the one hook that does not load Pi; XSH serves the answers
 tools/pi/tests/fixtures/tui-cold-start.mjs 700
