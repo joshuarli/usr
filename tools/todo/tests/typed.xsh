@@ -88,9 +88,13 @@ proc main() -> Result[Unit, Error] {
 
   fp"{checkout}/TODO.md".write("Prefix: TST\nNext: 20\n")?
   let _ = commit("both")?
+  refused(["add", "--json", "-"], "{\"title\":\"Both\",\"scope\":[\"src\"]}", "one backlog authority only")?
+  refused(["list"], "", "one backlog authority only")?
+  fp"{checkout}/TODO.md".remove()?
+  let _ = commit("drop second authority")?
   let _ = todo(["add", "--json", "-"], "{\"title\":\"Both\",\"scope\":[\"src\"]}")?
   assert fp"{checkout}/work/tickets/TST-20.json".exists()?
-  let _ = commit("file beside the old header")?
+  let _ = commit("file after one authority")?
 
   let inner = fp"{checkout}/vendor/inner"
   inner.mkdir(parents: true)?
