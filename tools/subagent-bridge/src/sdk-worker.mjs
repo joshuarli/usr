@@ -131,8 +131,11 @@ async function main() {
   }
   const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]()
   const { session, events, sessionFile } = await open(JSON.parse((await lines.next()).value))
-  events.on("subagent:async-complete", event => { say({ type: "complete", event }) })
   let run
+  events.on("subagent:async-complete", event => {
+    if ([event, event.details].some(at => at && [at.runId, at.id, at.asyncId].includes(run))) run = undefined
+    say({ type: "complete", event })
+  })
   const call = (method, params, answered) => {
     const requestId = randomUUID()
     const unsubscribe = events.on("subagents:rpc:v1:reply:" + requestId, reply => {
@@ -141,14 +144,18 @@ async function main() {
     })
     events.emit("subagents:rpc:v1:request", { version: 1, requestId, method, params })
   }
-  // On macOS Node never sees the end of a named pipe, so a killed host shows only as a new parent. Its run must not go on spending or editing.
+  // A run whose host has gone must not go on spending or editing.
+  const stopRun = () => run && Promise.race([
+    new Promise(resolve => { call("stop", { id: run }, resolve) }),
+    new Promise(resolve => { setTimeout(resolve, 10_000) }),
+  ])
+  // Linux ends stdin when the host is killed. On macOS Node never sees the end of a named pipe, so there only the parent changes.
   const host = process.ppid
-  const watch = setInterval(() => {
+  const watch = setInterval(async () => {
     if (process.ppid === host) return
     clearInterval(watch)
-    setTimeout(() => process.exit(1), 10_000)
-    if (run) call("stop", { id: run }, () => process.exit(1))
-    else process.exit(1)
+    await stopRun()
+    process.exit(1)
   }, 1000)
   say({ type: "ready", sessionFile })
   for await (const line of lines) {
@@ -159,6 +166,7 @@ async function main() {
       say({ type: "reply", id, reply })
     })
   }
+  await stopRun()
   session.dispose()
 }
 
