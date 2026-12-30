@@ -22,6 +22,9 @@ export type Standing = {state: Str, result: Map[Any]?}
 
 type Asked = {channel: Path, question: Question}
 
+# The run a host admitted. The directory is empty when the record lacks one.
+type Admitted = {id: Str, directory: Str}
+
 const PI_ID = rx"^ses_[a-zA-Z0-9_-]+$"
 const RECORD_ID = rx"^ses_[a-f0-9]{32}$"
 const RECORD_NAME = rx"^ses_[a-f0-9]{32}\.pi\.json$"
@@ -69,7 +72,7 @@ proc alive(ran: Map[Any]) -> Bool {
 proc result_of(ran: Map[Any]) -> Result[Map[Any], Error] {
   let result = records.read(fp"{records.text(ran, "output") ?? ""}")?.require(Map[Any])?
   let state = records.text(result, "state") ?? ""
-  refuse(state not in ["succeeded", "failed", "cancelled", "timed_out"], "Invalid Pi result state")?
+  refuse(state not in ["succeeded", "failed", "cancelled", "timed_out", "unknown_or_interrupted"], "Invalid Pi result state")?
   let named = (records.text(result, "runId") ?? "").trim() != "" and (records.text(result, "sessionFile") ?? "").trim() != ""
   refuse(state == "succeeded" and !named, "Pi success has no owned native identity")?
   Ok(result)
@@ -139,8 +142,10 @@ pure safe_name(name: Str) -> Str {
   if cleaned == "" { "unknown" } else { cleaned }
 }
 
-# pi-subagents resolves the same directory, so this must follow its rules.
-proc channels() -> Result[Path, Error] {
+# pi-subagents keeps the channels beside the runs. Without a recorded run directory this must follow its rules for finding them.
+proc channels(directory: Str) -> Result[Path, Error] {
+  let runs = fp"{directory}".parent()
+  return Ok(runs.parent() / "supervisor-channels") when directory.starts_with("/") and runs.basename() == "async-subagent-runs"
   let configured = (env.get_or("PI_SUBAGENTS_TEMP_ROOT", "")?).trim()
   let root = if configured != "" {
     path.absolute(fp"{configured}")?.normalize()
@@ -151,14 +156,14 @@ proc channels() -> Result[Path, Error] {
   Ok(root / "supervisor-channels")
 }
 
-proc run_id(host: Host) -> Str? {
+proc admitted_run(host: Host) -> Admitted? {
   let output = host.output ?? ""
   return null when output == ""
   let admission = if output.ends_with(".result.json") { f"{output[..-12]}.admission.json" } else { output }
   for name in [admission, output] {
     let record = records.object(records.read(fp"{name}") ?? null) ?? {}
     let id = records.text(record, "runId") ?? ""
-    return id when SEGMENT.matches(id)
+    return Admitted(id:, directory: records.text(record, "asyncDir") ?? "") when SEGMENT.matches(id)
   }
   null
 }
@@ -183,11 +188,11 @@ proc question(channel: Path, id: Str, now: Int) -> Result[Question?, Error] {
 }
 
 proc unanswered(host: Host, now: Int) -> Result[List[Asked], Error] {
-  let id = run_id(host)
-  return Ok([]) when id == null
-  let prefix = f"{safe_name(id)}-"
+  let ran = admitted_run(host)
+  return Ok([]) when ran == null
+  let prefix = f"{safe_name(ran.id)}-"
   var found: List[Asked] = []
-  for channel in fs.children(channels()?) ?? { |_| return Ok([]) } {
+  for channel in fs.children(channels(ran.directory)?) ?? { |_| return Ok([]) } {
     continue when channel.kind != "dir" or !channel.name.starts_with(prefix)
     for entry in fs.children(channel.path / "requests") ?? { |_| continue } {
       continue when !entry.name.ends_with(".json")
