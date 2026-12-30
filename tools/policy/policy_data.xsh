@@ -225,6 +225,13 @@ const CODEX_NATIVE: Map[ModelPin] = {
   god: ModelPin(model: CODEX_FRONTIER, effort: High),
 }
 
+## Direct Responses API bridge lanes deliberately mirror native Codex, except god remains native-only.
+## Admission and transport must bind these pins exactly; this table does not enable a route.
+export const DIRECT_API_TIER_MODELS: Map[ModelPin] = {
+  ...CODEX_TIER_MODELS,
+  expert: CODEX_NATIVE["expert"],
+}
+
 ## The FX release that may start or resume bridge work.
 export const FX_WORKER_RUNTIME_VERSION = "0.0.21"
 ## The XFX release that may start bridge work on the opt-in XFX route.
