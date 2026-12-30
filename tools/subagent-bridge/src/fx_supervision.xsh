@@ -9,7 +9,9 @@ const WOULD_BLOCK = [11, 35]
 const NOT_PERMITTED = 1
 const RETRY_AFTER = rx"""\"retry_after_s\":([0-9]{1,10})\b"""
 const QUOTA_FAILURE = rx"""\"failure\":\"quota(?:_exhausted)?[\"]"""
+const RATE_LIMITED = rx"""\"failure\":\"rate_limited[\"]"""
 const MODEL_CALL_TS = rx"""\"ts\":([0-9]{13})\b"""
+const LONG_RETRY_GRACE_MS = 300000
 const MODEL_CALL_TYPE = "\"type\":\"model_call\""
 const PURPOSE_PREFIX = "\"purpose\":\""
 
@@ -17,8 +19,8 @@ const PURPOSE_PREFIX = "\"purpose\":\""
 export type ExhaustionWatch = {dir: Str, retry_after_seconds: Int}
 ## A spent provider allowance and the reset time when known.
 export type Exhaustion = {resets_at: Str?}
-## The watcher's baselined offsets and newest turn exhaustion.
-export type Watcher = {dir: Str, retry_after_seconds: Int, offsets: Map[Int], newest: Exhaustion?}
+## The watcher's baselined offsets, first long-retry timestamps and newest turn exhaustion.
+export type Watcher = {dir: Str, retry_after_seconds: Int, offsets: Map[Int], since: Map[Int], newest: Exhaustion?}
 ## What one scan found and the watcher after it.
 export type Scan = {watcher: Watcher, spent: Exhaustion?}
 ## A named pipe with its nonblocking read end and a write end held until the child has its own.
@@ -40,18 +42,23 @@ pure other_purpose(line: Str) -> Bool {
   false
 }
 
-proc exhaustion_in(line: Str, retry_after_seconds: Int) -> Result[Exhaustion?, Error] {
-  let retry_match = RETRY_AFTER.captures(line)
-  var seconds: Int? = null
-  if retry_match.len() > 1 { seconds = retry_match[1].parse_int() ?? null }
-  let failed = QUOTA_FAILURE.matches(line)
-  let bounded = seconds != null and seconds <= retry_after_seconds
-  if !failed and (seconds == null or bounded) { return Ok(null) }
-  let at = MODEL_CALL_TS.captures(line)
+pure retry_seconds(line: Str) -> Int? {
+  let captured = RETRY_AFTER.captures(line)
+  if captured.len() > 1 { return captured[1].parse_int() ?? null }
+  null
+}
+
+pure model_call_ts(line: Str) -> Int? {
+  let captured = MODEL_CALL_TS.captures(line)
+  if captured.len() > 1 { return captured[1].parse_int() ?? null }
+  null
+}
+
+proc exhaustion_of(line: Str, seconds: Int?) -> Result[Exhaustion, Error] {
+  let at = model_call_ts(line)
   var resets: Str? = null
-  if at.len() > 1 and seconds != null {
-    let base = at[1].parse_int() ?? 0
-    resets = time.format_ms(base + (seconds ?? 0) * 1000, "%Y-%m-%dT%H:%M:%S.%3NZ", utc: true)?
+  if at != null and seconds != null {
+    resets = time.format_ms((at ?? 0) + (seconds ?? 0) * 1000, "%Y-%m-%dT%H:%M:%S.%3NZ", utc: true)?
   }
   Ok(Exhaustion(resets_at: resets))
 }
@@ -78,7 +85,10 @@ proc scan(watcher: Watcher, baseline: Bool) -> Result[Scan, Error] {
       current.offsets[key] = offset
     }
     if info.size <= offset {
-      if info.size < offset { current.offsets[key] = 0 }
+      if info.size < offset {
+        current.offsets[key] = 0
+        current.since = current.since.remove(key)
+      }
       continue
     }
     let bytes = match read_range(path, offset, info.size - offset) {
@@ -97,19 +107,40 @@ proc scan(watcher: Watcher, baseline: Bool) -> Result[Scan, Error] {
     let before = chunk.byte_slice(0, last)
     current.offsets[key] = offset + records.units(before) + 1
     for line in before.split("\n") {
-      let found = exhaustion_in(line, current.retry_after_seconds)?
-      if first == null and found != null { first = found }
-      if MODEL_CALL_TYPE in line and !other_purpose(line) { newest = found }
+      if MODEL_CALL_TYPE in line {
+        let seconds = retry_seconds(line)
+        var found: Exhaustion? = null
+        if QUOTA_FAILURE.matches(line) {
+          found = exhaustion_of(line, seconds)?
+          current.since = current.since.remove(key)
+        } else if RATE_LIMITED.matches(line) and seconds != null and seconds > current.retry_after_seconds {
+          let at = model_call_ts(line)
+          if at == null {
+            current.since = current.since.remove(key)
+          } else {
+            let started = current.since.get(key) ?? (at ?? 0)
+            current.since[key] = started
+            if (at ?? 0) - started >= LONG_RETRY_GRACE_MS { found = exhaustion_of(line, seconds)? }
+          }
+        } else {
+          current.since = current.since.remove(key)
+        }
+        if first == null and found != null { first = found }
+        if !other_purpose(line) { newest = found }
+      } else if QUOTA_FAILURE.matches(line) {
+        let found = exhaustion_of(line, retry_seconds(line))?
+        if first == null { first = found }
+      }
     }
   }
   current.newest = newest
   Ok(Scan(watcher: current, spent: first))
 }
 
-## Watches session logs from their current contents for a quota failure or a retry delay beyond the bound.
+## Watches session logs from their current contents for a quota failure or a persistent retry delay beyond the bound.
 export proc exhaustion_watcher(watch: ExhaustionWatch) -> Result[Watcher, Error] {
   let offsets: Map[Int] = {}
-  let watcher = Watcher(dir: watch.dir, retry_after_seconds: watch.retry_after_seconds, offsets:, newest: null)
+  let watcher = Watcher(dir: watch.dir, retry_after_seconds: watch.retry_after_seconds, offsets:, since: {}, newest: null)
   let scanned = scan(watcher, true)?
   Ok(scanned.watcher)
 }
