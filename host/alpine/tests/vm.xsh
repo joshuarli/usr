@@ -438,7 +438,7 @@ proc type_tty1(rig: guest.Rig, text: Str, prompt: Str) -> Result[Unit, Error] {
 proc dump_graphical_state(rig: guest.Rig, label: Str) -> Result[Unit, Error] {
   for command in [
     "echo --- vcs1 ---; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | tail -30",
-    "echo --- processes ---; ps -o pid,user,tty,args | head -50",
+    "echo --- processes ---; ps -o pid,user,tty,args | grep -vE '\\[[^]]*\\]' | tail -40; echo --- pids ---; echo \"tinyland=$(pidof tinyland) foot=$(pidof foot) ish=$(pidof ish) dwl=$(pidof dwl)\"; foot=$(pidof foot); if [ -n \"$foot\" ]; then ls -l /proc/$foot/exe; tr '\\0' ' ' < /proc/$foot/cmdline; echo; for p in $(pgrep -P $foot); do ls -l /proc/$p/exe; done; fi",
     "echo --- tinyland log ---; cat /run/user/1000/tinyland.log 2>/dev/null | tail -40; echo --- dwl log ---; cat /run/user/1000/dwl.log 2>/dev/null | tail -20",
   ] {
     match capture_text(rig, command) {
@@ -460,14 +460,20 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   guest.must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   var logged_in = false
   for attempt in range(3) {
-    type_tty1(rig, "josh", "Password:")?
-    time.sleep(1s)?
-    for _ in range(3) {
-      vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
-      time.sleep(2s)?
-      if guest.run_code(rig, "pidof tinyland >/dev/null")? == 0 { break }
-      # Still at the password prompt: the line was not consumed; retype.
-      if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$'")? != 0 { break }
+    if guest.run_code(rig, "pidof tinyland >/dev/null")? != 0 {
+      type_tty1(rig, "josh", "Password:")?
+      time.sleep(1s)?
+      for _ in range(3) {
+        vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
+        time.sleep(2s)?
+        if guest.run_code(rig, "pidof tinyland >/dev/null")? == 0 { break }
+        # Still at the password prompt: the line was not consumed; retype.
+        if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$'")? != 0 { break }
+      }
+    }
+    match capture_text(rig, "echo \"tinyland=$(pidof tinyland) foot=$(pidof foot) ish=$(pidof ish)\"") {
+      Ok(reply) => say(f"graphical attempt {attempt}: {reply.trim()}")?,
+      Err(_) => say(f"graphical attempt {attempt}: pidof capture failed")?,
     }
     if guest.run_code(rig, "for i in $(seq 30); do pidof tinyland >/dev/null && pidof foot >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof tinyland >/dev/null && pidof foot >/dev/null && pidof ish >/dev/null")? == 0 {
       logged_in = true
