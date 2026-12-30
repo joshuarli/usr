@@ -12,21 +12,44 @@ pub struct Process {
     pub command: String,
 }
 
-/// The identity of the nearest agent ancestor, or None when the reference would
-/// fail or this platform cannot read the table.
-pub fn derive(parent: u32, mut inspect: impl FnMut(u32) -> Option<Process>) -> Option<String> {
+/// A running agent harness.
+pub struct Agent {
+    pub name: &'static str,
+    pub pid: u32,
+    pub started: String,
+}
+
+impl Agent {
+    /// Unique across PID reuse.
+    pub fn identity(&self) -> String {
+        let digest = Sha256::digest(self.started.as_bytes());
+        let hex: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+        format!("{}-{}-{hex}", self.name, self.pid)
+    }
+}
+
+fn nearest(parent: u32, mut inspect: impl FnMut(u32) -> Option<Process>) -> Option<Agent> {
     let mut pid = parent;
     while pid > 1 {
         let process = inspect(pid)?;
         let command = process.command.rsplit('/').next().unwrap_or("");
-        if AGENTS.contains(&command) {
-            let digest = Sha256::digest(process.started.as_bytes());
-            let hex: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
-            return Some(format!("{command}-{pid}-{hex}"));
+        if let Some(name) = AGENTS.into_iter().find(|agent| *agent == command) {
+            return Some(Agent { name, pid, started: process.started });
         }
         pid = process.parent;
     }
     None
+}
+
+/// The nearest agent ancestor, without starting a process.
+pub fn agent(parent: u32) -> Option<Agent> {
+    nearest(parent, platform::inspect)
+}
+
+/// The identity of the nearest agent ancestor, or None when the reference would
+/// fail or this platform cannot read the table.
+pub fn derive(parent: u32, inspect: impl FnMut(u32) -> Option<Process>) -> Option<String> {
+    nearest(parent, inspect).map(|agent| agent.identity())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -189,6 +212,21 @@ mod platform {
             let text = String::from_utf8(reference.stdout).expect("UTF-8");
             assert_eq!(inspect(pid).expect("own process is readable").started, text.trim());
         }
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod platform {
+    use super::Process;
+
+    /// `started` is in clock ticks since boot, not the `lstart` text that `lookup` digests.
+    pub fn inspect(pid: u32) -> Option<Process> {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        let (head, tail) = stat.rsplit_once(')')?;
+        let command = head.split_once('(')?.1.to_owned();
+        let mut fields = tail.split_whitespace();
+        let parent = fields.nth(1)?.parse().ok()?;
+        Some(Process { parent, started: fields.nth(17)?.to_owned(), command })
     }
 }
 

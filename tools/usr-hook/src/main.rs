@@ -10,6 +10,7 @@ mod input;
 mod mail;
 mod pyjson;
 mod reference;
+mod resource;
 mod shellrule;
 mod standards;
 
@@ -42,13 +43,24 @@ fn main() -> ExitCode {
     if matches!(args.as_slice(), [component] if component == "shellrule") {
         return emit(&shellrule::hook(&mut input), 0);
     }
+    if matches!(args.as_slice(), [component] if component == "resource") {
+        resource::hook(&mut input);
+        return ExitCode::SUCCESS;
+    }
+    if let [command, worker] = args.as_slice()
+        && command == "lane"
+        && let Ok(worker) = worker.parse()
+    {
+        resource::lane(worker);
+        return ExitCode::SUCCESS;
+    }
     let reference = match args.as_slice() {
         [component] if component == "disk" => Reference::Disk,
         [component] if component == "standards" => Reference::Standards,
         [component] if component == "guard" => Reference::Guard,
         [component, event] if component == "mail" && MAIL_EVENTS.contains(&event.as_str()) => Reference::Mail(event.clone()),
         _ => {
-            eprintln!("usage: usr-hook disk|standards|guard|shellrule|mail EVENT < event.json");
+            eprintln!("usage: usr-hook disk|standards|guard|shellrule|resource|mail EVENT < event.json\n       usr-hook lane PID");
             return ExitCode::from(2);
         }
     };
