@@ -4,7 +4,7 @@ let source = p".".resolve()?
 const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
-const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel", "xfx", "xfx-subscription"]
+const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel", "openai", "xfx", "xfx-subscription"]
 const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS", "USAGE_ROOT", "XFX_STATE_HOME", "FX_HOME", "XD_STATE_HOME", "XDG_STATE_HOME", "XFX_XD_DIR"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
@@ -16,6 +16,7 @@ for last in "$@"; do url=$last; done
 case "$url" in
   https://openrouter.ai/api/v1/key) f=openrouter-key ;;
   https://openrouter.ai/api/v1/credits) f=openrouter-credits ;;
+  https://api.openai.com/*) f=openai$(printf '%s' "${url#https://api.openai.com/v1/organization}" | sed 's/start_time=[0-9]*/start/' | tr -c 'A-Za-z0-9_\n' '-') ;;
   *) f=$(printf '%s' "$url" | sed 's|^https://||; s|/.*$||') ;;
 esac
 status=200
@@ -274,7 +275,7 @@ proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, 
     let label = argv.join(separator: " ")
     let result = run_usage(rig, argv)?
     xsh_test.same_int(f"{label} exit", result.code, 2)?
-    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|xfx-subscription|routing]")?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|openai|xfx|xfx-subscription|routing]")?
     xsh_test.same(f"{label} stdout", result.out, "")?
   }
   let named = run_usage(rig, ["claude"])?
@@ -561,6 +562,41 @@ proc vercel_credits_and_token_pass(rig: Rig) -> Result[Unit, Error] {
   let invalid = run_with(rig, ["vercel"], overlay)?
   xsh_test.same_int("invalid response exit", invalid.code, 1)?
   xsh_test.has("invalid response", invalid.err, "no recognized credit information")
+}
+
+proc openai_key_budget(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "vault", "#!/bin/sh\ncase \"$1 $2\" in\n  'get OPENAI_ADMIN_KEY') printf '%s' sk-admin-fixture ;;\n  'get CODEX_API_KEY') printf '%s' sk-proj-fixture-wxyz ;;\n  *) exit 1 ;;\nesac\n")?
+  let costs = "openai-costs-start-limit-31-group_by-project_id-group_by-api_key_id"
+  fixture(rig, "openai-projects-limit-100.json", r"""{"data":[{"id":"proj_other","name":"Other"}],"has_more":true,"last_id":"proj_other"}""")?
+  fixture(rig, "openai-projects-limit-100-after-proj_other.json", r"""{"data":[{"id":"proj_bridge","name":"Bridge"}],"has_more":false}""")?
+  fixture(rig, "openai-projects-proj_other-api_keys-limit-100.json", r"""{"data":[{"id":"key_other","name":"other","redacted_value":"sk-proj-********abcd"}],"has_more":false}""")?
+  fixture(rig, "openai-projects-proj_bridge-api_keys-limit-100.json", r"""{"data":[{"id":"key_bridge","name":"bridge","redacted_value":"sk-proj-...wxyz"}],"has_more":false}""")?
+  fixture(rig, "openai-projects-proj_bridge-api_keys-key_bridge.json", r"""{"id":"key_bridge","spend_limit":{"threshold_amount":2000,"currency":"USD","interval":"month","enforcement":{"status":"inactive"}}}""")?
+  fixture(rig, "openai-projects-proj_bridge-spend_limit.json", r"""{"threshold_amount":500,"currency":"USD","interval":"month","enforcement":{"status":"enforcing"}}""")?
+  fixture(rig, "openai-spend_limit.status", "404")?
+  fixture(rig, f"{costs}.json", r"""{"data":[{"results":[{"amount":{"value":1.5,"currency":"usd"},"project_id":"proj_bridge","api_key_id":"key_bridge"},{"amount":{"value":4,"currency":"usd"},"project_id":"proj_bridge","api_key_id":"key_second"}]}],"has_more":true,"next_page":"page_two"}""")?
+  fixture(rig, f"{costs}-page-page_two.json", r"""{"data":[{"results":[]},{"results":[{"amount":{"value":"0.25","currency":"usd"},"project_id":"proj_bridge","api_key_id":"key_bridge"},{"amount":{"value":10,"currency":"usd"},"project_id":"proj_other","api_key_id":"key_other"}]}],"has_more":false,"next_page":null}""")?
+  let result = run_usage(rig, ["openai"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("key", result.out, "is key \"bridge\" of project \"Bridge\"")?
+  xsh_test.has("key budget", result.out, "key this month (UTC): USD 1.7500 recorded of USD 20.0000; estimated remaining: USD 18.2500\n")?
+  xsh_test.has("project budget", result.out, "project this month (UTC): USD 5.7500 recorded of USD 5.0000; estimated remaining: USD 0.0000; blocking requests now")?
+  xsh_test.has("no organization limit", result.out, "organization this month (UTC): USD 15.7500 recorded; no spend limit")?
+  let sent = rig.log.read_text()?
+  xsh_test.has("admin credential", sent, "Bearer sk-admin-fixture")?
+  xsh_test.lacks("the worker key stays in vault", sent, "fixture-wxyz")?
+  xsh_test.lacks("secret", result.out + result.err, "fixture")?
+  fixture(rig, "openai-projects-proj_other-api_keys-limit-100.json", r"""{"data":[{"id":"key_other","name":"other","redacted_value":"sk-...wxyz"}],"has_more":false}""")?
+  let ambiguous = run_usage(rig, ["openai"])?
+  xsh_test.same_int("ambiguous exit", ambiguous.code, 1)?
+  xsh_test.has("ambiguous key", ambiguous.err, "2 keys")?
+  fixture(rig, "openai-projects-limit-100.status", "401")?
+  let refused = run_usage(rig, ["openai"])?
+  xsh_test.has("refused", refused.err, "rejected the credential")?
+  stub(rig, "vault", IDLE)?
+  let missing = run_usage(rig, ["openai"])?
+  xsh_test.same_int("missing exit", missing.code, 1)?
+  xsh_test.has("missing admin key", missing.err, "vault set OPENAI_ADMIN_KEY")
 }
 
 proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
@@ -914,6 +950,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "fan-out-forwards-the-terminal-color" => fan_out_forwards_the_terminal_color(rig)
     "openrouter-spend-and-credits" => openrouter_spend_and_credits(rig)
     "vercel-credits-and-token-pass" => vercel_credits_and_token_pass(rig)
+    "openai-key-budget" => openai_key_budget(rig)
     "gateway-vault-fallback" => gateway_vault_fallback(rig)
     "routing-prints-policy-order" => routing_prints_policy_order(rig)
     "default-usage-prints-routing-before-providers" => default_usage_prints_routing_before_providers(rig)
@@ -960,6 +997,7 @@ let cases = if args.len() > 0 { args } else {[
   "fan-out-forwards-the-terminal-color",
   "openrouter-spend-and-credits",
   "vercel-credits-and-token-pass",
+  "openai-key-budget",
   "gateway-vault-fallback",
   "routing-prints-policy-order",
   "default-usage-prints-routing-before-providers",
