@@ -1,0 +1,22 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-312"
+  },
+  "title": "Move the mail server to XMCP",
+  "priority": "P3",
+  "state": "open",
+  "problem": "XMCP is qualified on all three platforms but has no real user. The mail server in tools/mail/mail_mcp.xsh is its first candidate and has its own protocol code.",
+  "recommendation": "Move it, and keep the present server until both give the same answers in the mail tests.",
+  "done_when": [
+    "The mail server runs on a pinned XMCP archive with the mail tests passing, and the old protocol code is gone; or the choice to stay is documented."
+  ],
+  "scope": [
+    "tools/mail/mail_mcp.xsh"
+  ],
+  "decision_ids": [
+    "USR-312/xmcp"
+  ]
+}
