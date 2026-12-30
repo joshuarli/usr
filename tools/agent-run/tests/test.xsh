@@ -480,6 +480,38 @@ proc test_wait_ends_with_a_resource_warning(launcher: Path, scratch: Path) -> Re
   assert_eq_int(f"an older usr-hook changes nothing: {older.stderr}", older.code, 124)
 }
 
+# A tmux lane registers its own script, and wait asks the host that runs it.
+proc test_wait_on_tmux_lanes_ends_with_a_resource_warning(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  for host in ["localhost", "buildbox"] {
+    let r = rig(scratch, f"claude_resource_{host}")?
+    let gate = fp"{r.root}/gate"
+    let variables: Map[Str] = {FAKE_CLAUDE_MODE: "success", FAKE_CLAUDE_GATE: gate.display()}
+    let calls = fp"{r.root}/stats.log"
+    write_exec(fp"{r.fake_bin}/stats", f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shell_quote(calls.display())}\n[ \"$1\" != warnings ] || printf '%s\\n' '[{{\"id\":\"g1\"}}]'\n")?
+    let hook = fp"{r.home_dir}/.local/bin/usr-hook"
+    mkdir_p(hook.dirname())?
+    let asked = fp"{r.root}/hook.log"
+    write_exec(hook, f"#!/bin/sh\n{{ printf '%s ' \"$*\"; cat; }} >> {shell_quote(asked.display())}\necho 'memory is growing'\n")?
+    let out = fp"{r.root}/run"
+    let ran = run_claude(launcher, r, ["--tier", "scout", "--host", host, "--out", out.display()], variables)?
+    assert_eq_int(f"{host}: run: {ran.stderr}", ran.code, 0)?
+    let pid_file = fp"{str_at(map_at(read_json_map(fp"{out}/run.json")?, "remote")?, "run_dir")?}/turn-1/pid"
+    wait_for_text(f"{host}: registration", calls, "register")?
+    let pid = pid_file.read_text()?.trim()
+    assert_true(f"{host}: the lane registers its script", f"register --pid {pid} --agent claude --run run --worktree repo" in calls.read_text()?)?
+    let warned = invoke(launcher, ["wait", out.display(), "--timeout", "20"], rig_env(r, variables))?
+    assert_eq_int(f"{host}: warning: {warned.stderr}", warned.code, 5)?
+    assert_true(f"{host}: the message says why", "memory is growing" in warned.stderr)?
+    let expected = if host == "localhost" { f"lane {pid} " } else { "lane --from buildbox [{\"id\":\"g1\"}]" }
+    assert_true(f"{host}: the hook was asked about the lane: {asked.read_text()?}", expected in asked.read_text()?)?
+    write_exec(hook, "#!/bin/sh\nexit 0\n")?
+    gate.write("")?
+    let done = wait_json(launcher, r, out, variables)?
+    assert_eq_str(f"{host}: the lane finishes", exec_status(done)?, "succeeded")?
+  }
+  Ok()
+}
+
 proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let root = fp"{scratch}/agy"
   let fake_bin = fp"{root}/bin"
@@ -2586,6 +2618,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: a run directory keeps its one lane, and a running lane is not resumed"
   test_wait_ends_with_a_resource_warning(launcher, scratch)?
   print "ok: a local lane registers its launcher, and wait ends early with a resource warning"
+  test_wait_on_tmux_lanes_ends_with_a_resource_warning(launcher, scratch)?
+  print "ok: a tmux lane registers its script, and wait asks the host that runs it"
   test_agy_tier_profile_evidence_failure_and_resume(launcher, scratch)?
   print "ok: agy tier resolution, profile, evidence, failure, and resume"
   test_local_status_during_run(launcher, scratch)?
