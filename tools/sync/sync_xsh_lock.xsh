@@ -84,13 +84,13 @@ export pure portable_lock(lock: Path) -> Path {
   fp"{lock.parent()}/{lock.name().replace(".lock", with: "")}-portable.lock"
 }
 
-## The one row pinning the plain x86-64 runtime published for the release tag, which has its own release portable-REVISION.
-export proc portable_row(tag: Str) -> Result[Str, Error] {
+## The one row pinning the plain x86-64 product published for the release tag, which has its own release portable-REVISION.
+export proc portable_row(product: Product, tag: Str) -> Result[Str, Error] {
   return Err(refused(f"not an XSH release tag: {tag}")) when !regex.compile("^release-[0-9a-f]{40}$")?.matches(tag)
   let revision = tag.replace("release-", with: "")
-  match asset_row("x86_64-unknown-linux-musl", f"portable-{revision}", f"xsh-portable-{revision}-x86_64-linux-musl", revision) {
+  match asset_row("x86_64-unknown-linux-musl", f"portable-{revision}", f"{product}-portable-{revision}-x86_64-linux-musl", revision) {
     Ok(row) => Ok(row)
-    Err(failure) => Err(refused(f"cannot pin a portable runtime for {tag}: {failure.message}; publish portable-{revision} first, or delete the portable lock to drop CPUs older than x86-64-v3"))
+    Err(failure) => Err(refused(f"cannot pin a portable {product} for {tag}: {failure.message}; publish portable-{revision} first, or delete the portable lock to drop CPUs older than x86-64-v3"))
   }
 }
 

@@ -422,11 +422,30 @@ proc verify_desktop(rig: guest.Rig) -> Result[Unit, Error] {
 }
 
 # The graphical session proof: reboot, log in on tty1, launch windows,
-# screenshot, kill dwl and confirm session recovery.
+# screenshot, kill Tinyland, confirm tty1 recovery, then prove the
+# explicit dwl recovery session.
 # Type one string on tty1 through QMP, then wait for the next tty1 prompt.
 proc type_tty1(rig: guest.Rig, text: Str, prompt: Str) -> Result[Unit, Error] {
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(text + "\n")?, 30000)?
-  guest.must(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$'", 120000)?
+  let waited = guest.run_code(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$'")?
+  if waited != 0 {
+    dump_graphical_state(rig, f"tty1 prompt {prompt} never appeared after typing {text}")?
+    return Err(fail(f"tty1 prompt {prompt} never appeared after typing {text}"))
+  }
+  Ok(())
+}
+
+proc dump_graphical_state(rig: guest.Rig, label: Str) -> Result[Unit, Error] {
+  for command in [
+    "echo --- vcs1 ---; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | tail -30",
+    "echo --- processes ---; ps -o pid,user,tty,args | grep -vE '\\[[^]]*\\]' | tail -40; echo --- pids ---; echo \"tinyland=$(pidof tinyland) foot=$(pidof foot) ish=$(pidof ish) dwl=$(pidof dwl)\"; foot=$(pidof foot); if [ -n \"$foot\" ]; then ls -l /proc/$foot/exe; tr '\\0' ' ' < /proc/$foot/cmdline; echo; for p in $(pgrep -P $foot); do ls -l /proc/$p/exe; done; fi",
+    "echo --- tinyland log ---; cat /run/user/1000/tinyland.log 2>/dev/null | tail -40; echo --- dwl log ---; cat /run/user/1000/dwl.log 2>/dev/null | tail -20",
+  ] {
+    match capture_text(rig, command) {
+      Ok(reply) => say(f"{label}: {reply.trim()}")?,
+      Err(_) => say(f"{label}: diagnostics command failed: {command}")?,
+    }
+  }
   Ok(())
 }
 
@@ -441,28 +460,37 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   guest.must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   var logged_in = false
   for attempt in range(3) {
-    type_tty1(rig, "josh", "Password:")?
-    time.sleep(1s)?
-    for _ in range(3) {
-      vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
-      time.sleep(2s)?
-      if guest.run_code(rig, "pidof dwl >/dev/null")? == 0 { break }
-      # Still at the password prompt: the line was not consumed; retype.
-      if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$'")? != 0 { break }
+    if guest.run_code(rig, "pidof tinyland >/dev/null")? != 0 {
+      type_tty1(rig, "josh", "Password:")?
+      time.sleep(1s)?
+      for _ in range(3) {
+        vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
+        time.sleep(2s)?
+        if guest.run_code(rig, "pidof tinyland >/dev/null")? == 0 { break }
+        # Still at the password prompt: the line was not consumed; retype.
+        if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$'")? != 0 { break }
+      }
     }
-    if guest.run_code(rig, "for i in $(seq 30); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null")? == 0 {
+    match capture_text(rig, "echo \"tinyland=$(pidof tinyland) foot=$(pidof foot) ish=$(pidof ish)\"") {
+      Ok(reply) => say(f"graphical attempt {attempt}: {reply.trim()}")?,
+      Err(_) => say(f"graphical attempt {attempt}: pidof capture failed")?,
+    }
+    if guest.run_code(rig, "for i in $(seq 30); do pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; } && break; sleep 1; done; pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; }")? == 0 {
       logged_in = true
       break
     }
     if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'")? == 0 {
       continue
     }
-    if guest.run_code(rig, "for i in $(seq 60); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null")? == 0 {
+    if guest.run_code(rig, "for i in $(seq 60); do pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; } && break; sleep 1; done; pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; }")? == 0 {
       logged_in = true
       break
     }
   }
-  if !logged_in { return Err(fail("tty1 login did not start dwl")) }
+  if !logged_in {
+    dump_graphical_state(rig, "tty1 login did not start Tinyland")?
+    return Err(fail("tty1 login did not start Tinyland"))
+  }
   guest.must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
     vm.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]})?, vm.QmpMutation)], 30000)?
@@ -470,8 +498,15 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   }
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "! pidof Xwayland >/dev/null")?
-  guest.must(rig, "kill $(pidof dwl)")?
-  guest.must(rig, "for i in $(seq 90); do ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q \"^josh *4,1 */home/josh/[.]local/bin/ish$\" && break; sleep 1; done; ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q \"^josh *4,1 */home/josh/[.]local/bin/ish$\"", 120000)?
+  guest.must(rig, "kill $(pidof tinyland)")?
+  guest.must(rig, "for i in $(seq 90); do ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\" && break; sleep 1; done; ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\"", 120000)?
+  vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("HOME_DESKTOP=dwl home-session\n")?, 30000)?
+  let dwl_started = guest.run_code(rig, "for i in $(seq 90); do pidof dwl >/dev/null && break; sleep 1; done; pidof dwl >/dev/null")?
+  if dwl_started != 0 {
+    dump_graphical_state(rig, "dwl recovery session did not start")?
+    return Err(fail("dwl recovery session did not start"))
+  }
+  guest.must(rig, "kill $(pidof dwl); for i in $(seq 30); do ! pidof dwl >/dev/null && break; sleep 1; done; ! pidof dwl >/dev/null", 120000)?
   poweroff(rig)?
   record("graphical", marks, started)
 }

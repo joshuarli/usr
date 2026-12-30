@@ -387,7 +387,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/export-cookies-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("pk", [PK], xt("pk", []), ["dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", @XSH_TEST], tmpdir: true),
     chk("spkill", [SPKILL], xt("spkill", []), ["tools/spkill/", "dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
-    chk("xsht", [XSHT], xt("xsht", []), ["dotfiles/base/.local/bin/xsht", "bootstrap/xsh-checker.lock", "dotfiles/base/.agents/instructions/xsh.md", "dotfiles/xsht-test.xsh", @XSH_TEST],
+    chk("xsht", [XSHT], xt("xsht", []), ["dotfiles/base/.local/bin/xsht", "bootstrap/xsh-checker.lock", "bootstrap/xsh-checker-portable.lock", "dotfiles/base/.agents/instructions/xsh.md", "dotfiles/xsht-test.xsh", @XSH_TEST],
       tmpdir: true),
     chk("agent-admit", [AGENT_ADMIT], xt("agent-admit", []), ["dotfiles/base/.local/bin/agent-admit", "dotfiles/agent-admit-test.xsh", @XSH_TEST],
       tmpdir: true),
