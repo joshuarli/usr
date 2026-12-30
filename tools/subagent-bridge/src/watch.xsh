@@ -66,8 +66,9 @@ proc pause(pid: Int?, delay: Duration) -> Result[Str, Error] {
   while left > 0ms {
     let news = if pid == null { "" } else { worker_resources.news(pid) }
     return Ok(news) when news != ""
-    time.sleep(RESOURCE_POLL)?
-    left = left - RESOURCE_POLL
+    let step = if left < RESOURCE_POLL { left } else { RESOURCE_POLL }
+    time.sleep(step)?
+    left = left - step
   }
   Ok("")
 }
