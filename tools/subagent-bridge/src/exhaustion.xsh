@@ -35,7 +35,7 @@ const PLAIN_SOURCE = rx"(?i)\blimit_source\s*[:=]\s*([a-z0-9_]+)"
 const CREDIT = rx"(?i)\b(?:insufficient credits|credits? exhausted|buy extra usage|billing)\b"
 # OpenCode Console's entitlement-specific response, not a generic 403 or refusal.
 const GO_REQUIRED = rx"(?i)\ban active opencode go subscription is required\b"
-const GO_STANDING = rx"""(?i)"reason"\s*:\s*"(subscription_lapsed|subscription_ended|subscription_paused)""""
+const GO_STANDING = rx"(?i)\x22reason\x22\s*:\s*\x22(subscription_lapsed|subscription_ended|subscription_paused)\x22"
 const GO_POOL = "opencode-go:entitlement"
 
 export pure go_entitlement_error(provider: Str?, error: Str) -> Bool {
