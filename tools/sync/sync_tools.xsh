@@ -249,8 +249,8 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   execute("tools", arguments, ownership, ownership, graph, tasks, skipped)
 }
 
-## Remove only the verified artifacts left by the retired release tool. This runs under
-## the writer lease before any parallel installation task. A path-only claim is insufficient.
+# Remove only the verified artifacts left by the retired release tool. This runs under
+# the writer lease before any parallel installation task. A path-only claim is insufficient.
 proc retire_mactop(home: Path, ownership: Path) -> Result[Unit, Error] {
   let site = sync_locked.site(home, ownership, "retired-apple-darwin", ownership)?
   let configured = env.get_or("SYNC_APPLICATIONS_DIR", "")?
