@@ -219,7 +219,7 @@ proc inventory_report() -> Result[Int, Error] {
   let switches = sync_links.read_switches(root)?
   let server_tools = fp"{root}/host/alpine/tools-server.txt"
   var profiles: List[sync_inventory.ProfileInventory] = []
-  for pair in [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]] {
+  for pair in sync_inventory.DESKTOP_HOSTS {
     for musl in (if pair[0] == "linux" { [false, true] } else { [false] }) {
       for rustup in [false, true] {
         let host = sync_inventory.Host(platform: pair[0], arch: pair[1], profile: "", rustup: rustup, musl: musl)
