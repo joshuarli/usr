@@ -1,7 +1,7 @@
 ##! Parse the todo interface and preserve its existing usage diagnostics.
 
 ## The CLI selected by parsing, including the command-specific switches.
-export type Options = {command: Str, filename: Str?, id: Str?, blocker: Str, priority: Str, as_json: Bool, check_only: Bool}
+export type Options = {command: Str, filename: Str?, id: Str?, blocker: Str, priority: Str, as_json: Bool, check_only: Bool, json_input: Bool}
 
 ## A usage error or a successful request to show help.
 export type Invocation = {options: Options, help: Bool, version: Bool, error: Str}
@@ -9,17 +9,17 @@ export type Invocation = {options: Options, help: Bool, version: Bool, error: St
 const COMMANDS = ["list", "ready", "tree", "show", "add", "edit", "block", "unblock", "close", "check", "fmt", "version"]
 
 proc describe(command: Str, message: Str, filename: Str?) -> Invocation {
-  Invocation(options: Options(command: command, filename: filename, id: null, blocker: "", priority: "", as_json: false, check_only: false),
+  Invocation(options: Options(command: command, filename: filename, id: null, blocker: "", priority: "", as_json: false, check_only: false, json_input: false),
              help: false, version: false, error: message)
 }
 
 proc help(command: Str) -> Invocation {
-  Invocation(options: Options(command: command, filename: null, id: null, blocker: "", priority: "", as_json: false, check_only: false),
+  Invocation(options: Options(command: command, filename: null, id: null, blocker: "", priority: "", as_json: false, check_only: false, json_input: false),
              help: true, version: false, error: "")
 }
 
 proc version_request() -> Invocation {
-  Invocation(options: Options(command: "", filename: null, id: null, blocker: "", priority: "", as_json: false, check_only: false),
+  Invocation(options: Options(command: "", filename: null, id: null, blocker: "", priority: "", as_json: false, check_only: false, json_input: false),
              help: false, version: true, error: "")
 }
 
@@ -60,7 +60,7 @@ export proc parse(words: List[Str]) -> Result[Invocation, Error] {
         "" => ["--help", "--file", "--version"]
         "list" => ["--help", "--priority", "--json"]
         "fmt" => ["--help", "--check"]
-        "ready" | "tree" | "show" | "add" | "edit" | "check" => ["--help", "--json"]
+        "ready" | "tree" | "show" | "add" | "edit" | "close" | "check" => ["--help", "--json"]
         else => ["--help"]
       }
       let parts = word.split("=")
@@ -71,7 +71,7 @@ export proc parse(words: List[Str]) -> Result[Invocation, Error] {
         continue
       }
       let selected = matches[0]
-      let takes_value = selected in ["--file", "--priority"] or (selected == "--json" and command in ["add", "edit"])
+      let takes_value = selected in ["--file", "--priority"] or (selected == "--json" and command in ["add", "edit", "close"])
       let explicit: Str? = if parts.len() > 1 { word.byte_slice(parts[0].byte_len() + 1) } else { null }
       if !takes_value {
         if let value = explicit {
@@ -133,7 +133,7 @@ export proc parse(words: List[Str]) -> Result[Invocation, Error] {
   let id: Str? = if positionals.is_empty() { null } else { positionals[0] }
   let blocker = positionals.get(1) ?? ""
   Ok(Invocation(options: Options(command: command, filename: filename, id: id, blocker: blocker, priority: priority, as_json: as_json,
-                                 check_only: check_only), help: false, version: false, error: ""))
+                                 check_only: check_only, json_input: json_input), help: false, version: false, error: ""))
 }
 
 ## Read the complete help or the synopsis for a usage error.

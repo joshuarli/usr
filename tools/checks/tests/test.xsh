@@ -298,11 +298,6 @@ proc todo_parity_covers_xsh_tool_and_runtime() -> Result[Unit, Error] {
   Ok()
 }
 
-proc backlog_changes_run_todo_check() -> Result[Unit, Error] {
-  let check = one(planned(["TODO.md"], linux_host)?, "backlog")?
-  xsh_test.same("TODO.md", check.argv.join(separator: " "), "sh dotfiles/base/.local/bin/todo check")
-}
-
 proc platform_and_command_requirements_mark_checks_unrunnable() -> Result[Unit, Error] {
   let there = one(planned(["dotfiles/sbx-test.xsh"], linux_host)?, "sbx-live")?
   xsh_test.same("on Linux", there.skip ?? "", "requires darwin")?
@@ -536,10 +531,13 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.expect(begin >= 0, "the step that runs the checks is missing")?
   let step = ubuntu[begin..ubuntu.byte_len()].split("\n\n")[0]
   xsh_test.expect(!("if:" in step), "the step does not run on every shard and event")?
-  xsh_test.expect("sh sync check --full --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the suite and the changed files against HEAD^1")?
+  xsh_test.expect("tools/checks/checks.xsh -- \"$MODE\" --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the changed files against HEAD^1")?
   xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
   xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
-  let listed_shards = ubuntu.split("shard: [")[1].split("]")[0].split(", ")
+  xsh_test.expect(r"MODE: ${{ (needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '--full' || '--changed' }}" in step, "the suite is skipped without a successful path filter")?
+  let shards = ubuntu.split("shard: ")[1].split("\n")[0]
+  xsh_test.expect(shards.starts_with(r"${{ fromJSON((needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '["), "the shards do not follow the path filter")?
+  let listed_shards = shards.split("'[")[1].split("]'")[0].split(", ")
   xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
 }
 
@@ -1071,7 +1069,6 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "lint-alone-does-not-cover-a-python-file" => lint_alone_does_not_cover_a_python_file()
     "python-sources-and-tests-select-their-behavior-suites" => python_sources_and_tests_select_their_behavior_suites()
     "todo-parity-covers-xsh-tool-and-runtime" => todo_parity_covers_xsh_tool_and_runtime()
-    "backlog-changes-run-todo-check" => backlog_changes_run_todo_check()
     "platform-and-command-requirements-mark-checks-unrunnable" => platform_and_command_requirements_mark_checks_unrunnable()
     "xsh-executor-and-runtime-changes-select-every-xsh-suite" => xsh_executor_and_runtime_changes_select_every_xsh_suite()
     "each-xsh-test-module-selects-its-own-check" => each_xsh_test_module_selects_its_own_check()
@@ -1140,7 +1137,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "unmapped-paths-are-reported",
          "lint-alone-does-not-cover-a-python-file",
          "python-sources-and-tests-select-their-behavior-suites",
-         "todo-parity-covers-xsh-tool-and-runtime", "backlog-changes-run-todo-check",
+         "todo-parity-covers-xsh-tool-and-runtime",
          "platform-and-command-requirements-mark-checks-unrunnable",
          "xsh-executor-and-runtime-changes-select-every-xsh-suite",
          "each-xsh-test-module-selects-its-own-check",

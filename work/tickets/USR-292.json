@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-292"
+  },
+  "title": "Tool installs replace a user's own command without saying so",
+  "priority": "P3",
+  "state": "open",
+  "problem": "With a script of the user's own at `~/.local/bin/fd`, `sh sync tools fd` replaces it with sync's link and prints only \"1 applied\"; the script is gone. The locked tools and the single-binary release tools, among them `e`, `tm`, `srv`, `gh` and `vault`, do this for files and links. `fx`, Node.js, pnpm, Zig, Pi, `ctrs`, `grok` and the macOS apps refuse instead. The recorded case `generic_fresh` in `test_xsh_tools_release.xsh` adopts launchers without a record on purpose, so a plain refusal would stop hosts whose tools are older than sync's records. Where: tools/sync/sync_locked.xsh (`link_symlink`); tools/sync/sync_release_tools.xsh (`install_binary`). Blocked by: owner: choose between moving the old command aside and refusing.",
+  "recommendation": "When the ownership record does not name the launcher, move it to `NAME.before-sync` beside it, print that, and install. Nothing is lost and no host stops. Refusing is the stricter choice.",
+  "decision_ids": [
+    "USR-292/replace-user-command"
+  ],
+  "scope": [
+    "tools/sync/sync_locked.xsh",
+    "tools/sync/sync_release_tools.xsh"
+  ]
+}

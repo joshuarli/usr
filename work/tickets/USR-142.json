@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-142"
+  },
+  "title": "Verify tailnet policy operations in an isolated environment",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The policy check validates JSON syntax; fetch and apply behavior against the tailnet API is not covered by an isolated live test. Blocked by: external: a disposable tailnet with authorized credentials for fetch/conditional-apply/error-path qualification.",
+  "recommendation": "Qualify fetch, conditional apply and error handling against a disposable tailnet with authorized credentials.",
+  "scope": [
+    "tailscale/Makefile",
+    "tailscale/policy.json"
+  ],
+  "capabilities": [
+    "external-dependency"
+  ]
+}

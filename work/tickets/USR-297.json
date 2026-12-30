@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-297"
+  },
+  "title": "The find wrapper does nothing any more",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The wrapper runs the system find for every call and costs a few milliseconds each time. The hook's README still says that it hands calls to fd. It is an input of the pinned usr-hook release, so changing it needs a new release. Nobody has measured fd against the macOS find. Where: dotfiles/base/.local/bin/find; dotfiles/grep-find-shims-test.sh; tools/usr-hook/README.md (Shell rule).",
+  "recommendation": "Measure both on a Mac. Unless fd is much faster there, delete the wrapper with the next usr-hook release and correct the README.",
+  "scope": [
+    "dotfiles/base/.local/bin/find",
+    "dotfiles/grep-find-shims-test.sh",
+    "tools/usr-hook/README.md"
+  ]
+}
