@@ -243,6 +243,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
 
 # Remove only the verified artifacts left by the retired release tool. This runs under
 # the writer lease before any parallel installation task. A path-only claim is insufficient.
+# An unreadable ownership manifest proves nothing, so the retirement leaves the installation alone.
 proc retire_mactop(home: Path, ownership: Path) -> Result[Unit, Error] {
   let site = sync_locked.site(home, ownership, "retired-apple-darwin", ownership)?
   let configured = env.get_or("SYNC_APPLICATIONS_DIR", "")?
@@ -252,7 +253,10 @@ proc retire_mactop(home: Path, ownership: Path) -> Result[Unit, Error] {
                     sync_uninstall.Entry(kind: "D", path: fp"{apps}/mactop.app"),
                     sync_uninstall.Entry(kind: "F", path: fp"{site.dest}/mactop"),
                     sync_uninstall.Entry(kind: "F", path: fp"{site.state}/mactop")]
-  let manifest = sync_ownership.load(ownership)?
+  let manifest = match sync_ownership.load(ownership) {
+    Ok(found) => found
+    Err(_) => { return Ok(()) }
+  }
   var retired: List[sync_uninstall.Entry] = []
   for item in candidates {
     if !sync_ownership.recorded(ownership, item.kind, item.path)? { continue }
