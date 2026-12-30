@@ -10,7 +10,8 @@ export proc is_kind(location: Path, kind: Str) -> Bool {
   }
 }
 
-proc has_git(directory: Path) -> Bool {
+## Test whether a directory is the root of a Git checkout or worktree.
+export proc has_git(directory: Path) -> Bool {
   fs.stat(fp"{directory}/.git", follow_symlinks: true) is Ok(_)
 }
 

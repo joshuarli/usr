@@ -45,6 +45,13 @@ proc main() -> Result[Unit, Error] {
   fp"{checkout}/src".write("before\n")?
   let _ = commit("legacy")?
   fp"{checkout}/TODO.md".remove()?
+  let _ = commit("empty cutover")?
+  let emptied = json.decode(todo(["list"])?)?.require(Listing)?
+  assert emptied.repository_root == checkout.display() and emptied.tickets.is_empty()
+  let _ = todo(["check"])?
+  let _ = todo(["add", "--json", "-"], "{\"title\":\"First\",\"scope\":[\"src\"]}")?
+  assert fp"{checkout}/work/tickets/TST-12.json".exists()?
+  run git -C $checkout clean -qfd work
   fp"{checkout}/work/tickets".mkdir(parents: true)?
   fp"{checkout}/work/tickets/TST-3.json".write(json.encode({kind: "ticket", version: 2, ref: {repo: "example/typed", id: "TST-3"}, title: "Open", state: "open", scope: ["src"], priority: "P3"})?)?
   let _ = commit("cutover")?

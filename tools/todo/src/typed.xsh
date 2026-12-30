@@ -17,12 +17,20 @@ proc invalid(message: Str) -> Error {
   backlog.TodoError.Invalid(message)
 }
 
-## Find the checkout whose typed tickets are nearer than any Markdown backlog.
+# Git keeps no empty directory, so a converted checkout without tickets shows only a deleted TODO.md.
+proc converted(directory: Path) -> Result[Bool, Error] {
+  return Ok(true) when workspace.is_kind(fp"{directory}/work/tickets", "dir")
+  return Ok(false) unless workspace.has_git(directory)
+  let removed = run.capture --text git -C $directory log -1 --format=%H --diff-filter=D -- TODO.md
+  Ok(removed.status.ok and removed.stdout.trim() != "")
+}
+
+## Find the converted checkout that is nearer than any Markdown backlog.
 export proc nearest() -> Result[Path?, Error] {
   var directory = fs.cwd()?
   while true {
-    if workspace.is_kind(fp"{directory}/work/tickets", "dir") { return Ok(directory.resolve()?) }
-    if workspace.is_kind(fp"{directory}/TODO.md", "file") { return Ok(null) }
+    if workspace.is_kind(fp"{directory}/TODO.md", "file") and !workspace.is_kind(fp"{directory}/work/tickets", "dir") { return Ok(null) }
+    if converted(directory)? { return Ok(directory.resolve()?) }
     let parent = directory.dirname()
     if parent == directory { return Ok(null) }
     directory = parent
@@ -31,6 +39,7 @@ export proc nearest() -> Result[Path?, Error] {
 }
 
 proc ticket_names(root: Path) -> Result[List[Str], Error] {
+  return Ok([]) unless workspace.is_kind(fp"{root}/work/tickets", "dir")
   Ok([entry.name.byte_slice(0, entry.name.byte_len() - 5) for entry in fs.children(fp"{root}/work/tickets", ordered: true)? if entry.name.ends_with(".json")])
 }
 
@@ -50,6 +59,7 @@ proc head(root: Path) -> Result[Str, Error] {
 }
 
 proc snapshot(root: Path, tool_root: Path) -> Result[Snapshot, Error] {
+  return Ok(Snapshot(tickets: [])) unless workspace.is_kind(fp"{root}/work/tickets", "dir")
   let runtime = applet.current_exe()?
   let decisions = fp"{root}/work/decisions"
   let extra = if workspace.is_kind(decisions, "dir") { ["--decisions", decisions.display()] } else { [] }
