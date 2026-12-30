@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-280"
+  },
+  "title": "A conversion that could not restart cannot be run again before a reboot",
+  "priority": "P4",
+  "state": "open",
+  "problem": "When a step after `record_conversion` fails, `stage` puts the boot files and the swap back but leaves the `converted` state and its service. The next run then ends with \"the converted boundary already ran; refusing to restart into it again\". After a reboot the service removes both and reports that the last conversion put the ext4 root back, although none ran. Seen with a stand-in `reboot` that fails. Where: host/alpine/xfs_stage.xsh (`stage`, `record_conversion`). Blocked by: owner: approve a change to what setup does on a real host.",
+  "recommendation": "Remove the state and the service in the same `errdefer` that puts the boot files back.",
+  "decision_ids": [
+    "USR-280/failed-conversion-state"
+  ],
+  "scope": [
+    "host/alpine/xfs_stage.xsh"
+  ]
+}

@@ -115,4 +115,5 @@ first=$(sed -n 's/.*"id": *"\([A-Z]*-[0-9]*\)".*/\1/p' "$workspace/p0" | head -n
 )
 rm -rf -- "$workspace"
 trap - EXIT
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/typed.xsh" "$launcher"
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/parity.xsh" "$root" "$root/dotfiles/base/.local/bin/todo"

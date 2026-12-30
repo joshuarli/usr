@@ -1,0 +1,24 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-264"
+  },
+  "title": "standards and agent-mail miss parts of the version contract",
+  "priority": "P3",
+  "state": "open",
+  "problem": "`standards` refuses `--version`, and `agent-mail --version` prints no maintainer footer on a terminal. Every other usr command with options is fixed. These files are inputs of the pinned usr-hook release, so changing them fails the `usr-hook-release` check until a new release is cut and pinned.",
+  "recommendation": "With the next usr-hook release, call `version.sh` from the `standards` launcher as the other launchers do, add `--version` to its help and refresh its reference corpus, and add the footer to `agent-mail --version` when stdout is a terminal. Then add both names to `dotfiles/owned-version-test.xsh`.",
+  "done_when": [
+    "`sh dotfiles/xsh-test.sh owned-version` covers both commands, and the `usr-hook-release` check passes with the new pin."
+  ],
+  "scope": [
+    "dotfiles/base/.local/bin/standards",
+    "tools/standards/help.xsh",
+    "tools/mail/mail.xsh",
+    "tools/mail/mail_help.xsh",
+    "tools/sync/usr-hook-release-inputs.txt",
+    "tools/repo-commands/version.sh"
+  ]
+}

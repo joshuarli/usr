@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-240"
+  },
+  "title": "lisa is behind the 2026-12-20 agent and hook changes",
+  "priority": "P3",
+  "state": "open",
+  "problem": "lisa was down while #260 and #264 went out, so it lacks the Claude subagent contract, the Sonnet guard, the OMP instruction links, the new usr-hook and the owned-repository Git hooks that this Mac, threadripper and m1-max have. Where: ~/usr on lisa; docs/sync.md (sh sync links, sh sync tools). Blocked by: hardware: lisa is down.",
+  "recommendation": "When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links and sh sync tools usr-hook; confirm with a throwaway laputa-systems clone that a bad subject is refused.",
+  "scope": [
+    "docs/sync.md"
+  ],
+  "capabilities": [
+    "missing-hardware"
+  ]
+}

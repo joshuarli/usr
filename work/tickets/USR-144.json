@@ -1,0 +1,21 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-144"
+  },
+  "title": "Qualify live provider and usage integrations",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Fixture coverage does not establish live provider requests, account usage responses or bridge provider behavior. Where: tools/decide/tests/test.xsh; dotfiles/usage-test.xsh; tools/subagent-bridge/test/. Blocked by: external: authorized provider accounts for bounded live requests across decide and usage and bridge providers.",
+  "recommendation": "Exercise each supported integration with authorized accounts and bounded requests, distinguishing provider failures from fixture regressions.",
+  "scope": [
+    "tools/decide/tests/test.xsh",
+    "dotfiles/usage-test.xsh",
+    "tools/subagent-bridge/test"
+  ],
+  "capabilities": [
+    "external-dependency"
+  ]
+}

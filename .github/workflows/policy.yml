@@ -2,6 +2,7 @@ name: Check generated model policy
 
 on:
   pull_request:
+    paths-ignore: [work/**]
   push:
     branches: [main]
   workflow_dispatch:

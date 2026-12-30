@@ -1,10 +1,26 @@
 # todo
 
-For managed projects with qualified typed intake and mutation, use the authoritative typed tracker and real typed packets within its qualified capabilities. Reserve through the existing claim authority; read-only packets do not grant mutation or dispatch. Do not maintain a second queue. Before owner-blocked parking or `Needs you`, create or reference the canonical decision ID for the exact blocked work in its ticket and handoff; do not infer an answer or lift a hold. The legacy CLI below remains authoritative where typed cutover is not qualified.
+`todo` works on the nearest backlog, in the current directory or an ancestor within the same Git checkout. Where that directory has `work/tickets/`, the backlog is its typed records; otherwise it is `TODO.md`. The nearer one always wins, so a worktree of a converted repository never reads the primary checkout's old `TODO.md`.
 
-`todo` manages the nearest `TODO.md` in the current directory or an ancestor. `--file NAME`, given before the subcommand, selects another backlog file name, such as `todo --file TODO-DESLOP.md list --json`; it is a file name, not a path, and each backlog keeps its own prefix and `Next`. Create a backlog with `Prefix: ABC` and `Next: 1` on separate lines before filing its first ticket. The prefix is three or four uppercase letters. IDs never reuse a number. `todo -h`, or `todo` with no arguments, prints the full reference: every command with its options and an example.
+## Typed tickets
 
-`todo show CHB-10` also works outside the owning repository. It checks the nearest `TODO.md` first, then searches repository-root `TODO*.md` backlogs under `~/repos` and this tool's checkout. Set `TODO_REPOS_ROOT` to another absolute workspace directory. The older `REPOMOD_ROOT` remains a fallback. Discovery skips hidden directories, including `.work` worktrees, and follows repository symlinks once. Multiple matching global records fail with the candidate paths. Explicit `--file NAME` selects only the nearest named backlog. Show validates the requested record, so malformed unrelated tickets do not prevent reading it. Other commands operate on the selected local backlog.
+```sh
+todo ready
+todo show ABC-12
+printf '%s' '{"title":"Name the problem","priority":"P2","scope":["src"],"problem":"...","recommendation":"...","done_when":["make test passes"]}' | todo add --json -
+printf '%s' '{"depends_on":[{"repo":"OWNER/REPO","id":"ABC-3"}]}' | todo edit ABC-12 --json -
+printf '%s' '{"revision":"FULL-COMMIT-ID","verified":"make test passes"}' | todo close ABC-12 --json -
+```
+
+`list`, `ready`, `show` and `check` use the [work reader](../work/README.md), which decides what is ready and why not. `add`, `edit` and `close` pass their JSON to [intake](../work/README.md#ticket-intake), the only writer, which wants a clean `work/`: commit each change before the next one. To cancel or reopen a ticket, call intake directly. These are real typed packets, but reading one reserves nothing: claim managed work first. Before parking work on an owner, put the canonical decision ID for the exact blocked work in its ticket. `block`, `unblock`, `tree` and `fmt` have no typed form: set `depends_on`, `capabilities` or `decision_ids`, and read the reasons in `show`.
+
+`add` takes the next number after every ticket in this checkout, the published default branch and the deleted `TODO.md`'s `Next`, so an ID closed before the conversion is not reused. It needs the full Git history and `origin/HEAD`, and refuses without them. Two branches can still pick the same number; Git then reports a conflict on the ticket file, and the later one files again.
+
+## Markdown backlogs
+
+`--file NAME`, given before the subcommand, selects another backlog file name, such as `todo --file TODO-DESLOP.md list --json`; it is a file name, not a path, and each backlog keeps its own prefix and `Next`. Create a backlog with `Prefix: ABC` and `Next: 1` on separate lines before filing its first ticket. The prefix is three or four uppercase letters. IDs never reuse a number. `todo -h`, or `todo` with no arguments, prints the full reference: every command with its options and an example.
+
+`todo show CHB-10` also works outside the owning repository. It checks the nearest backlog first, then searches the typed tickets and root `TODO*.md` backlogs of checkouts at `~/repos/REPO`, `~/repos/OWNER/REPO` and this tool's own. Set `TODO_REPOS_ROOT` to another absolute workspace directory. The older `REPOMOD_ROOT` remains a fallback. Discovery skips hidden directories, including `.work` worktrees, and follows repository symlinks once. Multiple matching global records fail with the candidate paths. Explicit `--file NAME` selects only the nearest named backlog. Show validates the requested record, so malformed unrelated tickets do not prevent reading it. Other commands operate on the selected local backlog.
 
 ```sh
 todo list --json

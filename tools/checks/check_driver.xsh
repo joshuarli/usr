@@ -914,7 +914,8 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
     selected = in_shard(selected, shard ?? Shard(index: 1, count: 1))
     return run_suite(root, selected, host_facts(registry)?, jobs, sink)
   }
-  return Err(CheckError.Usage(SUITE_USAGE)) when shard != null
+  # Only the suite is split, so a changed-file run must be the whole of it.
+  return Err(CheckError.Usage(SUITE_USAGE)) when (shard ?? Shard(index: 1, count: 1)).count > 1
   if mode == .Preview { return show_plan(root, bases, as_json, registry, sink) }
   let half = cpu.count() / 2
   let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", if half > 1 { half } else { 1 })?
