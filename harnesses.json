@@ -4,6 +4,7 @@
   "codex": true,
   "codex-bridge-worker": false,
   "pi": true,
+  "pi-codex-api": false,
   "opencode": true,
   "opencode-go": true,
   "devin": true,

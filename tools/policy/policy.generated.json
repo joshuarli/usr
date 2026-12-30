@@ -6,6 +6,7 @@
     "codex": true,
     "codex-bridge-worker": false,
     "pi": true,
+    "pi-codex-api": false,
     "opencode": true,
     "opencode-go": true,
     "devin": true,
@@ -152,6 +153,28 @@
         "effort": "max"
       }
     ]
+  },
+  "directApi": {
+    "scout": {
+      "providerID": "openai",
+      "id": "gpt-6-luna",
+      "variant": "medium"
+    },
+    "mechanic": {
+      "providerID": "openai",
+      "id": "gpt-6-luna",
+      "variant": "high"
+    },
+    "worker": {
+      "providerID": "openai",
+      "id": "gpt-6.1-terra",
+      "variant": "high"
+    },
+    "expert": {
+      "providerID": "openai",
+      "id": "gpt-6.3-astra",
+      "variant": "medium"
+    }
   },
   "nativePi": {
     "goModels": {

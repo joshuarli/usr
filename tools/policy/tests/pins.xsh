@@ -98,10 +98,15 @@ proc routes_follow_switches() -> Result[Unit, Error] {
     RouteCase(name: "no bridge", off: [.SubagentBridge], expected: ladder("", "")),
   ]
   for item in cases {
-    let policy = fixture.without(item.off)
+    let policy = fixture.without([@item.off, .DirectApi])
+    let opted = fixture.without(item.off)
     xsh_test.expect(members(policy.routes.keys()) == members(data.TIERS), f"{item.name}: the routed tiers changed")?
     for tier in data.TIERS {
       xsh_test.same(f"{item.name}, {tier}", [executor(route) for route in policy.routes[tier]].join(" "), item.expected[tier])?
+      let expected = [name for name in item.expected[tier].split(" ") if name != ""]
+      let end = if "openrouter" in expected { expected.len() - 1 } else { expected.len() }
+      let direct = if data.Pi in item.off or data.SubagentBridge in item.off { [] } else { ["openai"] }
+      same_names(f"{item.name}, {tier} with direct API", [executor(route) for route in opted.routes[tier]], [@expected[..end], @direct, @expected[end..]])?
     }
   }
 }
@@ -109,6 +114,7 @@ proc routes_follow_switches() -> Result[Unit, Error] {
 proc expert_xfx_routes() -> Result[Unit, Error] {
   let shipped = data.policy_for(data.parse_switches(fp"{source}/harnesses.json".read_text()?)?)
   let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?
+  xsh_test.expect(at(committed, ["harnesses", "pi-codex-api"]) == false, "direct API must be opt-in")?
   let pi_go = data.PiPin(providerID: .GoProvider, id: "deepseek-v4.1-flash", variant: .Max)
   let pi_gateway = data.PiPin(providerID: .GatewayProvider, id: data.CHECKPOINT, variant: .Max)
   let pi_openrouter = data.PiPin(providerID: .OpenRouterProvider, id: data.CHECKPOINT, variant: .Max)
@@ -122,7 +128,7 @@ proc expert_xfx_routes() -> Result[Unit, Error] {
   let go = data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: .Max, runtimeVersion: "0.0.21")
   let gateway = data.XfxPin(provider: .XfxGateway, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
   let openrouter = data.XfxPin(provider: .XfxOpenRouter, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
-  let on = fixture.enabled()
+  let on = fixture.without([.DirectApi])
   let expected = [data.XfxRoute(go), data.XfxRoute(gateway), data.XfxRoute(openrouter), @pi_only]
   xsh_test.expect(on.routes["expert"] == expected, "the opt-in expert XFX routes changed")?
   for route in on.routes["expert"] {
@@ -132,13 +138,13 @@ proc expert_xfx_routes() -> Result[Unit, Error] {
     }
   }
   xsh_test.expect([route for route in on.routes["expert"] if is_subscription_route(route)] == [], "the expert tier admits the XFX subscription route")?
-  let no_tp = fixture.without([.VercelTokenPass])
+  let no_tp = fixture.without([.VercelTokenPass, .DirectApi])
   xsh_test.expect(no_tp.routes["expert"] == [data.XfxRoute(go), data.XfxRoute(openrouter), data.PiRoute(pi_go), data.PiRoute(pi_openrouter)], "vercel-token-pass off did not remove the exact expert gateway routes")?
-  let no_or = fixture.without([.OpenRouter])
+  let no_or = fixture.without([.OpenRouter, .DirectApi])
   xsh_test.expect(no_or.routes["expert"] == [data.XfxRoute(go), data.XfxRoute(gateway), data.PiRoute(pi_go), data.PiRoute(pi_gateway)], "openrouter off did not remove the exact expert OpenRouter routes")?
   let base_switches: List[data.Switch] = [.XfxWorker, .Xfx, .OpenCodeGo]
   for id in base_switches {
-    let off = fixture.without([id])
+    let off = fixture.without([id, .DirectApi])
     let want = if id == .OpenCodeGo { [data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)] } else { pi_only }
     xsh_test.expect(off.routes["expert"] == want, f"expert admits XFX with {id} off")?
   }
@@ -164,6 +170,7 @@ proc routes_are_exact() -> Result[Unit, Error] {
       data.CodexRoute(data.ModelPin(model: item.codex, effort: item.codex_effort)),
       data.PiRoute(data.PiPin(providerID: .GoProvider, id: "deepseek-v4.1-flash", variant: item.go)),
       data.PiRoute(data.PiPin(providerID: .GatewayProvider, id: "deepseek/deepseek-v4.1-flash-1214", variant: item.paid)),
+      data.PiRoute(data.PiPin(providerID: .DirectApiProvider, id: item.codex, variant: item.codex_effort)),
       data.PiRoute(data.PiPin(providerID: .OpenRouterProvider, id: "deepseek/deepseek-v4.1-flash-1214", variant: item.paid)),
     ]
     xsh_test.expect(policy.routes[item.tier] == expected, f"{item.tier} routes changed")?
@@ -174,6 +181,7 @@ proc routes_are_exact() -> Result[Unit, Error] {
  {"executor":"xfx","provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
  {"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"max"},
  {"executor":"pi","providerID":"vercel-ai-gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"},
+ {"executor":"pi","providerID":"openai","model":"gpt-6.3-astra","effort":"medium"},
  {"executor":"pi","providerID":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"}]
 """)?
   exact("FX tiers", policy, ["fxWorker", "tiers"], r"""
@@ -308,11 +316,14 @@ proc god_stays_native() -> Result[Unit, Error] {
   same_names("tiers", data.TIERS, ["scout", "mechanic", "worker", "expert"])?
   for policy in [fixture.enabled(), fixture.without([.SubagentBridge])] {
     let god = policy.pins.codexNative["god"].model
-    let tables: List[List[Str]] = [policy.routes.keys(), policy.pins.opencode.models.keys(), policy.pins.nativePi.goModels.keys(),
+    let tables: List[List[Str]] = [data.DIRECT_API_TIER_MODELS.keys(), policy.routes.keys(), policy.pins.opencode.models.keys(), policy.pins.nativePi.goModels.keys(),
       policy.pins.devinNative.keys(), policy.pins.copilotNative.keys(), policy.pins.antigravityDirect.tiers.keys()]
     for names in tables { xsh_test.expect("god" not in names, f"god is in {names.join(" ")}")? }
     for tier in data.TIERS {
-      for route in policy.routes[tier] { xsh_test.expect(model_of(route) != god, f"{tier} is routed to {god}")? }
+      for route in policy.routes[tier] {
+        let expert = data.PiRoute(data.PiPin(providerID: .DirectApiProvider, id: "gpt-6.3-astra", variant: .Medium))
+        xsh_test.expect(model_of(route) != god or (tier == "expert" and route == expert), f"{tier} is routed to {god} outside the approved expert pin")?
+      }
     }
   }
 }

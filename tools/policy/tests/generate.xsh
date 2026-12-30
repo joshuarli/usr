@@ -333,14 +333,14 @@ proc fx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
   for tier in LOWER {
     let order = [executor(route) for route in policy.routes[tier]]
-    xsh_test.expect(order == ["fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
+    xsh_test.expect(order == ["fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openai", "openrouter"], f"{tier}: {order.join(", ")}")?
     same_json(tier, at(exported, ["rootRoutes", tier, 0]), {executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"FX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`)")?
     same_json(tier, at(exported, ["rootRoutes", tier, 1]), {executor: "fx", provider: "gateway", model: "deepseek/deepseek-v4.1-flash-1214", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"FX `gateway/deepseek/deepseek-v4.1-flash-1214` (`{efforts[tier]}`, runtime `0.0.21`)")?
   }
   xsh_test.has("readme", readme, "The FX worker runtime puts an FX route first on scout, mechanic and worker;")?
-  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openai", "openrouter"], "expert routes")?
   xsh_test.expect(at(exported, ["fxWorker", "targets"]) != null, "the export has no FX targets")?
   let off = rendered(f, fixture.without([.FxWorker, .XfxWorker]), fixture.BRIDGE_README)?
   xsh_test.lacks("disabled", off, "FX `")?
@@ -356,7 +356,7 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
   for tier in LOWER {
     let order = [executor(route) for route in policy.routes[tier]]
-    xsh_test.expect(order == ["xfx", "xfx", "xfx", "xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
+    xsh_test.expect(order == ["xfx", "xfx", "xfx", "xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openai", "openrouter"], f"{tier}: {order.join(", ")}")?
     same_json(tier, at(document, ["rootRoutes", tier, 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"| {tier} | XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`) |")?
   }
@@ -364,7 +364,7 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
   xsh_test.lacks("readme", readme, "The FX worker runtime puts an FX route first")?
   xsh_test.has("export", exported, "\"executor\": \"xfx\"")?
   same_json("runtime", at(document, ["xfxWorker", "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
-  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["xfx", "xfx", "xfx", "opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["xfx", "xfx", "xfx", "opencode-go", "vercel-ai-gateway", "openai", "openrouter"], "expert routes")?
   xsh_test.has("readme", readme, "| expert | XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`) |")?
   same_json("expert XFX OpenCode Go", at(document, ["rootRoutes", "expert", 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "max", runtimeVersion: "0.0.21"})?
   same_json("expert XFX gateway", at(document, ["rootRoutes", "expert", 1]), {executor: "xfx", provider: "gateway", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?

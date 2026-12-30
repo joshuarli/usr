@@ -186,7 +186,12 @@ pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
     for route in policy.routes[tier] {
       match route {
         data.CodexRoute(pin) => { model(pin.model, policy.pins) }
-        data.PiRoute(pin) => { model(pin.id, policy.pins) }
+        data.PiRoute(pin) => {
+          model(pin.id, policy.pins)
+          if pin.providerID == .DirectApiProvider {
+            need(data.pi_provider_enabled(pin.providerID, policy.switches) and pin == data.direct_api_pin(tier), f"Unapproved direct API route for {tier}")
+          }
+        }
         data.FxRoute(pin) => {
           model(pin.model, policy.pins)
           identifier(pin.runtimeVersion)
