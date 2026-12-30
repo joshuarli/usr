@@ -1,5 +1,13 @@
 # Home-directory sync
 
+`sh sync list --inventory` prints JSON without installing tools. Compare
+`selected` on this host with `profiles`, which models desktop selections for
+macOS arm64 and Linux amd64 and arm64 under the current harness switches.
+`observations` reports local launchers, distinct executables on PATH and
+the active Codex bundle's copy of rg. A local launcher can be personal.
+An unobserved provider can still be installed. Check `coverage` before
+using these results to assess a removal.
+
 Parallel downloads announce their start on stdout (stderr with `--json`). The Claude Code native installer runs without interactive input and has a ten-minute limit. Sync prints captured installer output on failure.
 
 `sh sync` selects `dotfiles/base` and the matching OS layer, discovers both with `tools/sync/sync_links.xsh`, and reconciles the combined desired links and declared generated files under `$HOME`. Each relative destination has one owner; duplicate and overlapping claims are rejected before any mutation.
