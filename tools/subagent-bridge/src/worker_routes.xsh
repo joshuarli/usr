@@ -70,25 +70,33 @@ export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any]
       json.encode({kind: "codex-last", pi: ladder.pi, codex: ladder.codex, fx: ladder.fx, fxGateway: ladder.fxGateway, terminal: ladder.terminal})?
     }
   }
-  json.decode(pinned)?.require(Map[Any])
+  let record = json.decode(pinned)?.require(Map[Any])?
+  if data.pi_provider_enabled(.DirectApiProvider, switches) {
+    Ok(record.set("directApi", session_record.direct_api_model(tier)))
+  } else { Ok(record) }
 }
 
-## The routes a plan leaves to a session whose run on PASSED failed, or every route when it has not run. No fallback leaves an expert's Pi.
+## The remaining routes after PASSED. Older plans have no direct route and keep their original order.
 export pure ladder(admitted: session_record.Plan, passed: session_record.Target?) -> List[session_record.Target] {
-  let all = match admitted.kind {
+  let original = match admitted.kind {
     "fx-fallback" => present([admitted.fx, admitted.gateway, admitted.codex]) + admitted.pi
     "xfx-fallback" => present([admitted.xfx, admitted.xfxGateway, admitted.xfxOpenRouter, admitted.subscription, admitted.fx, admitted.gateway, admitted.codex]) + admitted.pi
     else => admitted.pi + present([admitted.codex, admitted.fx, admitted.gateway, admitted.terminal])
   }
+  let all = if admitted.directApi == null { original } else {
+    [target for target in original if target.provider != "openrouter"] + present([admitted.directApi]) +
+      [target for target in original if target.provider == "openrouter"]
+  }
   if passed == null { return all }
-  return [] when admitted.kind not in ["fx-fallback", "codex-last", "xfx-fallback"]
-  if admitted.kind == "codex-last" and passed.executor == .Codex { return present([admitted.fx]) + admitted.pi + present([admitted.terminal]) }
-  if admitted.kind == "codex-last" and passed.executor == .Fx { return present([admitted.terminal]) }
+  return [] when admitted.kind == "leaf" or (admitted.kind == "pi-only" and admitted.directApi == null)
+  if admitted.kind == "codex-last" and passed.executor == .Codex { return present([admitted.fx]) + admitted.pi + present([admitted.directApi, admitted.terminal]) }
+  if admitted.kind == "codex-last" and passed.executor == .Fx { return present([admitted.directApi, admitted.terminal]) }
   after(all, passed)
 }
 
 pure provider_on(provider: Str, switches: List[data.SwitchState]) -> Bool {
   match provider {
+    "openai" => data.pi_provider_enabled(.DirectApiProvider, switches)
     "opencode-go" => data.pi_provider_enabled(.GoProvider, switches)
     "openrouter" => data.pi_provider_enabled(.OpenRouterProvider, switches)
     "vercel-ai-gateway" => data.pi_provider_enabled(.GatewayProvider, switches)
@@ -221,8 +229,8 @@ export proc admit(job: worker_record.Job, routes: List[session_record.Target], p
   var served: List[Str] = []
   var asked_pi = false
   for target in open {
-    if target.executor != .Pi { served += serving([target]) } else if !asked_pi and !on_openrouter(target) {
-      served += serving([each for each in open if each.executor == .Pi])
+    if target.executor != .Pi or session_record.direct(target) { served += serving([target]) } else if !asked_pi and !on_openrouter(target) {
+      served += serving([each for each in open if each.executor == .Pi and !session_record.direct(each)])
       asked_pi = true
     }
     if let reason = obstacle(job, target, served) {

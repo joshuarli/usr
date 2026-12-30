@@ -11,7 +11,7 @@ type Refusal = {label: Str, model: Map[Any], read_only: Bool, changes: Map[Str],
 const CASES = [
   "a-new-turn-carries-its-pin", "a-correction-continues-the-native-run", "the-gateway-turn-names-its-only-credential", "a-refused-turn-starts-no-node",
   "a-run-ends-by-event-status-or-files", "an-ended-sdk-process-leaves-the-truth", "steers-are-passed-on-once", "long-messages-do-not-block",
-  "a-guard-keeps-the-tier-lattice", "a-guard-without-its-agent-fails", "changed-agents-are-refused", "providers-that-are-off-have-no-agents",
+  "direct-api-profiles-are-private-leaves", "a-guard-keeps-the-tier-lattice", "a-guard-without-its-agent-fails", "changed-agents-are-refused", "providers-that-are-off-have-no-agents",
   "outcomes-need-one-proven-child", "files-of-a-run-count-only-for-it", "a-failed-run-keeps-its-last-notes", "openrouter-models-forbid-retention",
 ]
 const GO = "deepseek-v4.1-flash"
@@ -32,6 +32,13 @@ match args[0] {
   "statuses" => print (json.encode([pi_result.of_status(answer) for answer in given.require(List[Map[Any]])?])?)
   "files" => print (json.encode(pi_result.of_artifacts(fp"{args[1]}", if args[2] == "" { null } else { args[2] }, args[3]))?)
   "tiers" => print (json.encode([if pi_profile.provider_of(words[0]) == null { null } else { pi_profile.tier_of(pi_profile.provider_of(words[0]) ?? data.GoProvider, words[1], words[2], words[3] == "read") } for words in given.require(List[List[Str]])?])?)
+  "direct" => {
+    let switches = data.parse_switches(fp"{args[2]}".read_text()?)?
+    match pi_profile.write_direct_api(fp"{args[1]}", args[3], switches) {
+      Ok(_) => print "created"
+      Err(failure) => print (failure.message)
+    }
+  }
   "check" => {
     let switches = data.parse_switches(fp"{args[2]}".read_text()?)?
     match pi_profile.check(fp"{args[1]}", switches, pi_profile.provider_of(args[3]) ?? data.GoProvider) {
@@ -69,7 +76,7 @@ proc new_lab(name: Str) -> Result[Lab, Error] {
 proc run_program(lab: Lab, argv: List[Str], changes: Map[Str] = {}, input: Str = "") -> Result[xsh_test.Run, Error] {
   var overlay: Map[Str] = {
     HOME: lab.root.display(), PATH: f"{lab.root}/.local/bin:/usr/bin:/bin:{env.get("PATH")?}",
-    XSH_MODULE_PATH: f"{lab.checkout}/tools/subagent-bridge/src:{lab.checkout}/tools/policy",
+    XSH_MODULE_PATH: f"{lab.checkout}/tools/subagent-bridge/src:{lab.checkout}/tools/policy:{lab.checkout}/tools/api-launchers",
     SYNC_XSH_CACHE: env.get("SYNC_XSH_CACHE") ?? f"{env.get("XDG_CACHE_HOME") ?? f"{env.get("HOME")?}/.cache"}/usr-xsh",
   }
   for {key, value} in changes { overlay[key] = value }
@@ -371,6 +378,47 @@ proc checked(lab: Lab, needed: Str = "opencode-go") -> Result[Str, Error] {
   probe(lab, ["check", f"{lab.root}/.pi/agent", f"{lab.checkout}/harnesses.json", needed])
 }
 
+proc direct_profiles() -> Result[Unit, Error] {
+  let lab = new_lab("direct")?
+  let switches = lab.checkout / "harnesses.json"
+  let dir = lab.root / "profile"
+  let base = ["direct", dir.display(), switches.display()]
+  switches.write(json.encode(json.set(json.read(switches)?, ["pi-codex-api"], false)?)?)?
+  xsh_test.has("switch off", probe(lab, [@base, "worker"])?, "disabled")?
+  switches.write(json.encode(json.set(json.read(switches)?, ["pi-codex-api"], true)?)?)?
+  xsh_test.has("god", probe(lab, [@base, "god"])?, "Unapproved")?
+  xsh_test.expect(!dir.exists()?, "refused jobs left a profile")?
+  let pins = [
+    ["openai", "gpt-6-luna", "medium", "read"], ["openai", "gpt-6-luna", "high", "write"],
+    ["openai", "gpt-6.1-terra", "high", "write"], ["openai", "gpt-6.3-astra", "medium", "write"],
+    ["openai", "gpt-6.3-astra", "high", "write"], ["openai", "gpt-6-luna", "medium", "write"],
+    ["openai", "gpt-6.2-astra", "medium", "write"], ["openai", "gpt-6.1-terra", "high", "read"],
+  ]
+  xsh_test.same("direct tier lookup", probe(lab, ["tiers"], pins)?, r"""["scout","mechanic","worker","expert",null,null,null,null]""")?
+  let tiers = ["scout", "mechanic", "worker", "expert"]
+  for index in range(tiers.len()) {
+    let tier = tiers[index]
+    let name = f"pi-codex-api-{tier}"
+    let directory = lab.root / tier
+    let words = ["direct", directory.display(), switches.display(), tier]
+    xsh_test.same(tier, probe(lab, words)?, "created")?
+    xsh_test.expect(probe(lab, words)? != "created", "existing profile was accepted")?
+    let agent = (directory / "agents" / f"{name}.md").read_text()?
+    let profile = yaml.decode(agent.split("---")[1])?
+    let settings = json.read(directory / "settings.json")?
+    let model = f"openai/{pins[index][1]}"
+    xsh_test.same(name, at(profile, ["model"]), model)?
+    xsh_test.same(name, at(profile, ["thinking"]), pins[index][2])?
+    xsh_test.same(name, at(profile, ["allowNestedSubagents"]), "false")?
+    xsh_test.same(name, at(profile, ["tools"]), if index == 0 { r"""["read","grep","find","ls"]""" } else { r"""["read","bash","edit","write","grep","find","ls"]""" })?
+    xsh_test.has(name, agent, "\nallowedAgents:\n---\n")?
+    xsh_test.same(name, at(settings, ["subagents", "modelScope", "allow"]), json.encode([model])?)?
+    xsh_test.same(name, at(settings, ["subagents", "agentOverrides", name, "thinking"]), pins[index][2])?
+    xsh_test.expect(!(directory / "auth.json").exists()? and !(directory / "models.json").exists()?, "private profile copied credentials or model overrides")?
+  }
+  Ok()
+}
+
 proc changed() -> Result[Unit, Error] {
   let lab = new_lab("changed")?
   for provider in ["opencode-go", "openrouter", "vercel-ai-gateway"] { xsh_test.same(provider, checked(lab, needed: provider)?, "approved")? }
@@ -538,6 +586,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "long-messages-do-not-block" => long()
     "a-guard-keeps-the-tier-lattice" => lattice()
     "a-guard-without-its-agent-fails" => unnamed()
+    "direct-api-profiles-are-private-leaves" => direct_profiles()
     "changed-agents-are-refused" => changed()
     "providers-that-are-off-have-no-agents" => switched()
     "outcomes-need-one-proven-child" => outcomes()

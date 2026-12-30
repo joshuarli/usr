@@ -6,6 +6,7 @@
     "codex": true,
     "codex-bridge-worker": false,
     "pi": true,
+    "pi-codex-api": true,
     "opencode": true,
     "opencode-go": true,
     "devin": true,
@@ -59,6 +60,12 @@
       },
       {
         "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6-luna",
+        "effort": "medium"
+      },
+      {
+        "executor": "pi",
         "providerID": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "off"
@@ -90,6 +97,12 @@
         "providerID": "vercel-ai-gateway",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "low"
+      },
+      {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6-luna",
+        "effort": "high"
       },
       {
         "executor": "pi",
@@ -127,6 +140,12 @@
       },
       {
         "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6.1-terra",
+        "effort": "high"
+      },
+      {
+        "executor": "pi",
         "providerID": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "high"
@@ -147,11 +166,39 @@
       },
       {
         "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      {
+        "executor": "pi",
         "providerID": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "max"
       }
     ]
+  },
+  "directApi": {
+    "scout": {
+      "providerID": "openai",
+      "id": "gpt-6-luna",
+      "variant": "medium"
+    },
+    "mechanic": {
+      "providerID": "openai",
+      "id": "gpt-6-luna",
+      "variant": "high"
+    },
+    "worker": {
+      "providerID": "openai",
+      "id": "gpt-6.1-terra",
+      "variant": "high"
+    },
+    "expert": {
+      "providerID": "openai",
+      "id": "gpt-6.3-astra",
+      "variant": "medium"
+    }
   },
   "nativePi": {
     "goModels": {

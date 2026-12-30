@@ -88,7 +88,8 @@ export proc parsed_http(conn: TcpConnection, data: Bytes) -> Result[HttpRequest?
   Ok(HttpRequest(conn:, method: first[0], target: if first.len() > 1 { first[1] } else { "" }, auth:, body: json.decode(body.utf8()?)?))
 }
 
-proc read_http(conn: TcpConnection) -> Result[HttpRequest, Error] {
+## Reads one complete loopback HTTP request.
+export proc read_http(conn: TcpConnection) -> Result[HttpRequest, Error] {
   var data = b""
   loop {
     if let request = parsed_http(conn, data)? { return Ok(request) }

@@ -1,8 +1,13 @@
 ##! The bridge's Pi worker on the installed Pi SDK and pi-subagents. A loopback server stands in for the model, so it needs no login or network.
 
+use api_job
 use bridge_checkout
+use codex_cases
 use bridge_pi
 use pi_access
+use pi_profile
+use policy_data as data
+use process_table
 use sdk_cases
 use sdk_host
 use xsh_test
@@ -28,7 +33,7 @@ proc variables() -> Result[Map[Bytes], Error] {
   let changes: Map[Str] = {
     HOME: root.display(), PI_CODING_AGENT_DIR: agent.display(), PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_SUBAGENT_MAX_DEPTH: "2",
     OPENCODE_API_KEY: "fixture-only", OPENROUTER_API_KEY: "sk-or-v1-fixture", AI_GATEWAY_API_KEY: "token-pass-fixture", VERCEL_TOKEN_PASS_API_KEY: "token-pass-fixture",
-    OTHER_KEY: "another-fixture", NODE_OPTIONS: f"--import {source}/tools/pi/loopback-only.mjs", XSH_MODULE_PATH: f"{programs}:{checkout}/tools/policy",
+    OTHER_KEY: "another-fixture", NODE_OPTIONS: f"--import {source}/tools/pi/loopback-only.mjs", XSH_MODULE_PATH: f"{programs}:{checkout}/tools/policy:{checkout}/tools/api-launchers",
     SYNC_XSH_CACHE: env.get("SYNC_XSH_CACHE") ?? f"{env.get("XDG_CACHE_HOME") ?? f"{env.get("HOME")?}/.cache"}/usr-xsh",
   }
   for {key, value} in changes { given[key] = bytes.from_text(value) }
@@ -140,7 +145,126 @@ proc a_worker_runs() -> Result[Unit, Error] {
   xsh_test.has("the earlier turn", text_of(fourth), "a noted line")?
   sdk_host.answer(fourth, sdk_host.Step(calls: [], text: PROOF), 4)?
   xsh_test.expect(process.wait_timeout([second_child], 60s)? != null, "the resumed host did not end")?
-  xsh_test.same(f"the resumed result: {(root / "later.log").read_text()?}", json.get(json.read(resumed)?, ["state"], null).require(Str)?, "succeeded")
+  xsh_test.same(f"the resumed result: {(root / "later.log").read_text()?}", json.get(json.read(resumed)?, ["state"], null).require(Str)?, "succeeded")?
+  let lost = f"{root}/lost"
+  let job_after = json.set(json.read(fp"{later}.job.json")?, ["prompt"], "KEEP BUSY")?
+  let after_lost = json.set(json.set(job_after, ["resultPath"], f"{lost}.result.json")?, ["priorRunId"], json.get(json.read(resumed)?, ["runId"], null))?
+  (fp"{lost}.job.json").write(json.encode(after_lost)?)?
+  let third_child = spawn process.command_argv(argv[0], [argv[0], argv[1], f"{lost}.job.json"], cwd: work, env: variables()?, env_clear: true, stdin: p"/dev/null", stdout: root / "lost.out", stderr: root / "lost.log")?
+  defer { let _ = third_child.cancel() }
+  let fifth = asked(sdk_host.Host(child: third_child, input: -1, output: -1, listener:, log: root / "lost.log"), fp"{lost}.result.json")?
+  sdk_host.answer(fifth, sdk_host.Step(calls: [sdk_host.Call(name: "bash", args: {command: "touch busy; sleep 291"})], text: ""), 5)?
+  for _ in range(LIMIT * 10) {
+    break when (work / "busy").exists()?
+    time.sleep(100ms)?
+  }
+  let left = below(third_child.pid)
+  xsh_test.expect(left.len() >= 3, f"the host has too few processes: {left.len()}")?
+  xsh_test.send_signal(third_child.pid, "KILL")?
+  for _ in range(200) {
+    let alive = [entry.pid for entry in process_table.rows() if entry.pid in left]
+    return Ok() when alive.is_empty()
+    time.sleep(100ms)?
+  }
+  Err(xsh_test.TestError.Failed("the run outlived its killed host"))
+}
+
+# Every process below one, at any depth.
+proc below(top: Int) -> List[Int] {
+  let table = process_table.rows()
+  var found: List[Int] = []
+  var parents = [top]
+  while !parents.is_empty() {
+    parents = [entry.pid for entry in table if entry.parent in parents]
+    found += parents
+  }
+  found
+}
+
+# Checks the one request that the child may send and answers it.
+proc answer_direct(name: Str, tier: Str, secret: Str, listener: TcpListener, out: Path, log: Path) -> Result[Unit, Error] {
+  let conn = listener.accept(timeout: 15s) ?? { |failure| return Err(xsh_test.TestError.Failed(f"missing direct request {failure.message}: {out.read_text()?} {log.read_text()?}")) }
+  let request = codex_cases.read_http(conn)?
+  xsh_test.same("direct endpoint", request.method + " " + request.target, "POST /v1/responses")?
+  xsh_test.same("pipe credential", request.auth, "Bearer " + secret)?
+  xsh_test.expect(json.get(request.body, ["max_output_tokens"], null) == 256 and json.get(request.body, ["model"], null) == data.direct_api_pin(tier).id, "wrong budget or model")?
+  let offered = [json.get(tool, ["name"], null) for tool in json.get(request.body, ["input", 0, "tools"], null).require(List[Any])?]
+  let wanted = ["read", "grep", "find", "ls", @(if tier == "scout" { [] } else { ["bash", "edit", "write"] })]
+  xsh_test.expect(wanted |> all { |tool| tool in offered }, f"missing tools: {json.encode(offered)?}")?
+  for tool in ["subagent", @(if tier == "scout" { ["bash", "edit", "write"] } else { [] })] { xsh_test.expect(tool not in offered, f"{tier} was offered {tool}")? }
+  xsh_test.has("child input", json.encode(request.body)?, "DIRECT TASK")?
+  if name == "rejected" {
+    codex_cases.send_http(conn, "429 Too Many Requests", ["content-type: application/json"], json.encode({error: {message: secret}})?)?
+  } else {
+    let limited = name == "limited"
+    let item = if limited { codex_cases.function_item("fc_one", "call_one", "read", json.encode({path: "out"})?) } else { codex_cases.message_item("msg_one", PROOF) }
+    codex_cases.send_http(conn, "200 OK", ["content-type: text/event-stream"], codex_cases.completion_sse(item, limited, 1, true)?)?
+  }
+}
+
+proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
+  let pin = data.direct_api_pin(tier)
+  let worker = pi_profile.agent_name(.DirectApiProvider, tier)
+  let home = root / name
+  let private = home / "agent"
+  (home / "sessions").mkdir(parents: true)?
+  pi_profile.write_direct_api(private, tier, [{id: .SubagentBridge, on: true}, {id: .Pi, on: true}, {id: .DirectApi, on: true}])?
+  let base = fp"{env.get("HOME")?}/.s"
+  base.mkdir()?
+  let sockets = base / f"usr-pi-test-{process.current_pid()?}-{name}"
+  sockets.mkdir()?
+  defer { sockets.remove()? }
+  let listener = net.listen("127.0.0.1", 0)?
+  defer { listener.close()? }
+  let secret = "sk-fixture-only"
+  let descriptor = api_job.key_descriptor(secret)?
+  defer { api_job.close_fd(descriptor) }
+  let overlay: Map[Str] = {
+    PATH: env.get("PATH")?, HOME: home.display(), PI_CODING_AGENT_DIR: private.display(), PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1",
+    USR_BRIDGE_PI_AGENT: worker, PI_CODEX_API_KEY_FD: f"{descriptor}", PI_SUBAGENTS_TEMP_ROOT: f"{home}/sessions/direct-runs",
+    PI_FIXTURE_UNDICI: f"{runtime}/node_modules/undici/index.js", PI_FIXTURE_ORIGIN: f"http://127.0.0.1:{listener.port}",
+    SYNC_XSH_CACHE: env.get("SYNC_XSH_CACHE") ?? f"{env.get("XDG_CACHE_HOME") ?? f"{env.get("HOME")?}/.cache"}/usr-xsh",
+  }
+  let input = api_job.open_fifo(home, "in")?
+  defer { api_job.close_fd(input.reader); api_job.close_fd(input.holder) }
+  let out = home / "out"
+  let log = home / "log"
+  let argv = ["node", "--import", f"{source}/tools/pi/tests/fixtures/tui-cold-start.mjs", f"{programs}/sdk-worker.mjs"]
+  let child = spawn process.command_argv("node", argv, cwd: home, env_clear: true, env: {[key]: bytes.from_text(value) for {key, value} in overlay},
+                                         stdin: input.location, stdout: out, stderr: log)?
+  defer { let _ = child.cancel() }
+  let setup = {
+    version: 1, cwd: home.display(), sessionDir: f"{home}/sessions", provider: "openai", model: pin.id, thinking: pin.variant,
+    directApi: {agentDir: private.display(), socketDir: sockets.display(), wireEffort: pin.variant,
+                limits: {maxRequests: if name == "costly" { 9 } else { 1 }, maxOutputTokens: 256, maxRequestBytes: 262144, maxUsd: if name == "costly" { 0.000001 } else { 1.0 }}},
+    childExtensions: [{id: "guard", path: f"{programs}/child-guard.mjs"}],
+  }
+  let rpc = {id: 1, method: "spawn", params: {
+    agent: worker, task: "DIRECT TASK", async: true, cwd: home.display(), worktree: false,
+    model: f"{data.pi_model(pin)}:{pin.variant}", options: {agentScope: "user"}, timeoutMs: 60000,
+  }}
+  unix.write_all_fd(input.holder, bytes.from_text(json.encode(setup)? + "\n" + json.encode(rpc)? + "\n"))?
+  if name != "costly" { answer_direct(name, tier, secret, listener, out, log)? }
+  for _ in range(300) {
+    let events = [json.decode(line)? for line in out.read_text()?.lines()]
+    if events |> any { |event| json.get(event, ["type"], null) == "complete" } {
+      let rejected = events |> any { |event| json.get(event, ["type"], null) == "directApiRejected" and json.get(event, ["status"], null) == 429 }
+      let text = out.read_text()? + log.read_text()?
+      xsh_test.expect(rejected == (name == "rejected") and secret not in text, "wrong rejection or exposed key")?
+      if name == "limited" { xsh_test.has("request count", text, "Direct API request budget exhausted")? }
+      if name == "costly" { xsh_test.has("spending limit", text, "spending limit")? }
+      if name == "allowed" {
+        xsh_test.has("direct child output", text, "ACCEPTANCE: met")?
+        let hosted = json.encode({model: pin.id, reasoning: {effort: pin.variant}, input: [{type: "additional_tools", tools: [{type: "web_search"}]}]})?
+        let refused = process.capture(process.command_argv("curl", ["curl", "-sS", "--unix-socket", f"{sockets}/api", "-H", "authorization: Bearer sk-pi-codex-api-placeholder",
+                                                                    "-H", "content-type: application/json", "--data", hosted, "http://localhost/v1/responses"], timeout: 20s))?
+        xsh_test.has("a hosted tool", refused.stdout.utf8()?, "names a hosted tool")?
+      }
+      return Ok()
+    }
+    time.sleep(100ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"direct child stalled: {out.read_text()?} {log.read_text()?}"))
 }
 
 for directory in [checkout, root / "sessions"] { directory.mkdir(parents: true)? }
@@ -151,6 +275,10 @@ let extensions = "dotfiles/base/.pi/agent/extensions"
 for name in ["shell-rule.js", "git-execution-guard.js"] { (source / extensions / name).copy(to: checkout / extensions / name)? }
 (checkout / "tools/subagent-bridge/node_modules").symlink(to: (runtime / "node_modules").resolve()?)?
 var failures = 0
+if !xsh_test.report("direct-astra", direct_worker("allowed", "expert")) { failures += 1 }
+if !xsh_test.report("direct-terra-budget", direct_worker("limited", "worker")) { failures += 1 }
+if !xsh_test.report("direct-scout-spending", direct_worker("costly", "scout")) { failures += 1 }
+if !xsh_test.report("direct-luna-429", direct_worker("rejected", "mechanic")) { failures += 1 }
 if !xsh_test.report("pi-serves-every-pin", pins_are_served()) { failures += 1 }
-if !xsh_test.report("a-worker-runs-is-guarded-steered-and-resumed", a_worker_runs()) { failures += 1 }
+if !xsh_test.report("a-worker-is-guarded-steered-resumed-and-ends-with-its-host", a_worker_runs()) { failures += 1 }
 exit 1 when failures > 0

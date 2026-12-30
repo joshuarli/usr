@@ -3,6 +3,7 @@
 use host_admission as admission
 use json_record as records
 use lane_git
+use node_program
 use pi_access
 use pi_profile
 use pi_run
@@ -52,6 +53,10 @@ pure holding(names: List[Str], key: Str?) -> Map[Str]? {
 # The credentials of one provider, or null when it has none. A login in Pi's own directory also serves OpenCode Go, without a key.
 proc credentials(provider: data.PiProvider) -> Map[Str]? {
   match provider {
+    data.DirectApiProvider => {
+      let empty: Map[Str] = {}
+      empty
+    }
     data.OpenRouterProvider => holding(["OPENROUTER_API_KEY"], access.openrouter_key())
     data.GatewayProvider => holding(["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY"], access.token_pass_key())
     data.GoProvider => {
@@ -74,9 +79,10 @@ proc usable(provider: data.PiProvider) -> Bool {
   provider != .GatewayProvider or gateway_ready(keys) is Ok(_)
 }
 
-proc environment(keys: Map[Str]) -> Result[Map[Bytes], Error] {
-  var variables = access.worker_environment()?
-  variables["XSH_MODULE_PATH"] = bytes.from_text((path.absolute(checkout)? / "tools/policy").display())
+proc environment(keys: Map[Str], direct: Bool) -> Result[Map[Bytes], Error] {
+  var variables = if direct { access.direct_environment()? } else { access.worker_environment()? }
+  let tools = path.absolute(checkout)? / "tools"
+  variables["XSH_MODULE_PATH"] = bytes.from_text(f"{tools}/policy:{tools}/api-launchers")
   let given: Map[Str] = {PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_SUBAGENT_MAX_DEPTH: f"{data.MAX_SUBAGENT_DEPTH}"}
   for table in [given, keys] {
     for {key: name, value} in table { variables[name] = bytes.from_text(value) }
@@ -85,13 +91,17 @@ proc environment(keys: Map[Str]) -> Result[Map[Bytes], Error] {
 }
 
 ## Which targets Pi can run now, in the order given: Pi is installed, a tier has the pin and its provider has usable credentials. The check
-## spends no tokens and starts no Node. OpenRouter's own gate in `provider_access.xsh` decides separately.
+## spends no tokens. Only the direct route probes the SDK catalog.
 export proc available(targets: List[session_record.Target]) -> List[Bool] {
   return [false for _ in targets] when !installed()
   var checked: Map[Bool] = {}
   var answers: List[Bool] = []
   for target in targets {
     let provider = pinned(target)
+    if provider == data.DirectApiProvider {
+      answers += [access.direct_key() != null and (node_program.supports(target.model, target.effort) ?? false)]
+      continue
+    }
     if provider != null and f"{provider}" not in checked { checked[f"{provider}"] = usable(provider) }
     answers += [provider != null and checked[f"{provider}"]]
   }
@@ -150,7 +160,7 @@ proc launched(lane: lane_git.Lane, record: Map[Any], prompt: Str, prior: Prior?)
     job["priorRunId"] = prior.run_id
   }
   private_file(fp"{stem}.job.json", json.encode(job)?)?
-  let worker = admission.worker(xsh_program.argv("pi_host.xsh", given: [f"{stem}.job.json"])?, admission.leaf_of("pi", output), environment(keys)?)?
+  let worker = admission.worker(xsh_program.argv("pi_host.xsh", given: [f"{stem}.job.json"])?, admission.leaf_of("pi", output), environment(keys, provider == data.DirectApiProvider)?)?
   let pid = admission.start(worker, fp"{lane.worktree}", directory, errors:, hint: f"See {errors}.")?
   guard let proc_start = process_table.start_time(pid) else {
     let _ = process.kill_group(pid, signal: "KILL")
@@ -190,7 +200,7 @@ export proc start(request: Request, deadline: Int?) -> Result[Str, Error] {
   let id = f"ses_{records.uuid()?.replace("-", with: "")}"
   let target = request.target
   let record: Map[Any] = {
-    id, cwd: request.lane.worktree, title: request.title, model: {providerID: target.provider, id: target.model, variant: target.effort}, readOnly: request.read_only,
+    id, cwd: request.lane.worktree, title: request.title, model: session_record.pi_model(target), readOnly: request.read_only,
   }
   save(request.lane.state_directory, record)?
   match dispatch(request.lane, record, request.prompt, deadline) {

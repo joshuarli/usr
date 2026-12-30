@@ -5,8 +5,9 @@ use xsh_test
 const DIRECTORIES = ["dotfiles/base/.local/bin", "dotfiles/base/.fx", "dotfiles/base/.fx/profiles/scout", "dotfiles/base/.fx/profiles/mechanic",
                      "dotfiles/base/.fx/profiles/worker", "dotfiles/base/.fx/profiles/expert", "dotfiles/base/.fx/profiles/interactive", "dotfiles/base/.fx/profiles/subscription",
                      "dotfiles/base/.fx/profiles/gateway", "dotfiles/base/.fx/profiles/openrouter", "dotfiles/base/.agents/instructions",
-                     "bootstrap", "tools/policy", "tools/policy/tests/fixtures", "tools/subagent-bridge/src"]
+                     "bootstrap", "tools/policy", "tools/policy/tests/fixtures", "tools/subagent-bridge/src", "tools/pi", "tools/api-launchers"]
 const FILES = [
+  "tools/pi/codex-api-transport.mjs", "tools/api-launchers/api_job.xsh",
   "dotfiles/base/.local/bin/subagent-bridge", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh",
   "tools/policy/capabilities.xsh", "tools/policy/orchestration.xsh", "tools/policy/policy_json.xsh", "tools/policy/xfx_profiles.xsh",
   "dotfiles/base/.fx/hooks.json", "tools/policy/tests/fixtures/xfx-hooks-trust.json",

@@ -135,12 +135,15 @@ export pure summary(policy: data.Policy) -> Str {
   var text = f"Bridge tiers: {codes(policy.pins.tiers, ", ")}. " + expert_summary(policy)
   if enabled(policy, .Devin) { text += "Devin is native-only and never supplies bridge workers. " }
   if enabled(policy, .Codex) and !enabled(policy, .CodexBridgeWorker) { text += "Codex bridge workers are disabled; native Codex is unaffected. " }
+  if data.pi_provider_enabled(.DirectApiProvider, policy.switches) {
+    text += "The `pi-codex-api` bridge route uses direct OpenAI API credits after every included route and before terminal OpenRouter. It limits the requests and estimated cost of each turn, and permits Astra only as its pinned expert model and effort. "
+  }
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "
   }
   if [route for route in scouts if through_xfx(route)] != [] {
-    let expert_routes = if enabled(policy, .Pi) { " and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes" } else { "" }
-    text += "The opt-in XFX worker runtime puts XFX routes first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route" + expert_routes + ". "
+    let expert_routes = if data.pi_provider_enabled(.DirectApiProvider, policy.switches) { " and both OpenRouter routes follow the direct API route when enabled" } else if enabled(policy, .Pi) { " and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes" } else { "" }
+    text += "The opt-in XFX worker runtime puts XFX OpenCode Go first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route" + expert_routes + ". "
     if [route for route in scouts if through_xfx_provider(route, .XfxGateway)] != [] {
       text += "The XFX gateway and OpenRouter ZDR routes use dedicated key files and require the vercel-token-pass and openrouter switches; the opt-in xfx-subscription route uses the loopback broker and requires the xfx-subscription switch with its single pinned model, effort and local budgets. "
     }
@@ -411,7 +414,7 @@ export pure expert_guidance(policy: data.Policy) -> Str {
   if parents != [] { text += f"Native-only {conjunction(parents)} parents keep their configured expert agent. " }
   text += "Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. "
   let blocked = if policy.routes["expert"].len() > 1 {
-    "When the first pinned lane cannot be admitted before any edit, the next enabled pinned Max route may start the lane instead, with the terminal OpenRouter route last when enabled; never substitute any other model for a blocked expert lane."
+    "When the first pinned lane cannot be admitted before any edit, the next enabled pinned route may start the lane instead, with the terminal OpenRouter route last when enabled; never substitute any other model for a blocked expert lane."
   } else {
     "Never substitute a weaker model for a blocked expert lane."
   }

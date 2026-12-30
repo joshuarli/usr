@@ -180,19 +180,29 @@ pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
   Ok()
 }
 
+pure bridge_model(value: Str, pins: data.Pins) -> Result[Unit, Error] {
+  model(value, pins)
+  need("astra" not in value.lower(), f"Unapproved Astra bridge route: {value}")
+}
+
 pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
   for tier in policy.pins.tiers {
     identifier(tier)
     for route in policy.routes[tier] {
       match route {
-        data.CodexRoute(pin) => { model(pin.model, policy.pins) }
-        data.PiRoute(pin) => { model(pin.id, policy.pins) }
+        data.CodexRoute(pin) => { bridge_model(pin.model, policy.pins) }
+        data.PiRoute(pin) => {
+          if pin.providerID == .DirectApiProvider {
+            model(pin.id, policy.pins)
+            need(data.pi_provider_enabled(pin.providerID, policy.switches) and pin == data.direct_api_pin(tier), f"Unapproved direct API route for {tier}")
+          } else { bridge_model(pin.id, policy.pins) }
+        }
         data.FxRoute(pin) => {
-          model(pin.model, policy.pins)
+          bridge_model(pin.model, policy.pins)
           identifier(pin.runtimeVersion)
         }
         data.XfxRoute(pin) => {
-          model(pin.model, policy.pins)
+          bridge_model(pin.model, policy.pins)
           identifier(pin.runtimeVersion)
         }
       }

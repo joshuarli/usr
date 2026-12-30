@@ -19,18 +19,22 @@ pure prefix(provider: data.PiProvider) -> Str {
     data.GoProvider => ""
     data.OpenRouterProvider => "openrouter-"
     data.GatewayProvider => "token-pass-"
+    data.DirectApiProvider => "pi-codex-api-"
   }
 }
 
 ## The provider with this ID, or null.
 export pure provider_of(id: Str) -> data.PiProvider? {
-  for provider in PROVIDERS { return provider when f"{provider}" == id }
+  for provider in [@PROVIDERS, data.DirectApiProvider] { return provider when f"{provider}" == id }
   null
 }
 
 ## The provider that a Pi agent runs on.
 export pure provider_of_agent(name: Str) -> data.PiProvider {
-  if name.starts_with(prefix(.OpenRouterProvider)) { .OpenRouterProvider } else if name.starts_with(prefix(.GatewayProvider)) { .GatewayProvider } else { .GoProvider }
+  for provider in [data.OpenRouterProvider, data.GatewayProvider, data.DirectApiProvider] {
+    return provider when name.starts_with(prefix(provider))
+  }
+  .GoProvider
 }
 
 ## The Pi agent of a tier on a provider.
@@ -57,6 +61,7 @@ export pure pins_of(provider: data.PiProvider) -> Map[data.PiPin] {
     data.GoProvider => data.GO_TIER_MODELS
     data.OpenRouterProvider => data.OPENROUTER_TIER_MODELS
     data.GatewayProvider => data.TOKEN_PASS_TIER_MODELS
+    data.DirectApiProvider => {tier: data.direct_api_pin(tier) for tier in data.TIERS}
   }
 }
 
@@ -67,6 +72,7 @@ export pure children_of(provider: data.PiProvider, tier: Str) -> List[Str] {
     data.GoProvider => native.delegation[tier]
     data.OpenRouterProvider => native.openRouterDelegation[tier]
     data.GatewayProvider => native.tokenPassDelegation[tier]
+    data.DirectApiProvider => []
   }
 }
 
@@ -121,6 +127,7 @@ pure member(value: Map[Any], name: Str) -> Map[Any] {
 ## Refuses to start on agents, model scopes or overrides of a Pi directory that differ from the approved ones. A host whose settings predate the
 ## OpenRouter or Token Pass agents has none of their models in scope, so its other tiers stay usable unless NEEDED names that provider.
 export proc check(directory: Path, switches: List[data.SwitchState], needed: data.PiProvider) -> Result[Unit, Error] {
+  refuse(needed == .DirectApiProvider, "Direct API jobs require a private Pi profile")?
   let subagents = member(settings_in(directory / "settings.json")?, "subagents")
   let scope = member(subagents, "modelScope")
   let depth = records.field(settings_in(directory / "extensions/subagent/config.json")?, "maxSubagentDepth")
@@ -150,4 +157,36 @@ export proc check(directory: Path, switches: List[data.SwitchState], needed: dat
   }
   exactly(records.field(scope, "allow"), models, "global.modelScope.allow")?
   refuse([@overrides.keys(), @scoped.keys()] |> any { |name| name not in known }, "Unapproved additional Pi subagent tier override")
+}
+
+## Creates an exclusive leaf profile for one admitted direct API run. The parent must be a trusted private directory.
+export proc write_direct_api(directory: Path, tier: Str, switches: List[data.SwitchState]) -> Result[Unit, Error] {
+  refuse(!data.on(switches, .SubagentBridge) or !data.pi_provider_enabled(.DirectApiProvider, switches), "Direct API bridge disabled")?
+  refuse(tier not in data.TIERS, "Unapproved direct API tier")?
+  let pin = data.direct_api_pin(tier)
+  let name = agent_name(.DirectApiProvider, tier)
+  let model = data.pi_model(pin)
+  let tools = [tool for tool in data.pins().nativePi.tools[tier] if tool not in ["subagent", "subagent_supervisor"]]
+  let description = if tier == "scout" { "Gather evidence. Do not edit." } else { "Complete the assigned work within the authorized scope." }
+  let profile = yaml.encode({
+    name, description, model, thinking: f"{pin.variant}", tools, allowNestedSubagents: false,
+    maxSubagentDepth: 1, timeoutMs: data.PI_RUN_DEADLINE_MS,
+  })?
+  let settings = json.encode({
+    defaultProvider: pin.providerID, defaultModel: pin.id, defaultThinkingLevel: pin.variant, cacheWarming: "off", packages: [],
+    subagents: {
+      disableBuiltins: true, defaultProvider: pin.providerID, defaultModel: pin.id, defaultThinking: pin.variant, maxThinking: pin.variant,
+      defaultExtensions: [], agentExcludeDirs: ["~/.agents"], agentOverrides: {[name]: {model, thinking: pin.variant}},
+      modelScope: {enforce: true, strict: true, allow: [model], agents: {[name]: {allow: [model]}}},
+    },
+  })?
+  let config = json.encode({maxSubagentDepth: 1, enableSlashCommands: false, scheduledRuns: {enabled: false}})?
+  let leaf = directory.basename()
+  with root = fs.open_root(directory.parent())? { root.mkdir(fp"{leaf}".require()?, mode: 0o700) }?
+  (directory / "agents").mkdir(parents: false)?
+  (directory / "extensions/subagent").mkdir()?
+  (directory / "settings.json").write(settings, mode: 0o600)?
+  (directory / "extensions/subagent/config.json").write(config, mode: 0o600)?
+  # pi-subagents reads a bare key as an empty list; it takes `[]` and `null` as agent names.
+  (directory / "agents" / f"{name}.md").write(f"---\n{profile.trim()}\nallowedAgents:\n---\n\n{description} Do not delegate.\n", mode: 0o600)
 }

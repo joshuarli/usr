@@ -266,8 +266,8 @@ proc wrong_arguments_print_usage() -> Result[Unit, Error] {
   Ok()
 }
 
-proc ask(question: Str, run_id: Str) -> Result[Unit, Error] {
-  let requests = fp"{temp}/supervisor/supervisor-channels/{run_id}-worker-0/requests"
+proc ask(question: Str, run_id: Str, root: Path = temp / "supervisor") -> Result[Unit, Error] {
+  let requests = root / f"supervisor-channels/{run_id}-worker-0/requests"
   requests.mkdir()?
   (requests / f"{QUESTION}.json").write(json.encode({
     type: "subagent.supervisor.request", id: QUESTION, createdAt: time.now(), expiresAt: time.now() + 60000, reason: "need_decision",
@@ -284,7 +284,12 @@ proc watch_reports_a_pending_question() -> Result[Unit, Error] {
   ask("  Choose the\n migration order. ", "run_q")?
   printed(["watch", lane.root.display(), id], 5, f"pending question {QUESTION} (need_decision): Choose the migration order.\n"
           + f"answer: subagent-bridge reply {json.encode(lane.cwd.display())?} {id} {QUESTION} REPLY_FILE\n")?
-  xsh_test.same("questions", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions", 0, "id"])?)?, f"\"{QUESTION}\"")
+  xsh_test.same("questions", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions", 0, "id"])?)?, f"\"{QUESTION}\"")?
+  let private = lane.directory / "pi-sessions/direct-runs"
+  fp"{lane.directory}/pi.admission.json".write(json.encode({runId: "run_d", asyncDir: f"{private}/async-subagent-runs/run_d"})?)?
+  xsh_test.same("another run's question", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions"])?)?, "[]")?
+  ask("Skip the push?", "run_d", private)?
+  xsh_test.same("a private channel", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions", 0, "id"])?)?, f"\"{QUESTION}\"")
 }
 
 proc watch_backs_off_until_the_session_changes() -> Result[Unit, Error] {
