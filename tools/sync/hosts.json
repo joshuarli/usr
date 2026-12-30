@@ -26,11 +26,8 @@
       "lifecycle": "static",
       "memory_reserved": null,
       "name": "m1-max",
-      "reconcile": [
-        "usr",
-        "checkouts"
-      ],
-      "retiring": false,
+      "reconcile": [],
+      "retiring": true,
       "tailnet": "100.67.125.73"
     },
     {
