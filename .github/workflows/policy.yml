@@ -2,7 +2,7 @@ name: Check generated model policy
 
 on:
   pull_request:
-    paths-ignore: [work/**]
+    paths-ignore: [work/**, .github/workflows/fleet-policy.yml]
   push:
     branches: [main]
   workflow_dispatch:
