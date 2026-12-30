@@ -1,4 +1,4 @@
-##! The routes a session may take, in the order the policy gives them, and the search for the first one that can run it now.
+##! The routes a session may take, in the order harnesses.json gives them, and the search for the first one that can run it now.
 
 use exhaustion
 use fx_worker
@@ -30,9 +30,18 @@ pure after(targets: List[session_record.Target], passed: session_record.Target) 
   []
 }
 
+proc config() -> Result[Str, Error] {
+  ((module.path() ?? p"worker_routes.xsh").parent() / "../../../harnesses.json").read_text()
+}
+
 ## The switches of harnesses.json.
 export proc switches() -> Result[List[data.SwitchState], Error] {
-  data.parse_switches(((module.path() ?? p"worker_routes.xsh").parent() / "../../../harnesses.json").read_text()?)
+  data.parse_switches(config()?)
+}
+
+## The route order of harnesses.json.
+export proc order() -> Result[List[data.RouteId], Error] {
+  data.parse_route_order(config()?)
 }
 
 pure xfx_key(provider: data.XfxProvider) -> Str {
@@ -50,7 +59,7 @@ export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any]
     data.PiOnly(only) => {
       var fields: Map[Any] = {kind: "xfx-fallback", pi: [@only.pi, only.terminal]}
       var has_xfx = false
-      for route in data.routes_of(data.plan_of(tier), switches) {
+      for route in data.routes_of(data.plan_of(tier), switches, data.ROUTE_IDS) {
         if let .XfxRoute(pin) = route {
           has_xfx = true
           fields[xfx_key(pin.provider)] = pin
@@ -60,7 +69,7 @@ export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any]
     }
     data.CodexLast(ladder) => if data.xfx_worker_enabled(switches) {
       var fields: Map[Any] = {kind: "xfx-fallback", fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]}
-      for route in data.routes_of(data.plan_of(tier), switches) {
+      for route in data.routes_of(data.plan_of(tier), switches, data.ROUTE_IDS) {
         if let .XfxRoute(pin) = route { fields[xfx_key(pin.provider)] = pin }
       }
       json.encode(fields)?
@@ -76,21 +85,23 @@ export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any]
   } else { Ok(record) }
 }
 
-## The remaining routes after PASSED. Older plans have no direct route and keep their original order.
-export pure ladder(admitted: session_record.Plan, passed: session_record.Target?) -> List[session_record.Target] {
-  let original = match admitted.kind {
-    "fx-fallback" => present([admitted.fx, admitted.gateway, admitted.codex]) + admitted.pi
-    "xfx-fallback" => present([admitted.xfx, admitted.xfxGateway, admitted.xfxOpenRouter, admitted.subscription, admitted.fx, admitted.gateway, admitted.codex]) + admitted.pi
-    else => admitted.pi + present([admitted.codex, admitted.fx, admitted.gateway, admitted.terminal])
-  }
-  let all = if admitted.directApi == null { original } else {
-    [target for target in original if target.provider != "openrouter"] + present([admitted.directApi]) +
-      [target for target in original if target.provider == "openrouter"]
+pure route_name(target: session_record.Target) -> Str {
+  if target.executor == .Codex { "codex" } else { f"{target.executor}:{target.provider ?? ""}" }
+}
+
+## The admitted routes in ORDER, or those after PASSED. A plan admitted without the direct route never leaves a Pi-only tier's first provider.
+export pure ladder(admitted: session_record.Plan, passed: session_record.Target?, order: List[data.RouteId]) -> List[session_record.Target] {
+  let planned = admitted.pi + present([
+    admitted.directApi, admitted.xfx, admitted.xfxGateway, admitted.xfxOpenRouter, admitted.subscription,
+    admitted.fx, admitted.gateway, admitted.codex, admitted.terminal,
+  ])
+  let all = collect {
+    for id in order {
+      for target in planned { yield target when route_name(target) == f"{id}" }
+    }
   }
   if passed == null { return all }
   return [] when admitted.kind == "leaf" or (admitted.kind == "pi-only" and admitted.directApi == null)
-  if admitted.kind == "codex-last" and passed.executor == .Codex { return present([admitted.fx]) + admitted.pi + present([admitted.directApi, admitted.terminal]) }
-  if admitted.kind == "codex-last" and passed.executor == .Fx { return present([admitted.directApi, admitted.terminal]) }
   after(all, passed)
 }
 

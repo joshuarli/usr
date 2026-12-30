@@ -527,7 +527,7 @@ export type HarnessHooks = {harness: Str, kind: Str, registrations: List[Registr
 ## Inventory of every harness switch and its hooks.
 export proc inventory() -> Result[List[HarnessHooks], Error] {
   let table = read_table("harnesses.json")?
-  let names = table.keys() |> sort()
+  let names = [name for name in table.keys() if name != "bridge-route-order"] |> sort()
   var rows: List[HarnessHooks] = []
   for harness in names {
     let enabled = match table[harness].require(Bool) {

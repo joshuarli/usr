@@ -81,6 +81,14 @@ export proc routes(lab: Lab, enabled: List[Str]) -> Result[Unit, Error] {
   bridge_pi.project(lab.source, lab.checkout, lab.root)
 }
 
+## Moves these routes, by their names in `bridge-route-order`, ahead of the others.
+export proc prefer(lab: Lab, first: List[Str]) -> Result[Unit, Error] {
+  let location = lab.checkout / "harnesses.json"
+  let config = json.read(location)?
+  let order = json.get(config, ["bridge-route-order"])?.require(List[Str])?
+  location.write(json.encode(json.set(config, ["bridge-route-order"], first + [name for name in order if name not in first])?)?)?
+}
+
 ## Names the Pi providers that can serve: OpenCode Go through a login of Pi's own, the gateway unless Pi has another login for it.
 export proc serve(lab: Lab, providers: List[Str]) -> Result[Unit, Error] {
   var keys: Map[Str] = {}

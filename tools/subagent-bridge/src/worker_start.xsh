@@ -25,9 +25,9 @@ pure refused(message: Str) -> Error {
 }
 
 ## The routes that the switches let a new session of a tier take, in order.
-export pure routes_of(tier: Str, switches: List[data.SwitchState]) -> Result[List[session_record.Target], Error] {
+export pure routes_of(tier: Str, switches: List[data.SwitchState], order: List[data.RouteId]) -> Result[List[session_record.Target], Error] {
   let plan = session_record.plan_of(worker_routes.plan(tier, switches)?)?
-  Ok([target for target in worker_routes.ladder(plan, null) if worker_routes.enabled(target, switches)])
+  Ok([target for target in worker_routes.ladder(plan, null, order) if worker_routes.enabled(target, switches)])
 }
 
 proc lane_report(directory: Path, target: session_record.Target, served: List[Str]) -> Result[Map[Any], Error] {
@@ -46,7 +46,7 @@ proc lane_report(directory: Path, target: session_record.Target, served: List[St
 pure first_of(targets: List[session_record.Target], lanes: List[Map[Any]], wanted: Str) -> Map[Any]? {
   for index in range(targets.len()) {
     let target = targets[index]
-    let kind = if target.executor == .Pi and target.provider == "openrouter" { "terminal" } else if target.executor == .Fx and target.provider == "gateway" { "fx_gateway" } else { f"{target.executor}" }
+    let kind = if session_record.direct(target) { "direct_api" } else if target.executor == .Pi and target.provider == "openrouter" { "terminal" } else if target.executor == .Fx and target.provider == "gateway" { "fx_gateway" } else { f"{target.executor}" }
     return lanes[index] when kind == wanted
   }
   null
@@ -55,7 +55,7 @@ pure first_of(targets: List[session_record.Target], lanes: List[Map[Any]], wante
 ## Answers worker_model_check for a tier: its enabled routes in order, and which could take a worker now.
 export proc model_check(cwd: Str, tier: Str) -> Result[Map[Any], Error] {
   let directory = lane_git.state_directory(path.absolute(fp"{cwd}")?) ?? { |_| return Err(refused(f"not a Git worktree: {cwd}")) }
-  let targets = routes_of(tier, worker_routes.switches()?)?
+  let targets = routes_of(tier, worker_routes.switches()?, worker_routes.order()?)?
   let served = worker_routes.serving(targets)
   let lanes = [lane_report(directory, target, served)? for target in targets]
   let nothing: Map[Any] = {backend: "none", model: null, available: false, issue: NO_ROUTE}
@@ -65,9 +65,7 @@ export proc model_check(cwd: Str, tier: Str) -> Result[Map[Any], Error] {
     xfx: first_of(targets, lanes, "xfx"),
     pi_fallback: first_of(targets, lanes, "pi"), terminal: first_of(targets, lanes, "terminal"),
   }
-  for index in range(targets.len()) {
-    if session_record.direct(targets[index]) { answer["direct_api"] = lanes[index] }
-  }
+  if let lane = first_of(targets, lanes, "direct_api") { answer["direct_api"] = lane }
   if data.plan_of(tier) is data.PiOnly(_) {
     answer["note"] = "The expert lane admits only its pinned routes in order. No model overrides are allowed."
   }
@@ -134,7 +132,7 @@ export proc start(request: Map[Any]) -> Result[Map[Any], Error] {
   let _ = lane_git.writable_state_directory(cwd)?
   return Err(refused("Worker worktree must start clean")) when lane_git.read(cwd, ["status", "--porcelain", "--untracked-files=all"])? != ""
   let switches = worker_routes.switches()?
-  let routes = routes_of(tier, switches)?
+  let routes = routes_of(tier, switches, worker_routes.order()?)?
   return Err(refused(NO_ROUTE)) when routes == []
   let job = drafted(lane, request, tier, worker_routes.plan(tier, switches)?, routes[0])?
   let head = lane_git.head_of(cwd)?

@@ -136,19 +136,18 @@ export pure summary(policy: data.Policy) -> Str {
   if enabled(policy, .Devin) { text += "Devin is native-only and never supplies bridge workers. " }
   if enabled(policy, .Codex) and !enabled(policy, .CodexBridgeWorker) { text += "Codex bridge workers are disabled; native Codex is unaffected. " }
   if data.pi_provider_enabled(.DirectApiProvider, policy.switches) {
-    text += "The `pi-codex-api` bridge route uses direct OpenAI API credits after every included route and before terminal OpenRouter. It limits the requests of each turn, leaves the spending limit to the OpenAI key, and permits Astra only as its pinned expert model and effort. "
+    text += "The `pi-codex-api` bridge route spends direct OpenAI API credits. It limits the requests of each turn, leaves the spending limit to the OpenAI key, and permits Astra only as its pinned expert model and effort. "
   }
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "
   }
   if [route for route in scouts if through_xfx(route)] != [] {
-    let expert_routes = if data.pi_provider_enabled(.DirectApiProvider, policy.switches) { " and both OpenRouter routes follow the direct API route when enabled" } else if enabled(policy, .Pi) { " and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes" } else { "" }
-    text += "The opt-in XFX worker runtime puts XFX OpenCode Go first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route" + expert_routes + ". "
+    text += "The opt-in XFX worker runtime adds XFX routes to scout, mechanic, worker and expert; expert has no XFX subscription route. "
     if [route for route in scouts if through_xfx_provider(route, .XfxGateway)] != [] {
       text += "The XFX gateway and OpenRouter ZDR routes use dedicated key files and require the vercel-token-pass and openrouter switches; the opt-in xfx-subscription route uses the loopback broker and requires the xfx-subscription switch with its single pinned model, effort and local budgets. "
     }
   } else if [route for route in scouts if through_fx(route)] != [] {
-    text += "The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. "
+    text += "The FX worker runtime adds FX routes to scout, mechanic and worker; they fail closed when the pinned binary is unavailable or mismatched, and expert has no FX route. "
   }
   if enabled(policy, .Claude) { text += f"Claude Code expert assignments use native subagents pinned to {claude_expert(pins)}. " }
   if parents != [] { text += f"Top-level {conjunction(parents)} parents keep their native expert agents. " }

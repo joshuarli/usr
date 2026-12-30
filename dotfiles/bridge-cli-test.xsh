@@ -169,19 +169,20 @@ proc descriptions_list_the_routes_in_order() -> Result[Unit, Error] {
   let config = fp"{checkout}/harnesses.json"
   let kept = config.read_text()?
   defer { config.write(kept)? }
-  var switches = {key: true for {key} in json.decode(kept)?.require(Map[Any])?}
+  var switches = json.decode(kept)?.require(Map[Any])?
+  for name in switches.keys() { if name != "bridge-route-order" { switches[name] = true } }
   switches["vercel-token-pass"] = false
   switches["xfx-worker"] = false
   config.write(json.encode(switches)?)?
-  xsh_test.has("every route", bridge(["--bridge-schemas"])?.out, "(scout: fx then codex then pi then pi then pi; mechanic: fx then codex then pi then pi then pi; worker: fx then codex then pi then pi then pi; expert: pi then pi then pi)")?
+  xsh_test.has("every route", bridge(["--bridge-schemas"])?.out, "(scout: pi then fx then codex then pi then pi; mechanic: pi then fx then codex then pi then pi; worker: pi then fx then codex then pi then pi; expert: pi then pi then pi)")?
   switches["xfx-worker"] = true
   config.write(json.encode(switches)?)?
-  xsh_test.has("opt-in XFX", bridge(["--bridge-schemas"])?.out, "(scout: xfx then xfx then fx then codex then pi then pi then xfx then pi; mechanic: xfx then xfx then fx then codex then pi then pi then xfx then pi; worker: xfx then xfx then fx then codex then pi then pi then xfx then pi; expert: xfx then pi then pi then xfx then pi)")?
+  xsh_test.has("opt-in XFX", bridge(["--bridge-schemas"])?.out, "(scout: pi then xfx then xfx then fx then codex then pi then xfx then pi; mechanic: pi then xfx then xfx then fx then codex then pi then xfx then pi; worker: pi then xfx then xfx then fx then codex then pi then xfx then pi; expert: pi then xfx then pi then xfx then pi)")?
   switches["xfx-worker"] = false
   switches["opencode-go"] = false
   config.write(json.encode(switches)?)?
   for argv in [["--bridge-schemas"], ["start", "--help"]] {
-    xsh_test.has("without OpenCode Go", bridge(argv)?.out, "(scout: codex then pi then pi; mechanic: codex then pi then pi; worker: codex then pi then pi; expert: pi then pi)")?
+    xsh_test.has("without OpenCode Go", bridge(argv)?.out, "(scout: pi then codex then pi; mechanic: pi then codex then pi; worker: pi then codex then pi; expert: pi then pi)")?
   }
 }
 
@@ -204,7 +205,11 @@ proc policy_is_printed_while_it_matches_the_switches() -> Result[Unit, Error] {
   same_json("policy", reached("policy", bridge(["policy"])?)?, committed)?
   let fx = json.get(json.decode(kept)?, ["fx"])?.require(Bool)?
   config.write(json.encode(json.set(json.read(config)?, ["fx"], !fx)?)?)?
-  refused("stale", bridge(["policy"])?, "policy.generated.json does not match harnesses.json; run make generate")
+  refused("stale", bridge(["policy"])?, "policy.generated.json does not match harnesses.json; run make generate")?
+  let committed_config = json.decode((source / "harnesses.json").read_text()?)?
+  let order = json.get(committed_config, ["bridge-route-order"])?.require(List[Str])?
+  config.write(json.encode(json.set(committed_config, ["bridge-route-order"], [order[1], order[0]] + order[2..])?)?)?
+  refused("a swapped order", bridge(["policy"])?, "policy.generated.json does not match harnesses.json; run make generate")
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {

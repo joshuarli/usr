@@ -30,8 +30,27 @@
     "worker",
     "expert"
   ],
+  "routeOrder": [
+    "pi:openai",
+    "xfx:opencode-go",
+    "xfx:gateway",
+    "xfx:subscription",
+    "fx:opencode-go",
+    "fx:gateway",
+    "codex",
+    "pi:opencode-go",
+    "pi:vercel-ai-gateway",
+    "xfx:openrouter",
+    "pi:openrouter"
+  ],
   "rootRoutes": {
     "scout": [
+      {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6-luna",
+        "effort": "medium"
+      },
       {
         "executor": "fx",
         "provider": "opencode-go",
@@ -57,12 +76,6 @@
         "providerID": "vercel-ai-gateway",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "off"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openai",
-        "model": "gpt-6-luna",
-        "effort": "medium"
       },
       {
         "executor": "pi",
@@ -73,6 +86,12 @@
     ],
     "mechanic": [
       {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      },
+      {
         "executor": "fx",
         "provider": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -97,12 +116,6 @@
         "providerID": "vercel-ai-gateway",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "low"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openai",
-        "model": "gpt-6-luna",
-        "effort": "high"
       },
       {
         "executor": "pi",
@@ -113,6 +126,12 @@
     ],
     "worker": [
       {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6.1-terra",
+        "effort": "high"
+      },
+      {
         "executor": "fx",
         "provider": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -136,12 +155,6 @@
         "executor": "pi",
         "providerID": "vercel-ai-gateway",
         "model": "deepseek/deepseek-v4.1-flash-1214",
-        "effort": "high"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openai",
-        "model": "gpt-6.1-terra",
         "effort": "high"
       },
       {
@@ -154,6 +167,12 @@
     "expert": [
       {
         "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      {
+        "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
         "effort": "max"
@@ -163,12 +182,6 @@
         "providerID": "vercel-ai-gateway",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "max"
-      },
-      {
-        "executor": "pi",
-        "providerID": "openai",
-        "model": "gpt-6.3-astra",
-        "effort": "medium"
       },
       {
         "executor": "pi",

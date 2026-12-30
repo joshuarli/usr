@@ -18,8 +18,9 @@ const HELP = ["-h", "--help"]
 
 let root = (module.path() ?? p"cli.xsh").parent().parent().parent().parent()
 
-proc switches() -> Result[List[data.SwitchState], Error] {
-  data.parse_switches((root / "harnesses.json").read_text()?)
+proc current() -> Result[data.Policy, Error] {
+  let config = (root / "harnesses.json").read_text()?
+  Ok(data.policy_for(data.parse_switches(config)?, data.parse_route_order(config)?))
 }
 
 proc show(text: Str) -> Result[Int, Error] {
@@ -36,12 +37,14 @@ pure by_name(states: List[data.SwitchState]) -> Map[Bool] {
   {[f"{state.id}"]: state.on for state in states}
 }
 
-# The committed projection is what other tools read, so it must describe the switches in force.
+# The committed projection is what other tools read, so it must describe the switches and route order in force.
 proc policy() -> Result[Int, Error] {
   let text = (root / "tools/policy/policy.generated.json").read_text()?
   let policy = json.decode(text)?.require(Map[Any])?
   let projected = data.parse_switches(json.encode(records.field(policy, "harnesses"))?)?
-  return Err(CliError.Stale("policy.generated.json does not match harnesses.json; run make generate")) when by_name(projected) != by_name(switches()?)
+  let wanted = current()?
+  let order = [f"{id}" for id in wanted.routeOrder]
+  return Err(CliError.Stale("policy.generated.json does not match harnesses.json; run make generate")) when by_name(projected) != by_name(wanted.switches) or records.field(policy, "routeOrder") != order
   show(json.encode(policy)? + "\n")
 }
 
@@ -73,9 +76,9 @@ proc run_command(words: List[Str]) -> Result[Int, Error] {
     return Ok(2)
   }
   return call_tool() when words[0] == "--bridge-dispatch"
-  return show((if bridge_access.delegation_enabled(root) { commands.tools(switches()?)? } else { "[]" }) + "\n") when words[0] == "--bridge-schemas"
+  return show((if bridge_access.delegation_enabled(root) { commands.tools(current()?)? } else { "[]" }) + "\n") when words[0] == "--bridge-schemas"
   if words[-1] in HELP {
-    let text = if words.len() == 1 { help.reference(switches()?) } else { help.of_words(words[..-1], switches()?) }
+    let text = if words.len() == 1 { help.reference(current()?) } else { help.of_words(words[..-1], current()?) }
     if text != null { return show(text) }
   }
   run_words(words)

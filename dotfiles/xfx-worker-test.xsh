@@ -87,7 +87,7 @@ match args[0] {
   "cancel" => print (xfx_worker.cancel(ran.require()?, fp"{given.directory}"))
   "routes" => {
     let switches = worker_routes.switches()?
-    let targets = worker_start.routes_of(given.tier, switches)?
+    let targets = worker_start.routes_of(given.tier, switches, worker_routes.order()?)?
     print (json.encode([{executor: f"{target.executor}", provider: target.provider ?? "", model: target.model, effort: target.effort} for target in targets])?)
   }
   "plan" => print (json.encode(worker_routes.plan(given.tier, worker_routes.switches()?)?)?)
@@ -2169,7 +2169,7 @@ proc switches_order() -> Result[Unit, Error] {
                "codex-bridge-worker", "pi", "pi-codex-api", "subagent-bridge"]
   for name in names { switched(lab, name, false)? }
   for name in names { switched(lab, name, true)? }
-  let all_on = "xfx:opencode-go/deepseek-v4.1-flash/high xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high pi:openai/gpt-6.1-terra/high xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high"
+  let all_on = "pi:openai/gpt-6.1-terra/high xfx:opencode-go/deepseek-v4.1-flash/high xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high"
   xsh_test.same("the full worker ladder", routes_line(lab)?, all_on)?
   let full_plan = plan_of_lab(lab)?
   for key in ["xfx", "xfxGateway", "xfxOpenRouter", "subscription", "fx", "codex", "pi"] { xsh_test.expect(key in full_plan, f"the full plan lacks {key}")? }
@@ -2179,7 +2179,7 @@ proc switches_order() -> Result[Unit, Error] {
   switched(lab, "pi-codex-api", false)?
   switched(lab, "vercel-token-pass", false)?
   xsh_test.same("the ladder without Token Pass", routes_line(lab)?,
-                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high")?
+                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:subscription/gpt-5/high fx:opencode-go/deepseek-v4.1-flash/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high")?
   let no_gateway = plan_of_lab(lab)?
   xsh_test.expect("xfxGateway" not in no_gateway and "xfxOpenRouter" in no_gateway, "the plan without Token Pass is wrong")?
   switched(lab, "vercel-token-pass", true)?
@@ -2206,7 +2206,7 @@ proc switches_order() -> Result[Unit, Error] {
   let no_subscription = plan_of_lab(lab)?
   xsh_test.expect("subscription" not in no_subscription and "xfxGateway" in no_subscription and "xfxOpenRouter" in no_subscription, "the plan without subscription is wrong")?
   xsh_test.same("the ladder without subscription", routes_line(lab)?,
-                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high")?
+                "xfx:opencode-go/deepseek-v4.1-flash/high xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max fx:opencode-go/deepseek-v4.1-flash/high fx:gateway/deepseek/deepseek-v4.1-flash-1214/high codex:/gpt-6.1-terra/high pi:opencode-go/deepseek-v4.1-flash/high pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/high xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/high")?
   Ok()
 }
 
@@ -2302,6 +2302,7 @@ proc fallback_exhaustion() -> Result[Unit, Error] {
   defer { stop_upstream(found.upstream) }
   let lab = found.lab
   bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "xfx-subscription", "fx", "fx-worker"])?
+  bridge_lab.prefer(lab, ["xfx:opencode-go", "xfx:gateway", "xfx:subscription", "xfx:openrouter"])?
   root_provider_mode(lab.root, PROVIDER, "quota")?
   root_provider_mode(lab.root, GATEWAY_PROVIDER, "quota")?
   root_provider_mode(lab.root, OPENROUTER_PROVIDER, "quota")?
@@ -2406,7 +2407,7 @@ proc expert_order() -> Result[Unit, Error] {
   defer { stop_upstream(lab.upstream) }
   let names = ["xfx", "xfx-worker", "opencode-go", "vercel-token-pass", "openrouter", "pi"]
   for name in names { switched(lab, name, true)? }
-  let full = "xfx:opencode-go/deepseek-v4.1-flash/max xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max pi:opencode-go/deepseek-v4.1-flash/max pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/max pi:openai/gpt-6.3-astra/medium xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max"
+  let full = "pi:openai/gpt-6.3-astra/medium xfx:opencode-go/deepseek-v4.1-flash/max xfx:gateway/deepseek/deepseek-v4.1-flash-1214/max pi:opencode-go/deepseek-v4.1-flash/max pi:vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max"
   xsh_test.same("the expert routes with XFX on", routes_line(lab, "expert")?, full)?
   let plan = plan_of_lab(lab, "expert")?
   xsh_test.same("the expert plan kind", at(plan, ["kind"]), "xfx-fallback")?
@@ -2424,7 +2425,7 @@ proc expert_order() -> Result[Unit, Error] {
   switched(lab, "pi-codex-api", false)?
   switched(lab, "vercel-token-pass", false)?
   xsh_test.same("the expert routes without Token Pass", routes_line(lab, "expert")?,
-                "xfx:opencode-go/deepseek-v4.1-flash/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:opencode-go/deepseek-v4.1-flash/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max")?
+                "xfx:opencode-go/deepseek-v4.1-flash/max pi:opencode-go/deepseek-v4.1-flash/max xfx:openrouter/deepseek/deepseek-v4.1-flash-1214/max pi:openrouter/deepseek/deepseek-v4.1-flash-1214/max")?
   let no_gateway = plan_of_lab(lab, "expert")?
   xsh_test.expect("xfxGateway" not in no_gateway and "xfxOpenRouter" in no_gateway, "the expert plan without Token Pass is wrong")?
   switched(lab, "vercel-token-pass", true)?

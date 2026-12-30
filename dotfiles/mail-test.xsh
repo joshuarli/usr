@@ -1561,6 +1561,7 @@ proc every_enabled_harness_has_declared_wakeup(rig: Rig) -> Result[Unit, Error] 
   var missing: List[Str] = []
   for key in switches.keys() {
     let name = key.require(Str)?
+    continue when name == "bridge-route-order"
     let enabled = switches.get(key)?.require(Bool)?
     if enabled and !(name in not_harnesses) and !(name in declared) {
       missing = missing.push(name)

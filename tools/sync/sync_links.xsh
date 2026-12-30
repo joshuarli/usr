@@ -28,6 +28,8 @@ type Ledger = {path: Path, entries: Set[Str], proofs: Map[sync_ownership.Claim]}
 ## The harness and bridge switches `harnesses.json` must name exactly.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free",
                     "fx", "fx-worker", "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "pi-codex-api", "subagent-bridge", "vercel-token-pass", "xfx", "xfx-subscription", "xfx-worker"]
+## The member of harnesses.json that ranks the bridge routes; the model policy reads and validates it.
+export const ROUTE_ORDER = "bridge-route-order"
 ## Each home context prefix beside the harness switch that owns it.
 export const CONTEXT_HARNESSES = [
   [".claude", "claude"], [".codex", "codex"], [".pi", "pi"],
@@ -293,11 +295,12 @@ export proc read_switches(root: Path) -> Result[Map[Bool], Error] {
     Ok(decoded) => decoded
     Err(_) => { return Err(LinkError.Policy(f"{location}: expected exactly the supported harness and bridge switches")) }
   }
-  if object.keys() != SWITCH_IDS {
+  if [key for key in object.keys() if key != ROUTE_ORDER] != SWITCH_IDS {
     return Err(LinkError.Policy(f"{location}: expected exactly the supported harness and bridge switches"))
   }
   var switches: Map[Bool] = {}
   for pair in object {
+    continue when pair.key == ROUTE_ORDER
     match pair.value.require(Bool) {
       Ok(enabled) => { switches = switches.set(pair.key, enabled) }
       Err(_) => { return Err(LinkError.Policy(f"{location}: harness switches must be booleans")) }

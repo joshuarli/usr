@@ -37,12 +37,18 @@ proc new_lab(name: Str, enabled: List[Str], serving: List[Str]) -> Result[bridge
   Ok(lab)
 }
 
+proc pi_before_codex(name: Str, serving: List[Str]) -> Result[bridge_lab.Lab, Error] {
+  let lab = new_lab(name, GO_AND_CODEX, serving)?
+  bridge_lab.prefer(lab, ["pi:opencode-go", "pi:vercel-ai-gateway"])?
+  Ok(lab)
+}
+
 proc provider(status: Any) -> Str {
   bridge_lab.at(status, ["model", "providerID"])
 }
 
 proc in_order() -> Result[Unit, Error] {
-  let lab = new_lab("in-order", GO_AND_CODEX, ["opencode-go", "vercel-ai-gateway"])?
+  let lab = pi_before_codex("in-order", ["opencode-go", "vercel-ai-gateway"])?
   let checked = bridge_lab.ask(lab, ["model-check", lab.work.display(), "worker"], changes: TOKEN_PASS)?
   let shown = [f"{bridge_lab.at(checked, [name, "model", "providerID"])}:{bridge_lab.at(checked, [name, "available"])}" for name in ["primary", "fallback", "terminal"]]
   xsh_test.same("the lanes", shown.join(" "), "opencode-go:true vercel-ai-gateway:true openrouter:false")?
@@ -56,7 +62,7 @@ proc in_order() -> Result[Unit, Error] {
 }
 
 proc ladder() -> Result[Unit, Error] {
-  let lab = new_lab("ladder", GO_AND_CODEX, ["opencode-go", "vercel-ai-gateway"])?
+  let lab = pi_before_codex("ladder", ["opencode-go", "vercel-ai-gateway"])?
   bridge_lab.step(lab, "pi", f"fail '{bridge_lab.QUOTA}'")?
   let id = bridge_lab.start(lab, changes: TOKEN_PASS)?
   let done = bridge_lab.ended(lab, id, changes: TOKEN_PASS)?
@@ -71,13 +77,13 @@ proc ladder() -> Result[Unit, Error] {
 }
 
 proc edited() -> Result[Unit, Error] {
-  let lab = new_lab("edited", GO_AND_CODEX, ["opencode-go"])?
+  let lab = pi_before_codex("edited", ["opencode-go"])?
   bridge_lab.step(lab, "pi", f"mkdir -p '{lab.work}/src' && echo x >'{lab.work}/src/half'\nfail '{bridge_lab.QUOTA}'")?
   let id = bridge_lab.start(lab)?
   bridge_lab.shows("the block", bridge_lab.ended(lab, id)?, {state: "blocked_partial_work", backend: "pi"})?
   xsh_test.same_int("the Codex turns", bridge_lab.turns(lab, "codex"), 0)?
   let commit = "git add src && git -c user.name=t -c user.email=t@example.invalid commit -qm 'feat: half'"
-  let other = new_lab("committed", GO_AND_CODEX, ["opencode-go"])?
+  let other = pi_before_codex("committed", ["opencode-go"])?
   bridge_lab.step(other, "pi", f"cd '{other.work}' && mkdir -p src && echo x >src/half && {commit}\nfail '{bridge_lab.QUOTA}'")?
   bridge_lab.shows("a commit", bridge_lab.ended(other, bridge_lab.start(other)?)?, {state: "blocked_partial_work", commits_since_base: "1"})?
   xsh_test.same_int("the Codex turns", bridge_lab.turns(other, "codex"), 0)
@@ -309,6 +315,7 @@ while take; do :; done""", turn: 1)?
 
 proc direct_fallback() -> Result[Unit, Error] {
   let rejected = "printf '%s\\n' '{\"type\":\"directApiRejected\",\"status\":429}'\nfail '429 usage limit'"
+  let revoked = "printf '%s\\n' '{\"type\":\"directApiRejected\",\"status\":401}'\nfail '401 invalid_api_key'"
   let lab = direct_lab("direct-limit")?
   bridge_lab.step(lab, "pi", rejected, turn: 1)?
   let id = bridge_lab.start(lab)?
@@ -322,16 +329,17 @@ proc direct_fallback() -> Result[Unit, Error] {
   xsh_test.same("confirmed rejection", provider(bridge_lab.ended(lab, id, changes:)?), "openrouter")?
   let expert = new_lab("direct-expert", ["opencode-go", "vercel-token-pass", "pi-codex-api"], ["opencode-go", "vercel-ai-gateway"])?
   xsh_test.write_exec(expert.root / ".local/bin/vault", VAULT)?
-  for turn in [1, 2] { bridge_lab.step(expert, "pi", f"fail '{bridge_lab.QUOTA}'", turn:)? }
+  bridge_lab.step(expert, "pi", revoked, turn: 1)?
+  bridge_lab.step(expert, "pi", f"fail '{bridge_lab.QUOTA}'", turn: 2)?
   let laddered = bridge_lab.start(expert, tier: "expert", changes: TOKEN_PASS)?
-  var routes = ["opencode-go"]
+  var routes = ["openai"]
   for _ in range(200) {
     let now = provider(bridge_lab.ask(expert, bridge_lab.about(expert, "status", laddered)?, changes: TOKEN_PASS)?)
     if now != routes[-1] { routes += [now] }
-    break when now == "openai"
+    break when now == "vercel-ai-gateway"
     time.sleep(50ms)?
   }
-  xsh_test.same("the expert's routes", routes.join(" "), "opencode-go vercel-ai-gateway openai")?
+  xsh_test.same("the expert's routes", routes.join(" "), "openai opencode-go vercel-ai-gateway")?
   let edited = direct_lab("direct-edit")?
   bridge_lab.step(edited, "pi", f"echo partial >'{edited.work}/partial'\n{rejected}")?
   bridge_lab.shows("no replay after edits", bridge_lab.ended(edited, bridge_lab.start(edited)?)?, {state: "blocked_partial_work"})?

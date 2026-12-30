@@ -113,6 +113,7 @@ export pure policy_json(policy: data.Policy, all: List[caps.Capability]) -> Resu
     constant("schema_version", 1)?,
     member("harnesses", switches, [f"{state.id}" for state in policy.switches])?,
     constant("tiers", pins.tiers)?,
+    constant("routeOrder", policy.routeOrder)?,
     constant("rootRoutes", routes)?,
     constant("directApi", {[tier]: data.direct_api_pin(tier) for tier in data.TIERS})?,
     constant("nativePi", pins.nativePi)?,

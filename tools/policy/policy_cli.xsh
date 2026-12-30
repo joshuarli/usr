@@ -14,14 +14,16 @@ usage: sh tools/policy/policy.sh COMMAND
   generate --check    list stale projections and exit 1 if there are any; write nothing
   generate --json     print the policy as JSON
   toggle SWITCH       flip subagent-bridge, devin-free, codex-bridge-worker or pi-code-mode
-  runtime fx          send new bridge admissions to the FX route first (fx-worker: true)
-  runtime pi          return new admissions to the Pi policy (fx-worker: false); admitted FX sessions continue
+  runtime fx          admit new bridge work to the FX routes (fx-worker: true)
+  runtime pi          keep new bridge work off FX (fx-worker: false); admitted FX sessions continue
 
 toggle and runtime regenerate and stage the projections. Choosing the current runtime changes nothing.
+To change which route comes first, edit bridge-route-order in harnesses.json and run generate.
 """
 
 proc checkout_policy(root: Path) -> Result[data.Policy, Error] {
-  Ok(data.policy_for(data.parse_switches(fp"{root}/harnesses.json".read_text()?)?))
+  let config = fp"{root}/harnesses.json".read_text()?
+  Ok(data.policy_for(data.parse_switches(config)?, data.parse_route_order(config)?))
 }
 
 proc usage(code: Int) -> Result[Int, Error] {

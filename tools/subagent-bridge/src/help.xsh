@@ -107,8 +107,8 @@ pure owner_topic(method: Method) -> Topic {
         example: f"{name} --repo /work/project --owner 12345678-1234-1234-1234-123456789abc{method.example}")
 }
 
-pure worker_topic(command: commands.WorkerCommand, switches: List[data.SwitchState]) -> Topic {
-  Topic(name: command.cli, usage: f"{command.cli}|{commands.tool_of(command)} {commands.operands(command)}", description: commands.described(command, switches),
+pure worker_topic(command: commands.WorkerCommand, policy: data.Policy) -> Topic {
+  Topic(name: command.cli, usage: f"{command.cli}|{commands.tool_of(command)} {commands.operands(command)}", description: commands.described(command, policy),
         details: commands.details(command), example: command.example)
 }
 
@@ -126,22 +126,22 @@ pure examples(topics: List[Topic]) -> Str {
 }
 
 ## The help of one command or group of commands, or null when there is none.
-export pure of_words(words: List[Str], switches: List[data.SwitchState]) -> Str? {
+export pure of_words(words: List[Str], policy: data.Policy) -> Str? {
   let named = words.join(" ")
   let command = commands.of_word(named)
   let name = if command == null { named } else { command.cli }
-  let topics = [topic for topic in every_topic(switches) if topic.name == name or topic.name.starts_with(f"{name} ")]
+  let topics = [topic for topic in every_topic(policy) if topic.name == name or topic.name.starts_with(f"{name} ")]
   return null when topics == []
   f"Options:\n  -h, --help  Show this help.\n\n{page(topics)}\n\n{examples(topics)}\n\nSee subagent-bridge -h for the complete reference.\n"
 }
 
-pure every_topic(switches: List[data.SwitchState]) -> List[Topic] {
-  [@TOPICS, @[owner_topic(method) for method in METHODS], @[worker_topic(command, switches) for command in commands.COMMANDS]]
+pure every_topic(policy: data.Policy) -> List[Topic] {
+  [@TOPICS, @[owner_topic(method) for method in METHODS], @[worker_topic(command, policy) for command in commands.COMMANDS]]
 }
 
 ## The complete reference.
-export pure reference(switches: List[data.SwitchState]) -> Str {
-  let topics = every_topic(switches)
+export pure reference(policy: data.Policy) -> Str {
+  let topics = every_topic(policy)
   let heading = "usage: subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference.\n  --version   Print the name and version."
   [heading, page(topics), ENVIRONMENT.trim(), examples(topics), FOOTER.trim()].join("\n\n") + "\n"
 }

@@ -27,7 +27,7 @@ proc move_on(job: worker_record.Job, observation: snapshots.Observation) -> Resu
   let session = job.session
   worker_launch.release_leaf(job)?
   let switches = worker_routes.switches()?
-  let routes = [target for target in worker_routes.ladder(session.plan, session.target) if worker_routes.enabled(target, switches)]
+  let routes = [target for target in worker_routes.ladder(session.plan, session.target, worker_routes.order()?) if worker_routes.enabled(target, switches)]
   let failure = match worker_routes.admit(job, routes, session.target, snapshots.shown(observation.error), null) {
     Ok(next) => { return Ok(stays(next, null)) }
     Err(problem) => problem

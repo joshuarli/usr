@@ -61,8 +61,8 @@ XSH.
   entries matched on independent download). Activation on a host is
   `sh sync tools pi`. Rollback is a revert of the pin commit.
 - **Bridge API credits (2026-12-30):** `subagent-bridge` has a durable [direct OpenAI API-credit
-  route](../tools/subagent-bridge/README.md#direct-openai-api-credit-pi-codex-api) for scout, mechanic, worker and expert, after
-  the included routes and before OpenRouter. All four pins ran live with steering and
+  route](../tools/subagent-bridge/README.md#direct-openai-api-credit-pi-codex-api) for scout, mechanic, worker and expert, the
+  first choice at each tier. `bridge-route-order` in `harnesses.json` ranks all bridge routes. All four pins ran live with steering and
   resume. Retiring Pi cannot remove it; see the [XFX campaign](#campaign-xfx--xd-adoption-and-harness-retirement).
 - **Tool Call Fast Path:** Linux mail lookup and Codex loopback replay passed. The poll-reuse target is closed and mail reads remain synchronous. Quiet-host timings remain pending; usr-hook release `usr-hook-release-b7d45436297b8e91115628ef29d42f96de222bfe` is published and pinned at `9e3a8043`, and its host install awaits the owner's `sh sync` ([rollout evidence](verification/usr-hook-rollout-2026-12-16.md)). See the [campaign state](#state-and-goal).
 - **Code Mode Qualification (closed 2026-12-05):** Claude native interactive keeps the qualified Opus pilot. For Pi, hybrid is limited to the interactive OpenAI API profile on Sol medium and Terra high, including the corresponding native writer lanes. [Closeout and parked evidence](#campaign-code-mode-qualification).

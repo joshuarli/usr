@@ -144,7 +144,7 @@ proc require_switches() -> Result[List[data.SwitchState], Error] {
 
 proc target_of(tier: Str, switches: List[data.SwitchState]) -> Result[session_record.Target, Error] {
   return Err(refused("Unknown bridge tier")) when tier not in data.TIERS
-  let routes = worker_start.routes_of(tier, switches)?
+  let routes = worker_start.routes_of(tier, switches, worker_routes.order()?)?
   for target in routes {
     if target.executor == session_record.Xfx and target.provider == PROVIDER { return Ok(target) }
   }

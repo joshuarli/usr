@@ -57,11 +57,13 @@ proc open(name: Str, listener: TcpListener) -> Result[bridge_lab.Lab, Error] {
   (source / "tools/policy/policy_data.xsh").copy(to: policy, overwrite: true)?
   replaced(policy, PROVIDER, f"baseUrl: \"http://127.0.0.1:{listener.port}/v1\",")?
   replaced(policy, f"FxGo = {GO}", "FxGo = \"omlx\"")?
+  replaced(policy, "FxGoRoute = \"fx:opencode-go\"", "FxGoRoute = \"fx:omlx\"")?
   replaced(lab.checkout / "tools/policy/policy_json.xsh", LOGIN, "auth: {type: \"none\"}")?
   replaced(lab.checkout / "tools/subagent-bridge/src/session_record.xsh", f"const FX_WORKER_PROVIDERS = [{GO}", "const FX_WORKER_PROVIDERS = [\"omlx\"")?
   replaced(lab.checkout / "tools/subagent-bridge/src/session_record.xsh", f"const XFX_WORKER_PROVIDERS = [{GO}", "const XFX_WORKER_PROVIDERS = [\"omlx\"")?
   replaced(lab.checkout / "tools/subagent-bridge/src/fx_worker.xsh", f"PROVIDERS = [{GO}", "PROVIDERS = [\"omlx\"")?
   bridge_lab.routes(lab, ["fx", "fx-worker", "opencode-go"])?
+  replaced(lab.checkout / "harnesses.json", "\"fx:opencode-go\"", "\"fx:omlx\"")?
   xsh_test.write_exec(lab.root / ".local/bin/usr-hook", RULE)?
   for {key, value} in {["user.name"]: "t", ["user.email"]: "t@example.invalid"} { let _ = bridge_checkout.git(lab.repository, ["config", key, value])? }
   Ok(lab)

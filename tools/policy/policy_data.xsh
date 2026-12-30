@@ -62,15 +62,21 @@ export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileCon
 
 ## One admitted route for bridge work.
 export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin), XfxRoute(XfxPin) }
+## A route as harnesses.json names it: its executor and, when that reaches several, its provider.
+export enum RouteId: Str {
+  PiDirect = "pi:openai", XfxGoRoute = "xfx:opencode-go", XfxGatewayRoute = "xfx:gateway", XfxSubscriptionRoute = "xfx:subscription",
+  FxGoRoute = "fx:opencode-go", FxGatewayRoute = "fx:gateway", CodexOnly = "codex", PiGo = "pi:opencode-go", PiGateway = "pi:vercel-ai-gateway",
+  XfxOpenRouterRoute = "xfx:openrouter", PiOpenRouter = "pi:openrouter"
+}
 
-## The ordered admission plan of a tier that may use every executor. Enabled XFX routes come first, then the FX routes, Codex and the Pi fallbacks; the terminal route is paid.
+## The routes of a tier that may use every executor.
 export type LadderPlan = {
   pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin,
   xfxGateway: XfxPin, xfxOpenRouter: XfxPin, xfxSubscription: XfxPin, directApi: PiPin, terminal: PiPin,
 }
-## The ordered admission plan of a tier whose opt-in XFX routes come before its Pi routes.
+## The routes of a tier that never uses Codex or FX.
 export type PiOnlyPlan = {pi: List[PiPin], xfx: XfxPin, xfxGateway: XfxPin, xfxOpenRouter: XfxPin, directApi: PiPin, terminal: PiPin}
-## The admission plan of one bridge tier. Its terminal route is paid and comes after every included route.
+## The routes one bridge tier may take. The route order of harnesses.json ranks them, with the terminal OpenRouter route last.
 export enum AdmissionPlan { CodexLast(LadderPlan), PiOnly(PiOnlyPlan) }
 
 ## The price limit of an OpenRouter request, in dollars per million tokens.
@@ -132,15 +138,22 @@ export type Pins = {
 ## The models of a top-level Devin session.
 export type DevinSession = {mode: DevinMode, model: Str, subagentModel: Str?}
 ## The policy that one set of switches selects.
-export type Policy = {switches: List[SwitchState], routes: Map[List[Route]], devinSession: DevinSession, pins: Pins}
+export type Policy = {switches: List[SwitchState], routeOrder: List[RouteId], routes: Map[List[Route]], devinSession: DevinSession, pins: Pins}
 
-## harnesses.json does not name exactly the known switches with boolean values.
+## harnesses.json does not name exactly the known switches with boolean values, or every bridge route once.
 export error SwitchError = Invalid
 
 ## The switches that are harnesses, in display order.
 export const HARNESSES: List[Switch] = [Claude, Codex, Pi, OpenCode, OpenCodeGo, Devin, Antigravity, Copilot, Fx, Grok, Muse, DeepSeek, OpenRouter, Xfx]
 ## Every switch.
 export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, XfxWorker, CodexBridgeWorker, VercelTokenPass, XfxSubscription, DirectApi]
+
+## The member of harnesses.json that ranks the bridge routes. Every other member is a switch.
+export const ROUTE_ORDER = "bridge-route-order"
+## Every bridge route.
+export const ROUTE_IDS: List[RouteId] = [
+  PiDirect, XfxGoRoute, XfxGatewayRoute, XfxSubscriptionRoute, FxGoRoute, FxGatewayRoute, CodexOnly, PiGo, PiGateway, XfxOpenRouterRoute, PiOpenRouter,
+]
 
 ## The bridge tiers, weakest first.
 export const TIERS = ["scout", "mechanic", "worker", "expert"]
@@ -392,6 +405,7 @@ export proc parse_switches(text: Str) -> Result[List[SwitchState], Error] {
   }
   let states: List[SwitchState] = collect {
     for name in json.declared_keys(text, [])? {
+      continue when name == ROUTE_ORDER
       let id = name.require(Switch) ?? { |_| return Err(SwitchError.Invalid(f"Unknown switch in harnesses.json: {name}")) }
       let value = values[name].require(Bool) ?? { |_| return Err(SwitchError.Invalid(f"harnesses.json: {name} must be a boolean")) }
       yield SwitchState(id:, on: value)
@@ -401,6 +415,24 @@ export proc parse_switches(text: Str) -> Result[List[SwitchState], Error] {
     return Err(SwitchError.Invalid(f"Missing switch in harnesses.json: {id}")) when f"{id}" not in values
   }
   Ok(states)
+}
+
+## Reads the route order of harnesses.json text: every route once, on or off, with the terminal OpenRouter route last.
+export proc parse_route_order(text: Str) -> Result[List[RouteId], Error] {
+  let members = json.decode(text)?.require(Map[Any]) ?? {}
+  return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} is missing")) when ROUTE_ORDER not in members
+  let names = members[ROUTE_ORDER].require(List[Str]) ?? { |_| return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} must be a list of route names")) }
+  let order: List[RouteId] = collect {
+    for name in names {
+      yield name.require(RouteId) ?? { |_| return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} names an unknown route: {name}")) }
+    }
+  }
+  for id in ROUTE_IDS {
+    let count = [each for each in order if each == id].len()
+    return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} must name {id} once, not {count} times")) when count != 1
+  }
+  return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} must end with {PiOpenRouter}, the terminal route")) when order[-1] != PiOpenRouter
+  Ok(order)
 }
 
 ## Whether Pi may use a provider under these switches.
@@ -464,31 +496,34 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
   }
 }
 
-## The routes a plan admits under these switches, in order.
-export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState]) -> List[Route] {
+pure route_name(route: Route) -> Str {
+  match route {
+    CodexRoute(_) => "codex"
+    PiRoute(pin) => f"pi:{pin.providerID}"
+    FxRoute(pin) => f"fx:{pin.provider}"
+    XfxRoute(pin) => f"xfx:{pin.provider}"
+  }
+}
+
+## The routes a plan admits under these switches, in the given order.
+export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState], order: List[RouteId]) -> List[Route] {
   return [] when !on(switches, SubagentBridge)
-  let defer_router = pi_provider_enabled(DirectApiProvider, switches)
-  let router = match plan { PiOnly(only) => XfxRoute(only.xfxOpenRouter), CodexLast(ladder) => XfxRoute(ladder.xfxOpenRouter) }
-  let early = if defer_router { [] } else { [router] }
-  let late = if defer_router { [router] } else { [] }
-  let ordered = match plan {
-    PiOnly(only) => if xfx_worker_enabled(switches) {
-      [XfxRoute(only.xfx), XfxRoute(only.xfxGateway), @early,
-       @[PiRoute(pin) for pin in only.pi], PiRoute(only.directApi), @late, PiRoute(only.terminal)]
-    } else {
-      [PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]]
-    }
-    CodexLast(ladder) => if xfx_worker_enabled(switches) {
-      [XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), @early, XfxRoute(ladder.xfxSubscription),
-       FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in ladder.pi],
-       PiRoute(ladder.directApi), @late, PiRoute(ladder.terminal)]
-    } else if fx_worker_enabled(switches) {
-      [FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.directApi, ladder.terminal]]]
-    } else {
-      [@[PiRoute(pin) for pin in ladder.pi], CodexRoute(ladder.codex), PiRoute(ladder.directApi), PiRoute(ladder.terminal)]
+  let planned = match plan {
+    PiOnly(only) => [
+      XfxRoute(only.xfx), XfxRoute(only.xfxGateway), XfxRoute(only.xfxOpenRouter),
+      @[PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]],
+    ]
+    CodexLast(ladder) => [
+      XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
+      FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex),
+      @[PiRoute(pin) for pin in [@ladder.pi, ladder.directApi, ladder.terminal]],
+    ]
+  }
+  collect {
+    for id in order {
+      for route in planned { yield route when route_name(route) == f"{id}" and route_enabled(route, switches) }
     }
   }
-  [route for route in ordered if route_enabled(route, switches)]
 }
 
 pure fx_pin(tier: Str) -> FxPin {
@@ -598,14 +633,14 @@ export pure pins() -> Pins {
   )
 }
 
-## The policy these switches select.
-export pure policy_for(switches: List[SwitchState]) -> Policy {
+## The policy these switches and this route order select.
+export pure policy_for(switches: List[SwitchState], order: List[RouteId]) -> Policy {
   let devin = if on(switches, DevinFree) {
     DevinSession(mode: Free, model: DEVIN_FREE_MODEL, subagentModel: DEVIN_FREE_MODEL)
   } else {
     DevinSession(mode: Fusion, model: DEVIN_FUSION_MODEL, subagentModel: null)
   }
-  Policy(switches:, routes: {tier: routes_of(plan_of(tier), switches) for tier in TIERS}, devinSession: devin, pins: pins())
+  Policy(switches:, routeOrder: order, routes: {tier: routes_of(plan_of(tier), switches, order) for tier in TIERS}, devinSession: devin, pins: pins())
 }
 
 ## Whether a model, with or without a provider prefix, belongs to a prohibited family.

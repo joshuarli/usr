@@ -20,5 +20,18 @@
   "openrouter": true,
   "vercel-token-pass": true,
   "xfx": false,
-  "xfx-subscription": false
+  "xfx-subscription": false,
+  "bridge-route-order": [
+    "pi:openai",
+    "xfx:opencode-go",
+    "xfx:gateway",
+    "xfx:subscription",
+    "fx:opencode-go",
+    "fx:gateway",
+    "codex",
+    "pi:opencode-go",
+    "pi:vercel-ai-gateway",
+    "xfx:openrouter",
+    "pi:openrouter"
+  ]
 }
