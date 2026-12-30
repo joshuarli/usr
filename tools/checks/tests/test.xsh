@@ -531,11 +531,10 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.expect(begin >= 0, "the step that runs the checks is missing")?
   let step = ubuntu[begin..ubuntu.byte_len()].split("\n\n")[0]
   xsh_test.expect(!("if:" in step), "the step does not run on every shard and event")?
-  xsh_test.expect("sh sync check --full --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the suite and the changed files against HEAD^1")?
+  xsh_test.expect("tools/checks/checks.xsh -- \"$MODE\" --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the changed files against HEAD^1")?
   xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
   xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
-  xsh_test.expect("sh sync check --changed --base HEAD^1\n" in step, "a prose change does not run the checks for its files")?
-  xsh_test.expect(r"SUITE: ${{ needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite }}" in step, "the suite is skipped without a successful path filter")?
+  xsh_test.expect(r"MODE: ${{ (needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '--full' || '--changed' }}" in step, "the suite is skipped without a successful path filter")?
   let shards = ubuntu.split("shard: ")[1].split("\n")[0]
   xsh_test.expect(shards.starts_with(r"${{ fromJSON((needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '["), "the shards do not follow the path filter")?
   let listed_shards = shards.split("'[")[1].split("]'")[0].split(", ")

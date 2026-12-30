@@ -112,13 +112,8 @@ jobs:
           RUSTUP_HOME: /home/runner/.rustup
           CARGO_HOME: /home/runner/.cargo
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          SUITE: ${{ needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite }}
-        run: |
-          if [ "$SUITE" = false ]; then
-            sh sync check --changed --base HEAD^1
-          else
-            sh sync check --full --base HEAD^1 --shard "$SHARD"
-          fi
+          MODE: ${{ (needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '--full' || '--changed' }}
+        run: sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/checks/checks.xsh -- "$MODE" --base HEAD^1 --shard "$SHARD"
 
   bridge-native:
     name: Bridge without JavaScript (${{ matrix.platform }})
