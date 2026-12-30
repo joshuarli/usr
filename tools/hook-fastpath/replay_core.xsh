@@ -122,13 +122,13 @@ proc failure_name(case_name: Str, variant: Str, sliced: Bool) -> Str {
 
 proc steps_for(harness: Str) -> List[Step] {
   if harness == "claude" {
-    [Step(tool: "Bash", tool_input: {command: "printf journey"}, failed: false, components: ["disk", "mail"]),
-     Step(tool: "Edit", tool_input: {file_path: "journey.py"}, failed: false, components: ["disk", "standards", "mail"]),
-     Step(tool: "Bash", tool_input: {command: "exit 3"}, failed: true, components: ["disk"])]
+    [Step(tool: "Bash", tool_input: {command: "printf journey"}, failed: false, components: ["disk", "mail", "resource"]),
+     Step(tool: "Edit", tool_input: {file_path: "journey.py"}, failed: false, components: ["disk", "standards", "mail", "resource"]),
+     Step(tool: "Bash", tool_input: {command: "exit 3"}, failed: true, components: ["disk", "resource"])]
   } else {
-    [Step(tool: "Bash", tool_input: {command: "printf journey"}, failed: false, components: ["disk", "mail"]),
-     Step(tool: "apply_patch", tool_input: {command: "*** Begin Patch\n*** Add File: journey.py\n+x = 1\n*** End Patch\n"}, failed: false, components: ["disk", "standards", "mail"]),
-     Step(tool: "Bash", tool_input: {command: "exit 3"}, failed: true, components: ["disk", "mail"])]
+    [Step(tool: "Bash", tool_input: {command: "printf journey"}, failed: false, components: ["disk", "mail", "resource"]),
+     Step(tool: "apply_patch", tool_input: {command: "*** Begin Patch\n*** Add File: journey.py\n+x = 1\n*** End Patch\n"}, failed: false, components: ["disk", "standards", "mail", "resource"]),
+     Step(tool: "Bash", tool_input: {command: "exit 3"}, failed: true, components: ["disk", "mail", "resource"])]
   }
 }
 
@@ -631,6 +631,7 @@ export proc bench_arms() -> Result[List[Arm], Error] {
   out = out.push(Arm(name: "guard/import-only", kind: "profile", argv_kind: "xsh_guard_parse", fixed_argv: [exe.display(), guard_script.display()], case_data: dummy_case("guard/import-only"), has_case: false, fresh_session: false, variant: ""))
   out = out.push(case_arm("shellrule/allow", "native", find_in(all, "shellrule/ordinary")?, "native"))
   out = out.push(case_arm("shellrule/deny", "native", find_in(all, "shellrule/grep")?, "native"))
+  out = out.push(case_arm("resource/no-collector", "native", find_in(all, "resource/tool")?, "native"))
   Ok(out)
 }
 proc hookc_command(hookc: Str) -> Str {
@@ -768,6 +769,7 @@ proc apportion(rows: List[ArmSummary]) -> Result[List[Part], Error] {
     ["guard body", "guard/wrapped-shell", "guard/import-only"],
     ["shellrule hook over the shell wrapper, allowed call (usr-hook exec, parse)", "shellrule/allow", "floor/sh-c-true"],
     ["shellrule hook over the shell wrapper, denied call", "shellrule/deny", "floor/sh-c-true"],
+    ["resource hook over the shell wrapper, no collector", "resource/no-collector", "floor/sh-c-true"],
   ]
   var found: List[Part] = []
   for spec in specs {

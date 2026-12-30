@@ -1038,9 +1038,21 @@ proc shellrule_cases() -> List[Case] {
   out
 }
 
+proc resource_case(name: Str, event: Str, fields: Map[Any]) -> Case {
+  Case(name: "resource/" + name, component: "resource", event: event, output: silent_rule(), payload_kind: "event", payload_fields: fields, native_only: true)
+}
+
+proc resource_cases() -> List[Case] {
+  [resource_case("tool", "PostToolUse", bash_fields("ls")),
+   resource_case("tool-failure", "PostToolUseFailure", bash_fields("exit 3")),
+   resource_case("session-start", "SessionStart", {source: "startup"}),
+   resource_case("prompt", "UserPromptSubmit", {prompt: "hi"}),
+   Case(name: "resource/malformed", component: "resource", event: "PostToolUse", output: silent_rule(), payload_kind: "raw", payload_raw: b"{not json", native_only: true)]
+}
+
 ## Returns every fixture case in component order.
 export proc cases() -> List[Case] {
-  disk_cases() + standards_cases() + mail_cases() + guard_cases() + shellrule_cases()
+  disk_cases() + standards_cases() + mail_cases() + guard_cases() + shellrule_cases() + resource_cases()
 }
 
 proc event_payload(event_name: Str, world: rc.World, fields: Any) -> Result[Bytes, Error] {
