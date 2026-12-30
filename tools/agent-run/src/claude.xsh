@@ -6,6 +6,7 @@ use claude_script
 use evidence
 use policy
 use record
+use resources
 use runner
 use slots
 
@@ -531,9 +532,11 @@ export proc status_lane(run_dir: Path) -> Result[runner.LaneResult, Error] {
 }
 
 ## Poll a claude lane until it settles. A lane that ended with background work is resumed with the
-## continue prompt while the run's auto-continue ceiling (or opts.auto_continue) allows.
+## continue prompt while the run's auto-continue ceiling (or opts.auto_continue) allows. It also ends the
+## wait with ResourceWarning (see runner.check_resources).
 export proc wait_lane(root: Path, run_dir: Path, opts: arguments.WaitOptions) -> Result[runner.LaneResult, Error] {
   let started = time.monotonic()?
+  var asked = started - resources.ASK_INTERVAL_NS
   while true {
     let rec = refresh(run_dir)?
     if rec.completion.transport.state != "running" and rec.completion.execution.status != "running" {
@@ -550,6 +553,10 @@ export proc wait_lane(root: Path, run_dir: Path, opts: arguments.WaitOptions) ->
       if elapsed_ns >= limit * 1000000000 {
         return Err(runner.RunnerError.Timeout(f"wait timed out after {limit}s"))
       }
+    }
+    if time.monotonic()? - asked >= resources.ASK_INTERVAL_NS {
+      asked = time.monotonic()?
+      if let remote = rec.remote { runner.check_resources(rec.host, claude_script.turn_dir(remote.run_dir, rec.turns) + "/pid")? }
     }
     time.sleep(poll_interval(rec.host ?? "localhost"))?
   }

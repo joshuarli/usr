@@ -370,6 +370,7 @@ proc build_remote_exec_script(
   "export PATH\n" +
   "cd " + sh_quote(cwd) + " || { printf '%s\\n' 127 > " + sh_quote(exit_remote) + "; exit 127; }\n" +
   "set +e\n" +
+  resources.register_script(sh_quote(remote_run_dir + "/pid"), sh_quote(harness), sh_quote(Path(remote_run_dir).basename()), sh_quote(Path(cwd).basename())) + "\n" +
   cmd + "\n" +
   r"""rc=$?""" + "\n" +
   r"""printf '%s\n' "$rc" > """ + sh_quote(exit_remote + ".tmp") + " && mv -f " + sh_quote(exit_remote + ".tmp") + " " + sh_quote(exit_remote) + "\n" +
@@ -993,8 +994,30 @@ export proc status_lane(opts: arguments.StatusOptions) -> Result[LaneResult, Err
   Ok(LaneResult(run_dir: run_dir, rec: refreshed))
 }
 
-## Poll a local or remote lane run until it reaches a terminal state or times out. A local lane also
-## ends the wait with ResourceWarning when the collector has a warning this session was not told.
+proc lane_news(host: Str?, pid_file: Str) -> Result[Str, Error] {
+  if host == null or arguments.is_local_host(host) {
+    let pid = (Path(pid_file).read_text() ?? "").trim().parse_int() ?? null
+    return Ok(if pid == null { "" } else { resources.news(pid) })
+  }
+  let asked = ssh_run(host, resources.warnings_script(REMOTE_PATH, sh_quote(pid_file)), p"/dev/null", 15)?
+  return Ok("") when asked.code != 0
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let printed = fp"{scratch.host_path()?}/warnings.json"
+  printed.write(asked.stdout)?
+  Ok(resources.news_from(host, printed))
+}
+
+## Fails with ResourceWarning when the collector of the lane's host has a warning that this session was
+## not told. `pid_file` holds the pid that the lane registered there.
+export proc check_resources(host: Str?, pid_file: Str) -> Result[Unit, Error] {
+  let news = lane_news(host, pid_file) ?? ""
+  return Ok() when news == ""
+  Err(RunnerError.ResourceWarning(f"the lane is still running, with a resource warning; wait again after you act on it\n{news}"))
+}
+
+## Poll a local or remote lane run until it reaches a terminal state or times out. It also ends the
+## wait with ResourceWarning (see check_resources).
 export proc wait_lane(opts: arguments.WaitOptions) -> Result[LaneResult, Error] {
   let run_dir = absolute_path(opts.run_dir)?
   let started = time.monotonic()?
@@ -1015,13 +1038,9 @@ export proc wait_lane(opts: arguments.WaitOptions) -> Result[LaneResult, Error] 
         return Err(RunnerError.Timeout(f"wait timed out after {limit}s"))
       }
     }
-    let pid = if rec.host == null { launcher_pid(run_dir) } else { null }
-    if pid != null and time.monotonic()? - asked >= resources.ASK_INTERVAL_NS {
+    if time.monotonic()? - asked >= resources.ASK_INTERVAL_NS {
       asked = time.monotonic()?
-      let news = resources.news(pid)
-      if news != "" {
-        return Err(RunnerError.ResourceWarning(f"the lane is still running, with a resource warning; wait again after you act on it\n{news}"))
-      }
+      check_resources(rec.host, if let remote = rec.remote { remote.run_dir + "/pid" } else { fp"{run_dir}/launcher.pid".display() })?
     }
     time.sleep(250ms)?
   }

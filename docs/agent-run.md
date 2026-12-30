@@ -32,9 +32,9 @@ agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-n
 
 ## Resource warnings
 
-For a codex or agy lane on this machine, the launcher registers itself with the local [Stats](https://github.com/joshuarli/stats) collector (`stats register`), so the memory that the lane's processes use is attributed to the run. `agent-run wait` asks `usr-hook lane` every 2 seconds for warnings that the waiting session was not told. When there is one, `wait` prints it on stderr and exits 5. The lane keeps running: act on the warning, then wait again. Each episode ends a wait once per session.
+Each lane registers with the [Stats](https://github.com/joshuarli/stats) collector of the host it runs on (`stats register`), so the memory that its processes use is attributed to the run. The launcher registers itself for a codex or agy lane on this machine; a lane in tmux registers its script and records that pid in `pid` beside its other files on the host. `agent-run wait` asks at most every 2 seconds for warnings that the waiting session was not told. For a lane on another host it runs `stats warnings` there over ssh and passes the answer to the local `usr-hook lane --from HOST`. When there is a warning, `wait` prints it on stderr and exits 5. The lane keeps running: act on the warning, then wait again. Each episode ends a wait once per session.
 
-Nothing changes on a host without the collector. Claude lanes run in tmux, outside the launcher's process tree, and remote lanes run on another host; `wait` does not report warnings for either.
+Nothing changes on a host without the collector. While ssh to a host fails, `wait` reports that failure and no warnings.
 
 ## Remote runs (`--host`)
 
