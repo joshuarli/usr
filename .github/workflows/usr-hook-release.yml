@@ -3,7 +3,7 @@ name: usr-hook-release
 on:
   workflow_dispatch:
   pull_request:
-    paths-ignore: [work/**]
+    paths-ignore: [work/**, .github/workflows/fleet-policy.yml]
 
 permissions: {}
 
