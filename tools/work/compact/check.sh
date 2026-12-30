@@ -43,12 +43,16 @@ project=$scratch/project
 git init -q --object-format=sha1 "$project"
 cp -R standalone "$project/tickets"
 git -C "$project" -c core.autocrlf=false add tickets
-GIT_AUTHOR_DATE=2026-12-11T00:00:00Z GIT_COMMITTER_DATE=2026-12-11T00:00:00Z \
-    git -C "$project" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
-    -c user.name='Compact fixture' -c user.email=fixture@example.invalid commit -qm 'Freeze inert compact tickets'
+# The caller's Git identity variables override -c user.name and would change the frozen commit ID.
+GIT_AUTHOR_NAME='Compact fixture' GIT_AUTHOR_EMAIL=fixture@example.invalid GIT_AUTHOR_DATE=2026-12-11T00:00:00Z \
+GIT_COMMITTER_NAME='Compact fixture' GIT_COMMITTER_EMAIL=fixture@example.invalid GIT_COMMITTER_DATE=2026-12-11T00:00:00Z \
+    git -C "$project" -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -qm 'Freeze inert compact tickets'
 revision=$(git -C "$project" rev-parse HEAD)
 expected_revision=$(cat source-revision.txt)
-test "$revision" = "$expected_revision"
+if test "$revision" != "$expected_revision"; then
+    printf 'compact work check: fixture commit is %s, expected %s\n' "$revision" "$expected_revision" >&2
+    exit 1
+fi
 ../work snapshot-v2 --source fixture/usr "$revision" "$project/tickets" > "$scratch/first.json"
 ../work snapshot-v2 --source fixture/usr "$revision" "$project/tickets" > "$scratch/second.json"
 cmp standalone-v2.json "$scratch/first.json"
