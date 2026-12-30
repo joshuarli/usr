@@ -33,7 +33,7 @@ Judge tests in a bounded scope, or reshape a suite when the scope is the suite. 
 
 Fix by calling the subject with one concrete input and asserting the literal output or effect: for a mock, the payload received; for an absence, also the presence on another input; for a constant, the mechanism that reads it.
 
-**Execution drag** (repair, never delete to speed up): waiting out production timeouts instead of a virtual clock or a 50-200ms test timeout; sequential loops over independent seeds or matrix rows; re-reading or re-digesting immutable assets (migrations, queries, schemas) per test instead of caching them.
+**Execution drag** (repair, never delete to speed up): waiting out production timeouts instead of a virtual clock or a 50-200ms test timeout; sequential loops over independent seeds or matrix rows; re-reading or re-digesting immutable assets (migrations, queries, schemas) per test instead of caching them. Compare the runner's own total with the time of the command first: a large gap is setup or recompilation, and no change to a test will close it.
 
 **Other junk leads** (investigate, never delete automatically): coverage probes with no assertion, copied fixtures or export lists, exact source greps, private-predicate tests duplicated at boundaries, duplicate invocations of one contract, provider-local replays of shared helpers, tests preserving test-only exports, and production code whose only callers are tests.
 
