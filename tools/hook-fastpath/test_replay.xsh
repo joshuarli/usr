@@ -132,6 +132,14 @@ proc shell_rule_fires_and_stays_silent_natively() -> Result[Unit, Error] {
   Ok()
 }
 
+proc resource_hook_is_silent_without_a_collector() -> Result[Unit, Error] {
+  let report = core.run_check(components: ["resource"])?
+  if !report.failures.is_empty() {
+    return Err(fail(f"resource slice failed: {json.encode(report.failures)?}"))
+  }
+  Ok()
+}
+
 proc noop_in_place_of_shell_rule_fails_only_denials() -> Result[Unit, Error] {
   let mutation = rcases.Mutation(component: "shellrule", mode: "replace", text: "true")
   let report = core.run_check(mutate: mutation, components: ["shellrule"])?
@@ -321,11 +329,14 @@ record("intentional delay is a regression", intentional_delay_is_a_regression())
 if rc.cargo_usable() {
   record("shell rule fires and stays silent natively", shell_rule_fires_and_stays_silent_natively())
   record("noop in place of shell rule fails only denials", noop_in_place_of_shell_rule_fails_only_denials())
+  record("resource hook is silent without a collector", resource_hook_is_silent_without_a_collector())
 } else {
   skipped += 1
   print "skip shell rule fires and stays silent natively (cargo has no usable toolchain)"
   skipped += 1
   print "skip noop in place of shell rule fails only denials (cargo has no usable toolchain)"
+  skipped += 1
+  print "skip resource hook is silent without a collector (cargo has no usable toolchain)"
 }
 record("prepared program cache stays out of the scratch home", prepared_cache_outside_scratch_home())
 record("disk candidate must run and do the work", disk_candidate_must_run_and_do_the_work())

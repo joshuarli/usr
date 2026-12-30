@@ -66,11 +66,11 @@ export proc disk_reference() -> Str {
 ## Installed hook links recreated in every scratch home.
 export const LINKS: Map[Str] = {".local/bin/agent-disk-pressure": "dotfiles/base/.local/bin/agent-disk-pressure", ".local/bin/standards": "dotfiles/base/.local/bin/standards", ".local/bin/agent-mail": "dotfiles/base/.local/bin/agent-mail", ".config/devin/hooks/subagent-bridge-guard": "dotfiles/base/.config/devin/hooks/subagent-bridge-guard"}
 ## The reference hook command per component.
-export const REFERENCE_COMMANDS: Map[Str] = {disk: "\"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/subagent-bridge-guard\"", shellrule: "true"}
+export const REFERENCE_COMMANDS: Map[Str] = {disk: "\"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/subagent-bridge-guard\"", shellrule: "true", resource: "true"}
 ## Mail hook events.
 export const MAIL_EVENTS = ["PostToolUse", "UserPromptSubmit", "Stop"]
 ## Hook components in classification order.
-export const COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule"]
+export const COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule", "resource"]
 ## Session hook commands.
 export const SESSION_HOOKS = ["worktree-create", "worktree-remove", "\"$HOME/.local/bin/agent-instructions\" claude", "\"$HOME/.local/bin/agent-instructions\" codex", "\"$HOME/.local/bin/codex-campaign-closeout\" hook", "\"$HOME/.local/bin/claude-osc7577\""]
 ## Hooks that run once per subagent launch, with the event that runs them. They are listed, not replayed.
@@ -92,7 +92,7 @@ export const STANDARDS_MANIFEST = "tools/standards/hook-manifest.json"
 ## Files copied into a scratch standards checkout.
 export const MINI = ["bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/standards/standards.xsh", "tools/standards/help.xsh", "tools/standards/manifest.xsh", STANDARDS_MANIFEST, "dotfiles/base/.local/bin/standards"]
 ## Sorted names of all components including the shell slice.
-export const SLICE_COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule", "shell"]
+export const SLICE_COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule", "resource", "shell"]
 
 ## The repository root inferred from the running script location.
 export proc root_path() -> Path {
