@@ -12,7 +12,7 @@
 #[cfg(test)]
 mod fixture;
 mod http;
-mod session;
+pub mod session;
 mod state;
 
 use std::ffi::OsString;

@@ -12,6 +12,7 @@ const CASES = [
   "campaign-lists-sessions-of-every-root", "campaign-acknowledges-sessions", "campaign-keeps-every-acknowledgement-made-at-once", "campaign-honours-its-timeout",
   "campaign-refuses-wrong-arguments", "campaign-waits-for-the-next-end", "campaign-snapshots-mark-missing-evidence",
   "campaign-reports-scope-facts-and-partial-work", "the-bridge-switch-stops-only-campaign",
+  "watch-ends-early-with-a-resource-warning",
 ]
 const NONE = "usrw_01234567-89ab-cdef-0123-4567890000ff"
 const PI_ID = "ses_0123456789abcdef0123456789abcdef"
@@ -321,6 +322,17 @@ esac
   xsh_test.same("waits", naps.read_text()?, "15s\n30s\n1m\n1m\n15s\n30s\n")
 }
 
+proc watch_ends_early_with_a_resource_warning() -> Result[Unit, Error] {
+  let lane = new_lane("resource")?
+  let worker = xsh_test.hold("600")?
+  let id = codex_lane(lane, 1, worker.pid, tool("Wait")?)?
+  let home = fp"{temp}/resource-home"
+  let hook = fp"{home}/.local/bin/usr-hook"
+  hook.parent().mkdir()
+  xsh_test.write_exec(hook, f"#!/bin/sh\n[ \"$*\" = 'lane {worker.pid}' ] && echo 'memory is growing'\n")?
+  printed(["watch", lane.root.display(), id], 6, "memory is growing\nThe worker is still running. Watch it again after you act on this.\n", {HOME: home.display()})
+}
+
 proc watch_tells_about_a_running_tool_at_once() -> Result[Unit, Error] {
   let lane = new_lane("tool")?
   let ready = fp"{temp}/tool-pid"
@@ -626,6 +638,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "wrong-arguments-print-usage" => wrong_arguments_print_usage()
     "watch-reports-a-pending-question" => watch_reports_a_pending_question()
     "watch-backs-off-until-the-session-changes" => watch_backs_off_until_the_session_changes()
+    "watch-ends-early-with-a-resource-warning" => watch_ends_early_with_a_resource_warning()
     "watch-tells-about-a-running-tool-at-once" => watch_tells_about_a_running_tool_at_once()
     "ended-sessions-release-only-their-own-lease" => ended_sessions_release_only_their_own_lease()
     "removed-worktrees-are-still-reported" => removed_worktrees_are_still_reported()
@@ -646,7 +659,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 bridge_checkout.install(source, checkout)?
 bridge_checkout.install(source, paced)?
-change_pace("watch.xsh", "time.sleep(delay)?", "let _ = process.run(process.command_argv(\"nap\", [\"nap\", f\"{delay}\"]))?")?
+change_pace("watch.xsh", "let news = pause(observation.pid, delay)?", "let news = \"\"\n    let _ = process.run(process.command_argv(\"nap\", [\"nap\", f\"{delay}\"]))?")?
 change_pace("campaign.xsh", "const POLL_MS = 10000", "const POLL_MS = 50")?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0

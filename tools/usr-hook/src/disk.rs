@@ -22,7 +22,7 @@ const INPUT_LIMIT: usize = 1024 * 1024;
 const STATE_LIMIT: usize = 4096;
 const THRESHOLD_GIB: u64 = 16;
 const THRESHOLD_BYTES: u64 = THRESHOLD_GIB << 30;
-const EVENTS: [&str; 4] = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure"];
+pub const EVENTS: [&str; 4] = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure"];
 
 #[cfg(target_os = "macos")]
 const VOLUME: &str = "/System/Volumes/Data";

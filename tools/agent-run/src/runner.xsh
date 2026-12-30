@@ -5,9 +5,10 @@ use events
 use evidence
 use policy
 use record
+use resources
 
 ## Errors raised while launching, resuming, inspecting, or waiting on a lane.
-export error RunnerError = Failed | Refused | Timeout
+export error RunnerError = Failed | Refused | Timeout | ResourceWarning
 
 type ExecOutcome = {
   state: Str,
@@ -671,16 +672,16 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
   Ok(updated)
 }
 
+proc launcher_pid(run_dir: Path) -> Int? {
+  let text = fp"{run_dir}/launcher.pid".read_text() ?? ""
+  text.trim().parse_int() ?? null
+}
+
 proc launcher_alive(run_dir: Path) -> Bool {
-  let text = match fp"{run_dir}/launcher.pid".read_text() {
-    Ok(content) => content
-    Err(_) => ""
-  }
-  match text.trim().parse_int() {
-    Ok(pid) => match process.kill(pid, signal: "0") {
-      Ok(_) => true
-      Err(_) => false
-    }
+  let pid = launcher_pid(run_dir)
+  return false when pid == null
+  match process.kill(pid, signal: "0") {
+    Ok(_) => true
     Err(_) => false
   }
 }
@@ -726,7 +727,9 @@ proc save_running_local(
     accept: null,
   )
   fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
-  record.save(run_dir, rec)
+  record.save(run_dir, rec)?
+  resources.register(harness, run_dir, cwd)
+  Ok(())
 }
 
 # Record a new lane; a remote one is started too, and its record returned.
@@ -990,10 +993,12 @@ export proc status_lane(opts: arguments.StatusOptions) -> Result[LaneResult, Err
   Ok(LaneResult(run_dir: run_dir, rec: refreshed))
 }
 
-## Poll a local or remote lane run until it reaches a terminal state or times out.
+## Poll a local or remote lane run until it reaches a terminal state or times out. A local lane also
+## ends the wait with ResourceWarning when the collector has a warning this session was not told.
 export proc wait_lane(opts: arguments.WaitOptions) -> Result[LaneResult, Error] {
   let run_dir = absolute_path(opts.run_dir)?
   let started = time.monotonic()?
+  var asked = started - resources.ASK_INTERVAL_NS
   while true {
     let rec = record.load(run_dir)?
     let refreshed = if rec.host != null {
@@ -1008,6 +1013,14 @@ export proc wait_lane(opts: arguments.WaitOptions) -> Result[LaneResult, Error] 
       let elapsed_ns = time.monotonic()? - started
       if elapsed_ns >= limit * 1000000000 {
         return Err(RunnerError.Timeout(f"wait timed out after {limit}s"))
+      }
+    }
+    let pid = if rec.host == null { launcher_pid(run_dir) } else { null }
+    if pid != null and time.monotonic()? - asked >= resources.ASK_INTERVAL_NS {
+      asked = time.monotonic()?
+      let news = resources.news(pid)
+      if news != "" {
+        return Err(RunnerError.ResourceWarning(f"the lane is still running, with a resource warning; wait again after you act on it\n{news}"))
       }
     }
     time.sleep(250ms)?

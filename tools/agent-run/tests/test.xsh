@@ -446,6 +446,40 @@ proc test_one_lane_per_run_directory(launcher: Path, scratch: Path) -> Result[Un
   assert_eq_str("no second agent", log.read_text()?, calls)
 }
 
+proc test_wait_ends_with_a_resource_warning(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let root = fp"{scratch}/resource"
+  let fake_bin = fp"{root}/bin"
+  let home_dir = fp"{root}/home"
+  let work_dir = fp"{root}/repo"
+  for directory in [fake_bin, fp"{home_dir}/.local/bin", work_dir] { mkdir_p(directory)? }
+  install_fake_codex(fake_bin)?
+  let registered = fp"{root}/registered"
+  write_exec(fp"{fake_bin}/stats", f"#!/bin/sh\nprintf '%s ' \"$@\" > {shell_quote(registered.display())}\nexit 2\n")?
+  let brief = fp"{root}/brief.md"
+  brief.write("grow")?
+  let run_dir = fp"{root}/run"
+  let variables = base_env(fake_bin, home_dir, {FAKE_CODEX_LOG: f"{root}/codex.log"})
+  let ran = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--out", run_dir.display(), "--brief", brief.display()], variables)?
+  assert_eq_int(f"a refused registration does not stop the lane: {ran.stderr}", ran.code, 0)?
+  let pid = fp"{run_dir}/launcher.pid".read_text()?.trim()
+  assert_eq_str("registration", registered.read_text()?.trim(), f"register --pid {pid} --agent codex --run run --worktree repo")?
+
+  # This test is the launcher that still runs the lane.
+  let record_path = fp"{run_dir}/run.json"
+  record_path.write(record_path.read_text()?.replace("\"state\": \"exited\"", with: "\"state\": \"running\""))?
+  let own = process.current_pid()?
+  fp"{run_dir}/launcher.pid".write(f"{own}")?
+  let hook = fp"{home_dir}/.local/bin/usr-hook"
+  write_exec(hook, f"#!/bin/sh\n[ \"$*\" = 'lane {own}' ] && echo 'memory is growing'\n")?
+  let warned = invoke(launcher, ["wait", run_dir.display(), "--timeout", "20"], variables)?
+  assert_eq_int(f"warning: {warned.stderr}", warned.code, 5)?
+  assert_true("the message says the lane runs and why", "still running" in warned.stderr and "memory is growing" in warned.stderr)?
+
+  write_exec(hook, "#!/bin/sh\necho usage\nexit 2\n")?
+  let older = invoke(launcher, ["wait", run_dir.display(), "--timeout", "1"], variables)?
+  assert_eq_int(f"an older usr-hook changes nothing: {older.stderr}", older.code, 124)
+}
+
 proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let root = fp"{scratch}/agy"
   let fake_bin = fp"{root}/bin"
@@ -2550,6 +2584,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: codex failure, provider refusal, unknown, and resume"
   test_one_lane_per_run_directory(launcher, scratch)?
   print "ok: a run directory keeps its one lane, and a running lane is not resumed"
+  test_wait_ends_with_a_resource_warning(launcher, scratch)?
+  print "ok: a local lane registers its launcher, and wait ends early with a resource warning"
   test_agy_tier_profile_evidence_failure_and_resume(launcher, scratch)?
   print "ok: agy tier resolution, profile, evidence, failure, and resume"
   test_local_status_during_run(launcher, scratch)?

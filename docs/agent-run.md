@@ -30,6 +30,12 @@ agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-n
 | Permissions | Uses `$CODEX_HOME/config.toml` when top-level `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; otherwise passes `--dangerously-bypass-approvals-and-sandbox` | Always passes `--dangerously-skip-permissions` | `--permission-mode bypassPermissions`, or with `--only-mcp` no tools but those of its servers |
 | Where it runs | locally, blocking, or over `--host` in tmux | locally, blocking, or over `--host` in tmux | always in tmux, on `--host` or on this machine; `run` returns at once |
 
+## Resource warnings
+
+For a codex or agy lane on this machine, the launcher registers itself with the local [Stats](https://github.com/joshuarli/stats) collector (`stats register`), so the memory that the lane's processes use is attributed to the run. `agent-run wait` asks `usr-hook lane` every 2 seconds for warnings that the waiting session was not told. When there is one, `wait` prints it on stderr and exits 5. The lane keeps running: act on the warning, then wait again. Each episode ends a wait once per session.
+
+Nothing changes on a host without the collector. Claude lanes run in tmux, outside the launcher's process tree, and remote lanes run on another host; `wait` does not report warnings for either.
+
 ## Remote runs (`--host`)
 
 With `--host HOST`, `agent-run run` copies the brief to `<cwd>/.work/tmp/agent-run/<run-name>` on the host, resolves absolute paths for `tmux` and the harness binary through `ssh ... sh -c`, and starts a detached `tmux` session named `agent-run-<run-name>`. Every ssh call is non-interactive (`BatchMode=yes`, `ConnectTimeout=10`) and bounded by a timeout. `agent-run status` and `agent-run wait` read the host's `events.jsonl`, `exit_code`, `tmux` liveness, and rollout/transcript evidence over `ssh` and refresh the local `run.json`. `localhost`, `127.0.0.1` and `::1` name this machine: the same scripts run through `sh -c` with no ssh. With a remote host `--cwd` must be an absolute path (a relative one would not name the same directory there), and a host that starts with `-` is refused (ssh also gets `--` before the host).
