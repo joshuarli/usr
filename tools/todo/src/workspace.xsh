@@ -69,11 +69,13 @@ export proc checkout(owner: Str, repository: Str) -> Result[Path?, Error] {
   Ok(null)
 }
 
+# Checkouts live at REPO or OWNER/REPO. Deeper trees are data, and walking them can take minutes.
 proc discover(directory: Path, visited: List[Path]) -> Result[List[Path], Error] {
   let canonical = directory.resolve()?
   return Ok([]) when canonical in visited
   return Ok([canonical]) when has_git(canonical)
-  let children = fs.dirs(canonical, false, false, false)? |> collect()
+  return Ok([]) when visited.len() == 2
+  let children = [entry for entry in fs.children(canonical, ordered: true)? if !entry.name.starts_with(".")]
   var repositories: List[Path] = []
   for child in children {
     if is_kind(child.path, "dir") and (!child.path.is_symlink()? or has_git(child.path)) {
@@ -83,11 +85,17 @@ proc discover(directory: Path, visited: List[Path]) -> Result[List[Path], Error]
   Ok(repositories)
 }
 
-proc show_candidates(tool_root: Path) -> Result[List[Path], Error] {
+## List the workspace checkouts and this tool's own checkout, each once.
+export proc repositories(tool_root: Path) -> Result[List[Path], Error] {
   let root = workspace_root()?
-  let repositories = if fs.stat(root, follow_symlinks: true) is Ok(_) { discover(root, [])? + [tool_root] } else { [tool_root] }
+  let found = if fs.stat(root, follow_symlinks: true) is Ok(_) { discover(root, [])? } else { [] }
+  let own = tool_root.resolve()?
+  Ok(if own in found { found } else { found + [own] })
+}
+
+proc show_candidates(tool_root: Path) -> Result[List[Path], Error] {
   var unique: List[Str] = []
-  for directory in repositories {
+  for directory in repositories(tool_root)? {
     for candidate in backlogs(directory)? {
       if !is_kind(candidate, "file") { continue }
       let canonical = candidate.resolve()?.display()
@@ -104,6 +112,13 @@ proc selected(location: Path, id: Str) -> Result[Match?, Error] {
   let ticket = backlog.lookup(location, backlog.read(location)?, id)?
   if let found = ticket { return Ok(Match(location: location, ticket: found)) }
   Ok(null)
+}
+
+## Test whether the nearest Markdown backlog holds the ticket.
+export proc has_ticket(id: Str) -> Result[Bool, Error] {
+  return Ok(false) unless backlog.valid_id(id)?
+  if let location = nearest("TODO.md")? { return Ok(selected(location, id)? != null) }
+  Ok(false)
 }
 
 ## A full record and the Git root that owns it.

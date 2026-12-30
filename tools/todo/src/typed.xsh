@@ -1,0 +1,172 @@
+##! Serve typed ticket records through the todo commands. Intake remains the only writer.
+
+use applet
+use arguments
+use backlog
+use workspace
+
+type Object = Map[Str, Any]
+type Ref = {repo: Str, id: Str}
+type Reason = {code: Str, ref: Ref}
+type Readiness = {status: Str, reasons: List[Reason]}
+type Row = {ref: Ref, title: Str, priority: Str?, state: Str, readiness: Readiness}
+type Snapshot = {tickets: List[Row]}
+type Allocation = {prefix: Str, next: Int}
+
+proc invalid(message: Str) -> Error {
+  backlog.TodoError.Invalid(message)
+}
+
+## Find the checkout whose typed tickets are nearer than any Markdown backlog.
+export proc nearest() -> Result[Path?, Error] {
+  var directory = fs.cwd()?
+  while true {
+    if workspace.is_kind(fp"{directory}/work/tickets", "dir") { return Ok(directory.resolve()?) }
+    if workspace.is_kind(fp"{directory}/TODO.md", "file") { return Ok(null) }
+    let parent = directory.dirname()
+    if parent == directory { return Ok(null) }
+    directory = parent
+  }
+  Ok(null)
+}
+
+proc ticket_names(root: Path) -> Result[List[Str], Error] {
+  Ok([entry.name.byte_slice(0, entry.name.byte_len() - 5) for entry in fs.children(fp"{root}/work/tickets", ordered: true)? if entry.name.ends_with(".json")])
+}
+
+proc record(root: Path, id: Str) -> Result[Object, Error] {
+  Ok(json.read(fp"{root}/work/tickets/{id}.json")?.require(Object)?)
+}
+
+proc repository(root: Path) -> Result[Str, Error] {
+  let remote = run.capture --text git -C $root remote get-url origin
+  let parts = rx"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?$".captures(remote.stdout.trim())
+  return Err(invalid("typed tickets need a GitHub origin remote")) when parts.is_empty()
+  Ok(parts[1])
+}
+
+proc head(root: Path) -> Result[Str, Error] {
+  Ok((run.text git -C $root rev-parse HEAD)?.trim())
+}
+
+proc snapshot(root: Path, tool_root: Path) -> Result[Snapshot, Error] {
+  let runtime = applet.current_exe()?
+  let decisions = fp"{root}/work/decisions"
+  let extra = if workspace.is_kind(decisions, "dir") { ["--decisions", decisions.display()] } else { [] }
+  let repo = repository(root)?
+  let revision = head(root)?
+  let result = run.capture --text XSH_PREPARED_CACHE=off $runtime fp"{tool_root}/tools/work/work.xsh" "--" snapshot-v2 --source $repo $revision fp"{root}/work/tickets" @extra
+  return Err(invalid(result.stderr.trim())) unless result.status.ok
+  Ok(json.decode(result.stdout)?.require(Snapshot)?)
+}
+
+# IDs closed before the cutover survive only in the deleted backlog's Next header.
+proc allocation(root: Path) -> Result[Allocation, Error] {
+  let shallow = (run.text git -C $root rev-parse --is-shallow-repository)?.trim()
+  return Err(invalid("cannot allocate an ID in a shallow clone: closed IDs are only in the full history")) when shallow == "true"
+  let names = run.capture --text git -C $root ls-tree --name-only "refs/remotes/origin/HEAD:work/tickets"
+  let published = if names.status.ok { [name.byte_slice(0, name.byte_len() - 5) for name in names.stdout.lines() if name.ends_with(".json")] } else { [] }
+  let removed = (run.text git -C $root log -1 --format=%H --diff-filter=D -- TODO.md)?.trim()
+  var prefix = ""
+  var next = 1
+  if removed != "" {
+    let previous = run.capture --text git -C $root show ${removed + "^:TODO.md"}
+    let header = backlog.header_pattern()?.captures(previous.stdout)
+    if !header.is_empty() {
+      prefix = header[1]
+      next = header[2].parse_int()?
+    }
+  }
+  # Intake's random IDs have 37 digits and do not take part in the sequence.
+  let sequence = rx"^([A-Za-z][A-Za-z0-9_-]*)-([0-9]{1,9})$"
+  for id in ticket_names(root)? + published {
+    let parts = sequence.captures(id)
+    if parts.is_empty() { continue }
+    if prefix == "" { prefix = parts[1] }
+    let number = parts[2].parse_int()?
+    if parts[1] == prefix and number >= next { next = number + 1 }
+  }
+  return Err(invalid("no ticket prefix: capture the first ticket with tools/work/intake.xsh")) when prefix == ""
+  Ok(Allocation(prefix:, next:))
+}
+
+proc intake(root: Path, tool_root: Path, action: Str, id: Str, patch: Str) -> Result[Unit, Error] {
+  let runtime = applet.current_exe()?
+  let expected = if action == "capture" { "-" } else { fp"{root}/work/tickets/{id}.json".read_bytes()?.sha256().hex() }
+  let repo = repository(root)?
+  let revision = head(root)?
+  let result = env ({WORK_XSH: runtime.display()}) {
+    run.capture --text $runtime fp"{tool_root}/tools/work/intake.xsh" "--" git $action $root $repo $revision $id $expected $patch
+  }?
+  return Err(invalid(result.stderr.trim())) unless result.status.ok
+  Ok()
+}
+
+proc stdin_object() -> Result[Str, Error] {
+  let text = io.stdin_text()?
+  let _ = json.decode(text)?.require(Object)?
+  Ok(text)
+}
+
+proc require_id(root: Path, options: arguments.Options) -> Result[Str, Error] {
+  let id = options.id ?? ""
+  return Err(invalid(f"{id}: invalid ticket ID")) unless rx"^[A-Za-z][A-Za-z0-9_-]*-[0-9]+$".matches(id)
+  return Err(invalid(f"{id}: ticket not found")) unless workspace.is_kind(fp"{root}/work/tickets/{id}.json", "file")
+  Ok(id)
+}
+
+proc print_record(root: Path, id: Str) -> Result[Unit, Error] {
+  print ${json.encode({repository_root: root.display(), ticket: record(root, id)?})?}
+  Ok()
+}
+
+proc show(root: Path, tool_root: Path, id: Str) -> Result[Unit, Error] {
+  let rows = [row for row in snapshot(root, tool_root)?.tickets if row.ref.id == id]
+  print ${json.encode({repository_root: root.display(), ticket: record(root, id)?, readiness: rows[0].readiness})?}
+  Ok()
+}
+
+## Show a ticket recorded in one other checkout, or report that no typed record has the ID.
+export proc show_elsewhere(id: Str, tool_root: Path) -> Result[Bool, Error] {
+  let found = [root for root in workspace.repositories(tool_root)? if workspace.is_kind(fp"{root}/work/tickets/{id}.json", "file")]
+  return Ok(false) when found.is_empty()
+  return Err(invalid(f"{id}: ambiguous ticket ID: {[root.display() for root in found].join(separator: ", ")}")) when found.len() > 1
+  show(found[0], tool_root, id)?
+  Ok(true)
+}
+
+## Run one command against the checkout's typed tickets.
+export proc execute(root: Path, options: arguments.Options, tool_root: Path) -> Result[Int, Error] {
+  match options.command {
+    "list" | "ready" => {
+      let priorities = if options.priority == "" { [] } else { options.priority.split(",") }
+      return Err(invalid("invalid priority filter")) unless [name for name in priorities if !(name in backlog.PRIORITIES)].is_empty()
+      let rows = [row for row in snapshot(root, tool_root)?.tickets
+        if row.state == "open" and (options.command == "list" or row.readiness.status == "ready") and (priorities.is_empty() or (row.priority ?? "") in priorities)]
+      let ranked = rows |> sort-by { |row| {group: row.priority ?? "P9", length: row.ref.id.byte_len(), number: row.ref.id} }
+      let tickets = [{id: row.ref.id, priority: row.priority, title: row.title, status: row.readiness.status, blocked_by: [reason.code + " " + reason.ref.id for reason in row.readiness.reasons]} for row in ranked]
+      print ${json.encode({repository_root: root.display(), tickets: tickets})?}
+    }
+    "show" => show(root, tool_root, require_id(root, options)?)?
+    "add" => {
+      let patch = stdin_object()?
+      let allocated = allocation(root)?
+      let id = f"{allocated.prefix}-{allocated.next}"
+      intake(root, tool_root, "capture", id, patch)?
+      print_record(root, id)?
+    }
+    "edit" | "close" => {
+      let id = require_id(root, options)?
+      return Err(invalid("close needs --json - with revision (the full commit that did the work) and verified (what was checked)")) when options.command == "close" and !options.json_input
+      intake(root, tool_root, options.command, id, stdin_object()?)?
+      print_record(root, id)?
+    }
+    "check" => {
+      let failure = match snapshot(root, tool_root) { Ok(_) => "", Err(error) => error.message }
+      if options.as_json { print ${json.encode({ok: failure == "", errors: if failure == "" { [] } else { [failure] }})?} } else if failure != "" { return Err(invalid(failure)) }
+      return Ok(if failure == "" { 0 } else { 1 })
+    }
+    else => return Err(invalid(f"{options.command} does not apply to work/tickets: change depends_on, capabilities or decision_ids with todo edit, and see blockers with todo show"))
+  }
+  Ok(0)
+}
