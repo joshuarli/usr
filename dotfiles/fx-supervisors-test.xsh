@@ -18,7 +18,7 @@ const ACP_CASES = [
 const WATCHER = "a-baselined-quota-failure-is-not-a-new-one"
 const DETACHED = "a-detached-descendant-is-ended"
 const OUTPUT_LIMIT = 1048576
-const QUOTA_RECORD = r"""{"v":1,"seq":2,"ts":1798200000000,"kind":"item","turn":1,"type":"model_call","data":{"outcome":"failed","failure":"rate_limited","retry_after_s":600}}"""
+const QUOTA_RECORD = r"""{"v":1,"seq":2,"ts":1798200000000,"kind":"item","turn":1,"type":"model_call","data":{"outcome":"failed","failure":"quota_exhausted","retry_after_s":600}}"""
 const PIDS = rx"(\x22(?:child|supervisor)_pid\x22: ?)[1-9][0-9]*"
 const STAMPS = rx"(\x22at\x22: ?)[0-9]+"
 const WATCH_PROBE = r"""use fx_supervision as fx
@@ -26,15 +26,27 @@ const WATCH_PROBE = r"""use fx_supervision as fx
 let root = fp"{args[0]}"
 let log = root / "session/log.jsonl"
 let quota = "{\"v\":1,\"seq\":SEQ,\"ts\":STAMP,\"type\":\"model_call\",\"data\":{\"outcome\":\"failed\",\"failure\":\"quota_exhausted\",\"retry_after_s\":60}}\n"
+let retry_line = "{\"v\":1,\"seq\":SEQ,\"ts\":STAMP,\"type\":\"model_call\",\"data\":{\"outcome\":\"failed\",\"failure\":\"rate_limited\",\"retry_after_s\":600}}\n"
+let completed_line = "{\"v\":1,\"seq\":SEQ,\"ts\":STAMP,\"type\":\"model_call\",\"data\":{\"outcome\":\"completed\"}}\n"
 log.parent().mkdir(parents: true)?
-log.write(quota.replace("SEQ", with: "2").replace("STAMP", with: "1798000000000"))?
+log.write(quota.replace("SEQ", with: "1").replace("STAMP", with: "1798000000000"))?
 var watch = fx.exhaustion_watcher(fx.ExhaustionWatch(dir: root.display(), retry_after_seconds: 5))?
-log.write(log.read_text()? + "{\"v\":1,\"seq\":3,\"ts\":1798100000000,\"type\":\"model_call\",\"data\":{\"outcome\":\"completed\"}}\n")?
+log.write(log.read_text()? + completed_line.replace("SEQ", with: "2").replace("STAMP", with: "1798100000000"))?
 let running = fx.exhaustion_hit(watch)?
-let ended = fx.exhaustion_ended(running.watcher)?
-log.write(log.read_text()? + quota.replace("SEQ", with: "4").replace("STAMP", with: "1798200000000"))?
-let later = fx.exhaustion_ended(ended.watcher)?
-print (json.encode([running.spent, ended.spent, later.spent])?)
+log.write(log.read_text()? + retry_line.replace("SEQ", with: "3").replace("STAMP", with: "1798100001000"))?
+let single = fx.exhaustion_hit(running.watcher)?
+let ended = fx.exhaustion_ended(single.watcher)?
+log.write(log.read_text()? + completed_line.replace("SEQ", with: "4").replace("STAMP", with: "1798100002000"))?
+let recovered = fx.exhaustion_hit(ended.watcher)?
+log.write(log.read_text()? + retry_line.replace("SEQ", with: "5").replace("STAMP", with: "1798200000000"))?
+let first = fx.exhaustion_hit(recovered.watcher)?
+log.write(log.read_text()? + retry_line.replace("SEQ", with: "6").replace("STAMP", with: "1798200299999"))?
+let almost = fx.exhaustion_hit(first.watcher)?
+log.write(log.read_text()? + retry_line.replace("SEQ", with: "7").replace("STAMP", with: "1798200300000"))?
+let confirmed = fx.exhaustion_hit(almost.watcher)?
+log.write(log.read_text()? + quota.replace("SEQ", with: "8").replace("STAMP", with: "1798300000000"))?
+let later = fx.exhaustion_hit(confirmed.watcher)?
+print (json.encode([running.spent, single.spent, ended.spent, recovered.spent, first.spent, almost.spent, confirmed.spent, later.spent])?)
 """
 
 let source = p".".resolve()?
@@ -182,7 +194,7 @@ proc watcher() -> Result[Unit, Error] {
   probe.write(WATCH_PROBE)?
   let ran = xsh_test.exec([xsh.display(), probe.display(), (temp / "watched").display()], source, overlay: {XSH_MODULE_PATH: modules})?
   xsh_test.same_int(f"the watcher probe: {ran.err}", ran.code, 0)?
-  xsh_test.same("the exhaustion found while running, at the end and after a later failure", ran.out.trim(), r"""[null,null,{"resets_at":"2026-12-25T12:01:00.000Z"}]""")
+  xsh_test.same("only a persistent long retry or an explicit quota failure exhausts", ran.out.trim(), r"""[null,null,null,null,null,null,{"resets_at":"2026-12-25T12:15:00.000Z"},{"resets_at":"2026-12-26T15:47:40.000Z"}]""")
 }
 
 proc detached() -> Result[Unit, Error] {

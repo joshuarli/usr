@@ -1272,19 +1272,27 @@ proc deadline() -> Result[Unit, Error] {
 proc quota() -> Result[Unit, Error] {
   let lab = new_lab("quota", "sse")?
   defer { stop_upstream(lab.upstream) }
-  for mode_name in ["quota", "rate-limit"] {
-    mode(lab, mode_name)?
-    let ran = probe(lab, "start")?
-    xsh_test.expect("refused" not in ran, ran)?
-    let outcome = ended(lab, ran)?
-    xsh_test.same(f"{mode_name}: the outcome", at(outcome, ["state"]), "failed")?
-    xsh_test.has(f"{mode_name}: the error", at(outcome, ["error"]), "provider quota exhaustion")?
-    let receipt = json.read(fp"{at(json.decode(ran)?, ["output"])}")?
-    xsh_test.same(f"{mode_name}: the reason", at(receipt, ["reason"]), "exhausted")?
-    xsh_test.same(f"{mode_name}: the stop reason", at(receipt, ["stop_reason"]), "cancelled")?
-    xsh_test.expect(at(receipt, ["quota_resets_at"]) != "", f"{mode_name}: no quota reset time")?
-    xsh_test.same(f"{mode_name}: the termination", at(receipt, ["termination"]), "verified")?
-  }
+  mode(lab, "quota")?
+  let ran = probe(lab, "start")?
+  xsh_test.expect("refused" not in ran, ran)?
+  let outcome = ended(lab, ran)?
+  xsh_test.same("quota: the outcome", at(outcome, ["state"]), "failed")?
+  xsh_test.has("quota: the error", at(outcome, ["error"]), "provider quota exhaustion")?
+  let receipt = json.read(fp"{at(json.decode(ran)?, ["output"])}")?
+  xsh_test.same("quota: the reason", at(receipt, ["reason"]), "exhausted")?
+  xsh_test.same("quota: the stop reason", at(receipt, ["stop_reason"]), "cancelled")?
+  xsh_test.expect(at(receipt, ["quota_resets_at"]) != "", "quota: no quota reset time")?
+  xsh_test.same("quota: the termination", at(receipt, ["termination"]), "verified")?
+  mode(lab, "rate-limit")?
+  let retried = probe(lab, "start")?
+  xsh_test.expect("refused" not in retried, retried)?
+  let finish = ended(lab, retried)?
+  xsh_test.same("rate-limit: the outcome", at(finish, ["state"]), "succeeded")?
+  xsh_test.same("rate-limit: the text", at(finish, ["text"]), "PROOF fixture\nACCEPTANCE: met")?
+  let retried_receipt = json.read(fp"{at(json.decode(retried)?, ["output"])}")?
+  xsh_test.same("rate-limit: the reason", at(retried_receipt, ["reason"]), "end_turn")?
+  xsh_test.same("rate-limit: the stop reason", at(retried_receipt, ["stop_reason"]), "end_turn")?
+  xsh_test.same("rate-limit: the termination", at(retried_receipt, ["termination"]), "verified")?
   xsh_test.same_int("the quota upstream requests", requests_of(lab.upstream)?.len(), 0)?
   Ok()
 }

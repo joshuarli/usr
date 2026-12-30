@@ -67,10 +67,10 @@ proc config_options(args: Args) -> List[Any] {
    {id: "mode", currentValue: "ask"}]
 }
 
-proc append_model_call(args: Args, cause: Str) -> Result[Unit, Error] {
+proc append_model_call(args: Args, cause: Str, seconds: Int = 477266) -> Result[Unit, Error] {
   let location = fp"{args.home}/sessions/v2/{SESSION_ID}/log.jsonl"
   let row = json.encode({v: 1, seq: 2, ts: 1798200000000, kind: "item", turn: 1, type: "model_call",
-                         data: {purpose: "turn", outcome: "failed", failure: cause, provider: args.provider, model: args.model, retry_after_s: 477266}})?
+                         data: {purpose: "turn", outcome: "failed", failure: cause, provider: args.provider, model: args.model, retry_after_s: seconds}})?
   location.write((location.read_text() ?? "") + row + "\n", mode: 0o600)?
   Ok()
 }
@@ -503,7 +503,13 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
         continue
       }
       if mode == "quota" { append_model_call(args, "quota_exhausted")?; pending_prompt = id_value; continue }
-      if mode == "rate-limit" { append_model_call(args, "rate_limited")?; pending_prompt = id_value; continue }
+      if mode == "rate-limit" {
+        append_model_call(args, "rate_limited", seconds: 1482781)?
+        time.sleep(2500ms)?
+        update({sessionUpdate: "agent_message_chunk", content: {type: "text", text: "PROOF fixture\nACCEPTANCE: met"}})
+        reply(id_value, {stopReason: "end_turn", usage: {totalTokens: 2, inputTokens: 1, outputTokens: 1}})
+        continue
+      }
       if mode == "gate" {
         let home_env = env.get_or("HOME", "") ?? ""
         # The test opens the gate only after it has seen the key.
