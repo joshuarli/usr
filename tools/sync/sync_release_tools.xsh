@@ -10,7 +10,7 @@ use sync_release
 const MAX_BODY = 4294967296
 const LLVM_COV_VERSION = "0.9.2"
 const LLVM_COV_REPOSITORY = "taiki-e/cargo-llvm-cov"
-const APP_TOOLS = ["mactop", "view"]
+const APP_TOOLS = ["view"]
 const STATIC_TOOLS = ["ish", "rage", "slsk", "shuck"]
 const MUSL_TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing", "stuff", "gh"]
 const PRERELEASE_PLATFORMS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
@@ -23,13 +23,12 @@ export error ReleaseError = Command | Missing
 export const TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff", "ish", "gh", "syncthing", "slsk", "bylaws", "shuck",
                       "cargo-mutants", "gdrive", "img", "lz", "cargo-llvm-cov", "zzz"]
 
-## Whether this module installs a tool on a platform; `mactop` and `view` also install an application on darwin.
+## Whether this module installs a tool on a platform; `view` also installs an application on darwin.
 export pure supported(_platform: Str, tool: Str) -> Bool {
   tool in TOOLS or tool in APP_TOOLS
 }
 
 const PLIST_HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n"
-const MACTOP_INFO = PLIST_HEAD + "\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n"
 const VIEW_INFO = PLIST_HEAD + "\t<key>CFBundleName</key><string>View</string>\n\t<key>CFBundleDisplayName</key><string>View</string>\n\t<key>CFBundleIdentifier</key><string>com.view</string>\n\t<key>CFBundleExecutable</key><string>view</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSMinimumSystemVersion</key><string>27.0</string>\n\t<key>NSPrincipalClass</key><string>NSApplication</string>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSQuitAlwaysKeepsWindows</key><false/>\n\t<key>NSSupportsAutomaticTermination</key><false/>\n\t<key>NSSupportsSuddenTermination</key><false/>\n</dict>\n</plist>\n"
 
 pure arch_of(site: sync_locked.Site) -> Str {
@@ -185,7 +184,7 @@ proc install_raw_release(site: sync_locked.Site, prog: Str, install_name: Str, o
 
 proc owner_of(prog: Str) -> Str {
   if prog in ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff"] { return "laputa-systems" }
-  if prog in ["ish", "mactop", "view", "gh", "syncthing", "slsk", "bylaws", "shuck"] { return "joshuarli" }
+  if prog in ["ish", "view", "gh", "syncthing", "slsk", "bylaws", "shuck"] { return "joshuarli" }
   ""
 }
 
@@ -278,8 +277,8 @@ proc applications() -> Result[Path, Error] {
   Ok(Path(if configured == "" { "/Applications" } else { configured }))
 }
 
-pure app_name(tool: Str) -> Str {
-  if tool == "mactop" { "mactop.app" } else { "View.app" }
+pure app_name(_tool: Str) -> Str {
+  "View.app"
 }
 
 proc is_real_dir(location: Path) -> Bool {
@@ -289,14 +288,6 @@ proc is_real_dir(location: Path) -> Bool {
   }
 }
 
-pure mactop_agent(site: sync_locked.Site) -> Str {
-  let program = fp"{site.dest}/mactop"
-  f"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>{program}</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
-}
-
-pure agent_path(site: sync_locked.Site) -> Path {
-  fp"{site.home}/Library/LaunchAgents/com.mactop.plist"
-}
 
 proc require_managed(site: sync_locked.Site, ownership: Path, tool: Str, location: Path, kind: Str) -> Result[Unit, Error] {
   let stat = match fs.stat(location, follow_symlinks: false) {
@@ -314,7 +305,6 @@ proc require_managed(site: sync_locked.Site, ownership: Path, tool: Str, locatio
 
 proc require_app_slots(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[Unit, Error] {
   require_managed(site, ownership, tool, fp"{applications()?}/{app_name(tool)}", "D")?
-  if tool == "mactop" { require_managed(site, ownership, tool, agent_path(site), "F")? }
   Ok()
 }
 
@@ -330,24 +320,6 @@ proc app_stale(site: sync_locked.Site, tool: Str, app: Path) -> Bool {
   installed != bundled
 }
 
-proc suffix() -> Result[Str, Error] {
-  Ok(random.bytes(8)?.sha256().hex()[0..8])
-}
-
-proc replace_agent(site: sync_locked.Site, agent: Path) -> Result[Unit, Error] {
-  let stage = fs.tempdir_in(agent.parent())?
-  defer { stage.close()? }
-  let file = fp"{stage.host_path()?}/agent"
-  file.write(mactop_agent(site))?
-  fs.fsync(file)?
-  file.rename(to: agent, overwrite: true)
-}
-
-proc start_agent(site: sync_locked.Site, agent: Path, domain: Str) -> Result[Unit, Error] {
-  command(site, ["launchctl", "bootout", domain, agent.display()], false)?
-  command(site, ["launchctl", "bootstrap", domain, agent.display()], true)?
-  command(site, ["launchctl", "kickstart", "-k", f"{domain}/com.mactop"], true)
-}
 
 pure reason(failure: Error) -> Str {
   let parts = failure.message.split(": ")
@@ -362,43 +334,6 @@ proc put_back(app: Path, aside: Path) -> List[Str] {
   }
 }
 
-proc restore_app(app: Path, aside: Path, had: Bool) -> List[Str] {
-  match app.remove(missing_ok: true) {
-    Ok(_) => {}
-    Err(failure) => {
-      return [f"cannot remove {app}: {reason(failure)}{if had { f"; previous bundle is at {aside}" } else { "" }}"]
-    }
-  }
-  if had { put_back(app, aside) } else { [] }
-}
-
-proc restore_agent(site: sync_locked.Site, agent: Path, backup: Path, had: Bool, domain: Str, launching: Bool) -> List[Str] {
-  var failures: List[Str] = []
-  if had {
-    match backup.rename(to: agent, overwrite: true) {
-      Ok(_) => {}
-      Err(failure) => { failures = failures.push(f"cannot restore {agent}: {reason(failure)}") }
-    }
-  } else {
-    match agent.remove(missing_ok: true) {
-      Ok(_) => {}
-      Err(failure) => { failures = failures.push(f"cannot remove {agent}: {reason(failure)}") }
-    }
-  }
-  return failures when !launching
-  match command(site, ["launchctl", "bootout", f"{domain}/com.mactop"], false) {
-    Ok(_) => {}
-    Err(failure) => { failures = failures.push(failure.message) }
-  }
-  if had and failures.len() == 0 {
-    match command(site, ["launchctl", "bootstrap", domain, agent.display()], true) {
-      Ok(_) => {}
-      Err(failure) => { failures = failures.push(failure.message) }
-    }
-  }
-  failures
-}
-
 proc annotate(site: sync_locked.Site, failure: Error, rollback: List[Str]) -> Error {
   return failure when rollback.len() == 0
   if failure is ReleaseError.Command {
@@ -408,51 +343,6 @@ proc annotate(site: sync_locked.Site, failure: Error, rollback: List[Str]) -> Er
   failure
 }
 
-proc prepare_agent(site: sync_locked.Site, agent: Path, backup: Path, had: Bool) -> Result[Unit, Error] {
-  agent.parent().mkdir(parents: true)?
-  if had { fs.link(agent, backup, follow_symlinks: false)? }
-  Ok()
-}
-
-proc load_agent(site: sync_locked.Site, app: Path, aside: Path, had_app: Bool) -> Result[List[sync_ownership.Owned], Error] {
-  let agent = agent_path(site)
-  var claims = sync_locked.claim_dirs(site, agent.parent())?
-  let backup = fp"{agent.parent()}/.com.mactop.plist.previous.{suffix()?}"
-  let had = sync_locked.lexists(agent)
-  match prepare_agent(site, agent, backup, had) {
-    Ok(_) => {}
-    Err(failure) => {
-      let _ = backup.remove(missing_ok: true)
-      return Err(annotate(site, failure, restore_app(app, aside, had_app)))
-    }
-  }
-  let domain = f"gui/{unix.id()?.uid}"
-  match replace_agent(site, agent) {
-    Ok(_) => {}
-    Err(failure) => {
-      let _ = backup.remove(missing_ok: true)
-      return Err(annotate(site, failure, restore_app(app, aside, had_app)))
-    }
-  }
-  match fs.fsync(agent.parent()) {
-    Ok(_) => {}
-    Err(failure) => {
-      let rollback = restore_app(app, aside, had_app) + restore_agent(site, agent, backup, had, domain, false)
-      return Err(annotate(site, failure, rollback))
-    }
-  }
-  claims = claims.push(sync_locked.owned("F", agent))
-  match start_agent(site, agent, domain) {
-    Ok(_) => {}
-    Err(failure) => {
-      let rollback = restore_app(app, aside, had_app) + restore_agent(site, agent, backup, had, domain, true)
-      return Err(annotate(site, failure, rollback))
-    }
-  }
-  let _ = backup.remove(missing_ok: true)
-  sync_locked.ok(site, f"Loaded {agent}")
-  Ok(claims)
-}
 
 proc install_app(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[List[sync_ownership.Owned], Error] {
   let apps = applications()?
@@ -473,7 +363,7 @@ proc install_app(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[L
   let _ = fs.copy_file(source, executable, reflink: "never", mode: permissions, overwrite: true)?
   executable.chmod(permissions)?
   let info = fp"{staged}/Contents/Info.plist"
-  info.write(if tool == "mactop" { MACTOP_INFO } else { VIEW_INFO })?
+  info.write(VIEW_INFO)?
   command(site, ["codesign", "--force", "--sign", "-", staged.display()], true)?
   command(site, ["xattr", "-dr", "com.apple.quarantine", staged.display()], false)?
   require_app_slots(site, ownership, tool)?
@@ -489,8 +379,7 @@ proc install_app(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[L
     }
   }
   sync_locked.ok(site, f"Installed {app}")
-  var claims = [sync_locked.owned("D", app)]
-  if tool == "mactop" { claims = claims + load_agent(site, app, aside, had)? }
+  let claims = [sync_locked.owned("D", app)]
   if had { let _ = aside.remove(missing_ok: true) }
   Ok(claims)
 }

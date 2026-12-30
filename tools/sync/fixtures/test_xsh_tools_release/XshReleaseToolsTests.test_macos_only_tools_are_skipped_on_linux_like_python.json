@@ -7,7 +7,7 @@
     "applied": 0,
     "blocked": 0,
     "current": 0,
-    "failed": 3,
+    "failed": 2,
     "login": 0,
     "tolerated": 0
    },
@@ -20,11 +20,6 @@
      "state": "failed"
     },
     {
-     "detail": "RuntimeError: install mactop skipped: no linux musl release is published",
-     "name": "tool:mactop",
-     "state": "failed"
-    },
-    {
      "detail": "RuntimeError: install view skipped: no linux musl release is published",
      "name": "tool:view",
      "state": "failed"
@@ -33,7 +28,6 @@
   },
   "stderr": [
    "✗ Skipping bylaws: no linux musl release is published",
-   "✗ Skipping mactop: no linux musl release is published",
    "✗ Skipping view: no linux musl release is published"
   ],
   "stdout": [],

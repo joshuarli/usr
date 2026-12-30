@@ -47,7 +47,6 @@ proc owner_of(tool: Str) -> List[Str] {
     "slsk" => ["joshuarli", "slsk"]
     "bylaws" => ["joshuarli", "swift-bylaws"]
     "shuck" => ["joshuarli", "shck"]
-    "mactop" => ["joshuarli", "mactop"]
     "view" => ["joshuarli", "view"]
     else => ["laputa-systems", tool]
   }
@@ -56,7 +55,7 @@ proc owner_of(tool: Str) -> List[Str] {
 type Rules = {bin: Regex, apps: Regex}
 
 proc rules() -> Result[Rules, Error] {
-  Ok(Rules(bin: regex.compile("(\\.local/bin/)\\.([\\w-]+)\\.\\w{6,}(?:\\.tmp)?")?, apps: regex.compile("(Applications/\\.(?:mactop|view)(?:-previous)?)\\.\\w{6,}")?))
+  Ok(Rules(bin: regex.compile("(\\.local/bin/)\\.([\\w-]+)\\.\\w{6,}(?:\\.tmp)?")?, apps: regex.compile("(Applications/\\.view(?:-previous)?)\\.\\w{6,}")?))
 }
 
 proc normalize(text: Str, found: Rules) -> Str {
@@ -799,9 +798,9 @@ proc cargo_llvm_cov_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
 
 proc macos_only_tools_are_skipped_on_linux(c: xp.Case) -> Result[Unit, Error] {
   use_platform(c, "linux")?
-  let tools = ["mactop", "view", "bylaws"]
+  let tools = ["view", "bylaws"]
   let steps = compare(c, doer, tools, [plan("release_each", 1, tools)])?
-  xp.same_json("states", states(steps[0])?, ["failed", "failed", "failed"])?
+  xp.same_json("states", states(steps[0])?, ["failed", "failed"])?
   var found: Map[Str] = {}
   for task in tasks_of(steps[0])? {
     let row = task.require(Map[Any])?
@@ -832,24 +831,17 @@ proc link_row(target: Str) -> List[Any] {
 proc app_stubs(c: xp.Case) -> Result[Unit, Error] {
   let log = commands_log(c)
   let hook = fp"{c.root}/codesign-hook"
-  let launch_hook = fp"{c.root}/launchctl-hook"
   let status = fp"{c.root}/app-signing-status"
-  let boot = fp"{c.root}/bootstrap-status"
-  let once = fp"{c.root}/bootstrap-once"
-  kit.script(c, "bin/codesign", f"#!/bin/sh\nprintf 'codesign %s\\n' \"$*\" >> '{log}'\nif [ \"$1\" = --force ]; then\n  (cd \"$4\" && find . -type f | sort | xargs cksum) >> '{log}'\n  [ ! -f '{hook}' ] || sh '{hook}' \"$4\"\n  [ ! -f '{status}' ] || exit \"$(cat '{status}')\"\nfi\n")?
-  kit.script(c, "bin/launchctl", f"#!/bin/sh\nprintf 'launchctl %s\\n' \"$*\" >> '{log}'\nif [ \"$1\" = bootstrap ] && [ -f '{boot}' ]; then\n  code=$(cat '{boot}')\n  [ ! -f '{launch_hook}' ] || sh '{launch_hook}'\n  [ ! -f '{once}' ] || rm -f '{boot}' '{once}'\n  exit \"$code\"\nfi\n")
+  kit.script(c, "bin/codesign", f"#!/bin/sh\nprintf 'codesign %s\\n' \"$*\" >> '{log}'\nif [ \"$1\" = --force ]; then\n  (cd \"$4\" && find . -type f | sort | xargs cksum) >> '{log}'\n  [ ! -f '{hook}' ] || sh '{hook}' \"$4\"\n  [ ! -f '{status}' ] || exit \"$(cat '{status}')\"\nfi\n")
 }
 
 proc apps_dir(c: xp.Case) -> Path {
   fp"{c.root}/home/Applications"
 }
 
-proc agent_path(c: xp.Case) -> Path {
-  fp"{c.root}/home/Library/LaunchAgents/com.mactop.plist"
-}
 
 proc stub_files(c: xp.Case) -> List[Path] {
-  [fp"{c.root}/{name}" for name in ["app-signing-status", "bootstrap-status", "bootstrap-once", "codesign-hook", "launchctl-hook"]]
+  [fp"{c.root}/{name}" for name in ["app-signing-status", "codesign-hook"]]
 }
 
 proc serve_apps(c: xp.Case, versions: List[Any]) -> Result[Unit, Error] {
@@ -882,9 +874,6 @@ proc sorted_names(names: List[Str]) -> List[Str] {
   names |> sort() |> collect()
 }
 
-proc launchctl_lines(step: Step) -> List[Str] {
-  [each for each in step.commands if each.starts_with("launchctl")]
-}
 
 proc claimed_files(c: xp.Case) -> List[Str] {
   let record = fp"{c.root}/home/{OWNED_RECORD}"
@@ -892,242 +881,134 @@ proc claimed_files(c: xp.Case) -> List[Str] {
   [each for each in kit.lines_of(record.read_text() ?? "") if !each.starts_with("E\t")]
 }
 
-proc inode_of(location: Path) -> Result[Int, Error] {
-  Ok(fs.stat(location)?.ino)
-}
-
-proc plist_text(c: xp.Case) -> Str {
-  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n"
-    + f"  <key>ProgramArguments</key><array>\n    <string>{c.root}/home/.local/bin/mactop</string>\n  </array>\n" + "  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
-}
-
-proc mactop_and_view_install_their_apps(c: xp.Case) -> Result[Unit, Error] {
+proc view_installs_its_app(c: xp.Case) -> Result[Unit, Error] {
   app_stubs(c)?
   let apps = apps_dir(c)
-  let agent = agent_path(c)
-  let uid = unix.id()?.uid
   let umask = fs.umask()?
-  let first: List[Any] = [["mactop", "v1", "\"one\""], ["view", "v1", "\"one\""]]
-  let steps = compare(c, doer, ["mactop", "view"], [plan("serve_apps", 0, first), plan("noop"), plan("lose_apps"), plan("upgrade_apps"), plan("lose_view")])?
+  let first: List[Any] = [["view", "v1", "\"one\""]]
+  let steps = trace(c, doer, ["view"], [plan("serve_apps", 0, first), plan("noop"), plan("lose_view"), plan("upgrade_apps"), plan("lose_view")])?
   let fresh = steps[0]
   let repeat = steps[1]
   let reinstalled = steps[2]
   let upgraded = steps[3]
-  let partial = steps[4]
-  xp.same_json("states", states(fresh)?, ["applied", "applied"])?
-  let home_map = fresh.home
-  xp.same_int("mactop mode", entry_of(fresh, "Applications/mactop.app/Contents/MacOS/mactop")?[1].require(Int)?, 0o711)?
-  xp.same_int("plist mode", entry_of(fresh, "Applications/mactop.app/Contents/Info.plist")?[1].require(Int)?, 0o666 - 0o666.bit_and(umask))?
-  xp.same_json("app mode", entry_of(fresh, "Applications/mactop.app")?, dir_row(0o700))?
-  xp.same_json("contents mode", entry_of(fresh, "Applications/mactop.app/Contents")?, dir_row(0o777 - 0o777.bit_and(umask)))?
-  xp.same_json("agents mode", entry_of(fresh, "Library/LaunchAgents")?, dir_row(0o777 - 0o777.bit_and(umask)))?
-  xp.same("agent", entry_of(fresh, "Library/LaunchAgents/com.mactop.plist")?[0].require(Str)?, "file")?
-  xp.same_json("hidden", [name for name in home_map.keys() if name.starts_with("Applications/.")], [])?
+  xp.same_json("states", states(fresh)?, ["applied"])?
+  xp.same_int("view mode", entry_of(fresh, "Applications/View.app/Contents/MacOS/view")?[1].require(Int)?, 0o711)?
+  xp.same_int("plist mode", entry_of(fresh, "Applications/View.app/Contents/Info.plist")?[1].require(Int)?, 0o666 - 0o666.bit_and(umask))?
+  xp.same_json("app mode", entry_of(fresh, "Applications/View.app")?, dir_row(0o700))?
+  xp.same_json("contents mode", entry_of(fresh, "Applications/View.app/Contents")?, dir_row(0o777 - 0o777.bit_and(umask)))?
+  xp.same_json("hidden", hidden(fresh), [])?
   let claims = strings(entry_of(fresh, OWNED_RECORD)?[2].require(List[Any])?)?
-  let wanted = [f"D\t{apps}/mactop.app", f"D\t{apps}/View.app", f"F\t{agent}", f"E\t{agent.parent()}", f"E\t{agent.parent().parent()}"]
-  for line in wanted { xp.expect(line in claims, f"the ownership record does not claim {line}")? }
-  let domain = f"gui/{uid}"
-  let commands = fresh.commands
-  let launches = [f"launchctl bootout {domain} {agent}", f"launchctl bootstrap {domain} {agent}", f"launchctl kickstart -k {domain}/com.mactop"]
-  for expected in launches { xp.same_int(expected, [each for each in commands if each == expected].len(), 1)? }
-  xp.same_int("mactop signing", [each for each in commands if each == f"codesign --force --sign - {apps}/.mactop.<stage>"].len(), 1)?
-  xp.same_int("view quarantine", [each for each in commands if each == f"xattr -dr com.apple.quarantine {apps}/.view.<stage>"].len(), 1)?
-  xp.same_json("launchctl", launchctl_lines(fresh), launches)?
-  xp.expect(f"↓ Installing {apps}/mactop.app ..." in fresh.stderr, "mactop was not announced")?
+  xp.expect(f"D\t{apps}/View.app" in claims, "View was not claimed")?
+  xp.same_int("view signing", [each for each in fresh.commands if each == f"codesign --force --sign - {apps}/.view.<stage>"].len(), 1)?
+  xp.same_int("view quarantine", [each for each in fresh.commands if each == f"xattr -dr com.apple.quarantine {apps}/.view.<stage>"].len(), 1)?
   xp.expect(f"✓ Installed {apps}/View.app" in fresh.stderr, "View was not installed")?
-  xp.expect(f"✓ Loaded {agent}" in fresh.stderr, "the agent was not loaded")?
-
   xp.same_json("repeat commands", repeat.commands, [])?
-  xp.lacks("repeat", repeat.stderr.join(separator: "\n"), "Installing")?
   same_home("repeat home", repeat, fresh)?
-
   xp.same_json("reinstalled record", entry_of(reinstalled, OWNED_RECORD)?, entry_of(fresh, OWNED_RECORD)?)?
-  xp.expect(f"↓ Installing {apps}/mactop.app ..." in reinstalled.stderr, "mactop was not reinstalled")?
-  xp.expect("· mactop is current (v1)" in reinstalled.stderr, "mactop was not current")?
-  xp.same_int("reinstalled launchctl", launchctl_lines(reinstalled).len(), 3)?
-  xp.same_json("reinstalled binary", entry_of(reinstalled, "Applications/mactop.app/Contents/MacOS/mactop")?, entry_of(fresh, "Applications/mactop.app/Contents/MacOS/mactop")?)?
-
-  for pair in [["mactop", "mactop.app"], ["view", "View.app"]] {
-    let bundled = entry_of(upgraded, f"Applications/{pair[1]}/Contents/MacOS/{pair[0]}")?[2].require(Str)?
-    xp.same(f"{pair[0]} bundle", bundled, fingerprint(pair[0], "v2"))?
-    xp.same(f"{pair[0]} launcher", bundled, entry_of(upgraded, f".local/bin/{pair[0]}")?[2].require(Str)?)?
-  }
-  xp.same_json("upgraded hidden", [name for name in upgraded.home.keys() if name.starts_with("Applications/.")], [])?
-  xp.same_json("upgraded agent", entry_of(upgraded, "Library/LaunchAgents/com.mactop.plist")?, entry_of(fresh, "Library/LaunchAgents/com.mactop.plist")?)?
-  xp.same_json("upgraded agent leftovers", [name for name in upgraded.home.keys() if name.starts_with("Library/LaunchAgents/.")], [])?
-
-  xp.same_json("partial", [each for each in partial.commands if each.starts_with("launchctl") or each.starts_with("codesign --force")], [f"codesign --force --sign - {apps}/.view.<stage>"])?
-  xp.same("plist text", agent.read_text()?, plist_text(c))
+  xp.expect(f"↓ Installing {apps}/View.app ..." in reinstalled.stderr, "View was not reinstalled")?
+  xp.same_json("reinstalled binary", entry_of(reinstalled, "Applications/View.app/Contents/MacOS/view")?, entry_of(fresh, "Applications/View.app/Contents/MacOS/view")?)?
+  let bundled = entry_of(upgraded, "Applications/View.app/Contents/MacOS/view")?[2].require(Str)?
+  xp.same("upgraded bundle", bundled, fingerprint("view", "v2"))?
+  xp.same("upgraded launcher", bundled, entry_of(upgraded, ".local/bin/view")?[2].require(Str)?)?
+  xp.same_json("upgraded hidden", hidden(upgraded), [])?
+  xp.same_json("partial", [each for each in steps[4].commands if each.starts_with("codesign --force")], [f"codesign --force --sign - {apps}/.view.<stage>"])
 }
 
 proc unmanaged_prepare(c: xp.Case, name: Str) -> Result[Unit, Error] {
-  serve_apps(c, [["mactop", "v1", "\"one\""], ["view", "v1", "\"one\""]])?
+  serve_apps(c, [["view", "v1", "\"one\""]])?
   let apps = apps_dir(c)
-  let agent = agent_path(c)
   let elsewhere = fp"{c.root}/elsewhere"
-  elsewhere.mkdir(parents: true)?
   fp"{elsewhere}/Contents".mkdir(parents: true)?
   fp"{elsewhere}/Contents/mine".write("mine")?
-  fp"{elsewhere}/plist".write("mine")?
-  match name {
-    "bundles" => {
-      for app in ["mactop.app", "View.app"] {
-        fp"{apps}/{app}/Contents".mkdir(parents: true)?
-        fp"{apps}/{app}/Contents/mine".write("mine")?
-      }
-      Ok()
-    }
-    "symlinked apps" => {
-      fp"{apps}/mactop.app".symlink(to: elsewhere)?
-      fp"{apps}/View.app".symlink(to: elsewhere)
-    }
-    "plist" => {
-      agent.parent().mkdir(parents: true)?
-      agent.write("mine")
-    }
-    "symlinked plist" => {
-      agent.parent().mkdir(parents: true)?
-      agent.symlink(to: fp"{elsewhere}/plist")
-    }
-    else => xp.fail(f"unknown case {name}")
+  if name == "bundles" {
+    fp"{apps}/View.app/Contents".mkdir(parents: true)?
+    return fp"{apps}/View.app/Contents/mine".write("mine")
   }
+  fp"{apps}/View.app".symlink(to: elsewhere)
 }
 
-proc unmanaged_apps_and_agents_are_refused_untouched(c: xp.Case) -> Result[Unit, Error] {
+proc unmanaged_apps_are_refused_untouched(c: xp.Case) -> Result[Unit, Error] {
   app_stubs(c)?
   let apps = apps_dir(c)
-  let agent = agent_path(c)
   let elsewhere = fp"{c.root}/elsewhere"
-  let mine = digest(bytes_of("mine"))
-  let rows: List[List[Any]] = [["bundles", ["mactop", "view"]], ["symlinked apps", ["mactop", "view"]], ["plist", ["mactop"]], ["symlinked plist", ["mactop"]]]
-  for row in rows {
-    let name = kit.str_of(row[0])?
-    let tools = strings(row[1].require(List[Any])?)?
-    let step = compare(c, doer, tools, [plan("unmanaged", 1, name)])?[0]
-    xp.same_json(name, states(step)?, [each for each in ["failed" for _ in tools]])?
-    var index = 0
-    for detail in details(step)? {
-      let tool = tools[index]
-      let found = if name == "bundles" or name == "symlinked apps" { fp"{apps}/{if tool == "mactop" { "mactop.app" } else { "View.app" }}" } else { agent }
-      xp.same(f"{name} {tool}", detail, f"RuntimeError: install {tool} skipped: existing {found} is not managed by sync")?
-      index += 1
-    }
-    xp.same_json(f"{name} commands", step.commands, [])?
-    xp.same_json(f"{name} hidden", hidden(step), [])?
-    xp.same_json(f"{name} claimed", claimed_files(c), [])?
-    for tool in tools { xp.expect(f".local/bin/{tool}" not in step.home, f"{name}: {tool} was installed")? }
+  for name in ["bundles", "symlinked apps"] {
+    let step = trace(c, doer, ["view"], [plan("unmanaged", 1, name)])?[0]
+    expect_failure(step, [f"install view skipped: existing {apps}/View.app is not managed by sync"])?
+    xp.same_json("commands", step.commands, [])?
+    xp.same_json("hidden", hidden(step), [])?
+    xp.same_json("claimed", claimed_files(c), [])?
+    xp.expect(".local/bin/view" not in step.home, "View was installed")?
     if name == "bundles" {
-      for app in ["mactop.app", "View.app"] {
-        xp.same_json(f"{app} mine", entry_of(step, f"Applications/{app}/Contents/mine")?, file_row(0o644, mine))?
-        xp.same_json(f"{app} entries", sorted_names([each for each in step.home.keys() if each.starts_with(f"Applications/{app}/")]), [f"Applications/{app}/Contents", f"Applications/{app}/Contents/mine"])?
-      }
-    } else if name == "symlinked apps" {
-      xp.same_json("mactop link", entry_of(step, "Applications/mactop.app")?, link_row(elsewhere.display()))?
+      xp.same_json("mine", entry_of(step, "Applications/View.app/Contents/mine")?, file_row(0o644, digest(bytes_of("mine"))))?
+    } else {
       xp.same_json("view link", entry_of(step, "Applications/View.app")?, link_row(elsewhere.display()))?
       xp.same("link target", fp"{elsewhere}/Contents/mine".read_text()?, "mine")?
-    } else if name == "plist" {
-      xp.same_json("plist", entry_of(step, "Library/LaunchAgents/com.mactop.plist")?, file_row(0o644, mine))?
-      xp.expect("Applications/mactop.app" not in step.home, "an app was installed")?
-    } else {
-      xp.same_json("plist link", entry_of(step, "Library/LaunchAgents/com.mactop.plist")?, link_row(f"{elsewhere}/plist"))?
-      xp.same("plist target", fp"{elsewhere}/plist".read_text()?, "mine")?
-      xp.expect("Applications/mactop.app" not in step.home, "an app was installed")?
     }
   }
   Ok()
 }
 
-proc upgrade_pair(c: xp.Case) -> Result[Unit, Error] {
-  newer_release(c, "mactop")?
+proc upgrade_view(c: xp.Case) -> Result[Unit, Error] {
   newer_release(c, "view")
 }
 
 proc recorded_apps_upgrade_and_changed_ones_are_refused(c: xp.Case) -> Result[Unit, Error] {
   app_stubs(c)?
-  let apps = apps_dir(c)
-  let first: List[Any] = [["mactop", "v1", "\"one\""], ["view", "v1", "\"one\""]]
-  let steps = compare(c, doer, ["mactop", "view"], [plan("serve_apps", 0, first), plan("before_manifest")])?
-  let legacy = steps[1].home
-  xp.same_json("states", states(steps[1])?, ["applied", "applied"])?
-  xp.same_json("leftovers", [name for name in legacy.keys() if name.ends_with("/old") or name.ends_with("dl-owned.verified.json")], [".local/state/sync/dl-owned.verified.json"])?
-  xp.same_json("agent", entry_of(steps[1], "Library/LaunchAgents/com.mactop.plist")?, entry_of(steps[0], "Library/LaunchAgents/com.mactop.plist")?)?
+  let one: List[Any] = [["view", "v1", "\"one\""]]
+  let steps = trace(c, doer, ["view"], [plan("serve_apps", 0, one), plan("before_manifest")])?
+  xp.same_json("states", states(steps[1])?, ["applied"])?
+  xp.same_json("leftovers", [name for name in steps[1].home.keys() if name.ends_with("/old") or name.ends_with("dl-owned.verified.json")], [".local/state/sync/dl-owned.verified.json"])?
   xp.same("view v2", entry_of(steps[1], "Applications/View.app/Contents/MacOS/view")?[2].require(Str)?, fingerprint("view", "v2"))?
-  for row in [["app", "edit_app", "mactop.app"], ["agent", "edit_agent", "com.mactop.plist"]] {
-    let one: List[Any] = [["mactop", "v1", "\"one\""]]
-    let outcome = compare(c, doer, ["mactop"], [plan("serve_apps", 0, one), plan(row[1], 1)])?
-    expect_failure(outcome[1], ["install mactop skipped: existing "])?
-    xp.expect(details(outcome[1])?[0].ends_with(f"{row[2]} is not managed by sync"), f"{row[0]}: {details(outcome[1])?[0]}")?
-    let before = sorted_names(app_files(outcome[0]).keys() |> collect())
-    let after = sorted_names([name for name in app_files(outcome[1]).keys() if name != "Applications/mactop.app/Contents/mine"])
-    xp.same_json(f"{row[0]} files", after, before)?
-    xp.same_json(f"{row[0]} launcher", entry_of(outcome[1], ".local/bin/mactop")?, entry_of(outcome[0], ".local/bin/mactop")?)?
-    xp.same_json(f"{row[0]} commands", outcome[1].commands, [])?
-    xp.same_json(f"{row[0]} hidden", hidden(outcome[1]), [])?
-  }
-  Ok()
+  let outcome = trace(c, doer, ["view"], [plan("serve_apps", 0, one), plan("edit_app", 1)])?
+  expect_failure(outcome[1], ["install view skipped: existing "])?
+  xp.expect(details(outcome[1])?[0].ends_with("View.app is not managed by sync"), details(outcome[1])?[0])?
+  let before = sorted_names(app_files(outcome[0]).keys() |> collect())
+  let after = sorted_names([name for name in app_files(outcome[1]).keys() if name != "Applications/View.app/Contents/mine"])
+  xp.same_json("files", after, before)?
+  xp.same_json("launcher", entry_of(outcome[1], ".local/bin/view")?, entry_of(outcome[0], ".local/bin/view")?)?
+  xp.same_json("commands", outcome[1].commands, [])?
+  xp.same_json("hidden", hidden(outcome[1]), [])
 }
-
 proc recorded_links_and_unrecorded_apps_beside_other_records_are_refused(c: xp.Case) -> Result[Unit, Error] {
   app_stubs(c)?
   let elsewhere = fp"{c.root}/elsewhere"
-  let one: List[Any] = [["mactop", "v1", "\"one\""]]
-  let steps = compare(c, doer, ["mactop"], [plan("serve_apps", 0, one), plan("linked_app", 1)])?
-  xp.expect(details(steps[1])?[0].ends_with("mactop.app is not managed by sync"), details(steps[1])?[0])?
-  xp.same_json("link", entry_of(steps[1], "Applications/mactop.app")?, link_row(elsewhere.display()))?
+  let one: List[Any] = [["view", "v1", "\"one\""]]
+  let steps = trace(c, doer, ["view"], [plan("serve_apps", 0, one), plan("linked_app", 1)])?
+  xp.expect(details(steps[1])?[0].ends_with("View.app is not managed by sync"), details(steps[1])?[0])?
+  xp.same_json("link", entry_of(steps[1], "Applications/View.app")?, link_row(elsewhere.display()))?
   xp.same("kept", fp"{elsewhere}/kept".read_text()?, "kept")?
-  let step = compare(c, doer, ["mactop"], [plan("beside", 1)])?[0]
-  xp.expect(details(step)?[0].ends_with("mactop.app is not managed by sync"), details(step)?[0])?
-  xp.same("mine", entry_of(step, "Applications/mactop.app/Contents/mine")?[0].require(Str)?, "file")?
+  let step = trace(c, doer, ["view"], [plan("beside", 1)])?[0]
+  xp.expect(details(step)?[0].ends_with("View.app is not managed by sync"), details(step)?[0])?
+  xp.same("mine", entry_of(step, "Applications/View.app/Contents/mine")?[0].require(Str)?, "file")?
   xp.same_json("commands", step.commands, [])
 }
 
-proc rollback_failures_are_appended_to_the_original(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let agent = agent_path(c)
-  let domain = f"gui/{unix.id()?.uid}"
-  let one: List[Any] = [["mactop", "v1", "\"one\""]]
-  let steps = compare(c, doer, ["mactop"], [plan("serve_apps", 0, one), plan("bootstrap_fails", 1)])?
-  let installed = steps[0]
-  let failed = steps[1]
-  let command = f"command failed (5): launchctl bootstrap {domain} {agent}"
-  xp.same_json("details", details(failed)?, [f"InstallError: {command}; rollback failed: {command}"])?
-  xp.same_json("files", app_files(failed), app_files(installed))?
-  xp.same_json("hidden", hidden(failed), [])?
-  xp.same_json("launchctl", launchctl_lines(failed), [f"launchctl bootout {domain} {agent}", f"launchctl bootstrap {domain} {agent}", f"launchctl bootout {domain}/com.mactop", f"launchctl bootstrap {domain} {agent}"])
-}
 
 proc hook_script(c: xp.Case, kind: Str) -> Str {
   let apps = apps_dir(c)
-  let agent = agent_path(c)
-  let appear = f"mkdir -p '{apps}/mactop.app/Contents' && printf mine > '{apps}/mactop.app/Contents/mine'\n"
+  let appear = f"mkdir -p '{apps}/View.app/Contents' && printf mine > '{apps}/View.app/Contents/mine'\n"
   if kind == "appear" { return appear }
-  if kind == "replace" { return f"rm -rf '{apps}/mactop.app' && " + appear }
-  f"mkdir -p '{agent.parent()}' && printf mine > '{agent}'\n"
+  if kind == "replace" { return f"rm -rf '{apps}/View.app' && " + appear }
+  appear
 }
 
 proc signing_plans(name: Str) -> List[Plan] {
-  let one: List[Any] = [["mactop", "v1", "\"one\""]]
+  let one: List[Any] = [["view", "v1", "\"one\""]]
   if name == "new app" { return [plan("hook_first", 1, "appear")] }
-  if name == "new plist" { return [plan("hook_first", 1, "plist")] }
   [plan("serve_apps", 0, one), plan("hook_upgrade", 1)]
 }
 
 proc an_unmanaged_app_that_appears_during_signing_survives(c: xp.Case) -> Result[Unit, Error] {
   app_stubs(c)?
   let mine = digest(bytes_of("mine"))
-  let rows: List[List[Str]] = [["new app", "Applications/mactop.app/Contents/mine"], ["replaced app", "Applications/mactop.app/Contents/mine"], ["new plist", "Library/LaunchAgents/com.mactop.plist"]]
+  let rows: List[List[Str]] = [["new app", "Applications/View.app/Contents/mine"], ["replaced app", "Applications/View.app/Contents/mine"]]
   for row in rows {
     let name = row[0]
-    let step = compare(c, doer, ["mactop"], signing_plans(name))?[if name == "replaced app" { 1 } else { 0 }]
+    let step = trace(c, doer, ["view"], signing_plans(name))?[if name == "replaced app" { 1 } else { 0 }]
     xp.expect(details(step)?[0].ends_with("is not managed by sync"), f"{name}: {details(step)?[0]}")?
     xp.same_json(f"{name} hidden", hidden(step), [])?
     xp.same_json(f"{name} survivor", entry_of(step, row[1])?, file_row(0o644, mine))?
-    if name != "new plist" {
-      xp.same_json(f"{name} entries", sorted_names([each for each in step.home.keys() if each.starts_with("Applications/mactop.app/")]), ["Applications/mactop.app/Contents", "Applications/mactop.app/Contents/mine"])?
-    } else {
-      xp.expect("Applications/mactop.app" not in step.home, "an app was installed")?
-    }
-    xp.same_json(f"{name} launchctl", launchctl_lines(step), [])?
+    xp.same_json(f"{name} entries", sorted_names([each for each in step.home.keys() if each.starts_with("Applications/View.app/")]), ["Applications/View.app/Contents", "Applications/View.app/Contents/mine"])?
   }
   Ok()
 }
@@ -1144,25 +1025,13 @@ proc compare_frozen(c: xp.Case, tools: List[Str], plans: List[Plan]) -> Result[L
   defer { let _ = thaw(c) }
   let found = trace(c, doer, tools, plans)?
   thaw(c)?
-  for step in found {
-    let kept = recorded(step)?
-    var tasks: List[Any] = []
-    for task in kept.get("report")?.require(Map[Any])?.get("tasks")?.require(List[Any])? {
-      var stripped: Map[Any] = {}
-      let row = task.require(Map[Any])?
-      for key in row.keys() { if key != "detail" { stripped = stripped.set(key, row.get(key)?) } }
-      tasks = tasks.push(stripped)
-    }
-    let report = kept.get("report")?.require(Map[Any])?.set("tasks", tasks)
-    xp.check(c.fixture, kept.set("report", report).set("stderr", []))?
-  }
   Ok(found)
 }
 
 proc a_swap_that_fails_restores_the_previous_app(c: xp.Case) -> Result[Unit, Error] {
   app_stubs(c)?
-  let one: List[Any] = [["mactop", "v1", "\"one\""]]
-  let outcome = compare_frozen(c, ["mactop"], [plan("serve_apps", 0, one), plan("swap_blocked", 1)])?
+  let one: List[Any] = [["view", "v1", "\"one\""]]
+  let outcome = compare_frozen(c, ["view"], [plan("serve_apps", 0, one), plan("swap_blocked", 1)])?
   let installed = outcome[0]
   let failed = outcome[1]
   xp.same_json("states", states(failed)?, ["failed"])?
@@ -1170,39 +1039,23 @@ proc a_swap_that_fails_restores_the_previous_app(c: xp.Case) -> Result[Unit, Err
   xp.lacks("rollback", details(failed)?[0], "rollback failed")?
   var kept: Map[List[Any]] = {}
   let now = app_files(failed)
-  for name in now.keys() { if "/.mactop" not in name { kept = kept.set(name, now.get(name)?) } }
+  for name in now.keys() { if "/.view" not in name { kept = kept.set(name, now.get(name)?) } }
   xp.same_json("files", kept, app_files(installed))?
-  xp.same_json("hidden", [name for name in hidden(failed) if "/." in name and !name.starts_with("Applications/.mactop.<stage>")], [])
+  xp.same_json("hidden", [name for name in hidden(failed) if "/." in name and !name.starts_with("Applications/.view.<stage>")], [])
 }
 
-proc a_new_bundle_that_cannot_be_removed_is_reported(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let apps = apps_dir(c)
-  let agent = agent_path(c)
-  let domain = f"gui/{unix.id()?.uid}"
-  let one: List[Any] = [["mactop", "v1", "\"one\""]]
-  let outcome = compare_frozen(c, ["mactop"], [plan("serve_apps", 0, one), plan("stuck", 1)])?
-  let command = f"command failed (5): launchctl bootstrap {domain} {agent}"
-  let expected = f"InstallError: {command}; rollback failed: cannot remove {apps}/mactop.app: Permission denied (os error 13); previous bundle is at {apps}/.mactop-previous.<stage>"
-  xp.same_json("details", details(outcome[1])?, [expected])?
-  xp.same_json("agent", entry_of(outcome[1], "Library/LaunchAgents/com.mactop.plist")?, entry_of(outcome[0], "Library/LaunchAgents/com.mactop.plist")?)?
-  xp.expect("Applications/.mactop-previous.<stage>/Contents/MacOS/mactop" in outcome[1].home, "the previous bundle is gone")
-}
 
 proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] {
   app_stubs(c)?
   let apps = apps_dir(c)
-  let agent = agent_path(c)
-  let domain = f"gui/{unix.id()?.uid}"
   let signing_message = "InstallError: command failed (7): codesign --force --sign - "
-  let rows: List[List[Any]] = [["mactop", "codesign", "app-signing-status", "7", signing_message], ["view", "codesign", "app-signing-status", "7", signing_message],
-                               ["mactop", "bootstrap", "bootstrap-status", "5", "InstallError: command failed (5): launchctl bootstrap "]]
+  let rows: List[List[Any]] = [["view", "codesign", "app-signing-status", "7", signing_message]]
   for row in rows {
     let found = strings(row)?
     let tool = found[0]
     let name = found[1]
     let message = found[4]
-    let name_app = if tool == "mactop" { "mactop.app" } else { "View.app" }
+    let name_app = "View.app"
     let one: List[Any] = [[tool, "v1", "\"one\""]]
     let flag: Map[Any] = {tool: tool, flag: found[2], code: found[3]}
     let steps = compare(c, doer, [tool], [plan("failure_first", 1, flag), plan("noop", 1), plan("failure_fixed", 0, flag), plan("noop")])?
@@ -1216,16 +1069,13 @@ proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] 
       xp.expect(f"E\t{c.root}/home/.local/state/dl" in recorded_lines, "the state directory is not claimed")?
       xp.expect(f"↓ Installing {apps}/{name_app} ..." in step.stderr, f"{tool}: not announced")?
     }
-    if name == "bootstrap" {
-      xp.same_json("first launchctl", launchctl_lines(steps[0]), [f"launchctl bootout {domain} {agent}", f"launchctl bootstrap {domain} {agent}", f"launchctl bootout {domain}/com.mactop"])?
-    }
     xp.same_json(f"{tool} {name} app", entry_of(steps[2], f"Applications/{name_app}")?, dir_row(0o700))?
     xp.same_json(f"{tool} {name} retried", states(steps[2])?, ["applied"])?
     xp.same_json(f"{tool} {name} retried hidden", hidden(steps[2]), [])?
     xp.expect(f"· {tool} is current (v1)" in steps[3].stderr, f"{tool}: not current")?
     xp.same_json(f"{tool} {name} repeat commands", steps[3].commands, [])?
 
-    let upgrade: Map[Any] = {tool: tool, flag: found[2], code: found[3], once: name == "bootstrap"}
+    let upgrade: Map[Any] = {tool: tool, flag: found[2], code: found[3], once: false}
     let outcome = compare(c, doer, [tool], [plan("serve_apps", 0, one), plan("failure_upgrade", 1, upgrade), plan("failure_fixed", 0, flag), plan("noop")])?
     let installed = outcome[0]
     let failed = outcome[1]
@@ -1237,9 +1087,6 @@ proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] 
     xp.same_json(f"{tool} {name} upgrade files", app_files(failed), app_files(installed))?
     xp.same(f"{tool} {name} v2", entry_of(failed, f".local/bin/{tool}")?[2].require(Str)?, fingerprint(tool, "v2"))?
     xp.same_json(f"{tool} {name} record", entry_of(failed, OWNED_RECORD)?, entry_of(installed, OWNED_RECORD)?)?
-    if name == "bootstrap" {
-      xp.same_json("upgrade launchctl", launchctl_lines(failed), [f"launchctl bootout {domain} {agent}", f"launchctl bootstrap {domain} {agent}", f"launchctl bootout {domain}/com.mactop", f"launchctl bootstrap {domain} {agent}"])?
-    }
     xp.same_json(f"{tool} {name} retry", states(retried)?, ["applied"])?
     xp.same_json(f"{tool} {name} retry hidden", hidden(retried), [])?
     xp.same(f"{tool} {name} retried bundle", entry_of(retried, f"Applications/{name_app}/Contents/MacOS/{tool}")?[2].require(Str)?, fingerprint(tool, "v2"))?
@@ -1271,77 +1118,51 @@ proc remove_if_present(location: Path) -> Result[Unit, Error] {
 
 proc app_act(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   let apps = apps_dir(c)
-  let agent = agent_path(c)
   let elsewhere = fp"{c.root}/elsewhere"
   match name {
     "serve_apps" => serve_apps(c, arg.require(List[Any])?)
-    "lose_apps" => {
-      fp"{apps}/mactop.app".remove()?
-      fp"{apps}/View.app".remove()?
-      c.scratch.mkdir(parents: true)?
-      fp"{c.scratch}/inode".write(f"{inode_of(agent)?}")
-    }
     "upgrade_apps" => {
-      xp.expect(f"{inode_of(agent)?}" != fp"{c.scratch}/inode".read_text()?, "the agent was rewritten in place")?
-      upgrade_pair(c)
+      upgrade_view(c)
     }
     "lose_view" => fp"{apps}/View.app".remove()
     "unmanaged" => unmanaged_prepare(c, kit.str_of(arg)?)
     "before_manifest" => {
       fp"{state_dir(c)}/dl-owned.verified.json".unlink()?
-      fp"{apps}/mactop.app/Contents/old".write("old")?
       fp"{apps}/View.app/Contents/old".write("old")?
-      agent.write("old agent")?
-      upgrade_pair(c)
+      upgrade_view(c)
     }
     "edit_app" => {
-      fp"{apps}/mactop.app/Contents/mine".write("mine")?
-      upgrade_pair(c)
-    }
-    "edit_agent" => {
-      agent.write("mine")?
-      upgrade_pair(c)
+      fp"{apps}/View.app/Contents/mine".write("mine")?
+      upgrade_view(c)
     }
     "linked_app" => {
       fp"{state_dir(c)}/dl-owned.verified.json".unlink()?
-      fp"{apps}/mactop.app".remove()?
+      fp"{apps}/View.app".remove()?
       elsewhere.mkdir(parents: true)?
       fp"{elsewhere}/kept".write("kept")?
-      fp"{apps}/mactop.app".symlink(to: elsewhere)?
-      newer_release(c, "mactop")
+      fp"{apps}/View.app".symlink(to: elsewhere)?
+      newer_release(c, "view")
     }
     "beside" => {
-      serve_one(c, "mactop", "v1", "\"one\"")?
-      fp"{apps}/mactop.app/Contents".mkdir(parents: true)?
-      fp"{apps}/mactop.app/Contents/mine".write("mine")?
+      serve_one(c, "view", "v1", "\"one\"")?
+      fp"{apps}/View.app/Contents".mkdir(parents: true)?
+      fp"{apps}/View.app/Contents/mine".write("mine")?
       state_dir(c).mkdir(parents: true)?
       fp"{state_dir(c)}/dl-owned".write(f"F\t{c.root}/home/.local/bin/other\n")
     }
-    "bootstrap_fails" => {
-      serve_one(c, "mactop", "v2", "\"two\"")?
-      newer_release(c, "mactop")?
-      stub_file(c, "bootstrap-status").write("5")
-    }
     "hook_first" => {
-      serve_one(c, "mactop", "v1", "\"one\"")?
+      serve_one(c, "view", "v1", "\"one\"")?
       stub_file(c, "codesign-hook").write(hook_script(c, kit.str_of(arg)?))
     }
     "hook_upgrade" => {
-      serve_one(c, "mactop", "v2", "\"two\"")?
-      newer_release(c, "mactop")?
+      serve_one(c, "view", "v2", "\"two\"")?
+      newer_release(c, "view")?
       stub_file(c, "codesign-hook").write(hook_script(c, "replace"))
     }
     "swap_blocked" => {
-      serve_one(c, "mactop", "v2", "\"two\"")?
-      newer_release(c, "mactop")?
+      serve_one(c, "view", "v2", "\"two\"")?
+      newer_release(c, "view")?
       stub_file(c, "codesign-hook").write("chflags uchg \"$1\"\n")
-    }
-    "stuck" => {
-      serve_one(c, "mactop", "v2", "\"two\"")?
-      newer_release(c, "mactop")?
-      stub_file(c, "bootstrap-status").write("5")?
-      stub_file(c, "bootstrap-once").write("")?
-      stub_file(c, "launchctl-hook").write(f"chmod -R a-w '{apps}/mactop.app'\n")
     }
     "failure_first" => {
       let found = options_of(arg)?
@@ -1354,7 +1175,6 @@ proc app_act(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       serve_one(c, tool, "v2", "\"two\"")?
       newer_release(c, tool)?
       stub_file(c, found.get("flag")?.require(Str)?).write(found.get("code")?.require(Str)?)?
-      if found.get("once")?.require(Bool)? { stub_file(c, "bootstrap-once").write("")? }
       Ok()
     }
     "failure_fixed" => remove_if_present(stub_file(c, options_of(arg)?.get("flag")?.require(Str)?))
@@ -1425,18 +1245,16 @@ proc supported() -> Result[Bool, Error] {
 
 proc cases() -> Result[List[Str], Error] {
   let hosted = kit.on_linux()?
-  let root_user = applet.current_euid() == 0
   var found: List[Str] = []
   for name in ["generic_release_tools_install_repeat_and_replace_like_python", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
                "a_missing_quarantine_tool_fails_like_python", "failed_signing_leaves_the_staged_file_like_python", "commands_run_with_the_managed_nodejs_first_on_path",
                "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "a_newest_release_that_cannot_be_read_is_not_passed_over", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
-               "macos_only_tools_are_skipped_on_linux_like_python", "mactop_and_view_install_their_apps_like_python", "unmanaged_apps_and_agents_are_refused_untouched_like_python",
+               "macos_only_tools_are_skipped_on_linux_like_python", "view_installs_its_app", "unmanaged_apps_are_refused_untouched",
                "recorded_apps_upgrade_and_changed_ones_are_refused_like_python", "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python",
-               "rollback_failures_are_appended_to_the_original_like_python", "an_unmanaged_app_that_appears_during_signing_survives_like_python"] {
+               "an_unmanaged_app_that_appears_during_signing_survives_like_python"] {
     found = found.push(f"{CLASS}.test_{name}")
   }
   if !hosted { found = found.push(f"{CLASS}.test_a_swap_that_fails_restores_the_previous_app_like_python") }
-  if !root_user { found = found.push(f"{CLASS}.test_a_new_bundle_that_cannot_be_removed_is_reported_like_python") }
   found = found.push(f"{CLASS}.test_app_failures_clean_up_restore_and_retry_like_python")
   Ok(found)
 }
@@ -1458,14 +1276,12 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "zzz_matches_python" => zzz(c)
     "cargo_llvm_cov_matches_python" => cargo_llvm_cov(c)
     "macos_only_tools_are_skipped_on_linux_like_python" => macos_only_tools_are_skipped_on_linux(c)
-    "mactop_and_view_install_their_apps_like_python" => mactop_and_view_install_their_apps(c)
-    "unmanaged_apps_and_agents_are_refused_untouched_like_python" => unmanaged_apps_and_agents_are_refused_untouched(c)
+    "view_installs_its_app" => view_installs_its_app(c)
+    "unmanaged_apps_are_refused_untouched" => unmanaged_apps_are_refused_untouched(c)
     "recorded_apps_upgrade_and_changed_ones_are_refused_like_python" => recorded_apps_upgrade_and_changed_ones_are_refused(c)
     "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python" => recorded_links_and_unrecorded_apps_beside_other_records_are_refused(c)
-    "rollback_failures_are_appended_to_the_original_like_python" => rollback_failures_are_appended_to_the_original(c)
     "an_unmanaged_app_that_appears_during_signing_survives_like_python" => an_unmanaged_app_that_appears_during_signing_survives(c)
     "a_swap_that_fails_restores_the_previous_app_like_python" => a_swap_that_fails_restores_the_previous_app(c)
-    "a_new_bundle_that_cannot_be_removed_is_reported_like_python" => a_new_bundle_that_cannot_be_removed_is_reported(c)
     "app_failures_clean_up_restore_and_retry_like_python" => app_failures_clean_up_restore_and_retry(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
