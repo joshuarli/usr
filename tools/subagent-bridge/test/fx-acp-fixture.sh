@@ -88,6 +88,31 @@ while IFS= read -r line; do
           prompt_id=""
           send "{\"jsonrpc\":\"2.0\",\"id\":$req,\"error\":{\"code\":-32603,\"message\":\"ConflictingIdentity\"}}"
           ;;
+        go-*|gateway-*)
+          prompt_id=""
+          message='API access denied · HTTP 403 · permission_error: Your OpenCode Go subscription has ended. Get it back at https://opencode.ai/console/org_fixture/go?comeback=1.'
+          shown=false
+          steps=0
+          failure=forbidden
+          case "$mode" in
+            gateway-*)
+              message='API request failed · HTTP 402 · insufficient_funds: AI Gateway requires a positive credit balance for all requests (including BYOK requests). Buy AI Gateway Credit at https://vercel.com/fixture/~/ai-gateway?modal=top-up.'
+              failure=provider_error
+              if [ "$mode" = gateway-text ]; then shown=true; fi
+              ;;
+          esac
+          if [ "$mode" != go-no-http ]; then
+            printf '%s\n' '1798651839394 [agent] event=prompt_finish turn_id=1 outcome_kind=http_error' >> "$acplog"
+          fi
+          case "$mode" in
+            go-denied) message='API access denied · HTTP 403 · permission_error: Forbidden' ;;
+            go-text) shown=true ;;
+            go-tools) steps=1 ;;
+          esac
+          printf '{"type":"model_call","data":{"provider":"%s","purpose":"turn","failure":"%s","outcome":"failed","showed_text":%s,"after_tool_step_count":%s}}\n' "$FIXTURE_PROVIDER" "$failure" "$shown" "$steps" >> "$fxhome/sessions/v2/$sid/log.jsonl"
+          send "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"$sid\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"$message\"}}}}"
+          send "{\"jsonrpc\":\"2.0\",\"id\":$req,\"result\":{\"stopReason\":\"refusal\"}}"
+          ;;
         refusal)
           prompt_id=""
           send "{\"jsonrpc\":\"2.0\",\"id\":$req,\"result\":{\"stopReason\":\"refused\"}}"

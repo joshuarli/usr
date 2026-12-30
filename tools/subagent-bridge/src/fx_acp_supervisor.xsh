@@ -33,7 +33,8 @@ type Job = {
 type Watch = {fd: Int, events: List[Str]}
 type Decision = {option_id: Str, reason: Str?}
 type UsageTotals = {inputTokens: Int?, outputTokens: Int?, cacheReadTokens: Int?, cacheWriteTokens: Int?, reasoningTokens: Int?}
-type ModelCall = {purpose: Str, tokens: UsageTotals}
+enum AdmissionFailure { GoEnded, GatewayEmpty, Unknown }
+type ModelCall = {purpose: Str, tokens: UsageTotals, admission_failure: AdmissionFailure}
 type Accounting = {inclusive: UsageTotals?, source: Str}
 
 var job_nonce = ""
@@ -414,7 +415,7 @@ proc session_model_calls() -> Result[List[ModelCall]?, Error] {
       if data_value is Map[Any] {
         let tokens = tokens_of(data_value) ?? make_tokens(null, null, null, null, null)
         let purpose = model_call_purpose(line, data_value)?
-        calls += [ModelCall(purpose:, tokens:)]
+        calls += [ModelCall(purpose:, tokens:, admission_failure: fx_admission_failure(data_value))]
       }
     }
   }
@@ -510,6 +511,42 @@ proc mcp_servers_json() -> Result[Str, Error] {
   if value == null { return Ok("[]") }
   let path: List[Union[Str, Int]] = ["mcp_servers"]
   ordered_json(job_raw_text, value, path)
+}
+
+const GO_ENDED = rx"^API access denied · HTTP 403 · permission_error: Your OpenCode Go subscription has ended\. Get it back at https://opencode\.ai/console/org_[A-Za-z0-9]+/go\?comeback=1\.$"
+
+const GATEWAY_EMPTY = rx"^API request failed · HTTP 402 · insufficient_funds: AI Gateway requires a positive credit balance for all requests \(including BYOK requests\)\. Buy AI Gateway Credit at https://vercel\.com/[A-Za-z0-9_-]+/~/ai-gateway\?modal=top-up\.$"
+
+proc fx_admission_failure(data: Map[Any]) -> AdmissionFailure {
+  if records.text(data, "purpose") != "turn" or records.text(data, "provider") != job_provider or
+     records.text(data, "outcome") != "failed" or records.field(data, "showed_text") != false or
+     records.integer(data, "after_tool_step_count") != 0 {
+    return .Unknown
+  }
+  let failure = records.text(data, "failure")
+  if "outcome_kind=http_error" not in log_since(prompt_offset) { return .Unknown }
+  if job_provider == "opencode-go" and failure == "forbidden" and GO_ENDED.matches(final_text) { return .GoEnded }
+  if job_provider == "gateway" and failure == "provider_error" and GATEWAY_EMPTY.matches(final_text) { return .GatewayEmpty }
+  .Unknown
+}
+
+proc billing_stop() -> Result[Bool, Error] {
+  if job_resume != null or permission_requests != 0 { return Ok(false) }
+  let calls = session_model_calls()? ?? []
+  if calls.len() != 1 { return Ok(false) }
+  match calls[0].admission_failure {
+    GoEnded => {
+      provider_stop = "opencode-go subscription unavailable"
+      provider_stop_kind = "subscription_unavailable"
+    }
+    GatewayEmpty => {
+      provider_stop = "HTTP 402 insufficient credits"
+      provider_stop_kind = "insufficient_credits"
+    }
+    Unknown => { return Ok(false) }
+  }
+  final_text = ""
+  Ok(true)
 }
 
 proc provider_stop_message(text: Str) -> Bool {
@@ -1080,7 +1117,12 @@ proc apply_prompt_response() -> Result[Unit, Error] {
   }
   let stop_text = stop_reason ?? ""
   let typed_stop = records.text(outcome, "errorCode") ?? ""
-  if stop_text in ["refusal", "refused"] and (exhaustion.go_entitlement_error(job_provider, typed_stop) or exhaustion.go_entitlement_error(job_provider, records.text(outcome, "errorMessage") ?? "")) {
+  let detail = records.text(outcome, "errorMessage") ?? ""
+  if stop_text == "refusal" and typed_stop == "" and detail == "" and billing_stop()? {
+    trigger_stop("provider_stop")
+    return Ok()
+  }
+  if stop_text in ["refusal", "refused"] and (exhaustion.go_entitlement_error(job_provider, typed_stop) or exhaustion.go_entitlement_error(job_provider, detail)) {
     provider_stop = "opencode-go subscription unavailable"
     provider_stop_kind = "subscription_unavailable"
     trigger_stop("provider_stop")
