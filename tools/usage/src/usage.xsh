@@ -917,9 +917,9 @@ const OPENAI_URL = "https://api.openai.com/v1/organization"
 const OPENAI_ID = rx"^[A-Za-z0-9_-]+$"
 const OPENAI_REDACTED = rx"^(sk-[A-Za-z0-9_-]*)[.*]+([A-Za-z0-9_-]+)$"
 
-type OpenAiKey = {project: Str, project_name: Str, id: Str, name: Str}
+type OpenAiKey = {project: Str, project_name: Str, id: Str, name: Str, redacted: Str, active: Bool, expires: Any, limit: Any}
 type OpenAiBudget = {scope: Str, spent: Float, limit: Any}
-type OpenAiReport = {key: OpenAiKey, budgets: List[OpenAiBudget]}
+type OpenAiReport = {key: OpenAiKey, budgets: List[OpenAiBudget], others: List[OpenAiBudget], admin: OpenAiKey?, month_end: Int}
 
 proc openai_id(value: Any) -> Result[Str, Error] {
   let id = text_value(value)
@@ -942,20 +942,32 @@ proc openai_list(token: Str, path: Str) -> Result[List[Any], Error] {
   Ok(found)
 }
 
-# OpenAI names a key only by its redacted value, so the key must fit exactly one.
-proc openai_key(token: Str, secret: Str) -> Result[OpenAiKey, Error] {
+proc openai_key(entry: Any, project: Str, project_name: Str) -> Result[OpenAiKey, Error] {
+  Ok(OpenAiKey(project:, project_name:, id: openai_id(member(entry, "id"))?, name: text_of(member(entry, "name")) ?? "unnamed",
+    redacted: text_value(member(entry, "redacted_value")), active: member(entry, "status") != "inactive", expires: member(entry, "expires_at"), limit: member(entry, "spend_limit")))
+}
+
+proc openai_keys(token: Str) -> Result[List[OpenAiKey], Error] {
   var found: List[OpenAiKey] = []
   for project in openai_list(token, "projects")? {
     let id = openai_id(member(project, "id"))?
-    for key in openai_list(token, f"projects/{id}/api_keys")? {
-      let shown = OPENAI_REDACTED.captures(text_value(member(key, "redacted_value")))
-      if shown.len() > 0 and secret.starts_with(shown[1]) and secret.ends_with(shown[2]) {
-        found = found.push(OpenAiKey(project: id, project_name: text_of(member(project, "name")) ?? id, id: openai_id(member(key, "id"))?, name: text_of(member(key, "name")) ?? "unnamed"))
-      }
-    }
+    for entry in openai_list(token, f"projects/{id}/api_keys")? { found = found.push(openai_key(entry, id, text_of(member(project, "name")) ?? id)?) }
   }
-  if found.len() == 1 { return Ok(found[0]) }
-  Err(Failure.Failed(f"{found.len()} keys that the Admin API key can see match vault CODEX_API_KEY; expected one"))
+  Ok(found)
+}
+
+# OpenAI names a key only by its redacted value.
+pure openai_fits(key: OpenAiKey, secret: Str) -> Bool {
+  let shown = OPENAI_REDACTED.captures(key.redacted)
+  shown.len() > 0 and secret.starts_with(shown[1]) and secret.ends_with(shown[2])
+}
+
+# The Admin API key's own record, which a restricted key may be refused.
+proc openai_admin(token: Str) -> OpenAiKey? {
+  let entries = openai_list(token, "admin_api_keys") ?? { |_| return null }
+  let keys = [openai_key(entry, "", "") ?? { |_| return null } for entry in entries]
+  let found = [key for key in keys if openai_fits(key, token)]
+  if found.len() == 1 { found[0] } else { null }
 }
 
 # A project or organization without a limit has no such object.
@@ -966,10 +978,15 @@ proc openai_limit(token: Str, path: Str) -> Result[Any, Error] {
 }
 
 proc query_openai(token: Str) -> Result[OpenAiReport, Error] {
-  let key = openai_key(token, gateway_vault("CODEX_API_KEY")?)?
+  let secret = gateway_vault("CODEX_API_KEY")?
+  let keys = openai_keys(token)?
+  let fitting = [key for key in keys if openai_fits(key, secret)]
+  if fitting.len() != 1 { return Err(Failure.Failed(f"{fitting.len()} keys that the Admin API key can see match vault CODEX_API_KEY; expected one")) }
+  let key = fitting[0]
   let today = time.to_calendar_ms(time.now(), utc: true)?
   let start = time.from_calendar(today.year, today.month, 1, 0, 0, 0, true)? / 1000000000
-  var by_key = 0.0
+  let month_end = time.from_calendar(today.year + today.month / 12, today.month % 12 + 1, 1, 0, 0, 0, true)? / 1000000000
+  var by_key: Map[Float] = {}
   var by_project = 0.0
   var total = 0.0
   var after = ""
@@ -984,7 +1001,8 @@ proc query_openai(token: Str) -> Result[OpenAiReport, Error] {
         if value == null or text_value(member(amount, "currency")).lower() != "usd" { return Err(Failure.Failed("OpenAI returned a cost that is not in USD")) }
         total += value
         if text_value(member(result, "project_id")) == key.project { by_project += value }
-        if text_value(member(result, "api_key_id")) == key.id { by_key += value }
+        let spender = text_value(member(result, "api_key_id"))
+        by_key[spender] = (by_key.get(spender) ?? 0.0) + value
       }
     }
     if bool_of(member(page, "has_more")) != true { break }
@@ -992,12 +1010,12 @@ proc query_openai(token: Str) -> Result[OpenAiReport, Error] {
     if !rx"^[A-Za-z0-9_=-]+$".matches(cursor) or f"&page={cursor}" == after { return Err(Failure.Failed("OpenAI returned an invalid costs page")) }
     after = f"&page={cursor}"
   }
-  let own = gateway_json("OpenAI", token, f"{OPENAI_URL}/projects/{key.project}/api_keys/{key.id}")?
   Ok(OpenAiReport(key:, budgets: [
-    OpenAiBudget(scope: "key", spent: by_key, limit: member(own, "spend_limit")),
+    OpenAiBudget(scope: "key", spent: by_key.get(key.id) ?? 0.0, limit: key.limit),
     OpenAiBudget(scope: "project", spent: by_project, limit: openai_limit(token, f"projects/{key.project}/spend_limit")?),
     OpenAiBudget(scope: "organization", spent: total, limit: openai_limit(token, "spend_limit")?),
-  ]))
+  ], others: [OpenAiBudget(scope: f"other key {quoted(other.name)} of project {quoted(other.project_name)}", spent: by_key.get(other.id) ?? 0.0, limit: other.limit) for other in keys if other.active and other.id != key.id],
+    admin: openai_admin(token), month_end:))
 }
 
 proc query_vercel(token: Str) -> Result[Any, Error] {
@@ -1232,24 +1250,58 @@ proc render_openrouter(report: RouterReport) -> List[Str] {
   lines
 }
 
+pure quoted(text: Str) -> Str { json.encode(text) ?? "unnamed" }
+
+# A key that ends within two weeks stands out.
+proc openai_expiry(expires: Any) -> Str {
+  guard let end = number_of(expires) else { return "never expires" }
+  let left = end - now_seconds()
+  if left <= 0.0 { return color(f"expired {local_time(end)}", "31") }
+  let text = f"expires {local_time(end)} (in {reset_delay(expires, 1.0)})"
+  if left < 1209600.0 { color(text, "33") } else { text }
+}
+
+proc openai_left(budget: OpenAiBudget) -> Float? {
+  guard let cents = number_of(member(budget.limit, "threshold_amount")) else { return null }
+  let left = cents / 100.0 - budget.spent
+  if left > 0.0 { left } else { 0.0 }
+}
+
+proc openai_budget_line(budget: OpenAiBudget) -> Str {
+  let spent = f"  {budget.scope} this month (UTC): {usd(budget.spent)} recorded"
+  if budget.limit == null { return f"{spent}; no spend limit" }
+  guard let left = openai_left(budget) else { return f"{spent}; spend limit unknown" }
+  let blocked = if member(member(budget.limit, "enforcement"), "status") == "enforcing" { color("; blocking requests now", "31") } else { "" }
+  f"{spent} of {usd((number_of(member(budget.limit, "threshold_amount")) ?? 0.0) / 100.0)}; estimated remaining: {usd(left)}{blocked}"
+}
+
 proc render_openai(report: OpenAiReport) -> List[Str] {
-  var lines = [heading("OpenAI API"), f"  vault CODEX_API_KEY is key {json.encode(report.key.name) ?? "unnamed"} of project {json.encode(report.key.project_name) ?? "unnamed"}"]
+  let key = report.key
+  let state = if key.active { "" } else { color("inactive, ", "31") }
+  var lines = [heading("OpenAI API"), f"  vault CODEX_API_KEY is key {quoted(key.name)} of project {quoted(key.project_name)}: {state}{openai_expiry(key.expires)}"]
+  lines += [openai_budget_line(budget) for budget in report.budgets]
+  var tightest = ""
+  var least = 0.0
   for budget in report.budgets {
-    let spent = f"  {budget.scope} this month (UTC): {usd(budget.spent)} recorded"
-    if budget.limit == null {
-      lines = lines.push(f"{spent}; no spend limit")
-      continue
+    guard let left = openai_left(budget) else { continue }
+    if tightest == "" or left < least {
+      tightest = budget.scope
+      least = left
     }
-    let cents = number_of(member(budget.limit, "threshold_amount"))
-    if cents == null {
-      lines = lines.push(f"{spent}; spend limit unknown")
-      continue
-    }
-    let left = cents / 100.0 - budget.spent
-    let blocked = if text_value(member(member(budget.limit, "enforcement"), "status")) == "enforcing" { "; blocking requests now" } else { "" }
-    lines = lines.push(f"{spent} of {usd(cents / 100.0)}; estimated remaining: {usd(if left > 0.0 { left } else { 0.0 })}{blocked}")
   }
-  lines.push("  recorded cost can lag; prepaid credit balance is not available from the API")
+  if tightest == "" {
+    lines = lines.push("  " + color("no known hard cap: neither an OpenAI spend limit nor the bridge bounds what this key can spend", "31"))
+  } else {
+    lines += [
+      f"  this key can spend about {usd(least)} more before the {tightest} limit; the month ends in {reset_delay(report.month_end, 1.0)}",
+      "  at a limit OpenAI answers 429: a bridge turn stopped at its first request moves to the next route, a later one fails and keeps its edits",
+    ]
+  }
+  lines += [openai_budget_line(budget) for budget in report.others]
+  lines = lines.push(if report.admin == null { "  vault OPENAI_ADMIN_KEY: details unavailable" } else {
+    f"  vault OPENAI_ADMIN_KEY is key {quoted(report.admin.name)}: {openai_expiry(report.admin.expires)}"
+  })
+  lines.push("  not reported by OpenAI: prepaid credit balance, auto-recharge, and what the admin key may change; recorded cost can lag")
 }
 
 proc render_vercel(report: Any) -> List[Str] {

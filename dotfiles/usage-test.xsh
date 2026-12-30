@@ -569,9 +569,9 @@ proc openai_key_budget(rig: Rig) -> Result[Unit, Error] {
   let costs = "openai-costs-start-limit-31-group_by-project_id-group_by-api_key_id"
   fixture(rig, "openai-projects-limit-100.json", r"""{"data":[{"id":"proj_other","name":"Other"}],"has_more":true,"last_id":"proj_other"}""")?
   fixture(rig, "openai-projects-limit-100-after-proj_other.json", r"""{"data":[{"id":"proj_bridge","name":"Bridge"}],"has_more":false}""")?
-  fixture(rig, "openai-projects-proj_other-api_keys-limit-100.json", r"""{"data":[{"id":"key_other","name":"other","redacted_value":"sk-proj-********abcd"}],"has_more":false}""")?
-  fixture(rig, "openai-projects-proj_bridge-api_keys-limit-100.json", r"""{"data":[{"id":"key_bridge","name":"bridge","redacted_value":"sk-proj-...wxyz"}],"has_more":false}""")?
-  fixture(rig, "openai-projects-proj_bridge-api_keys-key_bridge.json", r"""{"id":"key_bridge","spend_limit":{"threshold_amount":2000,"currency":"USD","interval":"month","enforcement":{"status":"inactive"}}}""")?
+  fixture(rig, "openai-projects-proj_other-api_keys-limit-100.json", r"""{"data":[{"id":"key_other","name":"other","redacted_value":"sk-proj-********abcd","status":"active","spend_limit":null},{"id":"key_old","name":"retired","redacted_value":"sk-proj-********efgh","status":"inactive"}],"has_more":false}""")?
+  fixture(rig, "openai-projects-proj_bridge-api_keys-limit-100.json", r"""{"data":[{"id":"key_bridge","name":"bridge","redacted_value":"sk-proj-...wxyz","status":"active","expires_at":7258118400,"spend_limit":{"threshold_amount":2000,"currency":"USD","interval":"month","enforcement":{"status":"inactive"}}}],"has_more":false}""")?
+  fixture(rig, "openai-admin_api_keys-limit-100.json", r"""{"data":[{"id":"key_admin","name":"reader","redacted_value":"sk-admin-****ture","expires_at":1000000000}],"has_more":false}""")?
   fixture(rig, "openai-projects-proj_bridge-spend_limit.json", r"""{"threshold_amount":500,"currency":"USD","interval":"month","enforcement":{"status":"enforcing"}}""")?
   fixture(rig, "openai-spend_limit.status", "404")?
   fixture(rig, f"{costs}.json", r"""{"data":[{"results":[{"amount":{"value":1.5,"currency":"usd"},"project_id":"proj_bridge","api_key_id":"key_bridge"},{"amount":{"value":4,"currency":"usd"},"project_id":"proj_bridge","api_key_id":"key_second"}]}],"has_more":true,"next_page":"page_two"}""")?
@@ -582,10 +582,23 @@ proc openai_key_budget(rig: Rig) -> Result[Unit, Error] {
   xsh_test.has("key budget", result.out, "key this month (UTC): USD 1.7500 recorded of USD 20.0000; estimated remaining: USD 18.2500\n")?
   xsh_test.has("project budget", result.out, "project this month (UTC): USD 5.7500 recorded of USD 5.0000; estimated remaining: USD 0.0000; blocking requests now")?
   xsh_test.has("no organization limit", result.out, "organization this month (UTC): USD 15.7500 recorded; no spend limit")?
+  xsh_test.has("key expiry", result.out, "of project \"Bridge\": expires 2")?
+  xsh_test.has("tightest limit", result.out, "can spend about USD 0.0000 more before the project limit; the month ends in ")?
+  xsh_test.has("other key", result.out, "other key \"other\" of project \"Other\" this month (UTC): USD 10.0000 recorded; no spend limit")?
+  xsh_test.lacks("inactive key", result.out, "retired")?
+  xsh_test.has("admin key expiry", result.out, "OPENAI_ADMIN_KEY is key \"reader\": expired 2001-09-0")?
   let sent = rig.log.read_text()?
   xsh_test.has("admin credential", sent, "Bearer sk-admin-fixture")?
   xsh_test.lacks("the worker key stays in vault", sent, "fixture-wxyz")?
   xsh_test.lacks("secret", result.out + result.err, "fixture")?
+  fixture(rig, "openai-projects-proj_bridge-api_keys-limit-100.json", r"""{"data":[{"id":"key_bridge","name":"bridge","redacted_value":"sk-proj-...wxyz","spend_limit":null}],"has_more":false}""")?
+  fixture(rig, "openai-projects-proj_bridge-spend_limit.status", "404")?
+  fixture(rig, "openai-admin_api_keys-limit-100.status", "403")?
+  let uncapped = run_usage(rig, ["openai"])?
+  xsh_test.same_int(f"uncapped exit ({uncapped.err})", uncapped.code, 0)?
+  xsh_test.has("uncapped", uncapped.out, "no known hard cap")?
+  xsh_test.has("no expiry", uncapped.out, "of project \"Bridge\": never expires")?
+  xsh_test.has("admin key unread", uncapped.out, "OPENAI_ADMIN_KEY: details unavailable")?
   fixture(rig, "openai-projects-proj_other-api_keys-limit-100.json", r"""{"data":[{"id":"key_other","name":"other","redacted_value":"sk-...wxyz"}],"has_more":false}""")?
   let ambiguous = run_usage(rig, ["openai"])?
   xsh_test.same_int("ambiguous exit", ambiguous.code, 1)?
