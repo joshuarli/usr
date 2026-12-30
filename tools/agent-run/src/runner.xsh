@@ -727,8 +727,9 @@ proc save_running_local(
     accept: null,
   )
   fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
+  record.save(run_dir, rec)?
   resources.register(harness, run_dir, cwd)
-  record.save(run_dir, rec)
+  Ok(())
 }
 
 # Record a new lane; a remote one is started too, and its record returned.

@@ -6,8 +6,8 @@
 //! `usr-hook lane PID` answers the same question for a session that waits on a worker, and
 //! shares that session's record of what it was told.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::os::fd::AsRawFd;
+use std::io::{Read, Write};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::os::unix::net::UnixStream;
@@ -21,7 +21,7 @@ use crate::mail::session::{self, Agent};
 use crate::{disk, pyjson};
 
 const INPUT_LIMIT: usize = 1024 * 1024;
-const RESPONSE_LIMIT: u64 = 1024 * 1024;
+const RESPONSE_LIMIT: usize = 1024 * 1024;
 const STATE_LIMIT: u64 = 64 * 1024;
 const QUERY_TIMEOUT: Duration = Duration::from_millis(250);
 /// Registration waits for a process scan.
@@ -98,14 +98,52 @@ fn prune(directory: &Path) {
     }
 }
 
+/// Connects without waiting: on Linux a blocking connect waits for as long as the listener's
+/// queue stays full.
+fn connect(socket: &Path) -> Option<UnixStream> {
+    // SAFETY: socket returns a new descriptor or -1.
+    let descriptor = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM, 0) };
+    if descriptor < 0 {
+        return None;
+    }
+    // SAFETY: the descriptor is open and nothing else owns it.
+    let stream = UnixStream::from(unsafe { OwnedFd::from_raw_fd(descriptor) });
+    stream.set_nonblocking(true).ok()?;
+    // SAFETY: sockaddr_un is plain data, for which zeroes are valid.
+    let mut address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+    address.sun_family = libc::AF_UNIX as libc::sa_family_t;
+    let path = socket.as_os_str().as_bytes();
+    if path.len() >= address.sun_path.len() {
+        return None;
+    }
+    for (to, from) in address.sun_path.iter_mut().zip(path) {
+        *to = *from as libc::c_char;
+    }
+    let length = std::mem::size_of_val(&address) as libc::socklen_t;
+    // SAFETY: address is an initialized sockaddr_un of the given length.
+    if unsafe { libc::connect(stream.as_raw_fd(), (&raw const address).cast(), length) } != 0 {
+        return None;
+    }
+    stream.set_nonblocking(false).ok()?;
+    Some(stream)
+}
+
 fn call(socket: &Path, request: &Value, timeout: Duration) -> Option<Value> {
     let deadline = Instant::now() + timeout;
-    let mut stream = UnixStream::connect(socket).ok()?;
+    let mut stream = connect(socket)?;
     stream.set_write_timeout(Some(timeout)).ok()?;
     stream.write_all(format!("{request}\n").as_bytes()).ok()?;
-    stream.set_read_timeout(Some(deadline.checked_duration_since(Instant::now()).filter(|left| !left.is_zero())?)).ok()?;
     let mut line = Vec::new();
-    BufReader::new(stream).take(RESPONSE_LIMIT).read_until(b'\n', &mut line).ok()?;
+    let mut chunk = [0; 4096];
+    while line.last() != Some(&b'\n') {
+        let left = deadline.checked_duration_since(Instant::now()).filter(|left| !left.is_zero())?;
+        stream.set_read_timeout(Some(left)).ok()?;
+        let count = stream.read(&mut chunk).ok().filter(|count| *count > 0)?;
+        line.extend_from_slice(&chunk[..count]);
+        if line.len() > RESPONSE_LIMIT {
+            return None;
+        }
+    }
     serde_json::from_slice::<Value>(&line).ok().filter(|response| response["ok"] == true)
 }
 
@@ -259,10 +297,16 @@ fn deliver(socket: &Path, directory: &Path, agent: &Agent, event: &Value, out: &
         None => prune(directory),
     }
     let answer = call(socket, &request, QUERY_TIMEOUT);
+    let reported = answer.as_ref().and_then(|answer| report(answer, name, &mut state, &mut file, out));
+    // Registration can take a second, longer than another hook waits for this lock.
+    drop(file);
     if !subagent && matches!(name, "SessionStart" | "UserPromptSubmit") {
         register(socket, agent, event, answer.as_ref());
     }
-    let answer = answer?;
+    reported
+}
+
+fn report(answer: &Value, name: &str, state: &mut State, file: &mut std::fs::File, out: &mut dyn Write) -> Option<()> {
     let cursor = answer["cursor"].as_u64();
     let news = undelivered(answer["warnings"].as_array()?, &state.delivered);
     if let Some(text) = message(&news, Reader::Owner) {
@@ -272,7 +316,7 @@ fn deliver(socket: &Path, directory: &Path, agent: &Agent, event: &Value, out: &
         return Some(());
     }
     state.cursor = cursor;
-    state.write(&mut file).ok()
+    state.write(file).ok()
 }
 
 /// Prints the active warnings about `worker` that `agent` has not been told. The cursor stays,
@@ -315,8 +359,9 @@ pub fn hook(input: &mut Input) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{BufRead, BufReader};
     use std::os::unix::net::UnixListener;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::{Arc, Mutex};
 
     /// Answers every request with `answer` and records what was asked.
@@ -325,21 +370,33 @@ mod tests {
         socket: PathBuf,
         answer: Arc<Mutex<Value>>,
         requests: Arc<Mutex<Vec<Value>>>,
+        stop: Arc<AtomicBool>,
+        server: Option<std::thread::JoinHandle<()>>,
+    }
+
+    fn listen() -> (PathBuf, PathBuf, UnixListener) {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let base = std::env::var_os("HOME").map(PathBuf::from).unwrap().join(".s");
+        let root = base.join(format!("urh-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed)));
+        std::fs::create_dir_all(&root).unwrap();
+        let socket = root.join("a.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        (root, socket, listener)
     }
 
     impl Collector {
         fn start(answer: Value) -> Collector {
-            static COUNTER: AtomicU32 = AtomicU32::new(0);
-            let base = std::env::var_os("HOME").map(PathBuf::from).unwrap().join(".s");
-            let root = base.join(format!("urh-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed)));
-            std::fs::create_dir_all(&root).unwrap();
-            let socket = root.join("a.sock");
-            let listener = UnixListener::bind(&socket).unwrap();
+            let (root, socket, listener) = listen();
+            let stop = Arc::new(AtomicBool::new(false));
+            let stopped = Arc::clone(&stop);
             let answer = Arc::new(Mutex::new(answer));
             let requests = Arc::new(Mutex::new(Vec::new()));
             let (served, seen) = (Arc::clone(&answer), Arc::clone(&requests));
-            std::thread::spawn(move || {
+            let server = std::thread::spawn(move || {
                 for stream in listener.incoming() {
+                    if stopped.load(Ordering::SeqCst) {
+                        break;
+                    }
                     let mut stream = stream.unwrap();
                     let mut line = String::new();
                     BufReader::new(stream.try_clone().unwrap()).read_line(&mut line).unwrap();
@@ -348,7 +405,7 @@ mod tests {
                     let _ = stream.write_all(format!("{reply}\n").as_bytes());
                 }
             });
-            Collector { root, socket, answer, requests }
+            Collector { root, socket, answer, requests, stop, server: Some(server) }
         }
 
         fn answer(&self, value: Value) {
@@ -370,6 +427,9 @@ mod tests {
 
     impl Drop for Collector {
         fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+            let _ = UnixStream::connect(&self.socket);
+            let _ = self.server.take().map(std::thread::JoinHandle::join);
             let _ = std::fs::remove_dir_all(&self.root);
         }
     }
@@ -472,6 +532,35 @@ mod tests {
         assert_eq!(collector.deliver(&agent(9), tool()), None);
         assert_eq!(collector.deliver(&agent(9), tool()), None);
         assert!(collector.requests().iter().all(|request| request.get("after").is_none()));
+    }
+
+    #[test]
+    fn a_collector_that_never_accepts_cannot_delay_a_hook() {
+        let (root, socket, listener) = listen();
+        // SAFETY: listen on an open socket only changes its queue length.
+        assert_eq!(unsafe { libc::listen(listener.as_raw_fd(), 1) }, 0);
+        let waiting: Vec<_> = std::iter::from_fn(|| connect(&socket)).take(64).collect();
+        assert!(waiting.len() < 64, "the queue never filled");
+        let started = Instant::now();
+        assert_eq!(call(&socket, &json!({}), QUERY_TIMEOUT), None);
+        assert!(started.elapsed() < QUERY_TIMEOUT * 4);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_trickled_answer_ends_at_the_deadline() {
+        let (root, socket, listener) = listen();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            while stream.write_all(b" ").is_ok() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let started = Instant::now();
+        assert_eq!(call(&socket, &json!({}), QUERY_TIMEOUT), None);
+        assert!(started.elapsed() < QUERY_TIMEOUT * 4);
+        server.join().unwrap();
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
