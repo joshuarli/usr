@@ -128,6 +128,12 @@ Carry forward findings and failed approaches. Every child gets:
 - Proportionate checks, an attempt limit, and a stopping condition.
 - The current campaign ruling, plus a duty to report misleading metrics, repeated gate failures, or shared blockers rather than work around them.
 
+For managed work, use real typed packets for filing, selection, dispatch, execution, closure, resumption and acceptance within each qualified capability, and reserve work through the existing claim authority. A read-only packet is not a reservation or dispatch authority. Until each capability is qualified, keep the current authoritative tracker and claim mechanism; do not maintain a second live queue or retire Markdown early.
+
+For managed work, within established contracts, agents choose routine implementation details, libraries, test strategies, refactor approaches and engineering sequencing when established principles and existing authority already determine a reasonable answer. Reserve owner attention for production or destructive mutations and deployments, security-sensitive policy and cryptographic acceptance, spending, credentials and accounts, significant product or architecture changes, and explicit holds or releases. This does not authorize an effect outside the existing grant, answer an existing decision, or lift a hold.
+
+Before parking a lane for an owner decision, owner-only action or standing hold, create or reference the canonical decision ID for the exact blocked work and carry it in the ticket, brief, handoff and `Needs you`. If the record or tracker is unavailable, keep the lane blocked and report the coverage gap separately; do not fabricate an ID or infer approval. Never send private records to providers.
+
 ## Worktree lifecycle
 
 The parent owns each child worktree from creation through removal. Create child worktrees under `.work/wt/`. Give every parallel writer its own with `git worktree add .work/wt/<name> -b <branch>`. Name the assigned worktree in the brief as the only place the child may write. Record its exact path, its branch when it has one, and the integration worktree at creation, including harness-created worktrees. Every skill that removes worktrees or branches follows this section. A child finishing does not remove its worktree. Remove only the recorded path, never every entry under `.work/wt/`.

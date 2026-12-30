@@ -1,7 +1,9 @@
 ##! Qualify the frozen XFX/XD retirement corpus against the per-item evidence table.
-##! --status counts items and gates, --verify re-runs the checks named by pass rows,
-##! --lint gates evidence integrity alone (exit 0 with pending rows, 1 on any evidence
+##! --status counts items and gates, --verify re-runs the checks named by pass and verified
+##! rows, --lint gates evidence integrity alone (exit 0 with pending rows, 1 on any evidence
 ##! error); the three modes are mutually exclusive and exit 2 together.
+##! A `verified` row has its replacement capability functionally verified with the evidence bar
+##! of a pass row while its production activation awaits the principal's G6/G7 decision.
 ##!
 ##! Usage: qualify.xsh ROOT [--status|--verify|--lint] [--evidence PATH] [--corpus PATH]
 
@@ -9,6 +11,7 @@ error QualifyError = Invalid(message: Str)
 
 enum QualifyStatus: Str {
   Pass = "pass",
+  Verified = "verified",
   Pending = "pending",
   Fail = "fail",
   Blocked = "blocked",
@@ -23,9 +26,9 @@ type Corpus = {schema: Int, gates: List[Gate], consumers: List[Consumer]}
 type Row = {id: Str, raw_status: Str, status: QualifyStatus?, evidence: Str, date: Str, notes: Str, line: Int}
 type Entry = {id: Str, raw_status: Str, status: QualifyStatus?, evidence: Str, date: Str, notes: Str, present: Bool}
 type Parsed = {rows: List[Row], failures: List[Str]}
-type Counts = {passed: Int, pending: Int, failed: Int, blocked: Int, owner_decision: Int, missing: Int, invalid: Int}
+type Counts = {passed: Int, verified: Int, pending: Int, failed: Int, blocked: Int, owner_decision: Int, missing: Int, invalid: Int}
 type Options = {root: Str, status: Bool, verify: Bool, lint: Bool, evidence: Str, corpus: Str, help: Bool}
-type Verified = {id: Str, ok: Bool, detail: Str}
+type CheckResult = {id: Str, ok: Bool, detail: Str}
 
 const CONSUMER_COUNT = 105
 const GATE_COUNT = 9
@@ -42,10 +45,10 @@ against the per-item evidence table. ROOT is the repository root; PATH values
 are relative to ROOT unless absolute.
 
   --status        print counts per status and per slice group and the gate table
-  --verify        run each check named by a pass row's `check:<id>` reference once
-                  through `sh ROOT/sync check --only <id>`; a failing or skipped
-                  check fails its pass rows. Evidence errors stop verification
-                  before any check runs
+  --verify        run each check named by a pass or verified row's `check:<id>` reference
+                  once through `sh ROOT/sync check --only <id>`; a failing or skipped
+                  check fails its pass or verified rows. Evidence errors stop
+                  verification before any check runs
   --lint          evidence-integrity gate: exit 0 when every row, citation and
                   check reference is valid and 1 on any evidence error, without
                   requiring every item to pass. The check id is only required
@@ -57,15 +60,25 @@ are relative to ROOT unless absolute.
 A pass row needs a YYYY-MM-DD date, a backticked `path:line` evidence citation
 and a backticked `check:<id>` naming a check registered in
 tools/checks/check_registry.xsh (via `chk(` or `xsh_check(`); --verify executes
-those checks so closure can be re-run, not just read. A non-pass row records
-what remains. --status, --verify and --lint are mutually exclusive.
+those checks so closure can be re-run, not just read.
+
+A `verified` row separates functional qualification from authorized production
+activation: its replacement capability is functionally verified with the same
+evidence bar as a pass row (citation, registered check, date) and its notes name
+the activation gate G7, while retiring the incumbent path or flipping a default
+awaits the principal's G6/G7 decision. Functional qualification counts pass and
+verified alike and never waits on that decision; the principal's approval flips
+the verified rows to pass. A verified row is a consumer status only, never a
+gate. A non-pass row records what remains. --status, --verify and --lint are
+mutually exclusive.
 
 Exit status: 0 only when all 105 required items pass and all gates are satisfied
-(G6/G7 pass with recorded principal approval, G8 deferred); 3 when all items and
-other gates pass but G6 or G7 is owner-decision (pending principal decision);
-1 for incomplete, missing, invalid or unverified evidence; 2 for usage errors.
-With --lint the exit status is 0 when every row, citation and check reference is
-valid and 1 on any evidence error, whatever the pending count."""
+(G6/G7 pass with recorded principal approval, G8 deferred); 3 when every item is
+pass or verified and the other gates are satisfied with G6 or G7 owner-decision
+(functional qualification complete, activation pending principal decision); 1 for
+incomplete, missing, invalid or unverified evidence; 2 for usage errors. With
+--lint the exit status is 0 when every row, citation and check reference is valid
+and 1 on any evidence error, whatever the pending count."""
 
 proc invalid(message: Str) -> Error {
   QualifyError.Invalid(message)
@@ -74,6 +87,7 @@ proc invalid(message: Str) -> Error {
 pure status_text(status: QualifyStatus) -> Str {
   match status {
     Pass => "pass"
+    Verified => "verified"
     Pending => "pending"
     Fail => "fail"
     Blocked => "blocked"
@@ -99,6 +113,7 @@ pure status_label(entry: Entry, is_gate: Bool) -> Str {
   if !entry.present { return "missing" }
   guard let status = entry.status else { return "invalid" }
   if !is_gate and status == .Deferred { return "invalid" }
+  if is_gate and status == .Verified { return "invalid" }
   status_text(status)
 }
 
@@ -432,16 +447,20 @@ proc validate_row(row: Row, is_gate: Bool, known: Map[Bool]) -> List[Str] {
   if !is_gate and status == .Deferred {
     return [f"{row.id}: invalid status {row.raw_status}"]
   }
-  if status == .Pass {
+  if is_gate and status == .Verified {
+    return [f"{row.id}: verified is a consumer status, not a gate status"]
+  }
+  if status == .Pass or status == .Verified {
+    let word = if status == .Pass { "pass" } else { "verified" }
     if placeholder(row.evidence) {
-      failures += [f"{row.id}: pass requires evidence"]
+      failures += [f"{row.id}: {word} requires evidence"]
     } else {
       if !evidence_reference(row.evidence) {
-        failures += [f"{row.id}: pass evidence requires a backticked path:line reference"]
+        failures += [f"{row.id}: {word} evidence requires a backticked path:line reference"]
       }
       let named = check_references(row.evidence)
       if named.is_empty() {
-        failures += [f"{row.id}: pass requires a backticked check:<check-id> reference"]
+        failures += [f"{row.id}: {word} requires a backticked check:<check-id> reference"]
       }
       for check_id in named {
         if !(check_id in known) {
@@ -450,7 +469,10 @@ proc validate_row(row: Row, is_gate: Bool, known: Map[Bool]) -> List[Str] {
       }
     }
     if !valid_date(row.date) {
-      failures += [f"{row.id}: pass requires a YYYY-MM-DD date"]
+      failures += [f"{row.id}: {word} requires a YYYY-MM-DD date"]
+    }
+    if status == .Verified and !("G7" in row.notes) {
+      failures += [f"{row.id}: verified requires the activation gate G7 in its notes"]
     }
     if is_gate and row.id == "G2" {
       if !("live-check" in row.evidence.lower()) {
@@ -479,7 +501,7 @@ proc validate_row(row: Row, is_gate: Bool, known: Map[Bool]) -> List[Str] {
 }
 
 pure empty_counts() -> Counts {
-  Counts(passed: 0, pending: 0, failed: 0, blocked: 0, owner_decision: 0, missing: 0, invalid: 0)
+  Counts(passed: 0, verified: 0, pending: 0, failed: 0, blocked: 0, owner_decision: 0, missing: 0, invalid: 0)
 }
 
 proc count_items(entries: List[Entry]) -> Counts {
@@ -495,6 +517,7 @@ proc count_items(entries: List[Entry]) -> Counts {
     }
     match status {
       Pass => { counts.passed += 1 }
+      Verified => { counts.verified += 1 }
       Pending => { counts.pending += 1 }
       Fail => { counts.failed += 1 }
       Blocked => { counts.blocked += 1 }
@@ -520,16 +543,16 @@ pure missing_entry(id: Str) -> Entry {
   Entry(id: id, raw_status: "", status: null, evidence: "", date: "", notes: "", present: false)
 }
 
-proc run_check(root: Path, id: Str) -> Result[Verified, Error] {
+proc run_check(root: Path, id: Str) -> Result[CheckResult, Error] {
   let command = process.command_argv("sh", ["sh", f"{root}/sync", "check", "--only", id], cwd: root)
   let ran = match process.capture(command) {
     Ok(value) => value
-    Err(failure) => { return Ok(Verified(id: id, ok: false, detail: f"could not start: {failure.message}")) }
+    Err(failure) => { return Ok(CheckResult(id: id, ok: false, detail: f"could not start: {failure.message}")) }
   }
-  if !ran.status.ok { return Ok(Verified(id: id, ok: false, detail: f"exit {ran.status.exit_code() ?? 1}")) }
+  if !ran.status.ok { return Ok(CheckResult(id: id, ok: false, detail: f"exit {ran.status.exit_code() ?? 1}")) }
   let output = ran.stdout.utf8() ?? ""
-  if f"skipped {id}: " in output { return Ok(Verified(id: id, ok: false, detail: "skipped on this host")) }
-  Ok(Verified(id: id, ok: true, detail: "pass"))
+  if f"skipped {id}: " in output { return Ok(CheckResult(id: id, ok: false, detail: "skipped on this host")) }
+  Ok(CheckResult(id: id, ok: true, detail: "pass"))
 }
 
 proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool, verify_mode: Bool, lint_mode: Bool) -> Result[Int, Error] {
@@ -584,7 +607,8 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     items += [entry]
   }
   let counts = count_items(items)
-  let pending_count = items.len() - counts.passed
+  let qualified = counts.passed + counts.verified
+  let open_count = items.len() - qualified
 
   var gates: List[Entry] = []
   for gate in corpus.gates {
@@ -607,12 +631,12 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     gate_index += 1
   }
 
-  var verified: List[Verified] = []
+  var verify_results: List[CheckResult] = []
   if verify_mode and failures.len() == 0 {
     var ordered: List[Str] = []
     var seen_checks: Map[Bool] = {}
     for entry in items + gates {
-      if !is_status(entry, .Pass) { continue }
+      if !(is_status(entry, .Pass) or is_status(entry, .Verified)) { continue }
       for check_id in check_references(entry.evidence) {
         if check_id in known and !(check_id in seen_checks) {
           seen_checks[check_id] = true
@@ -622,10 +646,10 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     }
     for check_id in ordered {
       let result = run_check(root, check_id)?
-      verified = verified.push(result)
+      verify_results = verify_results.push(result)
       if !result.ok {
         for entry in items + gates {
-          if is_status(entry, .Pass) and check_id in check_references(entry.evidence) {
+          if (is_status(entry, .Pass) or is_status(entry, .Verified)) and check_id in check_references(entry.evidence) {
             failures += [f"{entry.id}: check {check_id} failed ({result.detail})"]
           }
         }
@@ -652,13 +676,16 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
       gate_unmet += [f"{gate.id} {gate.name} ({status_label(entry, true)})"]
     }
   }
+  if counts.verified > 0 and is_status(gate_map.get("G7") ?? missing_entry("G7"), .Pass) {
+    failures += [f"{counts.verified} verified rows remain after G7 pass; flip them to pass"]
+  }
 
   var code = 1
   if lint_mode {
     code = if failures.len() == 0 { 0 } else { 1 }
   } else if failures.len() > 0 {
     code = 1
-  } else if pending_count > 0 or gate_unmet.len() > 0 {
+  } else if open_count > 0 or gate_unmet.len() > 0 {
     code = 1
   } else if principal_pending.len() > 0 {
     code = 3
@@ -673,16 +700,21 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
       out_lines += [f"{label} {entry.id} — {detail_of(entry)}"]
     }
   } else {
-    out_lines += [f"counts by status: pass={counts.passed} pending={counts.pending} fail={counts.failed} blocked={counts.blocked} owner-decision={counts.owner_decision} missing={counts.missing} invalid={counts.invalid}"]
+    out_lines += [f"counts by status: pass={counts.passed} verified={counts.verified} pending={counts.pending} fail={counts.failed} blocked={counts.blocked} owner-decision={counts.owner_decision} missing={counts.missing} invalid={counts.invalid}"]
     for group in GROUPS {
       let group_items = [entry for entry in items if entry.id.starts_with(group + "-")]
       let gc = count_items(group_items)
-      out_lines += [f"group {group}: {group_items.len()} total, {gc.passed} pass, {gc.pending} pending, {gc.failed} fail, {gc.blocked} blocked, {gc.owner_decision} owner-decision, {gc.missing} missing, {gc.invalid} invalid"]
+      out_lines += [f"group {group}: {group_items.len()} total, {gc.passed} pass, {gc.verified} verified, {gc.pending} pending, {gc.failed} fail, {gc.blocked} blocked, {gc.owner_decision} owner-decision, {gc.missing} missing, {gc.invalid} invalid"]
     }
   }
-  out_lines += [f"items: {counts.passed} pass, {counts.pending} pending, {counts.failed} fail, {counts.blocked} blocked, {counts.owner_decision} owner-decision, {counts.missing} missing, {counts.invalid} invalid"]
-  out_lines += [f"pending: {pending_count} of {items.len()} required items not pass"]
-  for result in verified {
+  out_lines += [f"items: {counts.passed} pass, {counts.verified} verified, {counts.pending} pending, {counts.failed} fail, {counts.blocked} blocked, {counts.owner_decision} owner-decision, {counts.missing} missing, {counts.invalid} invalid"]
+  out_lines += [f"functional: {qualified} of {items.len()} required items verified by pass or verified rows; open: {open_count}"]
+  if counts.verified > 0 {
+    let verified_ids = [entry.id for entry in items if is_status(entry, .Verified)]
+    out_lines += [f"activation: {counts.verified} verified rows await the principal's G6/G7 decision ({verified_ids.join(separator: ", ")})"]
+  }
+  out_lines += [f"pending: {open_count} of {items.len()} required items not pass or verified"]
+  for result in verify_results {
     out_lines += [f"verify {result.id}: {result.detail}"]
   }
   var gate_parts: List[Str] = []
@@ -708,7 +740,7 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
     out_lines += ["pending principal decision: " + principal_pending.join(separator: ", ")]
   }
   if code == 0 and lint_mode and failures.len() == 0 {
-    out_lines += [f"ok: evidence valid ({counts.passed} of {items.len()} items pass, {citations} citations valid)"]
+    out_lines += [f"ok: evidence valid ({counts.passed} pass, {counts.verified} verified of {items.len()} items, {citations} citations valid)"]
   } else if code == 0 {
     out_lines += [f"ok: {items.len()} required items pass and gates G1-G9 satisfied ({citations} citations valid)"]
   }

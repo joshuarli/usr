@@ -16,6 +16,8 @@ The owner cares about feature completion more than anything else. A feature is d
 5. **Land the next piece of the started feature closest to done.** Finish a started feature before you start another. The next action is a product change, not a note about one. If nothing lands by the next checkpoint, narrow the slice.
 6. **Keep going.** Acceleration does not end the turn. A known next step that the granted authority covers and that needs nothing from the owner is the next action. A running build or remote job is time to work an independent slice.
 
+For managed work, use real typed packets and the existing claim authority within qualified capabilities. Engineering makes ordinary implementation and verification choices within established contracts; preserve owner-only effects, existing decisions and holds as specified in [orchestrate](../orchestrate/SKILL.md). Before owner-blocked parking or `Needs you`, create or reference the canonical decision ID for the exact blocked work in its ticket and handoff.
+
 Commit no steering record for an acceleration; the roadmap keeps only **Status**. Never weaken a check or suppress a failure to gain speed.
 
 **The test:** more deliverables are done at the next checkpoint than at the last, with the same checks, and the action after this skill is a product change.

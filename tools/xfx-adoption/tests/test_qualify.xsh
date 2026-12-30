@@ -14,6 +14,8 @@ const PASS_CELL = "`tools/xfx-adoption/README.md:1`, `check:xfx-adoption`"
 const FAKE_PASS = "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$0.ran\"\nprintf '== %s\\nok\\n' \"$3\"\nprintf 'suite summary:\\n  %s: exit 0 (0.01s)\\n' \"$3\" >&2\nexit 0\n"
 const FAKE_FAIL = "#!/bin/sh\nexit 1\n"
 const FAKE_SKIP = "#!/bin/sh\nprintf 'skipped %s: no pinned xsh\\n' \"$3\"\nexit 0\n"
+const FAKE_FAIL_ONE = "#!/bin/sh\nif [ \"$3\" = xfx-adoption ]; then exit 1; fi\nprintf 'ok\\n'\nexit 0\n"
+const FAKE_SKIP_ONE = "#!/bin/sh\nif [ \"$3\" = xfx-adoption ]; then printf 'skipped %s: no pinned xsh\\n' \"$3\"\nexit 0; fi\nprintf 'ok\\n'\nexit 0\n"
 
 let source = Path(args[0])
 let scratch = fs.tempdir()?
@@ -88,6 +90,10 @@ proc all_pass(corpus: Corpus) -> Str {
   lines.join(separator: "\n") + "\n"
 }
 
+proc verified_row() -> Str {
+  f"| PI-14 | verified | {PASS_CELL} | 2026-12-26 | capability verified on the isolated branch; activation awaits the principal's G7 approval |"
+}
+
 proc run_case(label: Str, text: Str, expected_code: Int, needles: List[Str], absent: List[Str] = []) -> Result[Unit, Error] {
   let file = temp / f"evidence-{label}.md"
   file.write(text)?
@@ -137,6 +143,20 @@ proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   run_case("missing-gate", missing_gate, 1, ["missing gate row for G9"])?
   let owner = base.replace("| G6 | pass |", with: "| G6 | owner-decision |").replace("| G7 | pass |", with: "| G7 | owner-decision |")
   run_case("principal-decision", owner, 3, ["pending principal decision", "G6 principal-production-default", "G7 principal-retirement"])?
+  let verified_activation = owner.replace(f"| PI-14 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: verified_row())
+  run_case("verified-awaiting-activation", verified_activation, 3, ["VERIFIED PI-14", "items: 104 pass, 1 verified, 0 pending", "functional: 105 of 105 required items verified by pass or verified rows; open: 0", "activation: 1 verified rows await the principal's G6/G7 decision (PI-14)", "pending principal decision: G6 principal-production-default, G7 principal-retirement"])?
+  let verified_open = verified_activation.replace(f"| FX-01 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: "| FX-01 | pending | - | 2026-12-26 | synthetic open |")
+  run_case("verified-with-open-items", verified_open, 1, ["PENDING FX-01", "functional: 104 of 105 required items verified by pass or verified rows; open: 1", "pending: 1 of 105 required items not pass or verified"])?
+  let verified_no_check = verified_activation.replace(f"| PI-14 | verified | {PASS_CELL} |", with: f"| PI-14 | verified | {CITE} |")
+  run_case("verified-without-check", verified_no_check, 1, ["PI-14: verified requires a backticked check:<check-id> reference"])?
+  let verified_no_date = verified_activation.replace(f"{PASS_CELL} | 2026-12-26 | capability verified", with: f"{PASS_CELL} | - | capability verified")
+  run_case("verified-without-date", verified_no_date, 1, ["PI-14: verified requires a YYYY-MM-DD date"])?
+  let verified_no_gate = verified_activation.replace("activation awaits the principal's G7 approval", with: "synthetic verified capability")
+  run_case("verified-without-gate-note", verified_no_gate, 1, ["PI-14: verified requires the activation gate G7 in its notes"])?
+  let verified_gate = base.replace("| G1 | pass |", with: "| G1 | verified |")
+  run_case("verified-not-a-gate-status", verified_gate, 1, ["G1: verified is a consumer status, not a gate status"])?
+  let verified_after_g7 = base.replace(f"| PI-14 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: verified_row())
+  run_case("verified-after-g7-pass", verified_after_g7, 1, ["qualify: 1 evidence error(s): 1 verified rows remain after G7 pass; flip them to pass"])?
   let no_approval = base.replace(f"| G6 | pass | principal approval recorded at {PASS_CELL} |", with: f"| G6 | pass | {PASS_CELL} |")
   run_case("approval-reference", no_approval, 1, ["G6: pass requires a recorded approval reference"])?
   let g2 = base.replace(f"| G2 | pass | live-check recorded 2026-12-26 at {PASS_CELL} |", with: f"| G2 | pass | {PASS_CELL} |")
@@ -184,6 +204,31 @@ proc verify_cases(corpus: Corpus) -> Result[Unit, Error] {
     }
     print f"ok: {item.name}"
   }
+  let verified_evidence = temp / "evidence-verify-verified.md"
+  verified_evidence.write(all_pass(corpus)
+    .replace(f"| PI-14 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: verified_row())
+    .replace("| G6 | pass |", with: "| G6 | owner-decision |")
+    .replace("| G7 | pass |", with: "| G7 | owner-decision |"))?
+  let verified_root = fake_root("verify-verified", FAKE_PASS)?
+  let verified_ran = run_qualify_at(verified_root, ["--verify", "--evidence", verified_evidence.display(), "--corpus", corpus_arg])?
+  expect("verify-verified", verified_ran.code == 3, f"expected exit 3, got {verified_ran.code}; out={verified_ran.out.trim()}; err={verified_ran.err.trim()}")?
+  expect("verify-verified", "verify xfx-adoption: pass" in verified_ran.out, f"missing verify line in: {verified_ran.out.trim()}")?
+  expect("verify-verified", (verified_root / "sync.ran").exists() ?? false, "the verified row's check was not run")?
+  let verified_evidence2 = temp / "evidence-verify-verified2.md"
+  verified_evidence2.write(all_pass(corpus)
+    .replace(f"`check:xfx-adoption`", with: "`check:xsh-links`")
+    .replace(f"| PI-14 | pass | `tools/xfx-adoption/README.md:1`, `check:xsh-links` | 2026-12-26 | synthetic pass |", with: f"| PI-14 | verified | {CITE}, `check:xfx-adoption` | 2026-12-26 | capability verified on the isolated branch; activation awaits the principal's G7 approval |")
+    .replace("| G6 | pass |", with: "| G6 | owner-decision |")
+    .replace("| G7 | pass |", with: "| G7 | owner-decision |"))?
+  let verified_fail_root = fake_root("verify-fail-verified", FAKE_FAIL_ONE)?
+  let verified_fail_ran = run_qualify_at(verified_fail_root, ["--verify", "--evidence", verified_evidence2.display(), "--corpus", corpus_arg])?
+  expect("verify-fail-verified", verified_fail_ran.code == 1, f"expected exit 1, got {verified_fail_ran.code}; err={verified_fail_ran.err.trim()}")?
+  expect("verify-fail-verified", "PI-14: check xfx-adoption failed (exit 1)" in verified_fail_ran.err, f"missing detail in: {verified_fail_ran.err.trim()}")?
+  let verified_skip_root = fake_root("verify-skip-verified", FAKE_SKIP_ONE)?
+  let verified_skip_ran = run_qualify_at(verified_skip_root, ["--verify", "--evidence", verified_evidence2.display(), "--corpus", corpus_arg])?
+  expect("verify-skip-verified", verified_skip_ran.code == 1, f"expected exit 1, got {verified_skip_ran.code}; err={verified_skip_ran.err.trim()}")?
+  expect("verify-skip-verified", "PI-14: check xfx-adoption failed (skipped on this host)" in verified_skip_ran.err, f"missing detail in: {verified_skip_ran.err.trim()}")?
+  print "ok: verify-verified"
   let helper = temp / "evidence-helper-check.md"
   helper.write(all_pass(corpus).replace(f"`check:xfx-adoption`", with: "`check:xsh-links`"))?
   let helper_root = fake_root("verify-helper", FAKE_PASS)?
@@ -207,19 +252,24 @@ proc lint_mode_case(corpus: Corpus) -> Result[Unit, Error] {
   clean.write(all_pass(corpus))?
   let ran = run_qualify(["--lint", "--evidence", clean.display()])?
   expect("lint-clean", ran.code == 0, f"expected exit 0, got {ran.code}; err={ran.err.trim()}")?
-  expect("lint-clean", "ok: evidence valid (105 of 105 items pass" in ran.out, f"missing summary in: {ran.out.trim()}")?
+  expect("lint-clean", "ok: evidence valid (105 pass, 0 verified of 105 items" in ran.out, f"missing summary in: {ran.out.trim()}")?
   let partial = clean.read_text()?.replace(f"| FX-01 | pass | {PASS_CELL} |", with: "| FX-01 | pending | - |")
   let pending_file = temp / "evidence-lint-pending.md"
   pending_file.write(partial)?
   let pending = run_qualify(["--lint", "--evidence", pending_file.display()])?
   expect("lint-pending", pending.code == 0, f"expected exit 0, got {pending.code}; err={pending.err.trim()}")?
-  expect("lint-pending", "ok: evidence valid (104 of 105 items pass" in pending.out, f"missing summary in: {pending.out.trim()}")?
+  expect("lint-pending", "ok: evidence valid (104 pass, 0 verified of 105 items" in pending.out, f"missing summary in: {pending.out.trim()}")?
   let broken = clean.read_text()?.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | {CITE} |")
   let broken_file = temp / "evidence-lint-broken.md"
   broken_file.write(broken)?
   let bad = run_qualify(["--lint", "--evidence", broken_file.display()])?
   expect("lint-broken", bad.code == 1, f"expected exit 1, got {bad.code}")?
   expect("lint-broken", "FX-01: pass requires a backticked check:<check-id> reference" in bad.err, f"missing detail in: {bad.err.trim()}")?
+  let verified_file = temp / "evidence-lint-verified.md"
+  verified_file.write(clean.read_text()?.replace(f"| PI-14 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: verified_row()).replace("| G6 | pass |", with: "| G6 | owner-decision |").replace("| G7 | pass |", with: "| G7 | owner-decision |"))?
+  let verified_ran = run_qualify(["--lint", "--evidence", verified_file.display()])?
+  expect("lint-verified", verified_ran.code == 0, f"expected exit 0, got {verified_ran.code}; err={verified_ran.err.trim()}")?
+  expect("lint-verified", "ok: evidence valid (104 pass, 1 verified of 105 items" in verified_ran.out, f"missing summary in: {verified_ran.out.trim()}")?
   print "ok: lint-mode"
   Ok()
 }
@@ -229,7 +279,7 @@ proc status_mode_case(corpus: Corpus) -> Result[Unit, Error] {
   file.write(all_pass(corpus))?
   let ran = run_qualify(["--status", "--evidence", file.display()])?
   expect("status-mode", ran.code == 0, f"expected exit 0, got {ran.code}; err={ran.err.trim()}")?
-  for needle in ["counts by status:", "group FX: 23 total, 23 pass", "group SY: 6 total, 6 pass", "gate table:", "G1 corpus-complete: pass", "G8 performance-deferred: deferred"] {
+  for needle in ["counts by status: pass=105 verified=0", "group FX: 23 total, 23 pass", "group SY: 6 total, 6 pass", "gate table:", "G1 corpus-complete: pass", "G8 performance-deferred: deferred"] {
     expect("status-mode", needle in ran.out, f"missing '{needle}' in: {ran.out.trim()}")?
   }
   print "ok: status-mode"
