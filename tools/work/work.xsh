@@ -4,6 +4,9 @@ error WorkError = Usage | Invalid | Unavailable | Cycle
 
 type Ref = {repo: Str, id: Str}
 
+enum State: Str { Open = "open", Closed = "closed" }
+enum Resolution: Str { Accepted = "accepted", Cancelled = "cancelled", Done = "done" }
+
 type SourcePin = {repo: Str, revision: Str}
 
 type Project = {kind: Str, version: Int, repo: Str, revision: Str, capabilities: List[Str]}
@@ -30,8 +33,8 @@ type Ticket = {
   campaign: Str?,
   title: Str,
   priority: Str?,
-  state: Str,
-  resolution: Str?,
+  state: State,
+  resolution: Resolution?,
   scope: List[Str],
   gate_ids: List[Str],
   depends_on: List[Ref],
@@ -82,7 +85,7 @@ type Row = {
   campaign: Str?,
   title: Str,
   priority: Str?,
-  state: Str,
+  state: State,
   scope: List[Str],
   gate_ids: List[Str],
   depends_on: List[Ref],
@@ -126,7 +129,7 @@ type DecisionRow = {
 type DecisionReason = {code: Str, ref: Ref, decision_id: Str?, fingerprint: Str?}
 type DecisionReadiness = {status: Str, reasons: List[DecisionReason]}
 type DecisionTicketRow = {
-  ref: Ref, campaign: Str?, title: Str, priority: Str?, state: Str, scope: List[Str],
+  ref: Ref, campaign: Str?, title: Str, priority: Str?, state: State, scope: List[Str],
   gate_ids: List[Str], depends_on: List[Ref], readiness: DecisionReadiness,
 }
 
@@ -265,10 +268,10 @@ proc ticket_record(raw: Any, project: Project) -> Result[Ticket, Error] {
     return Err(WorkError.Invalid("invalid ticket identity, priority, scope, requirements or references"))
   }
 
-  if ticket.state == "open" and ticket.resolution == null and ticket.acceptance == null { return Ok(ticket) }
-  if ticket.state == "closed" {
-    return Ok(ticket) when ticket.resolution == "cancelled" and ticket.acceptance == null
-    if ticket.resolution == "accepted" {
+  if ticket.state == .Open and ticket.resolution == null and ticket.acceptance == null { return Ok(ticket) }
+  if ticket.state == .Closed {
+    return Ok(ticket) when ticket.resolution == .Cancelled and ticket.acceptance == null
+    if ticket.resolution == .Accepted {
       if let claim = ticket.acceptance {
         return Ok(ticket) when valid_acceptance(claim)
       }
@@ -324,7 +327,7 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
         let record = compact_record(fields, records.project.repo)?
         decision_ids = decision_ids.set(reference_key(record.ref), record.decision_ids)
         details = details.set(record.ref.id, record.details)
-        if record.resolution == "accepted" {
+        if record.resolution == .Accepted {
           return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
         }
 
@@ -452,7 +455,7 @@ pure gate_evidence(ticket: Ticket, claim: Acceptance, gate: Gate, evidence: List
 
 pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> Result[Evaluation, Error] {
   let records = catalogs.get(ticket.ref.repo.lower())?
-  let untriaged = ticket.state == "open" and ticket.scope.is_empty()
+  let untriaged = ticket.state == .Open and ticket.scope.is_empty()
   var issues: List[Reason] = []
   var eligibility: List[Reason] = []
   let required_decisions = records.decision_ids.get(reference_key(ticket.ref)) ?? []
@@ -460,7 +463,7 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
   if let id = ticket.campaign {
     if let Ok(current) = records.campaigns.get(id) {
       if ! within_scope(ticket.scope, current.scope) { issues += [reason("campaign-scope", ticket.ref)] }
-      if ticket.state == "open" and current.disposition != "active" {
+      if ticket.state == .Open and current.disposition != "active" {
         eligibility += [reason("campaign-" + current.disposition, ticket.ref)]
       }
     } else {
@@ -478,7 +481,7 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
     }
   }
 
-  if ticket.state == "open" {
+  if ticket.state == .Open {
     for capability in ticket.capabilities {
       if capability not in records.project.capabilities {
         issues += [reason("capability-unavailable", ticket.ref)]
@@ -510,7 +513,7 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
     }
   }
 
-  if ticket.state == "closed" { eligibility += [reason("ticket-closed", ticket.ref)] }
+  if ticket.state == .Closed { eligibility += [reason("ticket-closed", ticket.ref)] }
   let status = if untriaged {
     "not-eligible"
   } else if ! issues.is_empty() {
@@ -536,7 +539,7 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
     depends_on: ticket.depends_on,
     readiness: Readiness(status, if untriaged { [reason("untriaged", ticket.ref)] } else { reasons }),
   )
-  Ok(Evaluation(row, (ticket.resolution ?? "") in ["accepted", "done"] and issues.is_empty()))
+  Ok(Evaluation(row, (ticket.resolution == .Accepted or ticket.resolution == .Done) and issues.is_empty()))
 }
 
 proc resolve(catalogs: Map[Records]) -> Result[Map[Evaluation], Error] {
@@ -613,9 +616,9 @@ type CompactRecord = {
   version: Int,
   ref: Ref,
   title: Str,
-  state: Str,
+  state: State,
   scope: List[Str]?,
-  resolution: Str?,
+  resolution: Resolution?,
   proof: Evidence?,
   campaign: Str?,
   priority: Str?,
@@ -689,7 +692,7 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
       null
     },
     resolution: if let Ok(value) = fields.get("resolution") {
-      value.require(Str)?
+      value.require(Resolution)?
     } else {
       null
     },
@@ -750,17 +753,17 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
   }
 
   let completion = ticket.details.completion
-  if ticket.resolution == "done" {
+  if ticket.resolution == .Done {
     # A gate or owner decision needs its own authenticated proof, which a completion does not carry.
-    return Ok(ticket) when ticket.state == "closed" and ticket.scope != null and ticket.proof == null
+    return Ok(ticket) when ticket.state == .Closed and ticket.scope != null and ticket.proof == null
       and completion != null and ticket.gate_ids.is_empty() and ticket.decision_ids.is_empty()
     return Err(WorkError.Invalid("done requires a scope and completion, and no gates or decisions"))
   }
 
   return Err(WorkError.Invalid("completion requires a done ticket")) when completion != null
-  if (ticket.state == "open" and ticket.resolution == null and ticket.proof == null)
-    or (ticket.state == "closed" and ticket.resolution == "cancelled" and ticket.proof == null)
-    or (ticket.state == "closed" and ticket.resolution == "accepted" and ticket.scope != null and ticket.proof != null) {
+  if (ticket.state == .Open and ticket.resolution == null and ticket.proof == null)
+    or (ticket.state == .Closed and ticket.resolution == .Cancelled and ticket.proof == null)
+    or (ticket.state == .Closed and ticket.resolution == .Accepted and ticket.scope != null and ticket.proof != null) {
     return Ok(ticket)
   }
 

@@ -47,7 +47,7 @@ $WORK_XSH tools/work/intake.xsh -- git close "$PWD" OWNER/REPO "$(git rev-parse 
   '{"revision":"FULL-COMMIT-ID","verified":"make test passes"}'
 ```
 
-The ticket must be ready, and the commit must be in the checkout's history and change a path in the ticket's scope. A done ticket satisfies its dependents. It has no gates or owner decisions, because those need their own proof; intake refuses to remove either from a ticket. If a dependent needs stronger proof, put a gate on the ticket instead. `resume` reopens a done or cancelled ticket.
+Intake checks the commit; the reader sees only the record, so a consumer that accepts hand-edited records must check the commit itself. The ticket must be ready, and the commit must be in the checkout's history and change a path in the ticket's scope. A done ticket satisfies its dependents. It has no gates or owner decisions, because those need their own proof; intake refuses to remove either from a ticket. If a dependent needs stronger proof, put a gate on the ticket instead. `resume` reopens a done or cancelled ticket.
 
 Use [the compact replay](compact/README.md) for version-2 tickets. A title-only
 ticket appears as `not-eligible` with its own ref and the `untriaged` reason.

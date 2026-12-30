@@ -264,6 +264,12 @@ test ordinary_ticket_is_filed_closed_and_reopened { |ctx|
   (tickets / "WRK-3.json").write(json.encode(gated)?)
   (tickets / "gate.json").write(json.encode({kind: "gate", version: 1, id: "check", scope: ["src"], targets: ["linux-x86-64"], tool: "fixture@1"})?)
   let filed_at = commit(root)?
+  assert !live(runtime, "capture", root, filed_at, "WRK-5", "-", "{\"title\":\"no scope\",\"gate_ids\":[\"check\"]}")?.ok
+  let own = {kind: "ticket", version: 2, ref: {repo: "fixture/usr", id: "WRK-4"}, title: "own record", state: "open", scope: ["work"]}
+  (tickets / "WRK-4.json").write(json.encode(own)?)
+  let own_at = commit(root)?
+  let own_fingerprint = (tickets / "WRK-4.json").read_bytes()?.sha256().hex()
+  assert !close(root, own_at, "WRK-4", own_fingerprint, own_at)?.ok
   let packet = run.text $runtime $reader "--" show WRK-1 --source fixture/usr $filed_at $tickets
   let shown = json.decode(packet)?.require(Object)?
   assert shown.get("problem")? is "a is wrong" and shown.get("recommendation")? is "Change a"

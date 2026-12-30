@@ -8,6 +8,7 @@ enum Field: Str {
 enum CloseField: Str { Revision = "revision", Verified = "verified" }
 enum Action: Str { Capture = "capture", Edit = "edit", Cancel = "cancel", Close = "close", Resume = "resume" }
 enum TicketState: Str { Open = "open", Closed = "closed" }
+enum Resolution: Str { Accepted = "accepted", Cancelled = "cancelled", Done = "done" }
 enum ReasonCode: Str {
   CampaignMissing = "campaign-missing", CampaignScope = "campaign-scope", CampaignPaused = "campaign-paused",
   CampaignRetired = "campaign-retired", GateMissing = "gate-missing", GateScope = "gate-scope",
@@ -59,14 +60,14 @@ proc check_git(root: Path, repo: Str, revision: Str) {
   return Err(IntakeError.Conflict("ignored work inputs")) unless ignored.is_empty()
 }
 
-## Require a commit already in this history that changed the ticket's scope.
+## Require a commit already in this history that changed the ticket's scope. Ticket records don't count as the work.
 proc check_completion(root: Path, revision: Str, completed: Str, scope: List[Str]) {
   fail "completion needs a full commit ID" unless rx"^[0-9a-f]{40}$".matches(completed)
   fail "completion needs a scoped ticket" when scope.is_empty()
   let ancestor = run.capture --text git --no-replace-objects -C $root merge-base --is-ancestor $completed $revision
   fail "completion commit is not in this history" unless ancestor.status.ok
   let changed = run.text git --no-replace-objects --literal-pathspecs -C $root show --format= --name-only --diff-merges=first-parent $completed -- @scope
-  fail "completion commit does not change the ticket scope" when changed.trim().is_empty()
+  fail "completion commit does not change the ticket scope" when [name for name in changed.lines() if name != "" and !name.starts_with("work/tickets/")].is_empty()
 }
 
 proc run_intake() {
@@ -192,17 +193,20 @@ proc run_intake() {
       # Judge readiness before closing: a closed ticket no longer reports a paused campaign.
       let held = root / "work/decisions"
       validate(reader, runtime, target, repo, revision, if held.exists() { held } else { null }, id, live, true)
-      updated = updated.set("state", "closed").set("resolution", "done").set("completion", patch)
+      updated = updated.set("state", "closed").set("resolution", Done).set("completion", patch)
     } else {
-      let resolution = if let Ok(value) = record.get("resolution") { value } else { null }
-      fail "only cancelled or done tickets can resume" unless state == .Closed and (resolution is "cancelled" or resolution is "done")
+      let resolution: Resolution? = if let Ok(value) = record.get("resolution") { value.require()? } else { null }
+      fail "only cancelled or done tickets can resume" unless state == .Closed and (resolution == .Cancelled or resolution == .Done)
       updated = updated.set("state", "open").remove("completion")
       updated = if version == 1 { updated.set("resolution", null) } else { updated.remove("resolution") }
     }
-    if live and ![key for key in ["campaign", "gate_ids", "depends_on"] if key in updated].is_empty() {
-      fail "references require scope" unless "scope" in updated and !updated.get("scope")?.require(List[Str])?.is_empty()
-    }
     fp"{target}/{id}.json".write(json.encode(updated)?)
+  }
+  if live {
+    let candidate = json.decode(fp"{target}/{id}.json".read_text()?)?.require(Object)?
+    if ![key for key in ["campaign", "gate_ids", "depends_on"] if key in candidate].is_empty() {
+      fail "references require scope" unless "scope" in candidate and !candidate.get("scope")?.require(List[Str])?.is_empty()
+    }
   }
   let decision_path = root / "work/decisions"
   if live and fs.stat(decision_path, follow_symlinks: false) is Ok(_) {
