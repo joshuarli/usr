@@ -487,7 +487,7 @@ proc use_portable_closure(rig: guest.Rig) -> Result[Unit, Error] {
   if "xsh" not in xsh_version { return Err(failed("xsh is not usable from PATH")) }
   let xsht_version = by_ssh(rig, "xsht --version")?
   if "xsht" not in xsht_version { return Err(failed("xsht is not usable from PATH")) }
-  let _ = by_ssh(rig, "printf 'let total = 0\\nfor n in [1, 2, 3] { total += n }\\nprint(total)\\n' > /tmp/arith.xsh && xsh /tmp/arith.xsh && xsh /tmp/arith.xsh")?
+  let _ = by_ssh(rig, "printf 'var total = 0\\nfor n in [1, 2, 3] { total += n }\\nprint (total)\\n' > /tmp/arith.xsh && test \"$(xsh /tmp/arith.xsh)\" = 6 && test \"$(xsh /tmp/arith.xsh)\" = 6")?
   let _ = by_ssh(rig, "mkdir -p /tmp/xshtprobe/tests && printf 'test guest_one { |ctx|\\n  assert 1 + 1 == 2\\n}\\n' > /tmp/xshtprobe/tests/guest_test.xsh && cd /tmp/xshtprobe && xsht test")?
   let _ = by_ssh(rig, "rm -rf /tmp/stuffclone && git clone -q --depth 1 https://github.com/laputa-systems/stuff /tmp/stuffclone && cd /tmp/stuffclone && sh fleet/repomod --help")?
   let repomod_run = by_ssh(rig, "cd /tmp/stuffclone && sh fleet/xsht test a_pre_v3_host_runs_the_portable_pin")?
