@@ -40,13 +40,14 @@ jobs:
 
   ubuntu:
     name: Ubuntu ${{ matrix.shard }}
-    if: github.event_name != 'push'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'push' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON((needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '[1, 2, 3, 4]' || '[1]') }}
     permissions:
       contents: read
     steps:
@@ -110,11 +111,18 @@ jobs:
           RUSTUP_HOME: /home/runner/.rustup
           CARGO_HOME: /home/runner/.cargo
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: sh sync check --full --base HEAD^1 --shard "$SHARD"
+          SUITE: ${{ needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite }}
+        run: |
+          if [ "$SUITE" = false ]; then
+            sh sync check --changed --base HEAD^1
+          else
+            sh sync check --full --base HEAD^1 --shard "$SHARD"
+          fi
 
   bridge-native:
     name: Bridge without JavaScript (${{ matrix.platform }})
-    if: github.event_name != 'push'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'push' && (needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:

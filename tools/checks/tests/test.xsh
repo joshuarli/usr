@@ -534,7 +534,11 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.expect("sh sync check --full --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the suite and the changed files against HEAD^1")?
   xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
   xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
-  let listed_shards = ubuntu.split("shard: [")[1].split("]")[0].split(", ")
+  xsh_test.expect("sh sync check --changed --base HEAD^1\n" in step, "a prose change does not run the checks for its files")?
+  xsh_test.expect(r"SUITE: ${{ needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite }}" in step, "the suite is skipped without a successful path filter")?
+  let shards = ubuntu.split("shard: ")[1].split("\n")[0]
+  xsh_test.expect(shards.starts_with(r"${{ fromJSON((needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '["), "the shards do not follow the path filter")?
+  let listed_shards = shards.split("'[")[1].split("]'")[0].split(", ")
   xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
 }
 
