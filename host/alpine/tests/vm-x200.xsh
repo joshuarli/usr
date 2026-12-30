@@ -496,7 +496,7 @@ proc use_portable_closure(rig: guest.Rig) -> Result[Unit, Error] {
   if "1 passed" not in repomod_run { return Err(failed("repomod portable selection test did not pass")) }
   let pin_run = by_ssh(rig, "cd /tmp/stuffclone && sh fleet/xsht test runtime_pins_match_ci_and_cover_supported_hosts")?
   if "1 passed" not in pin_run { return Err(failed("the portable pin policy test did not pass")) }
-  let _ = by_ssh(rig, "cd /tmp/clone && sh bootstrap/buildlib-xsh tools cached rg && rg --version")?
+  let _ = by_ssh(rig, "cd /tmp/clone && sh bootstrap/buildlib-xsh tools cache-key cpython --lock .github/tools.lock.json >/dev/null")?
   let products = by_ssh(rig, "cd /tmp/clone && sh bootstrap/xsh-products /tmp/products.json && cat /tmp/products.json")?
   if "XSH=" not in products or "XSHT=" not in products { return Err(failed("buildlib did not acquire the portable xsh and xsht pair")) }
   let _ = by_ssh(rig, "XSHT=$(cd /tmp/clone && sh bootstrap/xsh-products /tmp/products.json | sed -n 's/^XSHT=//p') && cd /tmp/clone && \"$XSHT\" test test_launcher_selects_the_portable_runtime_on_a_pre_v3_host")?
