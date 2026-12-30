@@ -65,12 +65,13 @@ proc acp_job(at: Side, mode: Str) -> Map[Any] {
   let ran = if mode == "spawn" { "/absent/fx-nope" } else { fixture.display() }
   let argv: List[Str] = if mode == "spawn" { [] } else { [if mode == "secret" { "end-turn" } else { mode }, at.acp_log.display(), home] }
   var job = process_job(at, ran, argv, if quota { 15000 } else { 5000 })
-  job["env"] = {PATH: "/usr/bin:/bin", HOME: home, FX_HOME: home}
+  let provider = if mode.starts_with("gateway-") { "gateway" } else if mode.starts_with("go-") and mode != "go-other" { "opencode-go" } else { "fixture" }
+  job["env"] = {PATH: "/usr/bin:/bin", HOME: home, FX_HOME: home, FIXTURE_PROVIDER: provider}
   job["prompt"] = "fixture task"
   job["acp_log"] = at.acp_log.display()
   job["events"] = at.events.display()
   job["fxHome"] = home
-  job["selection"] = {provider: "fixture", model: "fixture-model", effort: "high", runtimeVersion: "0.0.21"}
+  job["selection"] = {provider, model: "fixture-model", effort: "high", runtimeVersion: "0.0.21"}
   job["ungated_tools"] = ["web_fetch"]
   job["approve_shell"] = false
   job["mcp_servers"] = []
@@ -192,12 +193,27 @@ proc detached() -> Result[Unit, Error] {
   xsh_test.expect(!(process.list()? |> any { |entry| entry.pid == child and !entry.status.starts_with("Z") }), "the detached descendant survived")
 }
 
+proc go_expiry() -> Result[Unit, Error] {
+  for mode in ["go-denied", "go-text", "go-tools", "go-other", "go-no-http", "go-ended", "gateway-text", "gateway-empty"] {
+    let seen = acp_case(f"acp-{mode}")?
+    let receipt = json.decode(seen["receipt"])?
+    let expired = mode in ["go-ended", "gateway-empty"]
+    xsh_test.same(mode, json.get(receipt, ["reason"], "").require(Str)?, if expired { "provider_stop" } else { "refusal" })?
+    if expired {
+      let expected = if mode == "go-ended" { "opencode-go subscription unavailable" } else { "HTTP 402 insufficient credits" }
+      xsh_test.same(mode, json.get(receipt, ["provider_stop"], "").require(Str)?, expected)?
+      xsh_test.same(mode, json.get(receipt, ["final_text"], "missing").require(Str)?, "")?
+    }
+  }
+  Ok()
+}
+
 let wanted: Any = if recording == "" { json.read(recorded)? } else { null }
 var outcomes: Map[Any] = {}
-let cases = if args.len() > 0 { args } else { PROCESS_CASES + ACP_CASES + [WATCHER, DETACHED] }
+let cases = if args.len() > 0 { args } else { PROCESS_CASES + ACP_CASES + [WATCHER, DETACHED, "go-expiry"] }
 var failures = 0
 for name in cases {
-  let outcome = if name == WATCHER { watcher() } else if name == DETACHED { detached() } else {
+  let outcome = if name == WATCHER { watcher() } else if name == DETACHED { detached() } else if name == "go-expiry" { go_expiry() } else {
     match if name.starts_with("acp-") { acp_case(name) } else { process_case(name) } {
       Ok(seen) => {
         outcomes[name] = seen
