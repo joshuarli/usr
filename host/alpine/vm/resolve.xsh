@@ -10,7 +10,8 @@
 ##!   what sync fetches is recorded, the release feeds and "latest" answers it decides from included. The installers that
 ##!   download with curl themselves find `OFFLINE_CURL` first, which records the same way, and npm keeps its cache.
 ##! - Build scripts: the URLs each prints with `--urls`, which name the release it would install.
-##! - Pins: the XSH runtime and library the bootstrap locks pin, and the ctrs release.
+##! - Pins: the XSH runtime and library the bootstrap locks pin, the ctrs release, and the
+##!   Tinyland bundle x86_64 desktops install.
 ##!
 ##! A guest gets the artifacts on a read-only disk labelled `STAGED_LABEL`: the packages as an Alpine repository below
 ##! `alpine/`, the rest below `blobs/`, and the offline map `SYNC_XSH_OFFLINE_URLS` reads, which refuses any URL it lacks.
@@ -18,6 +19,7 @@
 use guest
 use store
 use prov_ctrs
+use prov_tinyland
 use sync_fetch
 
 ## Why the journey's inputs could not be resolved or staged. A checkpoint is never keyed on a guess, so the journey stops.
@@ -134,6 +136,7 @@ proc worlds(root: Path, arch: Str, arch_list: Str) -> Result[List[List[Str]], Er
   let installed = INSTALLER_PACKAGES + JOURNEY_PACKAGES
   let server = installed + listed(root, PACKAGE_LISTS[0])? + listed(root, arch_list)?
   var desktop = [name for name in server if name != MDEV_PACKAGE] + listed(root, PACKAGE_LISTS[1])? + SETUP_DEVD_PACKAGES
+  if arch == "x86_64" { desktop += ["foot"] }
   for script in BUILD_SCRIPTS { desktop += script_lines(root, script, arch, "--packages")? }
   Ok([installed, server, desktop])
 }
@@ -421,6 +424,7 @@ export proc resolve(root: Path, cas: Path, arch: Str, basis: Str, arch_list: Str
   var known: Map[Str] = {}
   for pin in seeded { known[pin.url] = pin.sha256 }
   for asset in ctrs.assets { known[prov_ctrs.archive_url(ctrs, asset)] = asset.sha256 }
+  if arch == "x86_64" { known[prov_tinyland.bundle_url()] = prov_tinyland.DIGEST }
   let pinned = fetch_all(cas, work, known.keys() + [prov_ctrs.sums_url(ctrs)], known)?
   for artifact in pinned {
     if artifact.url in known and (known.get(artifact.url) ?? "") != artifact.sha256 {
