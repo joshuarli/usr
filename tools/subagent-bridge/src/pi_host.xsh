@@ -306,7 +306,7 @@ proc watch(job: Job, ran: Native) -> Result[pi_result.Outcome, Error] {
     for message in messages {
       let id = records.integer(message, "id") ?? 0
       match records.text(message, "type") ?? "" {
-        "directApiRejected" => { rejected = records.integer(message, "status") == 429 }
+        "directApiRejected" => { rejected = (records.integer(message, "status") ?? 0) in [401, 403, 429] }
         "complete" => {
           let event = records.object(records.field(message, "event")) ?? {}
           return Ok(completed(job, ran, event)) when names(event, ran.id)

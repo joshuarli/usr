@@ -18,6 +18,7 @@ const GO = "deepseek-v4.1-flash"
 const CHECKPOINT = "deepseek/deepseek-v4.1-flash-1214"
 const PROOF = "proof\nACCEPTANCE: met"
 const LIMIT = 120
+const REJECTIONS: Map[Str] = {rejected: "429 Too Many Requests", revoked: "401 Unauthorized", forbidden: "403 Forbidden"}
 
 let source = fp"{args[0]}"
 let runtime = sdk_cases.runtime_for(source, if args.len() > 1 { args[1] } else { "" })?
@@ -193,8 +194,8 @@ proc answer_direct(name: Str, tier: Str, secret: Str, listener: TcpListener, out
   xsh_test.expect(wanted |> all { |tool| tool in offered }, f"missing tools: {json.encode(offered)?}")?
   for tool in ["subagent", @(if tier == "scout" { ["bash", "edit", "write"] } else { [] })] { xsh_test.expect(tool not in offered, f"{tier} was offered {tool}")? }
   xsh_test.has("child input", json.encode(request.body)?, "DIRECT TASK")?
-  if name == "rejected" {
-    codex_cases.send_http(conn, "429 Too Many Requests", ["content-type: application/json"], json.encode({error: {message: secret}})?)?
+  if name in REJECTIONS {
+    codex_cases.send_http(conn, REJECTIONS[name], ["content-type: application/json"], json.encode({error: {message: secret}})?)?
   } else {
     let limited = name == "limited"
     let item = if limited { codex_cases.function_item("fc_one", "call_one", "read", json.encode({path: "out"})?) } else { codex_cases.message_item("msg_one", PROOF) }
@@ -248,9 +249,9 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
   for _ in range(300) {
     let events = [json.decode(line)? for line in out.read_text()?.lines()]
     if events |> any { |event| json.get(event, ["type"], null) == "complete" } {
-      let rejected = events |> any { |event| json.get(event, ["type"], null) == "directApiRejected" and json.get(event, ["status"], null) == 429 }
+      let rejected = events |> any { |event| json.get(event, ["type"], null) == "directApiRejected" and json.get(event, ["status"], null) == ((REJECTIONS[name] ?? "").split(" ")[0].parse_int() ?? 0) }
       let text = out.read_text()? + log.read_text()?
-      xsh_test.expect(rejected == (name == "rejected") and secret not in text, "wrong rejection or exposed key")?
+      xsh_test.expect(rejected == (name in REJECTIONS) and secret not in text, "wrong rejection or exposed key")?
       if name == "limited" { xsh_test.has("request count", text, "Direct API request budget exhausted")? }
       if name == "allowed" {
         xsh_test.has("direct child output", text, "ACCEPTANCE: met")?
@@ -278,6 +279,8 @@ if !xsh_test.report("direct-astra", direct_worker("allowed", "expert")) { failur
 if !xsh_test.report("direct-terra-budget", direct_worker("limited", "worker")) { failures += 1 }
 if !xsh_test.report("direct-scout-read-only", direct_worker("read-only", "scout")) { failures += 1 }
 if !xsh_test.report("direct-luna-429", direct_worker("rejected", "mechanic")) { failures += 1 }
+if !xsh_test.report("direct-luna-401", direct_worker("revoked", "mechanic")) { failures += 1 }
+if !xsh_test.report("direct-luna-403", direct_worker("forbidden", "mechanic")) { failures += 1 }
 if !xsh_test.report("pi-serves-every-pin", pins_are_served()) { failures += 1 }
 if !xsh_test.report("a-worker-is-guarded-steered-resumed-and-ends-with-its-host", a_worker_runs()) { failures += 1 }
 exit 1 when failures > 0

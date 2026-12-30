@@ -76,9 +76,10 @@ export function guardTransport({ key, catalog, placeholder, models, wireEffort, 
         const response = await transport(outgoing, { redirect: "error" }).catch(error => {
             throw Object.assign(new Error(redacted(error.message ?? error)), { name: redacted(error.name ?? "Error") });
         });
-        if (limits && response.status === 429 && requests === 1) {
-            violation = new Error("Direct API first request rejected (429)");
-            onRejected();
+        // OpenAI refused the key or its budget before any work, so another route may take the turn.
+        if (limits && [401, 403, 429].includes(response.status) && requests === 1) {
+            violation = new Error(`Direct API first request rejected (${response.status})`);
+            onRejected(response.status);
         }
         if (response.ok) return response;
         // A provider error can echo the rejected key, and Pi would show and persist it.

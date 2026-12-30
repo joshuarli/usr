@@ -50,7 +50,7 @@ async function directApiRuntime({ directApi, provider, model, thinking, modelsPa
   configureHttpDispatcher()
   const { runtime, selected } = await directCatalog(model, thinking)
   guardTransport({ key: apiKey, catalog, placeholder, models: new Set([model]), wireEffort, limits,
-    onRejected: () => say({ type: "directApiRejected", status: 429 }) })
+    onRejected: status => say({ type: "directApiRejected", status }) })
   await relay(socketDir + "/api", globalThis.fetch)
   return runtime
 }
