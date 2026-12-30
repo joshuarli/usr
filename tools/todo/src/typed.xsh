@@ -36,10 +36,20 @@ proc converted(directory: Path) -> Result[Bool, Error] {
   Ok(workspace.has_git(directory) and !old_backlogs(directory)?.is_empty())
 }
 
+## A converted checkout keeps one backlog authority: `work/tickets/`. A
+## `TODO.md` beside it carrying a backlog header is a second authority, so
+## report it instead of picking one. A headerless stray carries no backlog
+## and does not block.
+export proc dual_authority(directory: Path) -> Result[Bool, Error] {
+  if !workspace.is_kind(fp"{directory}/work/tickets", "dir") or !workspace.is_kind(fp"{directory}/TODO.md", "file") { return Ok(false) }
+  Ok(!backlog.header_pattern()?.captures(fp"{directory}/TODO.md".read_text()?).is_empty())
+}
+
 ## Find the converted checkout that is nearer than any Markdown backlog.
 export proc nearest() -> Result[Path?, Error] {
   var directory = fs.cwd()?
   while true {
+    if dual_authority(directory)? { return Err(invalid(f"{directory.display()}: both work/tickets/ and TODO.md exist; one backlog authority only: remove the stray TODO.md")) }
     if workspace.is_kind(fp"{directory}/TODO.md", "file") and !workspace.is_kind(fp"{directory}/work/tickets", "dir") { return Ok(null) }
     if converted(directory)? { return Ok(directory.resolve()?) }
     if workspace.has_git(directory) { return Ok(null) }
