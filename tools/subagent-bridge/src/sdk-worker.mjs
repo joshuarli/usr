@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto"
 import { createRequire } from "node:module"
 import { createInterface } from "node:readline"
 import { registerRequiredChildExtensions } from "pi-subagents/required-child-extensions"
+import { guardTransport, readCredential } from "../../pi/codex-api-transport.mjs"
 import {
   createAgentSession, DefaultResourceLoader, getAgentDir, ModelRuntime, SessionManager, SettingsManager,
 } from "@earendil-works/pi-coding-agent"
@@ -13,13 +14,43 @@ import {
 const write = process.stdout.write.bind(process.stdout)
 process.stdout.write = process.stderr.write.bind(process.stderr)
 // XSH's JSON reader refuses a lone surrogate, such as a text cut in the middle of an emoji.
+let apiKey
 const say = message => {
-  write(JSON.stringify(message, (_key, value) => typeof value === "string" ? value.toWellFormed() : value) + "\n")
+  const encoded = JSON.stringify(message, (_key, value) => typeof value === "string" ? value.toWellFormed() : value)
+  write((apiKey ? encoded.replaceAll(apiKey, "[redacted]") : encoded) + "\n")
+}
+
+// Optional direct API setup is supplied by the XSH admission host, never by a worker brief.
+// The private agent directory and isolated environment must be prepared before spawning Node.
+async function directApiRuntime(setup) {
+  const { directApi, provider, model, thinking } = setup
+  if (provider !== "openai" || setup.modelsPath || setup.auth ||
+      !directApi.agentDir || getAgentDir() !== directApi.agentDir ||
+      directApi.wireEffort !== (thinking === "off" ? "none" : thinking))
+    throw new Error("Invalid admitted direct OpenAI API setup")
+  const placeholder = "sk-pi-codex-api-placeholder"
+  const catalog = { base_url: "https://api.openai.com/v1" }
+  apiKey = readCredential({ placeholder })
+  process.env.OPENAI_API_KEY = placeholder
+  // Install after Pi configures its HTTP dispatcher, as in pi-codex-api.
+  const sdkEntry = import.meta.resolve("@earendil-works/pi-coding-agent")
+  const { configureHttpDispatcher } = await import(new URL("./core/http-dispatcher.js", sdkEntry).href)
+  configureHttpDispatcher()
+  guardTransport({ key: apiKey, catalog, placeholder, models: new Set([model]), wireEffort: directApi.wireEffort })
+  const noWrite = async () => { throw new Error("Direct API bridge credentials belong in vault") }
+  const credentials = { read: async () => undefined, list: async () => [], modify: noWrite, delete: noWrite }
+  const runtime = await ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false })
+  const selected = runtime.getModel(provider, model)
+  const used = await runtime.getAuth(provider)
+  if (!selected || selected.api !== "openai-responses" || selected.baseUrl !== catalog.base_url ||
+      !selected.reasoning || used?.auth.apiKey !== placeholder)
+    throw new Error("Pinned direct OpenAI model or placeholder authentication unavailable")
+  return runtime
 }
 
 async function open(setup) {
   if (setup.version !== 1) throw new Error("Unsupported Pi host protocol: " + setup.version)
-  const runtime = await ModelRuntime.create(setup.modelsPath ? { modelsPath: setup.modelsPath } : {})
+  const runtime = setup.directApi ? await directApiRuntime(setup) : await ModelRuntime.create(setup.modelsPath ? { modelsPath: setup.modelsPath } : {})
   const model = runtime.getModel(setup.provider, setup.model)
   if (!model || !runtime.hasConfiguredAuth(setup.provider)) throw new Error("Pinned Pi provider/model unavailable or credentials not configured")
   if (setup.auth) {
