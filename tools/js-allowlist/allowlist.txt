@@ -3,7 +3,7 @@
 
 # SDK-bound: the first holds the Pi SDK session of one bridge run and relays messages, the second is loaded by pi-subagents in each child; both ask XSH for every decision
 tools/subagent-bridge/src/child-guard.mjs 1600
-tools/subagent-bridge/src/sdk-worker.mjs 5100
+tools/subagent-bridge/src/sdk-worker.mjs 7300
 
 # SDK-bound: the first opens the Pi session of the API launchers with its own terminal UI and swaps in the vault key, the second checks the model inside each session; XSH writes the policy that both apply
 tools/pi/codex-api-guard.mjs 2000
