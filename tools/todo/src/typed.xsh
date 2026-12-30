@@ -17,12 +17,23 @@ proc invalid(message: Str) -> Error {
   backlog.TodoError.Invalid(message)
 }
 
+# A merge can bring in or carry the deletion, so read the backlog from every parent of a commit without it.
+proc old_backlogs(root: Path) -> Result[List[Str], Error] {
+  let live = fp"{root}/TODO.md"
+  var found = if workspace.is_kind(live, "file") { [live.read_text()?] } else { [] }
+  let removals = (run.text git -C $root log --full-history -m --diff-filter=D --format=%P --all -- TODO.md)?
+  let parents = set.from([parent for line in removals.lines() for parent in line.split(" ") if parent != ""])
+  for parent in parents {
+    let previous = run.capture --text git -C $root show ${parent + ":TODO.md"}
+    if previous.status.ok { found = found.push(previous.stdout) }
+  }
+  Ok(found)
+}
+
 # Git keeps no empty directory, so a converted checkout without tickets shows only a deleted TODO.md.
 proc converted(directory: Path) -> Result[Bool, Error] {
   return Ok(true) when workspace.is_kind(fp"{directory}/work/tickets", "dir")
-  return Ok(false) unless workspace.has_git(directory)
-  let removed = run.capture --text git -C $directory log -1 --format=%H --diff-filter=D -- TODO.md
-  Ok(removed.status.ok and removed.stdout.trim() != "")
+  Ok(workspace.has_git(directory) and !old_backlogs(directory)?.is_empty())
 }
 
 ## Find the converted checkout that is nearer than any Markdown backlog.
@@ -31,6 +42,7 @@ export proc nearest() -> Result[Path?, Error] {
   while true {
     if workspace.is_kind(fp"{directory}/TODO.md", "file") and !workspace.is_kind(fp"{directory}/work/tickets", "dir") { return Ok(null) }
     if converted(directory)? { return Ok(directory.resolve()?) }
+    if workspace.has_git(directory) { return Ok(null) }
     let parent = directory.dirname()
     if parent == directory { return Ok(null) }
     directory = parent
@@ -59,9 +71,10 @@ proc head(root: Path) -> Result[Str, Error] {
 }
 
 proc snapshot(root: Path, tool_root: Path) -> Result[Snapshot, Error] {
-  return Ok(Snapshot(tickets: [])) unless workspace.is_kind(fp"{root}/work/tickets", "dir")
   let runtime = applet.current_exe()?
   let decisions = fp"{root}/work/decisions"
+  # The reader refuses a project without tickets, which is only an error where a decision still names one.
+  return Ok(Snapshot(tickets: [])) when ticket_names(root)?.is_empty() and !workspace.is_kind(decisions, "dir")
   let extra = if workspace.is_kind(decisions, "dir") { ["--decisions", decisions.display()] } else { [] }
   let repo = repository(root)?
   let revision = head(root)?
@@ -70,22 +83,22 @@ proc snapshot(root: Path, tool_root: Path) -> Result[Snapshot, Error] {
   Ok(json.decode(result.stdout)?.require(Snapshot)?)
 }
 
-# IDs closed before the cutover survive only in the deleted backlog's Next header.
+# IDs closed before the cutover survive only in the old backlog's Next header.
 proc allocation(root: Path) -> Result[Allocation, Error] {
   let shallow = (run.text git -C $root rev-parse --is-shallow-repository)?.trim()
   return Err(invalid("cannot allocate an ID in a shallow clone: closed IDs are only in the full history")) when shallow == "true"
-  let names = run.capture --text git -C $root ls-tree --name-only "refs/remotes/origin/HEAD:work/tickets"
-  let published = if names.status.ok { [name.byte_slice(0, name.byte_len() - 5) for name in names.stdout.lines() if name.ends_with(".json")] } else { [] }
-  let removed = (run.text git -C $root log -1 --format=%H --diff-filter=D -- TODO.md)?.trim()
+  let known = run.capture --text git -C $root rev-parse --verify --quiet "refs/remotes/origin/HEAD^{commit}"
+  return Err(invalid("cannot see the published tickets: run git remote set-head origin --auto")) unless known.status.ok
+  let names = (run.text git -C $root ls-tree -r --name-only refs/remotes/origin/HEAD -- work/tickets)?
+  let published = [name.split("/")[2].byte_slice(0, name.split("/")[2].byte_len() - 5) for name in names.lines() if name.ends_with(".json")]
   var prefix = ""
   var next = 1
-  if removed != "" {
-    let previous = run.capture --text git -C $root show ${removed + "^:TODO.md"}
-    let header = backlog.header_pattern()?.captures(previous.stdout)
-    if !header.is_empty() {
-      prefix = header[1]
-      next = header[2].parse_int()?
-    }
+  for text in old_backlogs(root)? {
+    let header = backlog.header_pattern()?.captures(text)
+    if header.is_empty() { continue }
+    if prefix == "" { prefix = header[1] }
+    let number = header[2].parse_int()?
+    if header[1] == prefix and number > next { next = number }
   }
   # Intake's random IDs have 37 digits and do not take part in the sequence.
   let sequence = rx"^([A-Za-z][A-Za-z0-9_-]*)-([0-9]{1,9})$"

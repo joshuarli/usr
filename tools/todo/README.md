@@ -1,6 +1,6 @@
 # todo
 
-`todo` works on the nearest backlog, in the current directory or an ancestor. Where that directory has `work/tickets/`, the backlog is its typed records; otherwise it is `TODO.md`. The nearer one always wins, so a worktree of a converted repository never reads the primary checkout's old `TODO.md`.
+`todo` works on the nearest backlog, in the current directory or an ancestor within the same Git checkout. Where that directory has `work/tickets/`, the backlog is its typed records; otherwise it is `TODO.md`. The nearer one always wins, so a worktree of a converted repository never reads the primary checkout's old `TODO.md`.
 
 ## Typed tickets
 
@@ -14,7 +14,7 @@ printf '%s' '{"revision":"FULL-COMMIT-ID","verified":"make test passes"}' | todo
 
 `list`, `ready`, `show` and `check` use the [work reader](../work/README.md), which decides what is ready and why not. `add`, `edit` and `close` pass their JSON to [intake](../work/README.md#ticket-intake), the only writer, which wants a clean `work/`: commit each change before the next one. To cancel or reopen a ticket, call intake directly. These are real typed packets, but reading one reserves nothing: claim managed work first. Before parking work on an owner, put the canonical decision ID for the exact blocked work in its ticket. `block`, `unblock`, `tree` and `fmt` have no typed form: set `depends_on`, `capabilities` or `decision_ids`, and read the reasons in `show`.
 
-`add` takes the next number after every ticket in this checkout, the published default branch and the deleted `TODO.md`'s `Next`, so an ID closed before the conversion is not reused. It needs the full Git history. Two branches can still pick the same number; Git then reports a conflict on the ticket file, and the later one files again.
+`add` takes the next number after every ticket in this checkout, the published default branch and the deleted `TODO.md`'s `Next`, so an ID closed before the conversion is not reused. It needs the full Git history and `origin/HEAD`, and refuses without them. Two branches can still pick the same number; Git then reports a conflict on the ticket file, and the later one files again.
 
 ## Markdown backlogs
 

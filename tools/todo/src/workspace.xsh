@@ -23,7 +23,7 @@ export proc nearest(name: Str) -> Result[Path?, Error] {
     let candidate = fp"{directory}/{name}"
     if is_kind(candidate, "file") { return Ok(candidate) }
     let parent = directory.dirname()
-    if parent == directory { return Ok(null) }
+    if parent == directory or has_git(directory) { return Ok(null) }
     directory = parent
   }
   Ok(null)
