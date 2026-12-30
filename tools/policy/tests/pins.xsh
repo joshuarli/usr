@@ -104,9 +104,11 @@ proc routes_follow_switches() -> Result[Unit, Error] {
     for tier in data.TIERS {
       xsh_test.same(f"{item.name}, {tier}", [executor(route) for route in policy.routes[tier]].join(" "), item.expected[tier])?
       let expected = [name for name in item.expected[tier].split(" ") if name != ""]
-      let end = if "openrouter" in expected { expected.len() - 1 } else { expected.len() }
-      let direct = if data.Pi in item.off or data.SubagentBridge in item.off { [] } else { ["openai"] }
-      same_names(f"{item.name}, {tier} with direct API", [executor(route) for route in opted.routes[tier]], [@expected[..end], @direct, @expected[end..]])?
+      let direct = if data.Pi in item.off or data.SubagentBridge in item.off { expected } else {
+        [@[name for name in expected if name not in ["xfx:openrouter", "openrouter"]], "openai",
+         @[name for name in expected if name in ["xfx:openrouter", "openrouter"]]]
+      }
+      same_names(f"{item.name}, {tier} with direct API", [executor(route) for route in opted.routes[tier]], direct)?
     }
   }
 }
@@ -114,15 +116,17 @@ proc routes_follow_switches() -> Result[Unit, Error] {
 proc expert_xfx_routes() -> Result[Unit, Error] {
   let shipped = data.policy_for(data.parse_switches(fp"{source}/harnesses.json".read_text()?)?)
   let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?
-  xsh_test.expect(at(committed, ["harnesses", "pi-codex-api"]) == false, "direct API must be opt-in")?
+  xsh_test.expect(at(committed, ["harnesses", "pi-codex-api"]) == true, "the shipped direct API switch changed")?
   let pi_go = data.PiPin(providerID: .GoProvider, id: "deepseek-v4.1-flash", variant: .Max)
   let pi_gateway = data.PiPin(providerID: .GatewayProvider, id: data.CHECKPOINT, variant: .Max)
   let pi_openrouter = data.PiPin(providerID: .OpenRouterProvider, id: data.CHECKPOINT, variant: .Max)
+  let pi_direct = data.PiPin(providerID: .DirectApiProvider, id: "gpt-6.3-astra", variant: .Medium)
   let pi_only = [data.PiRoute(pi_go), data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)]
-  xsh_test.expect(shipped.routes["expert"] == pi_only, "the shipped expert routes changed")?
+  xsh_test.expect(shipped.routes["expert"] == [data.PiRoute(pi_go), data.PiRoute(pi_gateway), data.PiRoute(pi_direct), data.PiRoute(pi_openrouter)], "the shipped expert routes changed")?
   same_json("committed expert routes", at(committed, ["rootRoutes", "expert"]), [
     {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"},
     {executor: "pi", providerID: "vercel-ai-gateway", model: data.CHECKPOINT, effort: "max"},
+    {executor: "pi", providerID: "openai", model: "gpt-6.3-astra", effort: "medium"},
     {executor: "pi", providerID: "openrouter", model: data.CHECKPOINT, effort: "max"},
   ])?
   let go = data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: .Max, runtimeVersion: "0.0.21")
@@ -163,7 +167,6 @@ proc routes_are_exact() -> Result[Unit, Error] {
     let expected = [
       data.XfxRoute(data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: item.go, runtimeVersion: "0.0.21")),
       data.XfxRoute(data.XfxPin(provider: .XfxGateway, model: data.CHECKPOINT, effort: item.xfxRoute, runtimeVersion: "0.0.21")),
-      data.XfxRoute(data.XfxPin(provider: .XfxOpenRouter, model: data.CHECKPOINT, effort: item.xfxRoute, runtimeVersion: "0.0.21")),
       data.XfxRoute(subscription),
       data.FxRoute(data.FxPin(provider: .FxGo, model: "deepseek-v4.1-flash", effort: item.go, runtimeVersion: "0.0.21")),
       data.FxRoute(data.FxPin(provider: .FxGateway, model: "deepseek/deepseek-v4.1-flash-1214", effort: item.go, runtimeVersion: "0.0.21")),
@@ -171,6 +174,7 @@ proc routes_are_exact() -> Result[Unit, Error] {
       data.PiRoute(data.PiPin(providerID: .GoProvider, id: "deepseek-v4.1-flash", variant: item.go)),
       data.PiRoute(data.PiPin(providerID: .GatewayProvider, id: "deepseek/deepseek-v4.1-flash-1214", variant: item.paid)),
       data.PiRoute(data.PiPin(providerID: .DirectApiProvider, id: item.codex, variant: item.codex_effort)),
+      data.XfxRoute(data.XfxPin(provider: .XfxOpenRouter, model: data.CHECKPOINT, effort: item.xfxRoute, runtimeVersion: "0.0.21")),
       data.PiRoute(data.PiPin(providerID: .OpenRouterProvider, id: "deepseek/deepseek-v4.1-flash-1214", variant: item.paid)),
     ]
     xsh_test.expect(policy.routes[item.tier] == expected, f"{item.tier} routes changed")?
@@ -178,10 +182,10 @@ proc routes_are_exact() -> Result[Unit, Error] {
   exact("expert", policy, ["rootRoutes", "expert"], r"""
 [{"executor":"xfx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"max","runtimeVersion":"0.0.21"},
  {"executor":"xfx","provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
- {"executor":"xfx","provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
  {"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"max"},
  {"executor":"pi","providerID":"vercel-ai-gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"},
  {"executor":"pi","providerID":"openai","model":"gpt-6.3-astra","effort":"medium"},
+ {"executor":"xfx","provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
  {"executor":"pi","providerID":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"}]
 """)?
   exact("FX tiers", policy, ["fxWorker", "tiers"], r"""
@@ -232,7 +236,7 @@ proc xfx_subscription_route() -> Result[Unit, Error] {
   for tier in data.TIERS {
     for route in shipped.routes[tier] { xsh_test.expect(!(route is data.XfxRoute(_)), f"{tier} has an XFX route in the shipped default")? }
     if tier in LOWER {
-      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "fx:opencode-go fx:gateway opencode-go vercel-ai-gateway openrouter")?
+      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "fx:opencode-go fx:gateway opencode-go vercel-ai-gateway openai openrouter")?
     }
   }
   let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?
