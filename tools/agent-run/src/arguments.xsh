@@ -173,6 +173,9 @@ const WAIT_HELP = """
     --json              Print the final run.json record
     -h, --help          Show this help text
 
+  A codex or agy lane on this machine also ends the wait with exit 5 when the Stats collector reports memory
+  growth in the lane or critical memory pressure. The lane keeps running: act on the message, then wait again.
+
   Examples:
     agent-run wait .work/tmp/lane-1 --timeout 300
     agent-run wait .work/tmp/lane-1 --auto-continue 2 --json
