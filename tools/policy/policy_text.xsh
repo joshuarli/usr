@@ -136,7 +136,7 @@ export pure summary(policy: data.Policy) -> Str {
   if enabled(policy, .Devin) { text += "Devin is native-only and never supplies bridge workers. " }
   if enabled(policy, .Codex) and !enabled(policy, .CodexBridgeWorker) { text += "Codex bridge workers are disabled; native Codex is unaffected. " }
   if data.pi_provider_enabled(.DirectApiProvider, policy.switches) {
-    text += "The `pi-codex-api` bridge route uses direct OpenAI API credits after every included route and before terminal OpenRouter. It limits the requests and estimated cost of each turn, and permits Astra only as its pinned expert model and effort. "
+    text += "The `pi-codex-api` bridge route uses direct OpenAI API credits after every included route and before terminal OpenRouter. It limits the requests of each turn, leaves the spending limit to the OpenAI key, and permits Astra only as its pinned expert model and effort. "
   }
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "

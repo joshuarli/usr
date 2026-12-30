@@ -236,7 +236,7 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
   let setup = {
     version: 1, cwd: home.display(), sessionDir: f"{home}/sessions", provider: "openai", model: pin.id, thinking: pin.variant,
     directApi: {agentDir: private.display(), socketDir: sockets.display(), wireEffort: pin.variant,
-                limits: {maxRequests: if name == "costly" { 9 } else { 1 }, maxOutputTokens: 256, maxRequestBytes: 262144, maxUsd: if name == "costly" { 0.000001 } else { 1.0 }}},
+                limits: {maxRequests: 1, maxOutputTokens: 256, maxRequestBytes: 262144}},
     childExtensions: [{id: "guard", path: f"{programs}/child-guard.mjs"}],
   }
   let rpc = {id: 1, method: "spawn", params: {
@@ -244,7 +244,7 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
     model: f"{data.pi_model(pin)}:{pin.variant}", options: {agentScope: "user"}, timeoutMs: 60000,
   }}
   unix.write_all_fd(input.holder, bytes.from_text(json.encode(setup)? + "\n" + json.encode(rpc)? + "\n"))?
-  if name != "costly" { answer_direct(name, tier, secret, listener, out, log)? }
+  answer_direct(name, tier, secret, listener, out, log)?
   for _ in range(300) {
     let events = [json.decode(line)? for line in out.read_text()?.lines()]
     if events |> any { |event| json.get(event, ["type"], null) == "complete" } {
@@ -252,7 +252,6 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
       let text = out.read_text()? + log.read_text()?
       xsh_test.expect(rejected == (name == "rejected") and secret not in text, "wrong rejection or exposed key")?
       if name == "limited" { xsh_test.has("request count", text, "Direct API request budget exhausted")? }
-      if name == "costly" { xsh_test.has("spending limit", text, "spending limit")? }
       if name == "allowed" {
         xsh_test.has("direct child output", text, "ACCEPTANCE: met")?
         let hosted = json.encode({model: pin.id, reasoning: {effort: pin.variant}, input: [{type: "additional_tools", tools: [{type: "web_search"}]}]})?
@@ -277,7 +276,7 @@ for name in ["shell-rule.js", "git-execution-guard.js"] { (source / extensions /
 var failures = 0
 if !xsh_test.report("direct-astra", direct_worker("allowed", "expert")) { failures += 1 }
 if !xsh_test.report("direct-terra-budget", direct_worker("limited", "worker")) { failures += 1 }
-if !xsh_test.report("direct-scout-spending", direct_worker("costly", "scout")) { failures += 1 }
+if !xsh_test.report("direct-scout-read-only", direct_worker("read-only", "scout")) { failures += 1 }
 if !xsh_test.report("direct-luna-429", direct_worker("rejected", "mechanic")) { failures += 1 }
 if !xsh_test.report("pi-serves-every-pin", pins_are_served()) { failures += 1 }
 if !xsh_test.report("a-worker-is-guarded-steered-resumed-and-ends-with-its-host", a_worker_runs()) { failures += 1 }

@@ -40,7 +40,7 @@ async function directCatalog(model, thinking) {
 async function directApiRuntime({ directApi, provider, model, thinking, modelsPath, auth }) {
   const { agentDir, socketDir, wireEffort, limits } = directApi
   if (provider !== "openai" || modelsPath || auth || !agentDir || getAgentDir() !== agentDir ||
-      !socketDir || wireEffort !== thinking || ![limits?.maxRequests, limits?.maxOutputTokens, limits?.maxRequestBytes, limits?.maxUsd].every(value => value > 0))
+      !socketDir || wireEffort !== thinking || ![limits?.maxRequests, limits?.maxOutputTokens, limits?.maxRequestBytes].every(value => value > 0))
     throw new Error("Invalid admitted direct OpenAI API setup")
   process.umask(0o077)
   apiKey = readCredential({ placeholder })
@@ -49,7 +49,7 @@ async function directApiRuntime({ directApi, provider, model, thinking, modelsPa
   const { configureHttpDispatcher } = await import(new URL("./core/http-dispatcher.js", sdkEntry).href)
   configureHttpDispatcher()
   const { runtime, selected } = await directCatalog(model, thinking)
-  guardTransport({ key: apiKey, catalog, placeholder, models: new Set([model]), wireEffort, limits, price: selected.cost,
+  guardTransport({ key: apiKey, catalog, placeholder, models: new Set([model]), wireEffort, limits,
     onRejected: () => say({ type: "directApiRejected", status: 429 }) })
   await relay(socketDir + "/api", globalThis.fetch)
   return runtime
@@ -125,8 +125,7 @@ async function open(setup) {
 
 async function main() {
   if (process.argv[2] === "--check-direct") {
-    const { selected } = await directCatalog(process.argv[3], process.argv[4])
-    say(selected.cost)
+    await directCatalog(process.argv[3], process.argv[4])
     return
   }
   const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]()

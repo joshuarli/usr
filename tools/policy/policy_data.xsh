@@ -224,8 +224,8 @@ export const DIRECT_API_TIER_MODELS: Map[ModelPin] = {
   ...CODEX_TIER_MODELS,
   expert: ModelPin(model: CODEX_FRONTIER, effort: Medium),
 }
-## What one direct API turn may send and spend. The dollars are Pi's catalog estimate, not a bill; the account's own limit is the hard cap.
-export const DIRECT_API_LIMITS = {maxRequests: 200, maxOutputTokens: 32768, maxRequestBytes: 786432, maxUsd: 5.0}
+## What one direct API turn may send. OpenAI's own spend limits on the key, project and organization bound the cost.
+export const DIRECT_API_LIMITS = {maxRequests: 200, maxOutputTokens: 32768, maxRequestBytes: 786432}
 const CODEX_NATIVE: Map[ModelPin] = {
   ...DIRECT_API_TIER_MODELS,
   god: ModelPin(model: CODEX_FRONTIER, effort: High),
