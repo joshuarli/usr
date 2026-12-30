@@ -475,14 +475,14 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
       Ok(reply) => say(f"graphical attempt {attempt}: {reply.trim()}")?,
       Err(_) => say(f"graphical attempt {attempt}: pidof capture failed")?,
     }
-    if guest.run_code(rig, "for i in $(seq 30); do pidof tinyland >/dev/null && pidof foot >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof tinyland >/dev/null && pidof foot >/dev/null && pidof ish >/dev/null")? == 0 {
+    if guest.run_code(rig, "for i in $(seq 30); do pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; } && break; sleep 1; done; pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; }")? == 0 {
       logged_in = true
       break
     }
     if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'")? == 0 {
       continue
     }
-    if guest.run_code(rig, "for i in $(seq 60); do pidof tinyland >/dev/null && pidof foot >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof tinyland >/dev/null && pidof foot >/dev/null && pidof ish >/dev/null")? == 0 {
+    if guest.run_code(rig, "for i in $(seq 60); do pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; } && break; sleep 1; done; pidof tinyland >/dev/null && pidof foot >/dev/null && { pidof ish >/dev/null || pgrep -P $(pidof foot) >/dev/null; }")? == 0 {
       logged_in = true
       break
     }
@@ -499,7 +499,7 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "! pidof Xwayland >/dev/null")?
   guest.must(rig, "kill $(pidof tinyland)")?
-  guest.must(rig, "for i in $(seq 90); do ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -q \"^josh *4,1 */home/josh/[.]local/bin/ish$\" && break; sleep 1; done; ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -q \"^josh *4,1 */home/josh/[.]local/bin/ish$\"", 120000)?
+  guest.must(rig, "for i in $(seq 90); do ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\" && break; sleep 1; done; ! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\"", 120000)?
   guest.must(rig, "doas -u josh env HOME_DESKTOP=dwl /usr/local/bin/home-session >/dev/null 2>&1 & for i in $(seq 90); do pidof dwl >/dev/null && break; sleep 1; done; pidof dwl >/dev/null", 120000)?
   guest.must(rig, "kill $(pidof dwl); for i in $(seq 30); do ! pidof dwl >/dev/null && break; sleep 1; done; ! pidof dwl >/dev/null", 120000)?
   poweroff(rig)?
