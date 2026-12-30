@@ -1,0 +1,23 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-313"
+  },
+  "title": "Qualify Fireworks Nexus for XFX workers",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Issue 310 asks for Nexus as an opt-in worker route without its desktop program or command line. Live qualification needs a dedicated NEXUS_API_KEY and permission for a bounded test. Neither exists.",
+  "recommendation": "Build the credential boundary, the switch that is off by default and the offline tests first.",
+  "done_when": [
+    "A bounded live run records streaming, tool calls, the model returned and the billing.",
+    "The route is off by default, and offline tests cover a missing or conflicting key, a wrong endpoint and an exhausted quota."
+  ],
+  "scope": [
+    "tools/policy/policy_data.xsh"
+  ],
+  "decision_ids": [
+    "USR-313/nexus-key"
+  ]
+}

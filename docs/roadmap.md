@@ -89,7 +89,8 @@ Open choices for the owner:
 
 - Remove the leftover boot files (step 1), or keep them.
 - Restart Mac checks that GitHub cancelled for want of a Mac, or leave them.
-- A `usr-hook` release for the two mail fixes.
+- A `usr-hook` release for the two mail fixes — decision:USR-314/release.
+- XMCP for the mail server — decision:USR-312/xmcp.
 - The questions in [work/decisions](../work/decisions), among them USR-279 to USR-282, USR-288, USR-293 and USR-294.
 
 After PR 423: add the daily-commands test to the Mac job, as a change of its own.

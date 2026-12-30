@@ -1,0 +1,22 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-314"
+  },
+  "title": "Release usr-hook with two mail server fixes",
+  "priority": "P3",
+  "state": "open",
+  "problem": "fix/mail-mcp-unread-errors at 4138d495 keeps the mail server running when nobody reads its errors (USR-285). fix/mail-mcp-accents at 2d9c2a17 reads requests that hold accented text. Both were reviewed and have no pull request, because they have no effect without a usr-hook release.",
+  "recommendation": "Merge both on green checks, then release once.",
+  "done_when": [
+    "Both fixes are on main, and the pinned usr-hook release contains them."
+  ],
+  "scope": [
+    "tools/mail"
+  ],
+  "decision_ids": [
+    "USR-314/release"
+  ]
+}
