@@ -536,7 +536,7 @@ esac
 """
 
 proc use_migration(rig: guest.Rig) -> Result[Unit, Error] {
-  let _ = by_ssh(rig, f"cat > /tmp/old-hook.sh <<'USR_OLD_HOOK'\n{OLD_BASH_HOOK}USR_OLD_HOOK")?
+  let _ = by_ssh(rig, f"cat > /tmp/old-hook.sh <<'USR_OLD_HOOK'\n{OLD_BASH_HOOK}\nUSR_OLD_HOOK")?
   guest.must(rig, "cp /tmp/old-hook.sh /etc/profile.d/home-session.sh && chmod 644 /etc/profile.d/home-session.sh && grep -q 'exec /bin/bash' /etc/profile.d/home-session.sh")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   guest.must(rig, "su -l josh -c \"tmux kill-session -t migprobe 2>/dev/null; tmux new-session -d -s migprobe\" && sleep 2 && pidof ish && su -l josh -c 'tmux kill-session -t migprobe'", 2 * MINUTE)?
