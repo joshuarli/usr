@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-141"
+  },
+  "title": "Decide whether su-exec should refuse a user number that has no account",
+  "priority": "P3",
+  "state": "open",
+  "problem": "`su-exec 5005 COMMAND`, run as root with no account 5005, gives the command user 5005 but keeps root's group 0. The original su-exec (0.2 and 0.3) does the same, so scripts may rely on it; the test records it. Also, `su-exec` without a command prints its usage and exits 0, as the original did up to 0.2; 0.3 exits 1. Where: src/su-exec.c; dotfiles/su-exec-test.xsh (`numbers_without_an_account`). Blocked by: owner: choose between the original's behavior and refusing a number without an account.",
+  "recommendation": "Keep the group as it is, so that su-exec stays a drop-in replacement, and callers who want another group write `5005:5005`. Exit 1 without a command, as 0.3 does.",
+  "decision_ids": [
+    "USR-141/account-less-user"
+  ],
+  "scope": [
+    "src/su-exec.c",
+    "dotfiles/su-exec-test.xsh"
+  ]
+}

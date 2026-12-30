@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-282"
+  },
+  "title": "A new Unbound config stays unused when setup stops before the restart",
+  "priority": "P4",
+  "state": "open",
+  "problem": "Both scripts restart Unbound only in the run that writes the config. When that run stops in between, later runs find the config in place and Unbound answering, and leave it on the old config until it is restarted. A run of setup-linux that was stopped there, with stand-in tools, showed it; setup-macos has the same order. Where: host/setup-linux; host/macos/setup-macos (`step_dns`). Blocked by: owner: approve a change to what setup does on a real host.",
+  "recommendation": "Restart Unbound before the config counts as installed, for example by moving a checked copy into place only right before the restart and by comparing the config's time with the start of the process.",
+  "decision_ids": [
+    "USR-282/unbound-restart-order"
+  ],
+  "scope": [
+    "host/setup-linux",
+    "host/macos/setup-macos"
+  ]
+}

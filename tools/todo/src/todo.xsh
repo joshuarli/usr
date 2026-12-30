@@ -3,6 +3,7 @@ use backlog
 use blockers
 use output
 use sync_json_text
+use typed
 use workspace
 
 type Input = {keys: List[Str], values: Map[Str], remove_design: Bool}
@@ -284,14 +285,29 @@ proc lock_for(location: Path) -> Result[FsLock, Error] {
   fs.lock(lock_file)
 }
 
+proc show_markdown(id: Str, filename: Str?, tool_root: Path) -> Result[Int, Error] {
+  let shown = workspace.show(id, filename, tool_root)?
+  let ticket = shown.ticket
+  let root_member = output.member("repository_root", shown.root.display())?
+  print (output.object([root_member] + output.fields(ticket, ["id"] + ticket.keys, 0)?, 0))
+  Ok(0)
+}
+
 proc execute(options: arguments.Options, tool_root: Path) -> Result[Int, Error] {
-  if options.command == "show" {
-    let shown = workspace.show(require_id(options)?, options.filename, tool_root)?
-    let ticket = shown.ticket
-    let root_member = output.member("repository_root", shown.root.display())?
-    print (output.object([root_member] + output.fields(ticket, ["id"] + ticket.keys, 0)?, 0))
-    return Ok(0)
+  if options.filename == null {
+    let checkout = typed.nearest()?
+    if options.command == "show" {
+      let id = require_id(options)?
+      let nearby = if let root = checkout { workspace.is_kind(fp"{root}/work/tickets/{id}.json", "file") } else { workspace.has_ticket(id)? }
+      if !nearby {
+        if typed.show_elsewhere(id, tool_root)? { return Ok(0) }
+        return show_markdown(id, null, tool_root)
+      }
+    }
+    if let root = checkout { return typed.execute(root, options, tool_root) }
   }
+  return Err(invalid("close takes --json only for tickets in work/tickets")) when options.command == "close" and options.json_input
+  if options.command == "show" { return show_markdown(require_id(options)?, options.filename, tool_root) }
   let stdin = if options.command in ["add", "edit"] { decode_input(options.command)? } else { [] }
   let name = options.filename ?? ""
   let location = workspace.locate(if name == "" { "TODO.md" } else { name })?

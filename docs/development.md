@@ -117,7 +117,6 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `debloat-mac` macOS userspace atlas (`tools/debloat-mac`) | `env CARGO_TARGET_DIR=.work/target-debloat-mac-test cargo test --quiet --release --locked --manifest-path tools/debloat-mac/Cargo.toml` |
 | Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh toggle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh admission`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh fx`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh xfx` (offline cases run always; XFX_REAL_ARTIFACT adds the pinned-artifact checks, four-arm replay and toolbox policy toggle), `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh probe`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh journey`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh lifecycle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh matrix`, and `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh tools`; run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
-| This repository's backlog (`TODO.md`) | `sh dotfiles/base/.local/bin/todo check` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
 | `swarm` agents in boxes environments (`tools/swarm`) | `TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh`; `sh tools/swarm/tests/test.sh attacks HOST` needs a machine where boxes runs containers |
 | `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh usage` |
@@ -179,7 +178,7 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) runs the XSH supervisor (`ho
 | `sync-tools-warm.xsh`, `sync-tools-mixed.xsh` | `sh sync tools` for four locked tools from a seeded cache, with all missing and with two current and two missing | it exits 0, reports each tool task applied, and leaves exactly the seeded payloads, each launcher's exact link target, the per-tool receipts and ownership records with matching fingerprints, and the sentinel, with no staging leftovers |
 | `sync-plan.xsh` | `sh sync plan --json` for the server profile on a linked scratch home | it exits 0 and reports exactly the server profile's task inventory, each task once and in an expected state, with the links task current, matching counts and no conflicts |
 | `mdtool-check` | `mdtool check --json` over a Git copy of the tracked tree with one added note containing a broken link | it exits 1, reports `L001` for that link, and checked files |
-| `todo-list`, `todo-check`, `todo-add` | `todo list --json`, `todo check --json`, and `todo add` on a 200-ticket backlog built from the ticket bodies in `TODO.md` | they return all 200 tickets, report no errors, and write the new ticket with `Next` advanced |
+| `todo-list`, `todo-check`, `todo-add` | `todo list --json`, `todo check --json`, and `todo add` on a 200-ticket backlog built from the ticket bodies in `tools/bench/fixtures/backlog.txt` | they return all 200 tickets, report no errors, and write the new ticket with `Next` advanced |
 
 Each sync row is checked after the timed run, outside the timer, against an expectation built from the fixture and its declared inputs, never from another run's output. Hosts differ only where declared: `host:alpine` and `host:mac-packages` states. `tools/bench/tests/test.sh` fails if a row named for an executor does not launch that executor's runtime.
 
@@ -210,7 +209,7 @@ Model policy edits (`tools/policy/policy_data.xsh` and its projections) are seri
 
 Keep shell scripts compatible with macOS `/bin/sh` and dash. Python scripts use only the standard library. Add a failing numbered case to `tools/sync/test_links.xsh` before modifying link reconciliation; run the XSH link cases and scratch-home integration tests.
 
-Use `TODO.md` for deferred work and create an RFC under `docs/rfc/` when a design needs a decision. The `todo` skill owns both formats.
+File deferred work in `work/tickets/` with the [intake command](../tools/work/README.md), and create an RFC under `docs/rfc/` when a design needs a decision.
 
 `README.md` is a clean, up-to-date end-user guide: what the project is, how to get and use it, configuration and output users need, where to get help, and license. Keep developer setup, architecture, internals, and contributor workflow in `AGENTS.md` or `docs/`.
 
@@ -264,7 +263,7 @@ Do not add third-party toolchain-setup actions such as `dtolnay/rust-toolchain`.
 | InstaBox cloud Linux sandbox setup and use | [tools/instabox/README.md](../tools/instabox/README.md) |
 | Skills guide | [SKILLS.md](../SKILLS.md) |
 | Coding standards and the completion gate | [docs/agent-setup.md](agent-setup.md#coding-standards) |
-| Deferred work | [TODO.md](../TODO.md) |
+| Deferred work | [work/tickets](../work/tickets), questions for the owner in [work/decisions](../work/decisions) |
 | Backlog commands and record format | [tools/todo/README.md](../tools/todo/README.md) |
 
 ## Verification

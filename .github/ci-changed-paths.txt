@@ -1,17 +1,28 @@
-# The paths that make a pull request wait for the macOS job of ci.yml, in the table format of
-# Buildlib's ci-filter action: the first matching rule decides. The job runs after every merge
-# to main, so a macOS failure from any other path shows there.
-@groups macos
+# What a pull request runs, by path, in the table format of Buildlib's ci-filter action: the first
+# matching rule decides.
+#
+# macos: the macOS job of ci.yml. It also runs after every merge to main, so a macOS failure from
+#   any other path shows there.
+# suite: the whole Linux suite, in shards, and the bridge's container jobs. Without it a pull
+#   request runs lint and the checks its changed files select.
+@groups macos suite
 
-.github/workflows/ci.yml             macos
-.github/ci-changed-paths.txt         macos
-host/macos/**                        macos
-bootstrap/**                         macos
-sync                                 macos
-tools/sync/**                        macos
-dotfiles/base/.local/bin/grep        macos
-dotfiles/base/.local/bin/find        macos
-dotfiles/grep-find-shims-test.sh     macos
-*macos*                              macos
-*darwin*                             macos
-*                                    -
+# Prose and tickets.
+work/**                              -
+docs/**                              -
+AGENTS.md                            -
+README.md                            -
+TODO.md                              -
+
+.github/workflows/ci.yml             macos,suite
+.github/ci-changed-paths.txt         macos,suite
+host/macos/**                        macos,suite
+bootstrap/**                         macos,suite
+sync                                 macos,suite
+tools/sync/**                        macos,suite
+dotfiles/base/.local/bin/grep        macos,suite
+dotfiles/base/.local/bin/find        macos,suite
+dotfiles/grep-find-shims-test.sh     macos,suite
+*macos*                              macos,suite
+*darwin*                             macos,suite
+*                                    suite

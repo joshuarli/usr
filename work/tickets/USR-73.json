@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-73"
+  },
+  "title": "The refactor-web-ui skill has only been applied to agentctl",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The skill was exercised and sharpened on one product only. Its rules have not been tested against a dashboard (stats), a developer tool with canvas rendering (stuff), or a reading/research product (discover), so overfit rules cannot yet be told apart from transferable ones. Where: dotfiles/base/.agents/skills/refactor-web-ui/SKILL.md; docs/roadmap.md (Later). Blocked by: owner: apply refactor-web-ui to stats and stuff and discover each on a separate owner request for those products.",
+  "recommendation": "On separate requests, apply the skill to stats (with refactor-dashboard-ui owning metrics and trends), stuff (keep canvas rendering and its performance invariants), and discover (evidence and provenance hierarchy, mobile reading). Follow the roadmap's Later entry, and after the second product delete or move rules that turned out to be agentctl-specific.",
+  "decision_ids": [
+    "USR-73/web-ui-skill-trials"
+  ],
+  "scope": [
+    "dotfiles/base/.agents/skills/refactor-web-ui/SKILL.md",
+    "docs/roadmap.md"
+  ]
+}

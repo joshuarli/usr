@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-279"
+  },
+  "title": "A ctrs install that stops halfway counts as the new release",
+  "priority": "P3",
+  "state": "open",
+  "problem": "`install` writes the record of the new release before the engine and the agent, because binaries without a record count as somebody else's. `binaries_probe` trusts that record and does not look at the binaries. When a write fails after the record, for example on a full disk, every later run reports the new release while the old engine or agent stays. A provision test that takes the agent's place showed it. Where: host/alpine/prov_ctrs.xsh (`install`, `binaries_probe`). Blocked by: owner: approve a change to what the provisioner does on a real host.",
+  "recommendation": "Write a record that names no complete release first, then both binaries, then the real record.",
+  "decision_ids": [
+    "USR-279/ctrs-record-order"
+  ],
+  "scope": [
+    "host/alpine/prov_ctrs.xsh"
+  ]
+}

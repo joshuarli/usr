@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/usr",
+    "id": "USR-90"
+  },
+  "title": "Muse Pi route has no FX-side replacement design",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The Muse SDK worker lane was retired in c1b9c3d2, leaving Muse Spark as an OpenCode Go Pi provider model with no FX-side replacement route. Devin is native-only and no longer supplies Pi or bridge workers; the bridge expert tier's route is the terminal OpenRouter DeepSeek 1214 Max route. Where: tools/policy/policy_data.xsh (GO_TIER_MODELS); docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables). Blocked by: owner: RFC decision whether the Muse Pi route gets a native ACP executor reusing the FX supervisor or Pi stays permanently.",
+  "recommendation": "Decide in an RFC whether to add a native Muse ACP executor reusing the FX ACP supervisor, or keep Pi for Muse Spark permanently; Pi stays until then.",
+  "decision_ids": [
+    "USR-90/muse-route"
+  ],
+  "scope": [
+    "tools/policy/policy_data.xsh",
+    "docs/roadmap.md"
+  ]
+}
