@@ -100,8 +100,8 @@ export proc type_steps(text: Str) -> Result[List[vm.QmpStep], Error] {
   for index in range(text.count_chars()) {
     let ch = text[index..index + 1]
     let lower = lower_of(ch)
-    let shifted = lower != ""
-    let code = qcode_of(if shifted { lower } else { ch })?
+    let shifted = lower != "" or ch == "_"
+    let code = qcode_of(if ch == "_" { "-" } else if shifted { lower } else { ch })?
     let keys = if shifted { [{type: "qcode", data: "shift"}, {type: "qcode", data: code}] } else { [{type: "qcode", data: code}] }
     steps += [.QmpExecute("send-key", json.encode({keys: keys})?, vm.QmpMutation)]
     steps += [.QmpDelay(120)]
