@@ -1,9 +1,10 @@
 // Embeds Pi for pi-codex-api and pi-codex-api-interactive: Pi opens a session with its own terminal UI only as a library, and the vault key
 // can stay out of Pi's reach only inside its process. SETUP_FILE, written by tools/api-launchers/pi_api_profile.xsh, holds every choice.
-import { closeSync, fstatSync, readFileSync, readSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { guard, laneCatalog } from "./codex-api-guard.mjs";
+import { readCredential, guardTransport } from "./codex-api-transport.mjs";
 
 delete process.env.OSC7577_TOKEN;
 const setup = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -27,72 +28,6 @@ process.on("exit", () => {
 
 const redacted = text => key ? String(text).replaceAll(key, "[redacted]") : String(text);
 const emit = event => console.log(redacted(JSON.stringify(event)));
-
-function readCredential() {
-    const descriptor = process.env.PI_CODEX_API_KEY_FD;
-    delete process.env.PI_CODEX_API_KEY_FD;
-    if (offline) return;
-    const fd = Number(descriptor);
-    if (!/^\d+$/.test(descriptor ?? "") || fd < 3 || fd > 0x7fffffff) throw new Error("Pi API job requires a vault credential pipe");
-    const buffer = Buffer.alloc(4097);
-    try {
-        const pipe = fstatSync(fd);
-        if (!pipe.isFIFO() && !pipe.isSocket()) throw new Error("Pi API job requires an anonymous vault credential pipe");
-        let length = 0;
-        for (let count = -1; count && length < buffer.length; length += count) count = readSync(fd, buffer, length, buffer.length - length, null);
-        const value = buffer.toString("utf8", 0, length);
-        if (length === buffer.length || !/^sk-[A-Za-z0-9_-]+$/.test(value) || value === setup.environment.OPENAI_API_KEY) {
-            throw new Error("The vault value must be an OpenAI API key");
-        }
-        return value;
-    } finally {
-        buffer.fill(0);
-        closeSync(fd);
-    }
-}
-
-function requestedEffort(body) {
-    // Pi carries some models' effort in configuration_update items and keeps the top-level value at medium, so that the cached prefix survives.
-    const updates = Array.isArray(body.input) ? body.input.filter(item => item?.type === "configuration_update") : [];
-    if (!updates.length) return body.reasoning?.effort;
-    const efforts = new Set(updates.map(item => item.reasoning?.effort));
-    return efforts.size === 1 && body.reasoning?.effort === "medium" ? [...efforts][0] : undefined;
-}
-
-// Pi gets a placeholder key. Only a request that already has the right endpoint, model and effort gets the real one.
-function guardTransport(models) {
-    const transport = globalThis.fetch;
-    const deny = reason => {
-        violation = new Error(reason);
-        void runtime?.session.abort();
-        throw violation;
-    };
-    globalThis.fetch = async (input, init) => {
-        if (violation) throw violation;
-        if (!key) deny("Pi API offline startup attempted a network request");
-        const request = new Request(input instanceof Request ? input.clone() : input, init);
-        if (request.url !== `${policy.catalog.base_url}/responses` || request.method !== "POST" ||
-            request.headers.get("authorization") !== `Bearer ${setup.environment.OPENAI_API_KEY}`) {
-            deny("Pi attempted a request outside the direct OpenAI Responses API profile");
-        }
-        const body = await request.clone().json().catch(() => deny("Pi submitted an invalid OpenAI Responses request"));
-        if (!models.has(body?.model) || (setup.wire_effort && requestedEffort(body) !== setup.wire_effort) ||
-            (body.service_tier !== undefined && body.service_tier !== "default")) {
-            deny("Pi submitted an OpenAI Responses request outside the selected model and reasoning profile");
-        }
-        request.headers.set("authorization", `Bearer ${key}`);
-        const response = await transport(request, { redirect: "error" }).catch(error => {
-            throw Object.assign(new Error(redacted(error.message ?? error)), { name: redacted(error.name ?? "Error") });
-        });
-        if (response.ok) return response;
-        // A provider error can echo the rejected key, and Pi would show and persist it.
-        const headers = new Headers([...response.headers].map(([name, value]) => [name, redacted(value)]));
-        headers.delete("content-length");
-        headers.delete("content-encoding");
-        return new Response(response.body && redacted(await response.text()),
-            { status: response.status, statusText: redacted(response.statusText), headers });
-    };
-}
 
 function delegation(pi, registerRequiredChildExtensions, registerSubagentCapabilityCeiling) {
     const registrations = [];
@@ -144,7 +79,7 @@ async function load(path) {
 }
 
 async function run() {
-    key = readCredential();
+    key = readCredential({ offline, placeholder: setup.environment.OPENAI_API_KEY });
     process.umask(0o077);
     Object.assign(process.env, setup.environment, { PI_CODEX_API_POLICY: JSON.stringify(policy) });
     const pi = join(setup.runtime, "node_modules/@earendil-works/pi-coding-agent/dist");
@@ -152,7 +87,8 @@ async function run() {
     // Pi keeps the fetch it finds when its dispatcher loads and can put it back later, so the guard goes around it afterwards.
     (await load(join(pi, "core/http-dispatcher.js"))).configureHttpDispatcher();
     const models = new Set(setup.batch ? [parent.model] : []);
-    guardTransport(models);
+    guardTransport({ key, catalog: policy.catalog, placeholder: setup.environment.OPENAI_API_KEY, models,
+        wireEffort: setup.wire_effort, onViolation: error => { violation = error; void runtime?.session.abort(); } });
     const sdk = await load(join(pi, "index.js"));
     const { createSessionManager } = await load(join(pi, "main.js"));
     const manifest = JSON.parse(readFileSync(join(subagents, "package.json"), "utf8"));
