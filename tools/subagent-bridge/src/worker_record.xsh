@@ -17,7 +17,7 @@ export pure selection(target: session_record.Target) -> Map[Any] {
     session_record.Codex => {model: target.model, effort: target.effort}
     session_record.Fx => {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime}
     session_record.Xfx => {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime}
-    session_record.Pi => {providerID: target.provider, id: target.model, variant: target.effort}
+    session_record.Pi => session_record.pi_model(target)
   }
 }
 

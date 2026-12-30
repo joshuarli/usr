@@ -22,12 +22,12 @@ export enum Execution { Process(process_table.Run), PiSession(Str), Transition(B
 export type Scope = {base_revision: Str, writable_paths: List[Str], stop_on: Str}
 ## The routes a session was admitted with. An fx-fallback plan starts on FX and ends with every Pi route, a codex-last plan starts on Pi and may
 ## end on a terminal route, a pi-only plan never leaves Pi, and a leaf plan has one process route.
-export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, xfx: Target?, xfxGateway: Target?, xfxOpenRouter: Target?, subscription: Target?, terminal: Target?}
+export type Plan = {kind: Str, directApi: Target?, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, xfx: Target?, xfxGateway: Target?, xfxOpenRouter: Target?, subscription: Target?, terminal: Target?}
 ## The owner process that manages a session.
 export type Owner = {id: Str, generation: Int}
 ## A decoded session record.
 export type Session = {
-  id: Str, cwd: Str, title: Str, tier: Str, scope: Scope, plan: Plan, target: Target, execution: Execution,
+  id: Str, cwd: Str, title: Str, tier: Str, attempts: Int, scope: Scope, plan: Plan, target: Target, execution: Execution,
   lane_branch: Str?, fallback_reason: Str?, fallback_detail: Str?, fallback_blocked: Str?,
   continuations: Int, steers: Int, extensions: Int, cancel_requested: Bool,
   pending_steer: Map[Any]?, last_steer: Map[Any]?, owner: Owner?, admitting_parent: Str?,
@@ -132,17 +132,46 @@ pure fx_worker_target(value: Any) -> Result[Target, Error] {
   Ok(target)
 }
 
+## A direct API route is bound to one credential class across restarts.
+export const DIRECT_CREDENTIAL = "openai-api:CODEX_API_KEY"
+
+## Whether a Pi worker is using the direct Responses API.
+export pure direct(target: Target) -> Bool {
+  target.executor == Pi and target.provider == f"{data.DirectApiProvider}"
+}
+
+## The provider, model, effort and any credential class kept by both session records.
+export pure pi_model(target: Target) -> Map[Any] {
+  let pin: Map[Any] = {providerID: target.provider, id: target.model, variant: target.effort}
+  if direct(target) { pin.set("credentialClass", DIRECT_CREDENTIAL) } else { pin }
+}
+
+## The only direct API worker a tier may admit.
+export pure direct_api_model(tier: Str) -> Map[Any] {
+  let pin = data.direct_api_pin(tier)
+  pi_model(Target(executor: Pi, provider: f"{pin.providerID}", model: pin.id, effort: f"{pin.variant}", runtime: null))
+}
+
 pure pi_target(value: Any) -> Result[Target, Error] {
   let pin = object(value, "Invalid persisted Pi model")?
   return Err(invalid("Missing admitted Pi effort; manual reconciliation required")) when "variant" not in pin
-  Ok(Target(executor: Pi, provider: required(records.field(pin, "providerID"), "Pi provider", limit: 512)?,
-            model: model_of(records.field(pin, "id"))?, effort: effort_of(pin["variant"])?, runtime: null))
+  let target = Target(executor: Pi, provider: required(records.field(pin, "providerID"), "Pi provider", limit: 512)?,
+            model: model_of(records.field(pin, "id"))?, effort: effort_of(pin["variant"])?, runtime: null)
+  if direct(target) {
+    return Err(invalid("Invalid direct API credential class")) when records.field(pin, "credentialClass") != DIRECT_CREDENTIAL
+    return Err(invalid("Invalid direct API model or effort")) when !(data.TIERS |> any { |tier| direct_api_model(tier) == pi_model(target) })
+  } else if "credentialClass" in pin {
+    return Err(invalid("Unexpected credential class on Pi route"))
+  }
+  Ok(target)
 }
 
 pure pi_targets(value: Any) -> Result[List[Target], Error] {
   let pins = value.require(List[Any]) ?? []
   return Err(invalid("Invalid persisted Pi plan")) when pins == [] or pins.len() > 8
-  Ok([pi_target(pin)? for pin in pins])
+  let targets = [pi_target(pin)? for pin in pins]
+  return Err(invalid("Direct API requires a separate admitted route")) when targets |> any { |target| direct(target) }
+  Ok(targets)
 }
 
 pure target_of(value: Any) -> Result[Target, Error] {
@@ -161,23 +190,25 @@ pure target_of(value: Any) -> Result[Target, Error] {
 export pure plan_of(value: Any) -> Result[Plan, Error] {
   let plan = object(value, "Invalid persisted worker plan")?
   let kind = records.text(plan, "kind") ?? ""
+  let directApi = if "directApi" in plan { pi_target(plan["directApi"])? } else { null }
+  if directApi != null and (kind == "leaf" or !direct(directApi)) { return Err(invalid("Invalid direct API route")) }
   match kind {
     "leaf" => {
       let target = target_of(records.field(plan, "target"))?
       return Err(invalid("A leaf plan requires a subprocess runtime")) when target.executor == Pi
       let on_fx = target.executor == Fx
-      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, xfx: null,
+      Ok(Plan(kind:, directApi:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, xfx: null,
               xfxGateway: null, xfxOpenRouter: null, subscription: null, terminal: null))
     }
     "fx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
-      Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
+      Ok(Plan(kind:, directApi:, fx: fx_target(records.field(plan, "fx"))?, gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
               codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, xfx: null, xfxGateway: null, xfxOpenRouter: null,
               subscription: null, terminal: null))
     }
     "xfx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
-      Ok(Plan(kind:, fx: if "fx" in plan { fx_target(plan["fx"])? } else { null },
+      Ok(Plan(kind:, directApi:, fx: if "fx" in plan { fx_target(plan["fx"])? } else { null },
               gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
               xfx: xfx_target(records.field(plan, "xfx"))?,
               xfxGateway: if "xfxGateway" in plan { xfx_target(plan["xfxGateway"])? } else { null },
@@ -187,26 +218,28 @@ export pure plan_of(value: Any) -> Result[Plan, Error] {
     }
     "codex-last" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
-      Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: codex_target(records.field(plan, "codex"))?,
+      Ok(Plan(kind:, directApi:, pi: pi_targets(records.field(plan, "pi"))?, codex: codex_target(records.field(plan, "codex"))?,
               fx: if "fx" in plan { fx_worker_target(plan["fx"])? } else { null }, gateway: if "fxGateway" in plan { fx_worker_target(plan["fxGateway"])? } else { null },
               xfx: if "xfx" in plan { xfx_target(plan["xfx"])? } else { null },
               xfxGateway: if "xfxGateway" in plan { xfx_target(plan["xfxGateway"])? } else { null },
               xfxOpenRouter: if "xfxOpenRouter" in plan { xfx_target(plan["xfxOpenRouter"])? } else { null },
               subscription: if "subscription" in plan { xfx_target(plan["subscription"])? } else { null }, terminal: terminal_of(plan)?))
     }
-    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, xfx: null, xfxGateway: null, xfxOpenRouter: null,
+    "pi-only" => Ok(Plan(kind:, directApi:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, xfx: null, xfxGateway: null, xfxOpenRouter: null,
                          subscription: null, terminal: terminal_of(plan)?))
     else => Err(invalid("Invalid persisted worker plan"))
   }
 }
 
 pure terminal_of(plan: Map[Any]) -> Result[Target?, Error] {
-  if "terminal" in plan { Ok(pi_target(plan["terminal"])?) } else { Ok(null) }
+  return Ok(null) when "terminal" not in plan
+  let target = pi_target(plan["terminal"])?
+  if direct(target) { Err(invalid("Direct API cannot replace terminal route")) } else { Ok(target) }
 }
 
 pure destinations(plan: Plan) -> List[Target] {
   var found = plan.pi
-  for target in [plan.codex, plan.fx, plan.gateway, plan.xfx, plan.xfxGateway, plan.xfxOpenRouter, plan.subscription, plan.terminal] {
+  for target in [plan.codex, plan.fx, plan.gateway, plan.xfx, plan.xfxGateway, plan.xfxOpenRouter, plan.subscription, plan.directApi, plan.terminal] {
     if target != null { found += [target] }
   }
   found
@@ -442,6 +475,9 @@ export pure decode(value: Any, id: Str) -> Result[Session, Error] {
     return Err(invalid("Unsupported persisted worker tier; manual reconciliation required"))
   }
   let plan = plan_of(records.field(record, "plan"))?
+  if let target = plan.directApi {
+    return Err(invalid("Direct API pin does not match worker tier")) when pi_model(target) != direct_api_model(tier)
+  }
   let course = course_of(records.field(record, "execution"))?
   if version == 2 and (plan.kind in ["leaf", "fx-fallback", "xfx-fallback"] or course.target.executor in [Fx, Xfx]) {
     return Err(invalid("FX/leaf routes require session schema 3; manual reconciliation required"))
@@ -455,7 +491,7 @@ export pure decode(value: Any, id: Str) -> Result[Session, Error] {
   let saved_scope = records.field(record, "scope")
   let scope = scope_of(if saved_scope is Map[Any] { saved_scope.remove("network") } else { saved_scope }, tier)?
   return Err(invalid("Invalid persisted attempts")) when "attempts" not in record
-  let _ = counter(record, "attempts")?
+  let attempts = counter(record, "attempts")?
   let lane_branch = if records.field(record, "lane_branch") == null { null } else { required(record["lane_branch"], "persisted lane branch", limit: 1024)? }
   let cancel_requested = if "cancel_requested" in record {
     record["cancel_requested"].require(Bool) ?? { |_| return Err(invalid("Invalid persisted cancellation state")) }
@@ -463,7 +499,7 @@ export pure decode(value: Any, id: Str) -> Result[Session, Error] {
     false
   }
   Ok(Session(
-    id:, cwd:, title:, tier:, scope:, plan:, target: course.target, execution: course.execution, lane_branch:,
+    id:, cwd:, title:, tier:, attempts:, scope:, plan:, target: course.target, execution: course.execution, lane_branch:,
     fallback_reason: note_of(record, "fallback_reason")?, fallback_detail: note_of(record, "fallback_detail")?,
     fallback_blocked: note_of(record, "fallback_blocked")?, continuations: counter(record, "continuations")?, steers: counter(record, "steers")?,
     extensions: extensions_of(record)?, cancel_requested:, pending_steer: pending_steer_of(record)?, last_steer: last_steer_of(record)?,

@@ -33,7 +33,10 @@ pure selection(target: session_record.Target) -> Result[Str, Error] {
                           member("runtimeVersion", target.runtime)?]
     session_record.Xfx => [member("model", target.model)?, member("effort", target.effort)?, member("provider", target.provider)?,
                            member("runtimeVersion", target.runtime)?]
-    session_record.Pi => [member("providerID", target.provider)?, member("id", target.model)?, member("variant", target.effort)?]
+    session_record.Pi => {
+      let credentials = if session_record.direct(target) { [member("credentialClass", session_record.DIRECT_CREDENTIAL)?] } else { [] }
+      [member("providerID", target.provider)?, member("id", target.model)?, member("variant", target.effort)?, @credentials]
+    }
   }))
 }
 

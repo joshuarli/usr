@@ -12,7 +12,7 @@ export type Question = {id: Str, reason: Str, body: Str, created_at: Str?, expir
 ## The process fields of a Pi record that are usable on their own.
 export type Host = {pid: Int?, output: Str?, errors: Str?, started_at: Str?}
 ## What a Pi record says about its session.
-export type PiState = {state: Str, text: Str?, error: Any, usage: Map[Any]}
+export type PiState = {state: Str, safe_fallback: Bool, text: Str?, error: Any, usage: Map[Any]}
 
 ## A Pi record that belongs to a worktree.
 export type Owned = {lane: lane_git.Lane, record: Map[Any]}
@@ -95,6 +95,11 @@ export proc owned(cwd: Str, id: Str, target: session_record.Target) -> Result[Ow
   refuse(records.field(record, "id") != id or records.field(record, "cwd") != lane.worktree, "Pi worker session/worktree mismatch")?
   let model = records.field(record, "model").require(Map[Any])?
   let same = records.field(model, "id") == target.model and records.field(model, "providerID") == target.provider and records.field(model, "variant") == target.effort
+  if session_record.direct(target) {
+    refuse(records.field(model, "credentialClass") != session_record.DIRECT_CREDENTIAL, "Direct API credential class mismatch")?
+    let scout = session_record.pi_model(target) == session_record.direct_api_model("scout")
+    refuse(records.field(record, "readOnly") != scout, "Direct API scope mismatch")?
+  }
   refuse(!same, "Session ownership, worktree, or model mismatch; refusing to act")?
   Ok(Owned(lane:, record:))
 }
@@ -114,9 +119,10 @@ export proc status(cwd: Str, id: Str, target: session_record.Target, damaged: St
   let found = owned(cwd, id, target)?
   refuse(damaged != null, damaged ?? "")?
   let stands = standing(found.record)
-  guard let result = stands.result else { return Ok(PiState(state: stands.state, text: null, error: null, usage: costs_of(null))) }
+  guard let result = stands.result else { return Ok(PiState(state: stands.state, safe_fallback: false, text: null, error: null, usage: costs_of(null))) }
   let text = records.field(result, "text").require(Str?)?
-  Ok(PiState(state: stands.state, text: if (text ?? "") == "" { null } else { records.tail(text ?? "", TEXT_LIMIT) },
+  let safe_fallback = records.field(result, "dispatched") == false or records.field(result, "firstRequestRejected") == true
+  Ok(PiState(state: stands.state, safe_fallback:, text: if (text ?? "") == "" { null } else { records.tail(text ?? "", TEXT_LIMIT) },
              error: records.field(result, "error"), usage: costs_of(records.field(result, "usage"))))
 }
 

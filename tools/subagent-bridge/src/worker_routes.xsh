@@ -70,7 +70,10 @@ export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any]
       json.encode({kind: "codex-last", pi: ladder.pi, codex: ladder.codex, fx: ladder.fx, fxGateway: ladder.fxGateway, terminal: ladder.terminal})?
     }
   }
-  json.decode(pinned)?.require(Map[Any])
+  let record = json.decode(pinned)?.require(Map[Any])?
+  if data.pi_provider_enabled(.DirectApiProvider, switches) {
+    Ok(record.set("directApi", session_record.direct_api_model(tier)))
+  } else { Ok(record) }
 }
 
 ## The routes a plan leaves to a session whose run on PASSED failed, or every route when it has not run. No fallback leaves an expert's Pi.

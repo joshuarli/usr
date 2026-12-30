@@ -17,7 +17,7 @@ use worker_usage
 export type Context = {directory: Path, processes: List[process_table.Row], damaged_pi: Str?}
 ## What a session's runner shows, before the worktree and the final message are judged.
 export type Observation = {
-  state: Str, text: Str?, error: Any, usage: Map[Any], pid: Int?, last_activity: Int?, last_event: Str,
+  safe_fallback: Bool, state: Str, text: Str?, error: Any, usage: Map[Any], pid: Int?, last_activity: Int?, last_event: Str,
   tool: process_table.Activity?, questions: List[pi_run.Question],
 }
 ## A worktree against the session's base revision and writable paths.
@@ -141,7 +141,7 @@ export pure shown(value: Any) -> Str {
 }
 
 proc withheld(state: Str, error: Str, record: Path) -> Observation {
-  Observation(state:, text: null, error:, usage: worker_usage.usage(null, null, time.now()), pid: null, last_activity: worker_log.modified(record),
+  Observation(safe_fallback: false, state:, text: null, error:, usage: worker_usage.usage(null, null, time.now()), pid: null, last_activity: worker_log.modified(record),
               last_event: "", tool: null, questions: [])
 }
 
@@ -149,7 +149,7 @@ proc observe_pi(session: session_record.Session, id: Str, record: Path, context:
   let status = pi_run.status(session.cwd, id, session.target, context.damaged_pi)?
   let host = pi_run.host(context.directory, id) ?? pi_run.Host(pid: null, output: null, errors: null, started_at: null)
   Ok(Observation(
-    state: status.state, text: status.text, error: status.error, usage: worker_usage.usage(status.usage, host.started_at, time.now()), pid: host.pid,
+    safe_fallback: status.safe_fallback, state: status.state, text: status.text, error: status.error, usage: worker_usage.usage(status.usage, host.started_at, time.now()), pid: host.pid,
     last_activity: last_activity([host.output, host.errors], record),
     last_event: if host.errors == null { "" } else { worker_log.tail(fp"{host.errors ?? ""}", PI_LOG_TAIL).trim_end() },
     tool: process_table.activity(context.processes, host.pid), questions: pi_run.questions(host, time.now())?,
@@ -169,7 +169,7 @@ proc observe_process(session: session_record.Session, ran: process_table.Run, re
     null
   }
   Observation(
-    state: if cancelled { "cancelled" } else { outcome.state }, text: outcome.text, error:,
+    safe_fallback: false, state: if cancelled { "cancelled" } else { outcome.state }, text: outcome.text, error:,
     usage: worker_usage.usage(outcome.usage, ran.started_at, time.now()), pid: ran.pid, last_activity: last_activity([ran.output, ran.errors], record),
     last_event: last_tool_event(ran.output), tool: process_table.activity(context.processes, ran.pid), questions: [],
   )
@@ -207,10 +207,10 @@ proc observe_xd(session: session_record.Session, turn: session_record.XdTurn, re
   let activity = last_activity([turn.report], record)
   if turn.status == "running" {
     return if xd_owner_alive(turn) {
-      Observation(state: "running", text: null, error: null, usage:, pid:, last_activity: activity, last_event: "",
+      Observation(safe_fallback: false, state: "running", text: null, error: null, usage:, pid:, last_activity: activity, last_event: "",
                   tool: process_table.activity(context.processes, pid), questions: [])
     } else {
-      Observation(state: "unknown_or_interrupted", text: null,
+      Observation(safe_fallback: false, state: "unknown_or_interrupted", text: null,
                   error: "The XD owner process is gone or its recorded identity changed; the durable task remains in the store and xd-drive can reconcile it",
                   usage:, pid:, last_activity: activity, last_event: "", tool: null, questions: [])
     }
@@ -221,18 +221,18 @@ proc observe_xd(session: session_record.Session, turn: session_record.XdTurn, re
       if stop == "" { "The XFX turn failed" } else { f"The XFX turn stopped: {stop}" }
     } else { null }
     let text: Str? = if state == "succeeded" { text_value } else { null }
-    return Observation(state:, text:, error:, usage:, pid: null, last_activity: activity, last_event: stop, tool: null, questions: [])
+    return Observation(safe_fallback: false, state:, text:, error:, usage:, pid: null, last_activity: activity, last_event: stop, tool: null, questions: [])
   }
   if turn.status == "crashed" {
     let point = turn.point ?? ""
-    return Observation(state: "interrupted", text: null, error: null, usage:, pid: null, last_activity: activity,
+    return Observation(safe_fallback: false, state: "interrupted", text: null, error: null, usage:, pid: null, last_activity: activity,
                        last_event: if point == "" { "crashed" } else { f"crashed at {point}" }, tool: null, questions: [])
   }
   if turn.status == "idle" {
     let reason = if turn.due != null { f"waiting for a signal or deadline at {turn.due ?? 0}" } else { "waiting for an operator signal or resolve" }
-    return Observation(state: "waiting", text: null, error: reason, usage:, pid: null, last_activity: activity, last_event: "idle", tool: null, questions: [])
+    return Observation(safe_fallback: false, state: "waiting", text: null, error: reason, usage:, pid: null, last_activity: activity, last_event: "idle", tool: null, questions: [])
   }
-  Observation(state: "failed", text: null, error: turn.error ?? "The XD owner failed", usage:, pid: null, last_activity: activity, last_event: "",
+  Observation(safe_fallback: false, state: "failed", text: null, error: turn.error ?? "The XD owner failed", usage:, pid: null, last_activity: activity, last_event: "",
               tool: null, questions: [])
 }
 
@@ -259,8 +259,14 @@ export pure cut_off(observation: Observation, target: session_record.Target) -> 
 ## Whether a run ended for want of its provider, so that another route may take over as long as the worktree is untouched.
 export pure can_fall_back(session: session_record.Session, observation: Observation) -> Bool {
   return false when session.execution is session_record.Xd(_)
+  if session.plan.directApi != null {
+    if session.cancel_requested or session.attempts != 1 or session.steers > 0 or session.continuations > 0 { return false }
+    if session_record.direct(session.target) {
+      return observation.state == "failed" and session.fallback_blocked == null and observation.safe_fallback
+    }
+  }
   let error = shown(observation.error)
-  let laddered = session.plan.kind in ["fx-fallback", "xfx-fallback"] or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.fx != null))
+  let laddered = (session.plan.kind == "pi-only" and session.plan.directApi != null and session.target.provider != "openrouter") or session.plan.kind in ["fx-fallback", "xfx-fallback"] or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.fx != null))
   laddered and session.fallback_blocked == null and observation.state == "failed" and (cut_off(observation, session.target) or UNAVAILABLE.matches(error))
 }
 
@@ -425,7 +431,7 @@ pure or_unknown(value: Any) -> Any {
 
 ## A session's model as reports name it.
 export pure model_of(target: session_record.Target) -> Any {
-  if target.executor == .Pi { {providerID: target.provider, id: target.model, variant: target.effort} } else { target.model }
+  if target.executor == .Pi { session_record.pi_model(target) } else { target.model }
 }
 
 ## The snapshot of a session as one JSON object.
