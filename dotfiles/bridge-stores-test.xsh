@@ -242,10 +242,13 @@ proc credit() -> Result[Unit, Error] {
   let place = home("credit")?
   let cut = f"{NOW + DAY}"
   says(place, [
+    ["record", "pi openai gpt-6-luna", "429 Retry-After: 60", NOW], ["active", "codex gpt-6-luna", NOW],
+    ["record", "pi openai gpt-6.1-terra", "insufficient credits", NOW], ["active", "pi openai gpt-6.3-astra", NOW],
+    ["active", "pi openrouter other", NOW], ["active", "codex gpt-6.1-terra", NOW],
     ["record", "codex a", "Error: Insufficient credits for Codex.\nBuy extra usage or upgrade", NOW], ["active", "codex b", NOW], ["active", GO, NOW],
     ["record", GO, "account billing limit reached; add a payment method", NOW], ["active", "pi opencode-go other", NOW], ["active", "pi devin swe", NOW],
     ["active", "codex b", NOW + DAY - 1], ["active", "codex b", NOW + DAY + 1],
-  ], [cut, cut, "open", cut, cut, "open", cut, "open"])
+  ], [f"{NOW + 60000}", "open", cut, cut, "open", "open", cut, cut, "open", cut, cut, "open", cut, "open"])
 }
 
 proc go_entitlement() -> Result[Unit, Error] {
