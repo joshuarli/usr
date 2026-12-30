@@ -468,7 +468,7 @@ proc use_ish_terminal(rig: guest.Rig) -> Result[Unit, Error] {
   time.sleep(1s)?
   ish_keys(rig, "C-c")?
   time.sleep(1s)?
-  let _ = by_ssh(rig, "tmux resize-pane -t ishprobe -x 120 -y 35")?
+  let _ = by_ssh(rig, "tmux resize-window -t ishprobe -x 120 -y 35")?
   ish_keys(rig, "-l 'stty size'")?
   ish_keys(rig, "Enter")?
   time.sleep(1s)?
