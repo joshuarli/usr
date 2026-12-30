@@ -38,6 +38,7 @@ const GO_REQUIRED = rx"(?i)\ban active opencode go subscription is required\b"
 const GO_STANDING = rx"(?i)\x22reason\x22\s*:\s*\x22(subscription_lapsed|subscription_ended|subscription_paused)\x22"
 const GO_POOL = "opencode-go:entitlement"
 
+## Recognizes OpenCode Go entitlement failures without treating generic refusals as exhaustion.
 export pure go_entitlement_error(provider: Str?, error: Str) -> Bool {
   provider == "opencode-go" and (error == "provider.go-access" or error == "opencode-go subscription unavailable" or
     GO_REQUIRED.matches(error) or GO_STANDING.matches(error))
