@@ -20,13 +20,11 @@ workflows:
     '.github/workflows/policy.yml':
         - 'actions/checkout@v7.0.1'
         - 'laputa-systems/buildlib@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
-    '.github/workflows/usr-hook-emulated.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'laputa-systems/action-macos-27-emulated@main'
     '.github/workflows/usr-hook-release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
+        - 'laputa-systems/action-macos-27-emulated@main'
 dependencies:
     'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9':
         ref: 'v6.1.0'
