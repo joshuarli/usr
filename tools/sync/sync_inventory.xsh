@@ -214,12 +214,15 @@ export type ProfileInventory = {host: Host, tools: List[Str], declared: List[Str
 ## Launcher names and installation prerequisites for one declared tool.
 export type ProfileExecutable = {tool: Str, names: List[Str], prerequisites: List[Str]}
 
+## Operating systems with desktop dotfile layers.
+export enum DesktopPlatform: Str { Darwin = "darwin", Linux = "linux" }
 ## Executable source selected by the dotfile link planner for one platform.
-export type DotfileLauncher = {platform: Str, name: Str, enabled: Bool, sha256: Str}
+export type DotfileLauncher = {platform: DesktopPlatform, name: Str, enabled: Bool, sha256: Str}
 
 ## Restrict the inventory to direct executable files declared under .local/bin.
-export proc dotfile_launchers(root: Path, target: Path, platform: Str) -> Result[List[DotfileLauncher], Error] {
-  let links = sync_links.discover(root, target, platform)?
+export proc dotfile_launchers(root: Path, target: Path, system_name: Str) -> Result[List[DotfileLauncher], Error] {
+  let platform = system_name.require(DesktopPlatform)?
+  let links = sync_links.discover(root, target, system_name)?
   var rows: List[DotfileLauncher] = []
   for enabled in [true, false] {
     for spec in (if enabled { links.desired } else { links.disabled }) {
