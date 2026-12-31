@@ -1812,7 +1812,7 @@ if [ "${1:-}" = "api" ] && [ "${2:-}" = "graphql" ]; then
   queue=${FAKE_GH_QUEUE:-}
   if [ -f "$FAKE_GH_DIR/enqueued" ]; then queue=queued; fi
   case "$queue" in
-    unavailable) exit 1 ;;
+    unavailable) echo 'gh: HTTP 403 private-diagnostic' >&2; exit 1 ;;
     queued) membership='true,"mergeQueueEntry":{"id":"q7","state":"AWAITING_CHECKS","position":1,"headCommit":null}' ;;
     *) membership='false,"mergeQueueEntry":null' ;;
   esac
@@ -2288,6 +2288,7 @@ proc test_accept_pending_merge_and_reruns(launcher: Path, scratch: Path) -> Resu
   assert_true("queue identity", "queue entry q7" in waiting.stderr)?
   let missing = run_accept(launcher, queued, [], {FAKE_GH_QUEUE: "unavailable"})?
   assert_eq_int("unknown membership refused", missing.code, 3)?
+  assert_true("queue error includes safe cause", "gh api graphql exit 1): access denied" in missing.stderr and "private-diagnostic" not in missing.stderr)?
   let stale = run_accept(launcher, queued, [], {FAKE_GH_HEAD: queued.base_sha})?
   assert_eq_int("changed head refused", stale.code, 3)?
   assert_true("queue uncertainty never submits", !("[pr][merge]" in queued.gh_log.read_text()?))?

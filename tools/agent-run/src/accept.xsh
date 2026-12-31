@@ -251,7 +251,23 @@ proc queue_observation(spec: arguments.PrSpec, head: github.QualifiedHead) -> Re
   guard parts.len() == 2 else { return Err(fail("invalid repository")) }
   let response = gh_run(["api", "graphql", "-f", "query=" + github.PULL_QUERY,
     "-f", "owner=" + parts[0], "-f", "name=" + parts[1], "-F", f"number={spec.number}"])?
-  guard response.code == 0 else { return Err(fail("queue observation unavailable")) }
+  if response.code != 0 {
+    let diagnostic = response.err.lower()
+    let cause = if response.timed_out {
+      "timed out after 60s"
+    } else if response.code == 4 or "http 401" in diagnostic or "bad credentials" in diagnostic {
+      "authentication required"
+    } else if "rate limit" in diagnostic {
+      "rate limit reached"
+    } else if "http 403" in diagnostic {
+      "access denied"
+    } else if "connect" in diagnostic or "dial tcp" in diagnostic or "timeout" in diagnostic {
+      "network failure"
+    } else {
+      "GitHub API request failed"
+    }
+    return Err(fail(f"queue observation unavailable (gh api graphql exit {response.code}): {cause}"))
+  }
   let pull = github.decode_pull(response.out, spec.number)?
   guard !pull.isDraft else { return Err(fail("PR became a draft")) }
   match github.integration(pull, head, null) {
