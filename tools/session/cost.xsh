@@ -45,29 +45,6 @@ const CALL = r"""select(.type == "assistant" and (.message.usage | type) == "obj
    output: ($usage.output_tokens // 0),
    tools: [$message.content[]? | select(.type == "tool_use") | .name], text: any($message.content[]?; .type == "text")}"""
 
-const PI_PROJECT = r"""fromjson?
-| select(type == "object" and .type == "message" and (.message | type) == "object" and .message.role == "assistant")
-| .message as $m
-| (if ($m.usage | type) == "object" then $m.usage else {} end) as $u
-| {record: (.id // null), response: ($m.responseId // null), at: (.timestamp // null), model: ($m.model // null),
-   has_usage: (($m.usage | type) == "object"), input: ($u.input // null), output: ($u.output // null),
-   reasoning: ($u.reasoning // null), cache_read: ($u.cacheRead // null), cache_write: ($u.cacheWrite // null)}"""
-
-const CODEX_PROJECT = r"""fromjson?
-| select(type == "object")
-| if .type == "session_meta" and (.payload | type) == "object" then
-    {kind: "meta", session: (.payload.id // .payload.session_id // null), workspace: (.payload.cwd // null)}
-  elif .type == "turn_context" and (.payload | type) == "object" then
-    {kind: "turn", model: (.payload.model // null)}
-  elif .type == "event_msg" and (.payload | type) == "object" and .payload.type == "token_count" then
-    .payload as $payload
-    | (if ($payload.info | type) == "object" then $payload.info.last_token_usage else null end) as $usage
-    | {kind: "count", ordinal: (.ordinal // null), at: (.timestamp // $payload.timestamp // null),
-       has_usage: (($usage | type) == "object"), input: ($usage.input_tokens // null),
-       output: ($usage.output_tokens // null), reasoning: ($usage.reasoning_output_tokens // null),
-       cache_read: ($usage.cached_input_tokens // null), cache_write: ($usage.cache_write_input_tokens // null)}
-  else empty end"""
-
 const REPORT = r"""def most(f): map(f) | max;
 def sum(f): map(f) | add // 0;
 def part($whole): if $whole > 0 then . / $whole else 0 end;
@@ -399,7 +376,7 @@ proc pi_report(request: Request) -> Result[Int, Error] {
   var until_value: Int? = null
   if let end = request.end { until_value = scan.instant_of(end, "--until")? / 1000 }
   let window = scan.Request(harness: transcript.Pi, home: request.home, since: request.since, end: request.end,
-                            literals: [], filter: PI_PROJECT)
+                            literals: [], filter: "")
   let names = scan.transcripts(window)?
   var calls: List[UsageCall] = []
   var seen: List[Str] = []
@@ -409,17 +386,23 @@ proc pi_report(request: Request) -> Result[Int, Error] {
   for name in names {
     let header = readers.pi_header(Path(name))?
     let session = header.id ?? "unknown"
-    let projected = run.text jaq -Rrc $PI_PROJECT -- $name
     var position = 0
-    for line in projected.split("\n") {
-      if line.trim() == "" { continue }
-      let raw = json.decode(line)?
+    for line in Path(name).bytes_lines()? {
+      let raw = match json.project(line, ["timestamp", "id", "type", "message"]) {
+        Ok(value) => value
+        Err(CodecError.Overflow {..}) => { return Err(transcript.SessionError.Failed(f"JSON number out of range in {name}")) }
+        Err(_) => { let _ = line.utf8()?; continue }
+      }
+      if view.text_member(raw, "type") != "message" { continue }
+      let message = view.member(raw, "message")
+      if view.fields(message) == null or view.text_member(message, "role") != "assistant" { continue }
+      let usage = view.member(message, "usage")
       var stamp: Int? = null
-      if let text = view.text_member(raw, "at") {
+      if let text = view.text_member(raw, "timestamp") {
         if text != "" { stamp = instant.parse_timestamp(text)? }
       }
-      let response = view.text_member(raw, "response")
-      let record = view.text_member(raw, "record")
+      let response = view.text_member(message, "responseId")
+      let record = view.text_member(raw, "id")
       let key = if response != null and response != "" {
         response ?? ""
       } else if record != null and record != "" {
@@ -437,14 +420,14 @@ proc pi_report(request: Request) -> Result[Int, Error] {
       if let limit = until_value { if at >= limit { continue } }
       if key in seen { duplicates += 1; continue }
       seen = seen + [key]
-      if !view.is_true(view.member(raw, "has_usage")) { missing_usage += 1 }
+      if view.fields(usage) == null { missing_usage += 1 }
       calls = calls + [UsageCall(request: key, session: session, workspace: header.workspace,
-                              model: view.text_member(raw, "model") ?? "unknown",
-                              input_tokens: view.integer(view.member(raw, "input")),
-                              output_tokens: view.integer(view.member(raw, "output")),
-                              reasoning_tokens: view.integer(view.member(raw, "reasoning")),
-                              cache_read_tokens: view.integer(view.member(raw, "cache_read")),
-                              cache_write_tokens: view.integer(view.member(raw, "cache_write")))]
+                              model: view.text_member(message, "model") ?? "unknown",
+                              input_tokens: view.integer(view.member(usage, "input")),
+                              output_tokens: view.integer(view.member(usage, "output")),
+                              reasoning_tokens: view.integer(view.member(usage, "reasoning")),
+                              cache_read_tokens: view.integer(view.member(usage, "cacheRead")),
+                              cache_write_tokens: view.integer(view.member(usage, "cacheWrite")))]
     }
   }
   var models: List[UsageModelCost] = []
@@ -512,27 +495,40 @@ proc codex_report(request: Request) -> Result[Int, Error] {
     var session = if base_name.ends_with(".jsonl") { base_name.byte_slice(0, base_name.byte_len() - 6) } else { base_name }
     var workspace: Str? = null
     var active_model = "unknown"
-    let projected = run.text jaq -Rrc $CODEX_PROJECT -- $name
     var position = 0
-    for line in projected.split("\n") {
-      if line.trim() == "" { continue }
-      let raw = json.decode(line)?
-      let kind = view.text_member(raw, "kind") ?? ""
-      if kind == "meta" {
-        if let found = view.text_member(raw, "session") { if found != "" { session = found } }
-        if let place = view.text_member(raw, "workspace") { workspace = place }
+    for line in location.bytes_lines()? {
+      let raw = match json.project(line, ["timestamp", "ordinal", "type", "payload"]) {
+        Ok(value) => value
+        Err(CodecError.Overflow {..}) => { return Err(transcript.SessionError.Failed(f"JSON number out of range in {name}")) }
+        Err(_) => { let _ = line.utf8()?; continue }
+      }
+      let kind = view.text_member(raw, "type") ?? ""
+      let payload = view.member(raw, "payload")
+      if view.fields(payload) == null { continue }
+      if kind == "session_meta" {
+        let id = view.member(payload, "id")
+        let candidate = if id == null or id == false { view.member(payload, "session_id") } else { id }
+        if let found = view.string(candidate) { if found != "" { session = found } }
+        if let place = view.text_member(payload, "cwd") { workspace = place }
         continue
       }
-      if kind == "turn" {
-        if let found = view.text_member(raw, "model") { if found != "" { active_model = found } }
+      if kind == "turn_context" {
+        if let found = view.text_member(payload, "model") { if found != "" { active_model = found } }
         continue
       }
-      if kind != "count" { continue }
+      if kind != "event_msg" or view.text_member(payload, "type") != "token_count" { continue }
+      let info = view.member(payload, "info")
+      let usage = view.member(info, "last_token_usage")
+      if usage != null and view.fields(usage) == null {
+        return Err(transcript.SessionError.Failed(f"invalid last_token_usage in {name}: expected an object or null"))
+      }
       position += 1
       let ordinal = view.integer(view.member(raw, "ordinal"))
       let key = if ordinal != null { f"{session}:{ordinal ?? 0}" } else { f"{session}:{position}" }
       var stamp: Int? = null
-      if let text = view.text_member(raw, "at") {
+      let timestamp = view.member(raw, "timestamp")
+      let candidate = if timestamp == null or timestamp == false { view.member(payload, "timestamp") } else { timestamp }
+      if let text = view.string(candidate) {
         if text != "" { stamp = instant.parse_timestamp(text)? }
       }
       if stamp == null {
@@ -544,13 +540,13 @@ proc codex_report(request: Request) -> Result[Int, Error] {
       if let limit = until_value { if at >= limit { continue } }
       if key in seen { duplicates += 1; continue }
       seen = seen + [key]
-      if !view.is_true(view.member(raw, "has_usage")) { missing_usage += 1 }
+      if view.fields(usage) == null { missing_usage += 1 }
       calls = calls + [UsageCall(request: key, session: session, workspace: workspace, model: active_model,
-                                 input_tokens: view.integer(view.member(raw, "input")),
-                                 output_tokens: view.integer(view.member(raw, "output")),
-                                 reasoning_tokens: view.integer(view.member(raw, "reasoning")),
-                                 cache_read_tokens: view.integer(view.member(raw, "cache_read")),
-                                 cache_write_tokens: view.integer(view.member(raw, "cache_write")))]
+                                 input_tokens: view.integer(view.member(usage, "input_tokens")),
+                                 output_tokens: view.integer(view.member(usage, "output_tokens")),
+                                 reasoning_tokens: view.integer(view.member(usage, "reasoning_output_tokens")),
+                                 cache_read_tokens: view.integer(view.member(usage, "cached_input_tokens")),
+                                 cache_write_tokens: view.integer(view.member(usage, "cache_write_input_tokens")))]
     }
   }
   var models: List[UsageModelCost] = []
