@@ -12,7 +12,6 @@ use journey
 use guest
 use resolve
 use sync_fetch
-use tty1
 
 error VmTestError = Failed
 
@@ -32,22 +31,22 @@ proc filter_accepts(script: Str, sample: Str) -> Result[Bool, Error] {
 }
 
 proc tty1_tests() -> Result[Unit, Error] {
-  let prompt = tty1.screen_filter(.Prompt)
+  let prompt = vm_qemu.tty_screen_filter(.Prompt)
   expect(!filter_accepts(prompt, "home-session: exiting\n")?, "pre-prompt screen accepted")?
   expect(!filter_accepts(prompt, "josh@homevm ~ $\nOME_DESKTOP=dwl\n")?, "stale prompt before partial input accepted")?
   expect(!filter_accepts(prompt, "josh@homevm ~ $ H\n")?, "partial input accepted")?
   expect(filter_accepts(prompt, "home-session: exited\njosh@homevm ~ $           \n")?, "complete prompt rejected")?
-  let probe = tty1.screen_filter(.Probe)
+  let probe = vm_qemu.tty_screen_filter(.Probe)
   expect(!filter_accepts(probe, "josh@homevm ~ $ zqvready\n")?, "probe missing its shifted first key accepted")?
   expect(filter_accepts(probe, "josh@homevm ~ $ Hzqvready       \n")?, "complete probe rejected")?
-  let command = tty1.screen_filter(.Recovery)
+  let command = vm_qemu.tty_screen_filter(.Recovery)
   expect(!filter_accepts(command, "josh@homevm ~ $ OME_DESKTOP=dwl home-session\n")?, "truncated recovery command accepted")?
   expect(filter_accepts(command, "josh@homevm ~ $ HOME_DESKTOP=dwl home-session      \n")?, "complete recovery command rejected")?
-  let raw = tty1.mode_filter(true)
+  let raw = vm_qemu.tty_mode_filter(true)
   expect(filter_accepts(raw, "-isig -icanon -iexten -echo; min = 0; time = 0;\n")?, "ish raw mode rejected")?
   expect(!filter_accepts(raw, "isig icanon iexten echo; min = 1; time = 0;\n")?, "canonical mode accepted as ish raw mode")?
   expect(!filter_accepts(raw, "-icanon echo;\n")?, "raw mode with echo accepted")?
-  let shell = tty1.mode_filter(false)
+  let shell = vm_qemu.tty_mode_filter(false)
   expect(filter_accepts(shell, "isig icanon echo;\n")?, "sh canonical echo mode rejected")?
   expect(filter_accepts(shell, "-isig -icanon -echo;\n")?, "sh raw editing mode rejected")?
   expect(!filter_accepts(shell, "-icanon echo;\n")?, "mixed sh mode accepted")?
@@ -58,7 +57,7 @@ proc tty1_tests() -> Result[Unit, Error] {
   let attributes = fp"{root}/vcsa1"
   let row = "josh@homevm ~ $ HOME_DESKTOP=dwl home-session"
   display.write(" ".repeat(80)? + row + " ".repeat(80 - row.count_chars())?)?
-  let recovery = tty1.cursor_check(display, attributes, .Recovery)
+  let recovery = vm_qemu.tty_cursor_check(display, attributes, .Recovery)
   attributes.write(bytes.from_ints([2, 80, "josh@homevm ~ $ HOME_DESK".count_chars(), 1])?)?
   expect(!filter_accepts(recovery, "")?, "suggested suffix after cursor accepted as typed")?
   attributes.write(bytes.from_ints([2, 80, row.count_chars(), 1])?)?

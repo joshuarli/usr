@@ -10,7 +10,6 @@ use checkpoint
 use journey
 use resolve
 use store
-use tty1
 
 error VmTest = Failed(message: Str)
 
@@ -509,19 +508,19 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "! pidof Xwayland >/dev/null")?
   guest.must(rig, "kill $(pidof tinyland)")?
-  let screen = tty1.cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Prompt)
-  let ish = f"ps -o user,tty,args | grep -Eq '^josh *4,1 */home/josh/[.]local/bin/ish$' && stty -F /dev/tty1 -a | {tty1.mode_filter(true)}"
-  let shell = f"ps -o user,tty,args | grep -Eq '^josh *4,1 *-sh$' && stty -F /dev/tty1 -a | {tty1.mode_filter(false)}"
+  let screen = vm_qemu.tty_cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Prompt)
+  let ish = f"ps -o user,tty,args | grep -Eq '^josh *4,1 */home/josh/[.]local/bin/ish$' && stty -F /dev/tty1 -a | {vm_qemu.tty_mode_filter(true)}"
+  let shell = f"ps -o user,tty,args | grep -Eq '^josh *4,1 *-sh$' && stty -F /dev/tty1 -a | {vm_qemu.tty_mode_filter(false)}"
   let ready = f"! pidof tinyland >/dev/null && test \"$(cat /sys/class/tty/tty0/active)\" = tty1 && {{ {{ {ish}; }} || {{ {shell}; }}; }} && {screen}"
   wait_tty1(rig, ready, "tty1 shell was not ready")?
   let qmp = fp"{rig.work}/qmp.sock"
-  vm.qmp_run(qmp, vm_qemu.type_steps(tty1.PROBE)?, 30000)?
-  wait_tty1(rig, tty1.cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Probe), "tty1 keyboard probe was not received")?
+  vm.qmp_run(qmp, vm_qemu.type_steps(vm_qemu.TTY_PROBE)?, 30000)?
+  wait_tty1(rig, vm_qemu.tty_cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Probe), "tty1 keyboard probe was not received")?
   let clear = json.encode({keys: [{type: "qcode", data: "ctrl"}, {type: "qcode", data: "u"}]})?
   vm.qmp_run(qmp, [.QmpExecute("send-key", clear, vm.QmpMutation), .QmpDelay(120)], 30000)?
   wait_tty1(rig, ready, "tty1 keyboard probe was not cleared")?
-  vm.qmp_run(qmp, vm_qemu.type_steps(tty1.RECOVERY)?, 30000)?
-  wait_tty1(rig, tty1.cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Recovery), "tty1 recovery command was not received intact")?
+  vm.qmp_run(qmp, vm_qemu.type_steps(vm_qemu.TTY_RECOVERY)?, 30000)?
+  wait_tty1(rig, vm_qemu.tty_cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Recovery), "tty1 recovery command was not received intact")?
   vm.qmp_run(qmp, vm_qemu.type_steps("\n")?, 30000)?
   let dwl_started = guest.run_code(rig, "for i in $(seq 90); do pidof dwl >/dev/null && break; sleep 1; done; pidof dwl >/dev/null")?
   if dwl_started != 0 {
