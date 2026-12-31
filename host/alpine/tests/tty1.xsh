@@ -30,9 +30,8 @@ export pure cursor_check(screen: Path, attributes: Path, expected: Screen) -> St
   f"od -An -tu1 -N4 {cursor} | {{ read -r rows cols x y || exit 1; [ \"$rows\" -gt 0 ] && [ \"$cols\" -gt 0 ] && [ \"$x\" -lt \"$cols\" ] && [ \"$y\" -lt \"$rows\" ] || exit 1; dd if={display} bs=1 count=\"$((y * cols + x))\" 2>/dev/null | {filter}; }}"
 }
 
-## Match the termios modes used by ish's raw editor or the canonical sh prompt.
-export pure mode_filter(raw: Bool) -> Str {
-  let canonical = if raw { "-icanon" } else { "icanon" }
-  let echo_mode = if raw { "-echo" } else { "echo" }
-  "tr ';\\n' '  ' | awk '{for (i=1;i<=NF;i++) {if ($i==\"" + canonical + "\") c=1; if ($i==\"" + echo_mode + "\") e=1}} END {exit !(c && e)}'"
+## Match ish's raw editor or either interactive mode used by sh.
+export pure mode_filter(ish: Bool) -> Str {
+  let ready = if ish { "raw && mute" } else { "(raw && mute) || (canonical && echo)" }
+  "tr ';\\n' '  ' | awk '{for (i=1;i<=NF;i++) {if ($i==\"-icanon\") raw=1; if ($i==\"-echo\") mute=1; if ($i==\"icanon\") canonical=1; if ($i==\"echo\") echo=1}} END {exit !(" + ready + ")}'"
 }

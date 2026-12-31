@@ -47,9 +47,10 @@ proc tty1_tests() -> Result[Unit, Error] {
   expect(filter_accepts(raw, "-isig -icanon -iexten -echo; min = 0; time = 0;\n")?, "ish raw mode rejected")?
   expect(!filter_accepts(raw, "isig icanon iexten echo; min = 1; time = 0;\n")?, "canonical mode accepted as ish raw mode")?
   expect(!filter_accepts(raw, "-icanon echo;\n")?, "raw mode with echo accepted")?
-  let canonical = tty1.mode_filter(false)
-  expect(filter_accepts(canonical, "isig icanon echo;\n")?, "canonical echo mode rejected")?
-  expect(!filter_accepts(canonical, "-icanon -echo;\n")?, "raw mode accepted as canonical echo mode")?
+  let shell = tty1.mode_filter(false)
+  expect(filter_accepts(shell, "isig icanon echo;\n")?, "sh canonical echo mode rejected")?
+  expect(filter_accepts(shell, "-isig -icanon -echo;\n")?, "sh raw editing mode rejected")?
+  expect(!filter_accepts(shell, "-icanon echo;\n")?, "mixed sh mode accepted")?
   let temp = fs.tempdir()?
   defer { temp.close()? }
   let root = temp.host_path()?
