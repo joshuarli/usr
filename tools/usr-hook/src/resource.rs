@@ -191,6 +191,14 @@ fn growth_notice(warning: &Value, reader: Reader) -> Option<String> {
     let pid = subject["key"]["pid"].as_u64()?;
     let evidence = &warning["evidence"];
     let used = size(evidence["observed"].as_u64()?);
+    if warning["rule"] == "active_after_completion" {
+        let name = plain_name(subject["name"].as_str().unwrap_or(""));
+        let place = reader.place();
+        let current = if warning["status"] == "ended" || warning["stale"] == true {
+            "The evidence is no longer current. "
+        } else { "" };
+        return Some(format!("Process {name} (pid {pid}) remained active after its run completed, using {used} and at least 90% of a CPU for a minute. {current}Check whether it was meant to stay running with `stats explain --pid {pid}`{place}."));
+    }
     let rate = size(evidence["rate_bytes_per_min"].as_u64()?);
     let limit = size(evidence["threshold"].as_u64()?);
     let name = plain_name(subject["name"].as_str().unwrap_or(""));
@@ -496,6 +504,18 @@ mod tests {
             "subject": {"key": {"pid": std::process::id(), "start": 5}, "name": "ld"},
             "evidence": {"observed": 3_221_225_472u64, "rate_bytes_per_min": 734_003_200, "threshold": 536_870_912},
         })
+    }
+
+    #[test]
+    fn completed_run_notice_does_not_require_a_growth_rate() {
+        let mut warning = growth("left", "active");
+        warning["rule"] = json!("active_after_completion");
+        warning["evidence"]["rate_bytes_per_min"] = Value::Null;
+        let collector = Collector::start(answer(44, &[warning]));
+        let notice = collector.deliver(&agent(9), tool()).unwrap();
+        assert!(notice.contains("after its run completed"));
+        assert!(!notice.contains("growing"));
+        assert_eq!(collector.deliver(&agent(9), tool()), None);
     }
 
     fn answer(cursor: u64, warnings: &[Value]) -> Value {
