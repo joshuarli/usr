@@ -64,7 +64,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: smol-macos-arm64-xcode27
+          - runner: ubuntu-26.04-arm
             target: aarch64-apple-darwin
             docker_platform: ''
           - runner: ubuntu-26.04
@@ -79,15 +79,19 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.SOURCE_SHA }}
-      - name: Install the Rust toolchain pinned in tools/usr-hook/rust-toolchain.toml
-        if: matrix.docker_platform == ''
-        working-directory: tools/usr-hook
-        run: rustup toolchain install
-      - name: Test and build macOS release
-        if: matrix.docker_platform == ''
+      - uses: laputa-systems/action-macos-27-emulated@main
+        if: matrix.target == 'aarch64-apple-darwin'
+        id: guest
+      - name: Install pinned cross toolchain
+        if: matrix.target == 'aarch64-apple-darwin'
         env:
-          TARGET: ${{ matrix.target }}
-        run: sh .github/scripts/usr-hook-build-macos.sh
+          LAUNCHER: ${{ steps.guest.outputs.launcher }}
+        run: sh bootstrap/xsh-run aarch64-unknown-linux-musl bootstrap/xsh-runtime.lock .github/scripts/usr-hook-emulated.xsh "$LAUNCHER" setup
+      - name: Test and build macOS release
+        if: matrix.target == 'aarch64-apple-darwin'
+        env:
+          LAUNCHER: ${{ steps.guest.outputs.launcher }}
+        run: sh bootstrap/xsh-run aarch64-unknown-linux-musl bootstrap/xsh-runtime.lock .github/scripts/usr-hook-emulated.xsh "$LAUNCHER"
       - name: Build and verify Linux release
         if: matrix.docker_platform != ''
         run: |

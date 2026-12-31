@@ -54,13 +54,20 @@ fn main() -> ExitCode {
         resource::lane(worker);
         return ExitCode::SUCCESS;
     }
+    if let [command, option, host] = args.as_slice()
+        && command == "lane"
+        && option == "--from"
+    {
+        resource::lane_on(host, &mut input);
+        return ExitCode::SUCCESS;
+    }
     let reference = match args.as_slice() {
         [component] if component == "disk" => Reference::Disk,
         [component] if component == "standards" => Reference::Standards,
         [component] if component == "guard" => Reference::Guard,
         [component, event] if component == "mail" && MAIL_EVENTS.contains(&event.as_str()) => Reference::Mail(event.clone()),
         _ => {
-            eprintln!("usage: usr-hook disk|standards|guard|shellrule|resource|mail EVENT < event.json\n       usr-hook lane PID");
+            eprintln!("usage: usr-hook disk|standards|guard|shellrule|resource|mail EVENT < event.json\n       usr-hook lane PID\n       usr-hook lane --from HOST < warnings.json");
             return ExitCode::from(2);
         }
     };

@@ -289,13 +289,20 @@ proc the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree() -
   let root = Path(args[0])
   let read = sync_usr_hook.read_pin(fp"{root}/tools/sync/usr-hook.pin.json")?
   same("pin problem", read.problem, "")?
+  let required = (env.get("USR_HOOK_REQUIRE_PIN") ?? "") == "1"
   guard let pinned = read.pin else {
+    expect(!required, "the proposed merge must pin a usr-hook release")?
     print "SKIP no usr-hook release is pinned in tools/sync/usr-hook.pin.json"
     return Ok()
   }
   let drift = usr_hook_release.drifted_paths(root, pinned.tag, usr_hook_release.release_inputs(root)?)?
   guard let changed = drift else {
+    expect(!required, "the proposed merge must include the pinned release commit in history")?
     print f"SKIP {pinned.tag} is not in local history; fetch it to compare"
+    return Ok()
+  }
+  if !required and !changed.is_empty() and args.len() == 2 and args[1] == "--pending" {
+    print "Hook release pending. Pin the PR build before merging."
     return Ok()
   }
   expect(changed.is_empty(), "native or reference hook sources changed since the pinned usr-hook release; cut a new release and bump tools/sync/usr-hook.pin.json: " + changed.join(separator: ", "))
@@ -310,6 +317,10 @@ proc release_inputs_exist() -> Result[Unit, Error] {
 }
 
 proc release_lookup_uses_the_configured_forge() -> Result[Unit, Error] {
+  expect(usr_hook_release.unpublished(NetError.Status("HTTP status 404 Not Found", status: 404)), "wait for an unpublished release")?
+  for code in [401, 403, 410, 503] {
+    expect(!usr_hook_release.unpublished(NetError.Status("not pending", status: code)), "do not wait on other statuses")?
+  }
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let root = scratch.host_path()?
@@ -407,7 +418,7 @@ proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   }
 }
 
-let cases = if args.len() > 1 { args[1..] } else { [
+let cases = if args.len() > 1 and args[1] != "--pending" { args[1..] } else { [
   "well-formed-pin-has-no-problem", "each-malformed-pin-is-named", "read-pin-distinguishes-absent-from-unreadable",
   "build-pin-pins-every-target-from-the-release-sums", "build-pin-rejects-incomplete-or-malformed-releases",
   "an-unchanged-tree-has-no-drift", "unrelated-changes-do-not-drift", "each-release-input-drifts-when-it-changes",

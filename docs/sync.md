@@ -171,6 +171,19 @@ The base layer links a `docker` launcher into `~/.local/bin` that runs `ctrs cli
 
 `sh sync tools usr-hook` installs the native fast path for the per-tool-call hooks ([`tools/usr-hook`](../tools/usr-hook/README.md)) from the prerelease pinned in `tools/sync/usr-hook.pin.json`: `usr-hook-release-<commit>` of `joshuarli/usr`, with one `usr-hook-<triple>.tar.xz` per target (`aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`) and a `SHA256SUMS`. The assets use the layout of buildlib's `bare` tools, such as `fd`: the archive holds one file, `usr-hook-<triple>`, which the installer renames to `usr-hook` in `${XDG_DATA_HOME:-$HOME/.local/share}/buildlib/cache/usr-hook/<sha256>/`; `~/.local/bin/usr-hook` links to it and `~/.local/state/dl/usr-hook` records the digest. The pin has its own file because the runner's pinned `buildlib` wheel validates `tools.lock.json` against a fixed tool table and rejects a `usr-hook` entry. The download is size- and SHA-256-checked, the member list must be exactly the one binary, and the extracted binary must print `usr-hook <version>` for `--version` before the launcher moves. A failed download, digest, archive or smoke test keeps the installed binary (and fails when none is installed), and a second run with an unchanged pin makes no request. With no pin file, sync skips `usr-hook` with a stated message and the hooks run the reference hook commands; if a pinned install already exists, removing the pin removes its launcher, state and payload on the next `apply`. `sync plan` and `sync doctor` report a missing binary as fine, and report an installed binary that cannot run `--version` as a failure, because the hook command `exec`s it without a fallback. Uninstall removes the launcher, state and payload after verifying their recorded fingerprints. `USR_HOOK_PIN` selects another pin by path, for tests.
 
+The Darwin job cross-compiles on Ubuntu ARM64 with the toolchain from the
+locked macOS emulation action. It runs the Darwin tests and release version
+check in Darling. The headless guest starts four short-lived same-user
+processes so the unchanged process metadata test can compare at least six
+readable processes. Remove that setup when a fresh guest supplies enough
+stable user processes. [The shadow run](https://github.com/joshuarli/usr/actions/runs/53030017349)
+covered all 71 tests at `ce5654e0`. This qualifies the CLI only.
+
+On `feat/*` and `fix/*` pushes with an unchanged pin, pre-push runs the
+release tests and permits source drift so the PR can publish a build.
+Pin updates and pushes to main keep the strict check. Ubuntu shard 1 checks
+the proposed merge against full history, including the release commit.
+
 To cut a release and bump the pin:
 
 1. Push the native and reference hook changes on a branch and open a pull request. `.github/workflows/usr-hook-release.yml` runs on every pull request beside CI. When `sh tools/sync/usr-hook-release.sh drift` finds that the head commit's hook sources differ from the pinned release and that commit has no release yet, it tests the crate, builds `usr-hook` for the three targets (static musl in the pinned toolchain image, verified fully static), and publishes the prerelease `usr-hook-release-<head sha>` with the archives and `SHA256SUMS`. Otherwise it builds nothing. CI on this push fails the drift check until the pin moves.

@@ -110,6 +110,14 @@ export proc release_sums(tag: Str) -> Result[Str, Error] {
   fetch_text(release_url(tag, "SHA256SUMS"))
 }
 
+## Only an unpublished asset warrants waiting. Live HTTP and recorded fetches use different error types.
+export pure unpublished(failure: Error) -> Bool {
+  match failure {
+    NetError.Status {status} => status == 404
+    else => failure is sync_fetch.FetchError.Status and failure.message == "HTTP status 404"
+  }
+}
+
 ## The SHA256SUMS text of a release, waiting up to 15 minutes while it is not yet published.
 export proc await_sums(tag: Str) -> Result[Str, Error] {
   let url = release_url(tag, "SHA256SUMS")
@@ -118,8 +126,7 @@ export proc await_sums(tag: Str) -> Result[Str, Error] {
       Ok(answer) => return Ok(answer.body.utf8()?),
       Err(failure) => {
         if sync_fetch.forge_refusal(failure) { return Err(failure) }
-        let missing = failure is sync_fetch.FetchError.Status and failure.message == "HTTP status 404"
-        return Err(ReleaseError.Invalid(f"{url}: {failure.message}")) when !missing
+        return Err(ReleaseError.Invalid(f"{url}: {failure.message}")) when !unpublished(failure)
         if attempt == 0 {
           eprint f"waiting for the usr-hook-release workflow to publish {tag} ..."
         }
