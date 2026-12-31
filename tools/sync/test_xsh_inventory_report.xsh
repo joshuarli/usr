@@ -86,6 +86,27 @@ type Receipt = {source: Str, bytes: Int, sha256: Str, launcher_proof: Str}
 type Observation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Receipt]}
 let results = report.get("observations")?.require(List[Observation])?
 let observed_names = [row.name for row in results]
+type Locked = {tool: Str, programs: List[Str], release: Any}
+let locked = report.get("locked_tools")?.require(List[Locked])?
+let pins = json.read(fp"{root}/tools/sync/tools.lock.json")?.require(Map[Any])?.get("tools")?.require(Map[Any])?
+xp.same_json("locked tool set", [row.tool for row in locked], pins.keys() |> sort)?
+for row in locked {
+  xp.same_json(row.tool, row.release, pins.get(row.tool)?)?
+  for program in row.programs {
+    xp.expect(program in observed_names, f"missing locked program {program}")?
+  }
+}
+xp.same_json("programs use executable names", [row.programs for row in locked if row.tool == "cpython"], [["python3"]])?
+xp.expect(!report.get("lock_override")?.require(Bool)?, "default lock")?
+let invalid = fp"{home}/invalid.lock"
+invalid.write("{}")?
+let custom = xp.run_script(script, argv, found.set("USR_BUILDLIB_LOCK", invalid.display()), root)?
+xp.same_int("override does not replace repository declarations", custom.code, 0)?
+let changed = json.decode(custom.out)?.require(Map[Any])?
+xp.expect(changed.get("lock_override")?.require(Bool)?, "flag the override")?
+xp.same_json("repository lock unchanged", changed.get("locked_tools")?, report.get("locked_tools")?)?
+let broken = xp.run_script(script, [root.display(), invalid.display()] + argv[2..], found, root)?
+xp.expect(broken.code != 0 and broken.out == "", "invalid repository lock must not yield a partial inventory")?
 let launchers = report.get("dotfile_launchers")?.require(List[sync_inventory.DotfileLauncher])?
 for launcher in launchers {
   xp.expect(launcher.name in observed_names, f"missing dotfile launcher {launcher.name}")?

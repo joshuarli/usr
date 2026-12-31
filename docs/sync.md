@@ -14,6 +14,14 @@ the direct executable files in each platform's `.local/bin` layer, including
 base files and disabled declarations. Compare their source SHA-256 with local
 providers. A content match alone conveys no ownership or evidence of use.
 Directory links, source symlinks and non-executable helpers are outside this list.
+
+`locked_tools` lists every entry in the repository's `tools/sync/tools.lock.json`.
+Buildlib validates the releases and supplies the program names to join to
+`observations`. A cache program need not have a launcher on PATH. The target
+assets describe download bytes and archive hashes. Compare installed bytes
+and hashes separately. If `lock_override` is true, the installer has an
+override configured. The report still describes the repository lock.
+
 An unobserved provider can still be installed. Check `coverage` before
 using these results to assess a removal.
 

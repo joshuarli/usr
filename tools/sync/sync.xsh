@@ -19,6 +19,7 @@ use sync_report
 use sync_tools
 use sync_uninstall
 use sync_usr_hook
+use tool_cache
 
 error DispatchError = Usage | Failed
 
@@ -264,12 +265,21 @@ proc inventory_report() -> Result[Int, Error] {
     launchers += sync_inventory.dotfile_launchers(root, link_target()?, system_name)?
   }
   for launcher in launchers { names = names.add(launcher.name) }
+  let entries = tool_cache.validated_entries(tools_lock)?
+  let locked = collect {
+    for tool in (entries.keys() |> sort) {
+      let programs = tool_cache.program_names(tool)?
+      for program in programs { names = names.add(program) }
+      yield {tool: tool, programs: programs, release: entries.get(tool)?}
+    }
+  }
   let observed = sync_inventory.observations(names.to_list() |> sort, home()?, env.get_or("PATH", "")?, ownership_file()?)?
   let observations = [{name: row.name, local_bin: row.local_bin, alternate: row.alternate, bundled: row.bundled,
                        providers: [{source: provider_label(item.source), bytes: item.bytes, sha256: item.sha256,
                                     launcher_proof: proof_label(item.launcher_proof), elf_linkage: item.elf_linkage} for item in row.providers]} for row in observed]
   print (json.encode({schema: 1, command: "list --inventory", profiles: profiles, current: report_host, selected: selected |> sort,
                       observations: observations, dotfile_launchers: launchers, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
+                      locked_tools: locked, lock_override: env.get_or("USR_BUILDLIB_LOCK", "")? != "",
                       coverage: ["false means not observed, not absent", "profile selections assume a non-portable CPU",
                                  "local_bin presence does not establish ownership", "launchers and prerequisites are sync declarations, not a complete runtime dependency closure",
                                  "bundled observations cover only the active Codex rg", "PATH observations omit empty entries",
