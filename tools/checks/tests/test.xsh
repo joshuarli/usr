@@ -324,7 +324,8 @@ proc xsh_executor_and_runtime_changes_select_every_xsh_suite() -> Result[Unit, E
 
 proc each_xsh_test_module_selects_its_own_check() -> Result[Unit, Error] {
   for input in ["tools/sync/test_xsh_inventory_report.xsh", "tools/sync/tools.lock.json", "host/alpine/packages.txt",
-                "host/alpine/packages-portable.txt", "host/macos/Brewfile", "dotfiles/base/.local/bin/ecount"] {
+                "host/alpine/packages-portable.txt", "host/macos/Brewfile", "dotfiles/base/.local/bin/ecount",
+                "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/xshi/config.ish"] {
     xsh_test.expect("xsh-inventory" in ids_of(planned([input], linux_host)?), f"{input} did not select inventory coverage")?
   }
   for pair in [Pair(path: "test_json_text.xsh", id: "xsh-json-text"), Pair(path: "test_xsh_host.xsh", id: "xsh-host"), Pair(path: "test_xsh_tools_pi.xsh", id: "xsh-tools-pi"),

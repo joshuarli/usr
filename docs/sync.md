@@ -15,6 +15,15 @@ base files and disabled declarations. Compare their source SHA-256 with local
 providers. A content match alone conveys no ownership or evidence of use.
 Directory links, source symlinks and non-executable helpers are outside this list.
 
+`ish_aliases` lists each single-line `alias` declaration in
+`dotfiles/base/.config/ish/config.ish` once. The report verifies that xshi
+links to the same file. Use the one-based `line` to inspect flags and join
+`bare_word` to `observations` by name. For example, `fdh` names `fd`.
+Quoted, path-valued or dynamic command words give null. Builtins such as
+`cd` and `echo` can share a name with an executable. The report does
+not resolve aliases, expand arguments or follow nested commands. A name
+match gives no evidence of interactive use.
+
 `locked_tools` lists every entry in the repository's `tools/sync/tools.lock.json`.
 Buildlib validates the releases and supplies the program names to join to
 `observations`. A cache program need not have a launcher on PATH. The target

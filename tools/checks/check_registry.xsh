@@ -320,6 +320,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/sync/sync_inventory.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"], tmpdir: true, xsh: true),
     xsh_check("xsh-inventory", "test_xsh_inventory_report.xsh", [], fixture: [
       @HOME_FIXTURE, "tools/sync/tools.lock.json", "host/alpine/packages*.txt",
+      "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/xshi/config.ish",
       "dotfiles/base/.local/bin/", "dotfiles/linux/.local/bin/", "dotfiles/darwin/.local/bin/",
     ]),
     xsh_check("xsh-json-text", "test_json_text.xsh", [], replayed: true),
