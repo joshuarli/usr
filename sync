@@ -24,8 +24,9 @@ Commands:
     NAME...  Optional, repeated tool names; see list for the defaults.
   sh sync bridge [--show-all] [--json]
     Reconcile bridge registrations and their prerequisites.
-  sh sync list
+  sh sync list [--inventory]
     List default tools for this host and profile.
+    --inventory  Show declared tools and observed executable providers as JSON.
   sh sync launchers [NAME...]
     List executable names for each optional, repeated tool name.
   sh sync uninstall
@@ -111,6 +112,7 @@ Examples:
   sh sync tools python3
   sh sync bridge
   sh sync list
+  sh sync list --inventory
   sh sync launchers nodejs
   sh sync uninstall
   sh sync prove

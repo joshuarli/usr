@@ -10,6 +10,7 @@ const HOST_ROOT = "LauncherTests.test_a_relative_host_root_exits_2_before_any_ex
 const ACCOUNT_PATHS = "LauncherTests.test_a_scratch_home_with_the_accounts_xdg_paths_exits_2"
 const SCOPE = "LauncherTests.test_only_all_leaves_this_machine"
 const RUNNERS = "LauncherTests.test_check_runs_the_xsh_driver"
+const INVENTORY = "LauncherTests.test_inventory_report"
 const TRIPLES = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
 const COMMANDS = ["apply", "all", "plan", "doctor", "links", "tools", "bridge", "list", "launchers", "uninstall", "check", "check docs",
                   "layers", "hosts", "hosts pull", "hosts plan", "hosts doctor", "hosts apply"]
@@ -197,7 +198,15 @@ proc only_all_leaves_this_machine(c: xp.Case) -> Result[Unit, Error] {
   }
 }
 
-const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, ACCOUNT_PATHS, SCOPE, RUNNERS]
+proc inventory_report(c: xp.Case) -> Result[Unit, Error] {
+  let home = empty_home(c)?
+  let found = xp.environment(c.root, home: home)?
+  let ran = xp.run_script(fp"{xp.repository()?}/tools/sync/test_xsh_inventory_report.xsh", [], found, xp.repository()?)?
+  xp.same_int("inventory report exit: " + ran.err, ran.code, 0)?
+  xp.same("inventory report", ran.out, "inventory observations passed\n")
+}
+
+const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, ACCOUNT_PATHS, SCOPE, RUNNERS, INVENTORY]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -208,6 +217,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "LauncherTests.test_a_scratch_home_with_the_accounts_xdg_paths_exits_2" => a_scratch_home_with_the_accounts_xdg_paths_exits_2(c)
     "LauncherTests.test_only_all_leaves_this_machine" => only_all_leaves_this_machine(c)
     "LauncherTests.test_check_runs_the_xsh_driver" => check_runs_the_xsh_driver(c)
+    "LauncherTests.test_inventory_report" => inventory_report(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
