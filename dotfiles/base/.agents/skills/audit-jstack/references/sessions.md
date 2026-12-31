@@ -4,6 +4,8 @@ Use existing traces only. Start with up to five sessions per question. Expand fo
 
 ## Code Mode and CLI evidence
 
+For PR monitoring, group paired calls by repository, PR and head when known. Count repeated queries, returned characters, truncations and verified verdicts per task. Separate routine waits (`pr-watch OWNER/REPO#N --wait`) from failure investigation and multi-PR decisions. Compare like tasks across windows. For noisy text, `capture --match TEXT COMMAND ...` filters stdout before the size limit. Check the child status and diagnostics even when no lines match.
+
 1. Split by host, harness, model, profile and parent or child. Check rollout revisions against actual calls. Distinguish available, used, unavailable and unknown. A toggle cannot establish what a resumed session saw.
 2. Trace one useful result. Pair calls and returns by ID. Separate model turns, Code Mode cells, nested operations and waits. Count independent reads batched, dependent steps chained, results filtered locally, retries, truncation, repeated reads and human interventions. A single direct call can be optimal.
 3. Charge the whole path including injected schemas, skills, generated code, results and children. Use recorded token deltas, separating cached input and output. Otherwise label byte or character proxies and missing costs. Report verified completions, failures and unknowns separately. Never infer savings from adoption or compare unlike tasks as a speedup.

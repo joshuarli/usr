@@ -205,6 +205,8 @@ proc instruction_text_selects_every_test_that_pins_it() -> Result[Unit, Error] {
     Pin(path: "dotfiles/base/.agents/instructions/lean.claude.md", ids: policy),
     Pin(path: "dotfiles/base/.agents/instructions/normal.claude.md", ids: policy),
     Pin(path: "dotfiles/base/.agents/instructions/bootstrap.md", ids: ["decide", "skills-campaign", "instructions", "policy-generated"]),
+    Pin(path: "tools/policy/generate_core.xsh", ids: ["instructions", "policy-generated"]),
+    Pin(path: "tools/policy/policy_cli.xsh", ids: ["instructions", "policy-generated"]),
     Pin(path: "dotfiles/base/.agents/skills/do/SKILL.md", ids: ["decide", "skills"]),
     Pin(path: "dotfiles/base/.agents/skills/orchestrate/SKILL.md", ids: ["decide", "orchestrate", "policy-generated", "pi-profile"]),
   ])

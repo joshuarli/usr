@@ -471,6 +471,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json",
       "dotfiles/base/.config/devin/"], tmpdir: true),
     chk("instructions", [INSTRUCTIONS], xt("instructions", []), [@CONTRACTS, "tools/agent-instructions/", "dotfiles/base/.local/bin/agent-instructions",
+      "tools/policy/generate_core.xsh", "tools/policy/policy_cli.xsh", "dotfiles/darwin/.config/river-pilot/AGENTS.md",
       "dotfiles/instructions-test.xsh", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/scratch-check.sh",
       @XSH_TEST, "harnesses.json"], tmpdir: true),
     chk("reset-agents", [HOOKS], ["sh", "dotfiles/reset-agents-test.sh"], ["dotfiles/base/.local/bin/reset-agents",

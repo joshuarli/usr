@@ -43,7 +43,8 @@ export const LEAN_LIMIT = 9350
 const SOURCE = "tools/policy/policy_data.xsh"
 const RULES_SOURCE = "tools/policy/contract_rules.xsh"
 const RULES_BLOCKS = ["shared-rules", "commit-rule"]
-const CHILD_CONTRACT = "dotfiles/base/.agents/instructions/child.claude.md"
+## Contract loaded by Claude subagents.
+export const CHILD_CONTRACT = "dotfiles/base/.agents/instructions/child.claude.md"
 const COMMIT_HOOK = "tools/owned-git-hook/hook.xsh"
 const MARKDOWN = Marks(open: "<!-- policy:", close: " -->")
 const YAML = Marks(open: "# policy:", close: "")
