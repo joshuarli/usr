@@ -18,7 +18,8 @@ export const ROOT_TOKEN = "$ROOT"
 export const TEXT_LIMIT = 4096
 
 const UPDATE = "SYNC_UPDATE_FIXTURES"
-const OVERLAY = "SYNC_FIXTURE_OVERLAY"
+## Names the directory of staged recordings the updater replays before it writes them.
+export const OVERLAY = "SYNC_FIXTURE_OVERLAY"
 const SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
 const REDIRECTS = ["HOME", "TMPDIR", "XSH_PREPARED_CACHE", "SYNC_HOST_ROOT", "SYNC_APPLICATIONS_DIR", "GHOSTTY_APPLICATIONS_DIR"]
 const SEARCH_PATHS = ["PATH", "XSH_MODULE_PATH"]
