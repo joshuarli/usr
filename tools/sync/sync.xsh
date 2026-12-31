@@ -280,10 +280,11 @@ proc inventory_report() -> Result[Int, Error] {
   print (json.encode({schema: 1, command: "list --inventory", profiles: profiles, current: report_host, selected: selected |> sort,
                       observations: observations, dotfile_launchers: launchers, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
                       locked_tools: locked, lock_override: env.get_or("USR_BUILDLIB_LOCK", "")? != "",
+                      package_manifests: sync_inventory.package_manifests(root)?,
                       coverage: ["false means not observed, not absent", "profile selections assume a non-portable CPU",
                                  "local_bin presence does not establish ownership", "launchers and prerequisites are sync declarations, not a complete runtime dependency closure",
                                  "bundled observations cover only the active Codex rg", "PATH observations omit empty entries",
-                                 "host packages, Laputa profiles, aliases, private workflows and other bundles are unverified"]})?)
+                                 "installed host packages, Laputa profiles, aliases, private workflows and other bundles are unverified"]})?)
   Ok(0)
 }
 

@@ -28,6 +28,32 @@ export type Host = {platform: Str, arch: Str, profile: Str, rustup: Bool, musl: 
 
 error InventoryError = Invalid
 
+## Package declarations by provisioning input. A manifest alone cannot identify an installed executable.
+export proc package_manifests(root: Path) -> Result[Map[List[Str]], Error] {
+  var manifests: Map[List[Str]] = {}
+  for entry in fs.children(fp"{root}/host/alpine", ordered: true)? {
+    let file = entry.name
+    continue unless file == "packages.txt" or (file.starts_with("packages-") and file.ends_with(".txt"))
+    fail "expected regular Alpine package manifest" unless entry.kind == "file"
+    let relative = f"host/alpine/{file}"
+    let lines = entry.path.read_text()?.lines()
+    let specs = [line.split("#")[0].trim() for line in lines]
+    manifests = manifests.set(relative, [spec for spec in specs if spec != ""])
+  }
+  fail "missing Alpine base packages" unless "host/alpine/packages.txt" in manifests
+  let brewfile = "host/macos/Brewfile"
+  fail "expected regular Brewfile" unless fs.stat(fp"{root}/{brewfile}", follow_symlinks: false)?.kind == "file"
+  let formula = regex.compile("^brew \"[A-Za-z0-9+@._/-]+\"$")?
+  var names: List[Str] = []
+  for raw in fp"{root}/{brewfile}".read_text()?.lines() {
+    let line = raw.split("#")[0].trim()
+    continue when line == ""
+    fail "unsupported Homebrew declaration in inventory" unless formula.matches(line)
+    names += [line.split("\"")[1]]
+  }
+  Ok(manifests.set(brewfile, names))
+}
+
 ## Whether the switchboard enables the harness a tool belongs to; tools outside the switchboard are always enabled.
 export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {

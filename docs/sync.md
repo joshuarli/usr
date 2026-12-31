@@ -22,6 +22,13 @@ assets describe download bytes and archive hashes. Compare installed bytes
 and hashes separately. If `lock_override` is true, the installer has an
 override configured. The report still describes the repository lock.
 
+`package_manifests` groups Alpine package specs by input file and lists
+the literal formula names in the macOS Brewfile. Inventory never evaluates
+the Brewfile. Unsupported declarations fail the report. Compare Alpine specs
+with the package column of `alpine_alternatives` to identify portable
+providers. Profiles select different files. A package declaration proves
+neither installation nor command ownership.
+
 An unobserved provider can still be installed. Check `coverage` before
 using these results to assess a removal.
 
