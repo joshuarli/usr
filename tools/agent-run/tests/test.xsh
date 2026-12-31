@@ -1148,6 +1148,7 @@ proc test_claude_failures_and_refusals(launcher: Path, scratch: Path) -> Result[
   let out_orphan = fp"{r.root}/orphan_lane"
   let gate_orphan = fp"{r.root}/gate-orphan"
   let env_orphan: Map[Str] = {FAKE_CLAUDE_GATE: gate_orphan.display()}
+  r.claude_log.write("")?
   let _ = run_claude(launcher, r, ["--tier", "scout", "--out", out_orphan.display()], env_orphan)?
   # The pane runs its script through a shell wrapper, so kill the script itself, as a dying pane would.
   let script_pids_file = fp"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/orphan_lane/lane/script.pids"
