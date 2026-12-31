@@ -30,11 +30,15 @@ jobs:
           target=aarch64-apple-darwin
           cargo test --locked --release --target "$target" --no-run
           cargo build --locked --release --target "$target" --bin usr-hook
-          cd "target/$target/release"
+          export guest="$HOME/.s/hook"
+          mkdir -p "$guest"
+          cp "target/$target/release/usr-hook" "$guest/"
+          cp target/"$target"/release/deps/usr_hook-* "$guest/"
+          cd "$guest"
           "$LAUNCHER" run --timeout 60 -- ./usr-hook --version > version.txt
           cat version.txt
           grep -q '^usr-hook [0-9]' version.txt
-          set -- ./deps/usr_hook-*
+          set -- ./usr_hook-*
           count=0
           for binary do
             if [ -x "$binary" ]; then
