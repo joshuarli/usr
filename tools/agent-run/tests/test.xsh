@@ -463,6 +463,20 @@ proc test_wait_ends_with_a_resource_warning(launcher: Path, scratch: Path) -> Re
   assert_eq_int(f"a refused registration does not stop the lane: {ran.stderr}", ran.code, 0)?
   let pid = fp"{run_dir}/launcher.pid".read_text()?.trim()
   assert_eq_str("registration", registered.read_text()?.trim(), f"register --pid {pid} --agent codex --run run --worktree repo")?
+  write_exec(fp"{fake_bin}/stats", f"#!/bin/sh\nprintf '%s ' \"$@\" >> {shell_quote(registered.display())}\n")?
+  for limit in ["", "20"] {
+    let name = f"tracked{limit}"
+    let tracked = fp"{root}/{name}"
+    registered.write("")?
+    let extra = if limit == "" { [] } else { ["--timeout", limit] }
+    let launch = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--out", tracked.display(), "--brief", brief.display(), @extra], variables)?
+    assert_eq_int(f"tracked launch: {launch.stderr}", launch.code, 0)?
+    let launcher_pid = fp"{tracked}/launcher.pid".read_text()?.trim()
+    let deadline = if limit == "" { "" } else { " --timeout-seconds 20" }
+    let args = f"register --pid {launcher_pid} --agent codex --run {name} --worktree repo{deadline}"
+    let bytes = fs.stat(fp"{tracked}/events.jsonl")?.size
+    assert_eq_str("workload lifecycle", registered.read_text()?.trim(), f"{args} --state running --output-bytes 0 {args} --state completed --output-bytes {bytes}")?
+  }
 
   # This test is the launcher that still runs the lane.
   let record_path = fp"{run_dir}/run.json"

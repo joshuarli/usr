@@ -3,12 +3,30 @@
 ## How often a waiting supervisor asks for warnings, in nanoseconds.
 export const ASK_INTERVAL_NS = 2000000000
 
-## Names this launcher as the root of the lane, so memory its processes use is charged to the run.
-export proc register(harness: Str, run_dir: Path, cwd: Str) {
+## Keep the existing registration on older collectors that reject workload fields.
+export proc begin(harness: Str, events: Path, cwd: Path, timeout: Int?) -> List[Str] {
   let pid = process.current_pid()?
-  let worktree = fp"{cwd}".name()
-  let run_id = run_dir.name()
-  let _ = try run.capture --text --timeout=2s stats register --pid $pid --agent $harness --run $run_id --worktree $worktree
+  let root = ["register", "--pid", f"{pid}", "--agent", harness, "--run", events.parent().name(), "--worktree", cwd.name()]
+  let args = if let seconds = timeout { root + ["--timeout-seconds", f"{seconds}"] } else { root }
+  match try run.capture --text --timeout=2s stats @args --state running --output-bytes 0 {
+    Ok(answer) => if answer.status.ok { return args }
+    Err(_) => return []
+  }
+  let _ = try run.capture --text --timeout=2s stats @root
+  []
+}
+
+## Report counts only. An unchanged output file does not establish a stall.
+export proc report(args: List[Str], events: Path, state: Str, previous: Int) -> Int {
+  if args.len() == 0 { return previous }
+  let size = match fs.stat(events, follow_symlinks: false) {
+    Ok(info) => info.size
+    Err(_) => previous
+  }
+  if state == "running" and size <= previous { return previous }
+  let count = if size > previous { size } else { previous }
+  let _ = try run.capture --text --timeout=2s stats @args --state $state --output-bytes $count
+  count
 }
 
 ## The sh lines with which a lane script records its own pid in the file `pid_file` and registers itself.
@@ -40,4 +58,16 @@ export proc news(pid: Int) -> Str {
 ## The same for the warnings that another host printed into `printed`.
 export proc news_from(host: Str, printed: Path) -> Str {
   untold(["--from", host], printed)
+}
+
+## Sample event file size on unbounded runs. Timed plans retain process.run's timeout handling.
+export proc run_reporting(plan: Command, args: List[Str], events: Path) -> Result[Status, ProcessError] {
+  let child = spawn plan ?
+  var reported = 0
+  while true {
+    if let finished = process.wait_timeout([child], 10s)? {
+      return Ok(finished.status)
+    }
+    reported = report(args, events, "running", reported)
+  }
 }

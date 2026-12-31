@@ -263,10 +263,17 @@ proc run_process(program: Str, argv: List[Str], work_dir: Path, stdin_path: Path
   } else {
     process.command_argv(program, argv, cwd: work_dir, stdin: stdin_path, stdout: stdout_path, stderr: stderr_path)
   }
-  let status = match process.run(plan) {
+  let args = resources.begin(program, stdout_path, work_dir, timeout_seconds)
+  let result = if timeout_seconds != null or args.len() == 0 {
+    process.run(plan)
+  } else {
+    resources.run_reporting(plan, args, stdout_path)
+  }
+  let status = match result {
     Ok(found) => found
     Err(failure) => {
       if failure is ProcessError.Timeout {
+        let _ = resources.report(args, stdout_path, "timed-out", 0)
         return Ok(ExecOutcome(state: "timed-out", exit_code: null))
       }
       return Err(RunnerError.Failed(f"failed to launch {program}: {failure.message}"))
@@ -279,6 +286,7 @@ proc run_process(program: Str, argv: List[Str], work_dir: Path, stdin_path: Path
   } else {
     return Err(RunnerError.Failed(f"failed to spawn {program}"))
   }
+  let _ = resources.report(args, stdout_path, "completed", 0)
   Ok(ExecOutcome(state: "exited", exit_code: code))
 }
 
@@ -729,7 +737,7 @@ proc save_running_local(
   )
   fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
   record.save(run_dir, rec)?
-  resources.register(harness, run_dir, cwd)
+
   Ok(())
 }
 
