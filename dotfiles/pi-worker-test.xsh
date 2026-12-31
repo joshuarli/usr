@@ -144,9 +144,9 @@ proc at(value: Any, place: List[Any]) -> Str {
   json.get(value, place, null).require(Str) ?? ""
 }
 
-proc ended(lab: Lab, id: Str) -> Result[Str, Error] {
+proc ended(lab: Lab, id: Str, given: Map[Any] = {}) -> Result[Str, Error] {
   for _ in range(200) {
-    let status = probe(lab, "status", id:)?
+    let status = probe(lab, "status", id:, given:)?
     return Ok(status) when !status.starts_with("running")
     time.sleep(20ms)?
   }
@@ -203,8 +203,9 @@ proc runs() -> Result[Unit, Error] {
 proc keys() -> Result[Unit, Error] {
   let lab = new_lab("keys")?
   let changes: Map[Str] = {VERCEL_TOKEN_PASS_API_KEY: "token-pass-fixture", USR_BRIDGE_PARENT_ID: "parent"}
-  let id = started(lab, "finish", given: {provider: "vercel-ai-gateway", model: CHECKPOINT}, changes:)?
-  let _ = ended(lab, id)?
+  let gateway: Map[Any] = {provider: "vercel-ai-gateway", model: CHECKPOINT}
+  let id = started(lab, "finish", given: gateway, changes:)?
+  xsh_test.same("gateway completion", ended(lab, id, given: gateway)?, "succeeded done\nACCEPTANCE: met")?
   let variables = written(lab.root / "env")?.lines()
   for line in ["AI_GATEWAY_API_KEY=token-pass-fixture", "PI_OFFLINE=1", "PI_SUBAGENT_MAX_DEPTH=2", "USR_SCOPED_WORKER=1", "USR_BRIDGE_PI_AGENT=token-pass-worker"] {
     xsh_test.expect(line in variables, f"missing {line}")?

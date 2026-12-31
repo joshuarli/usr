@@ -258,12 +258,18 @@ proc inventory_report() -> Result[Int, Error] {
   for tool in declared {
     for name in sync_inventory.executables(tool) { names = names.add(name) }
   }
+  var launchers: List[sync_inventory.DotfileLauncher] = []
+  let platforms = [host[0] for host in sync_inventory.DESKTOP_HOSTS].to_set().to_list() |> sort
+  for system_name in platforms {
+    launchers += sync_inventory.dotfile_launchers(root, link_target()?, system_name)?
+  }
+  for launcher in launchers { names = names.add(launcher.name) }
   let observed = sync_inventory.observations(names.to_list() |> sort, home()?, env.get_or("PATH", "")?, ownership_file()?)?
   let observations = [{name: row.name, local_bin: row.local_bin, alternate: row.alternate, bundled: row.bundled,
                        providers: [{source: provider_label(item.source), bytes: item.bytes, sha256: item.sha256,
                                     launcher_proof: proof_label(item.launcher_proof), elf_linkage: item.elf_linkage} for item in row.providers]} for row in observed]
   print (json.encode({schema: 1, command: "list --inventory", profiles: profiles, current: report_host, selected: selected |> sort,
-                      observations: observations, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
+                      observations: observations, dotfile_launchers: launchers, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
                       coverage: ["false means not observed, not absent", "profile selections assume a non-portable CPU",
                                  "local_bin presence does not establish ownership", "launchers and prerequisites are sync declarations, not a complete runtime dependency closure",
                                  "bundled observations cover only the active Codex rg", "PATH observations omit empty entries",

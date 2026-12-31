@@ -86,6 +86,16 @@ type Receipt = {source: Str, bytes: Int, sha256: Str, launcher_proof: Str}
 type Observation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Receipt]}
 let results = report.get("observations")?.require(List[Observation])?
 let observed_names = [row.name for row in results]
+let launchers = report.get("dotfile_launchers")?.require(List[sync_inventory.DotfileLauncher])?
+for launcher in launchers {
+  xp.expect(launcher.name in observed_names, f"missing dotfile launcher {launcher.name}")?
+}
+let ecount = [item for item in launchers if item.name == "ecount"]
+xp.same_json("both platform layers inherit ecount", [item.platform for item in ecount], ["darwin", "linux"])?
+xp.same("source digest", ecount[0].sha256, hash.sha256(fp"{root}/dotfiles/base/.local/bin/ecount")?.hex())?
+xp.same_json("Linux launcher", [item.platform for item in launchers if item.name == "cpu-slot"], ["linux"])?
+xp.same_json("macOS launcher", [item.platform for item in launchers if item.name == "freeport"], ["darwin"])?
+xp.expect("codex_campaign_closeout.xsh" not in observed_names, "non-executable helper is not a command")?
 xp.expect(observed_names == (observed_names.to_set().to_list() |> sort), "observation names must be unique and sorted")?
 for profile in profiles {
   for executable in profile.executables {
