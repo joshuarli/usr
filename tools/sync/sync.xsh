@@ -265,6 +265,10 @@ proc inventory_report() -> Result[Int, Error] {
     launchers += sync_inventory.dotfile_launchers(root, link_target()?, system_name)?
   }
   for launcher in launchers { names = names.add(launcher.name) }
+  let aliases = sync_inventory.ish_aliases(root)?
+  for item in aliases {
+    if let word = item.bare_word { names = names.add(word) }
+  }
   let entries = tool_cache.validated_entries(tools_lock)?
   let locked = collect {
     for tool in (entries.keys() |> sort) {
@@ -280,11 +284,12 @@ proc inventory_report() -> Result[Int, Error] {
   print (json.encode({schema: 1, command: "list --inventory", profiles: profiles, current: report_host, selected: selected |> sort,
                       observations: observations, dotfile_launchers: launchers, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
                       locked_tools: locked, lock_override: env.get_or("USR_BUILDLIB_LOCK", "")? != "",
-                      package_manifests: sync_inventory.package_manifests(root)?,
+                      package_manifests: sync_inventory.package_manifests(root)?, ish_aliases: aliases,
                       coverage: ["false means not observed, not absent", "profile selections assume a non-portable CPU",
                                  "local_bin presence does not establish ownership", "launchers and prerequisites are sync declarations, not a complete runtime dependency closure",
                                  "bundled observations cover only the active Codex rg", "PATH observations omit empty entries",
-                                 "installed host packages, Laputa profiles, aliases, private workflows and other bundles are unverified"]})?)
+                                 "ish bare words include builtins, shell resolution and nested commands are unverified",
+                                 "installed host packages, Laputa profiles, private workflows and other bundles are unverified"]})?)
   Ok(0)
 }
 
