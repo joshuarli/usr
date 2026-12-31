@@ -1,0 +1,45 @@
+name: Verify Darwin hook under emulation
+on:
+  push:
+    branches: [feat/hook-emulation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  darwin:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          ref: ce5654e00bf8c43b75c8c1f10d31e87406f554fb
+      - uses: laputa-systems/action-macos-27-emulated@main
+        id: guest
+      - name: Cross-build and run the Darwin release and tests
+        working-directory: tools/usr-hook
+        shell: sh
+        env:
+          LAUNCHER: ${{ steps.guest.outputs.launcher }}
+        run: |
+          set -eu
+          tools=$(dirname "$LAUNCHER")/../toolchain
+          sh "$tools/setup_cross.sh"
+          export PATH="$RUNNER_TEMP"/zig/zig-aarch64-linux-0.17.1:"$PATH"
+          export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$tools/zigcc"
+          target=aarch64-apple-darwin
+          cargo test --locked --release --target "$target" --no-run
+          cargo build --locked --release --target "$target" --bin usr-hook
+          cd "target/$target/release"
+          "$LAUNCHER" run --timeout 60 -- ./usr-hook --version > version.txt
+          cat version.txt
+          grep -q '^usr-hook [0-9]' version.txt
+          set -- ./deps/usr_hook-*
+          count=0
+          for binary do
+            if [ -x "$binary" ]; then
+              "$LAUNCHER" run --timeout 300 -- "$binary" --test-threads=1
+              count=$((count+1))
+            fi
+          done
+          test "$count" -eq 1
