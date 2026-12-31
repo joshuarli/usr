@@ -249,7 +249,12 @@ proc inventory_report() -> Result[Int, Error] {
   let report_host = sync_inventory.Host(platform: current.platform, arch: current.arch, profile: profile, rustup: current.rustup, musl: current.musl)
   let selected = tool_list()?
   let declared = sync_inventory.declared(selected)
-  var names: Set[Str] = ["fd", "rg", "gh"].to_set()
+  var names: Set[Str] = ["fd", "rg", "gh", "jaq", "jq", "loc", "fz", "rawzip", "defuddle", "tree", "curl", "ast-grep", "less"].to_set()
+  for modeled in profiles {
+    for executable in modeled.executables {
+      for name in executable.names { names = names.add(name) }
+    }
+  }
   for tool in declared {
     for name in sync_inventory.executables(tool) { names = names.add(name) }
   }

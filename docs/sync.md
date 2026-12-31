@@ -4,7 +4,11 @@
 `selected` on this host with `profiles`, which models desktop selections for
 macOS arm64 and Linux amd64 and arm64 under the current harness switches.
 `observations` reports local launchers, distinct executables on PATH and
-the active Codex bundle's copy of rg. A local launcher can be personal.
+the active Codex bundle's copy of rg. The lookup covers launchers declared
+by the current selection and modeled profiles, plus displacement candidates
+such as tree and jq. All observations come from the current host. A name
+from another profile does not add it to this host's installation plan.
+A local launcher can be personal.
 An unobserved provider can still be installed. Check `coverage` before
 using these results to assess a removal.
 
