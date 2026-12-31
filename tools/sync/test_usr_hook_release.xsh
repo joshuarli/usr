@@ -314,6 +314,10 @@ proc release_inputs_exist() -> Result[Unit, Error] {
 }
 
 proc release_lookup_uses_the_configured_forge() -> Result[Unit, Error] {
+  expect(usr_hook_release.unpublished(NetError.Status("HTTP status 404 Not Found", status: 404)), "wait for an unpublished release")?
+  for code in [401, 403, 410, 503] {
+    expect(!usr_hook_release.unpublished(NetError.Status("not pending", status: code)), "do not wait on other statuses")?
+  }
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let root = scratch.host_path()?

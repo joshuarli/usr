@@ -86,7 +86,7 @@ jobs:
         if: matrix.target == 'aarch64-apple-darwin'
         env:
           LAUNCHER: ${{ steps.guest.outputs.launcher }}
-        run: sh "$(dirname "$LAUNCHER")/../toolchain/setup_cross.sh"
+        run: sh bootstrap/xsh-run aarch64-unknown-linux-musl bootstrap/xsh-runtime.lock .github/scripts/usr-hook-emulated.xsh "$LAUNCHER" setup
       - name: Test and build macOS release
         if: matrix.target == 'aarch64-apple-darwin'
         env:

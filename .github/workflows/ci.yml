@@ -61,7 +61,7 @@ jobs:
         if: matrix.shard == 1
         env:
           TMPDIR: ${{ runner.temp }}
-        run: sh tools/sync/usr-hook-release.sh drift
+        run: sh "$GITHUB_WORKSPACE/bootstrap/xsh-library-run" x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock bootstrap/xsh-library.lock tools/sync/usr_hook_release_cli.xsh -- "$GITHUB_WORKSPACE" drift
 
       - name: Provide musl from Ubuntu universe
         run: |

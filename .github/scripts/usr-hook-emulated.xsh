@@ -2,6 +2,11 @@
 
 let launcher = args[0]
 let tools = fp"{launcher}".parent().parent() / "toolchain"
+# The action exports the toolchain on GITHUB_PATH for the following step.
+if args.len() == 2 and args[1] == "setup" {
+  run sh $tools/setup_cross.sh
+  exit 0
+}
 let guest = fp"{e"HOME" ?? ""}/.s/hook"
 let target = "aarch64-apple-darwin"
 run mkdir -p $guest
