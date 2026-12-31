@@ -11,6 +11,7 @@ managed.mkdir(parents: true)?
 alternate.mkdir()?
 fp"{managed}/fd".write("fixture", mode: 0o755)?
 fp"{alternate}/rg".write("fixture", mode: 0o755)?
+fp"{alternate}/tree".write("fixture", mode: 0o755)?
 fp"{alternate}/fd".symlink(to: fp"{managed}/fd")?
 let package = fp"{home}/package"
 fp"{package}/bin".mkdir(parents: true)?
@@ -84,6 +85,15 @@ for profile in profiles {
 type Receipt = {source: Str, bytes: Int, sha256: Str, launcher_proof: Str}
 type Observation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Receipt]}
 let results = report.get("observations")?.require(List[Observation])?
+let observed_names = [row.name for row in results]
+xp.expect(observed_names == (observed_names.to_set().to_list() |> sort), "observation names must be unique and sorted")?
+for profile in profiles {
+  for executable in profile.executables {
+    for name in executable.names { xp.expect(name in observed_names, f"missing profile launcher {name}")? }
+  }
+}
+let tree = [row for row in results if row.name == "tree"]
+xp.expect(tree.len() == 1 and tree[0].alternate and !tree[0].local_bin, "observe an unmanaged candidate separately")?
 let rg = [row for row in results if row.name == "rg"]
 xp.same_int("rg observation count", rg.len(), 1)?
 xp.expect(!rg[0].local_bin and rg[0].alternate and !rg[0].bundled, "report must distinguish providers")?
