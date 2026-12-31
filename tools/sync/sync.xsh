@@ -223,6 +223,15 @@ pure provider_label(source: sync_inventory.ProviderSource) -> Str {
   }
 }
 
+pure proof_label(proof: sync_inventory.LauncherProof) -> Str {
+  match proof {
+    sync_inventory.Unproven => "unproven"
+    sync_inventory.Drift => "drift"
+    sync_inventory.FileMatch => "file_match"
+    sync_inventory.LinkMatch => "link_match"
+  }
+}
+
 proc inventory_report() -> Result[Int, Error] {
   let switches = sync_links.read_switches(root)?
   let server_tools = fp"{root}/host/alpine/tools-server.txt"
@@ -244,9 +253,10 @@ proc inventory_report() -> Result[Int, Error] {
   for tool in declared {
     for name in sync_inventory.executables(tool) { names = names.add(name) }
   }
-  let observed = sync_inventory.observations(names.to_list() |> sort, home()?, env.get_or("PATH", "")?)?
+  let observed = sync_inventory.observations(names.to_list() |> sort, home()?, env.get_or("PATH", "")?, ownership_file()?)?
   let observations = [{name: row.name, local_bin: row.local_bin, alternate: row.alternate, bundled: row.bundled,
-                       providers: [{source: provider_label(item.source), bytes: item.bytes, sha256: item.sha256} for item in row.providers]} for row in observed]
+                       providers: [{source: provider_label(item.source), bytes: item.bytes, sha256: item.sha256,
+                                    launcher_proof: proof_label(item.launcher_proof)} for item in row.providers]} for row in observed]
   print (json.encode({schema: 1, command: "list --inventory", profiles: profiles, current: report_host, selected: selected |> sort,
                       observations: observations, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
                       coverage: ["false means not observed, not absent", "profile selections assume a non-portable CPU",

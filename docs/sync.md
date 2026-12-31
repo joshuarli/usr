@@ -11,6 +11,13 @@ using these results to assess a removal.
 Each observation lists its `providers` in local, bundled, then PATH order.
 Each row gives the first source, logical target bytes and SHA-256, without
 publishing the host path. Multiple links to one inode count once per command.
+
+`launcher_proof` compares local file claims with the sync record and verified
+manifest. A `file_match` covers the file's contents and mode. A `link_match`
+covers the symlink itself and says nothing about ownership of its target.
+`drift` flags a missing claim line or a changed fingerprint. Other providers
+and paths without a direct file proof are `unproven`. Inventory never grants
+permission to remove a launcher.
 Identical copies on different inodes count separately. A change in identity,
 size or modification time during hashing fails the report. A digest identifies
 file content, not who installed it. Bytes across commands can overlap and
