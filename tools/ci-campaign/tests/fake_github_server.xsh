@@ -51,6 +51,7 @@ proc answer(dir: Path, connection: TcpConnection) {
   let log = dir / "requests.log"
   let earlier = if log.exists() { log.read_text()? } else { "" }
   log.write(f"{earlier}{key}\t{request.auth}\n")
+  return when key == "POST interrupted"
   let name = regex.compile("[^A-Za-z0-9]")?.replace(key, with: "_")
   let route = dir / "routes"
   var status = "404"
