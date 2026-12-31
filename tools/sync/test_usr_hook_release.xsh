@@ -298,7 +298,7 @@ proc the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree() -
     print f"SKIP {pinned.tag} is not in local history; fetch it to compare"
     return Ok()
   }
-  if !changed.is_empty() and (env.get("USR_HOOK_RELEASE_PENDING") ?? "") == "1" {
+  if !changed.is_empty() and args.len() == 2 and args[1] == "--pending" {
     print "Hook release pending. Pin the PR build before merging."
     return Ok()
   }
@@ -411,7 +411,7 @@ proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   }
 }
 
-let cases = if args.len() > 1 { args[1..] } else { [
+let cases = if args.len() > 1 and args[1] != "--pending" { args[1..] } else { [
   "well-formed-pin-has-no-problem", "each-malformed-pin-is-named", "read-pin-distinguishes-absent-from-unreadable",
   "build-pin-pins-every-target-from-the-release-sums", "build-pin-rejects-incomplete-or-malformed-releases",
   "an-unchanged-tree-has-no-drift", "unrelated-changes-do-not-drift", "each-release-input-drifts-when-it-changes",
