@@ -116,6 +116,11 @@ readable processes. Remove that setup when a fresh guest supplies enough
 stable user processes. [The shadow run](https://github.com/joshuarli/usr/actions/runs/53030017349)
 covered all 71 tests at `ce5654e0`. This qualifies the CLI only.
 
+On `feat/*` and `fix/*` pushes with an unchanged pin, pre-push runs the
+release tests and permits source drift so the PR can publish a build.
+Pin updates and pushes to main keep the strict check. Ubuntu shard 1 checks
+the proposed merge against full history, including the release commit.
+
 To cut a release and bump the pin:
 
 1. Push the native and reference hook changes on a branch and open a pull request. `.github/workflows/usr-hook-release.yml` runs on every pull request beside CI. When `sh tools/sync/usr-hook-release.sh drift` finds that the head commit's hook sources differ from the pinned release and that commit has no release yet, it tests the crate, builds `usr-hook` for the three targets (static musl in the pinned toolchain image, verified fully static), and publishes the prerelease `usr-hook-release-<head sha>` with the archives and `SHA256SUMS`. Otherwise it builds nothing. CI on this push fails the drift check until the pin moves.

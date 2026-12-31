@@ -298,6 +298,10 @@ proc the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree() -
     print f"SKIP {pinned.tag} is not in local history; fetch it to compare"
     return Ok()
   }
+  if !changed.is_empty() and (env.get("USR_HOOK_RELEASE_PENDING") ?? "") == "1" {
+    print "Hook release pending. Pin the PR build before merging."
+    return Ok()
+  }
   expect(changed.is_empty(), "native or reference hook sources changed since the pinned usr-hook release; cut a new release and bump tools/sync/usr-hook.pin.json: " + changed.join(separator: ", "))
 }
 
