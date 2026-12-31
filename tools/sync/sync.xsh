@@ -256,7 +256,7 @@ proc inventory_report() -> Result[Int, Error] {
   let observed = sync_inventory.observations(names.to_list() |> sort, home()?, env.get_or("PATH", "")?, ownership_file()?)?
   let observations = [{name: row.name, local_bin: row.local_bin, alternate: row.alternate, bundled: row.bundled,
                        providers: [{source: provider_label(item.source), bytes: item.bytes, sha256: item.sha256,
-                                    launcher_proof: proof_label(item.launcher_proof)} for item in row.providers]} for row in observed]
+                                    launcher_proof: proof_label(item.launcher_proof), elf_linkage: item.elf_linkage} for item in row.providers]} for row in observed]
   print (json.encode({schema: 1, command: "list --inventory", profiles: profiles, current: report_host, selected: selected |> sort,
                       observations: observations, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
                       coverage: ["false means not observed, not absent", "profile selections assume a non-portable CPU",

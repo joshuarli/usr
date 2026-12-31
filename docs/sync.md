@@ -18,6 +18,13 @@ covers the symlink itself and says nothing about ownership of its target.
 `drift` flags a missing claim line or a changed fingerprint. Other providers
 and paths without a direct file proof are `unproven`. Inventory never grants
 permission to remove a launcher.
+
+For ELF targets, `elf_linkage` reports the machine, whether the loader is
+named, and direct `DT_NEEDED` names. Entries containing slashes are counted
+in `path_dependencies` instead of exposing host paths. A null value indicates
+a non-ELF file. These fields cannot prove static libc provenance, dynamically
+loaded plugins or the transitive closure of a script interpreter.
+
 Identical copies on different inodes count separately. A change in identity,
 size or modification time during hashing fails the report. A digest identifies
 file content, not who installed it. Bytes across commands can overlap and

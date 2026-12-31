@@ -201,7 +201,9 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
 export enum ProviderSource { LocalBin, Alternate, Bundled }
 type Candidate = {source: ProviderSource, path: Path}
 ## Logical file length and content digest, independent of launcher spelling.
-export type Provider = {source: ProviderSource, bytes: Int, sha256: Str, launcher_proof: LauncherProof}
+export type Provider = {source: ProviderSource, bytes: Int, sha256: Str, launcher_proof: LauncherProof, elf_linkage: ElfLinkage?}
+## Direct load requirements. Withhold path-valued dependency names from the report.
+export type ElfLinkage = {machine: Str, interpreter: Bool, needed: List[Str], path_dependencies: Int}
 ## Evidence at a launcher path. A matching link proves only the link text and mode.
 export enum LauncherProof { Unproven, Drift, FileMatch, LinkMatch }
 ## Observations do not establish absence outside the locations examined.
@@ -257,6 +259,12 @@ export proc observations(names: List[Str], home: Path, search: Str, record: Path
         continue when identity in seen
         seen = seen.add(identity)
         let digest = hash.sha256(file)?.hex()
+        let info = elf.inspect(file)?
+        let linkage = if info.type == "not-elf" { null } else {
+          let libraries = [name for name in info.needed if "/" not in name]
+          ElfLinkage(machine: info.machine, interpreter: info.interpreter != "", needed: libraries,
+                     path_dependencies: info.needed.len() - libraries.len())
+        }
         let proof: LauncherProof = if candidate.source == .LocalBin { launcher_proof(record, claims, file)? } else { .Unproven }
         let after = fs.stat(file, follow_symlinks: true)?
         if stat.dev != after.dev or stat.ino != after.ino or stat.size != after.size or stat.mtime_ns != after.mtime_ns {
@@ -264,7 +272,7 @@ export proc observations(names: List[Str], home: Path, search: Str, record: Path
         }
         if candidate.source == .LocalBin { local_bin = true }
         if candidate.source == .Alternate { alternate = true }
-        yield Provider(source: candidate.source, bytes: stat.size, sha256: digest, launcher_proof: proof)
+        yield Provider(source: candidate.source, bytes: stat.size, sha256: digest, launcher_proof: proof, elf_linkage: linkage)
       }
     }
     rows += [ExecutableObservation(name:, local_bin:, alternate:, bundled:, providers:)]
