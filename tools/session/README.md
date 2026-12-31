@@ -217,10 +217,12 @@ Codex rejects a non-null `last_token_usage` that is not an object. The typed
 reader still differs from the previous projection for invalid UTF-8 in ignored
 fields and integers outside the signed 64-bit range; qualification remains open.
 To reproduce both differences with a checkout of `7008648d` and the pinned jaq
-3.1.2 executable, run:
+3.1.2 executable, run the witness on the pinned XSH runtime (macOS arm64 shown;
+use the host triple from `bootstrap/xsh-runtime.lock`):
 
 ```sh
-JAQ=/path/to/jaq sh tools/session/tests/parity-gaps.sh /path/to/checkout
+JAQ=/path/to/jaq sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock \
+  tools/session/tests/parity-gaps.xsh /path/to/checkout
 ```
 
 The witness checks the jaq SHA-256 before running.
