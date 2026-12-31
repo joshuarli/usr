@@ -219,9 +219,12 @@ objects, still have to fit XSH integers and use valid UTF-8. Malformed
 JSON lines are skipped. Codex rejects a non-null `last_token_usage` that
 is not an object. To check byte-for-byte report parity on the two ignored
 field cases, use a checkout of `7008648d` and the pinned jaq 3.1.2 executable.
+Run the witness on the pinned XSH runtime (macOS arm64 shown; use the host
+triple from `bootstrap/xsh-runtime.lock`):
 
 ```sh
-JAQ=/path/to/jaq sh tools/session/tests/parity-gaps.sh /path/to/checkout
+JAQ=/path/to/jaq sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock \
+  tools/session/tests/parity-gaps.xsh /path/to/checkout
 ```
 
 The witness checks the jaq SHA-256 before running.
