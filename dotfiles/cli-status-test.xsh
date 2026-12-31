@@ -304,6 +304,80 @@ esac""")?
   Ok()
 }
 
+proc epub_batch(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "rg", "exit 99")?
+  stub(f, "xargs", "exit 98")?
+  let help = invoke(f, "optimize-epubs", ["--help"])?
+  xsh_test.has("usage", help.out, "optimize-epubs DIRECTORY")?
+  xsh_test.has("interrupt", help.out, "130 in a shell")?
+  xsh_test.has("footer", help.out, "Maintained by Joshua Li")?
+  let bare = invoke(f, "optimize-epubs")?
+  xsh_test.same_int("bare help", bare.code, 0)?
+  xsh_test.same("bare", bare.out, help.out)?
+  xsh_test.same_int("extra operand", invoke(f, "optimize-epubs", ["books", "books"])?.code, 2)?
+  xsh_test.same("short", invoke(f, "optimize-epubs", ["-h"])?.out, help.out)?
+  let digest = hash.sha256(fp"{source}/tools/repo-commands/optimize_epubs.xsh")?.hex().byte_slice(0, length: 16)
+  xsh_test.same("version", invoke(f, "optimize-epubs", ["--version"])?.out, f"optimize-epubs 1 (source sha256 {digest})\n")?
+  stub(f, "optimize-epub", r"""
+printf '%s:%s\n' "$IMG_MEMORY_BUDGET" "$1"
+exit "${BOOK_EXIT:-0}"
+""")?
+  let folder = fp"{f.root}/books"
+  folder.mkdir()?
+  let empty = invoke(f, "optimize-epubs", ["books"])?
+  xsh_test.same_int(empty.err, empty.code, 0)?
+  xsh_test.same("empty batch", empty.out, "")?
+  fp"{folder}/.rgignore".write("ignored.epub\n")?
+  fp"{folder}/.fdignore".write("a b.EpUb\n")?
+  for name in ["a b.EpUb", "ignored.epub", ".hidden.epub", "a-optimized.epub", "other.zip"] {
+    fp"{folder}/{name}".write("")?
+  }
+  let result = invoke(f, "optimize-epubs", ["books"], extra: {IMG_MEMORY_BUDGET: ""})?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("selected books", result.out, "536870912:books/a b.EpUb\n")?
+  let limited = invoke(f, "optimize-epubs", ["books"], extra: {IMG_MEMORY_BUDGET: "123", BOOK_EXIT: "7"})?
+  xsh_test.same("custom budget", limited.out, "123:books/a b.EpUb\n")?
+  xsh_test.same_int("child failure", limited.code, 123)?
+  xsh_test.same_int("fatal child failure", invoke(f, "optimize-epubs", ["books"], extra: {BOOK_EXIT: "255"})?.code, 124)?
+  for jobs in ["-1", "0", "a", "+2"] {
+    xsh_test.same_int("invalid jobs", invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: jobs})?.code, 2)?
+  }
+  xsh_test.same_int("invalid root", invoke(f, "optimize-epubs", ["missing"])?.code, 2)?
+  fp"{folder}/next.epub".write("")?
+  stub(f, "optimize-epub", r"""
+set -eu
+cd "$SCENARIO"
+if mkdir first 2>/dev/null; then
+  trap 'echo stopped >>events; exit 0' INT TERM QUIT
+  mkfifo pending
+  exec 3<>pending
+  echo started >>events
+  echo ready >ready
+  read -r line <&3
+else
+  read -r line <ready
+  echo second >>events
+  if [ "$SCENARIO" = fatal ]; then exit 255; fi
+  trap 'exit 0' INT TERM QUIT
+  exec 3<>pending
+  kill -"$SCENARIO" "$PPID"
+  read -r line <&3
+fi
+""")?
+  for scenario in ["fatal", "INT", "TERM", "QUIT"] {
+    let dir = fp"{f.root}/{scenario}"
+    dir.mkdir()?
+    let fifo = run.capture --text mkfifo f"{dir}/ready"
+    xsh_test.same_int("control pipe", fifo.status.shell_code()?, 0)?
+    let stopped = invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: "2", SCENARIO: scenario})?
+    let expected = if scenario == "fatal" { 124 } else if scenario == "TERM" { -15 } else if scenario == "INT" { -2 } else { -3 }
+    if scenario != "fatal" { xsh_test.has("interrupt", stopped.err, "optimize-epubs: interrupted")? }
+    xsh_test.same_int(stopped.err, stopped.code, expected)?
+    xsh_test.same("cancel sibling", fp"{dir}/events".read_text()?, "started\nsecond\nstopped\n")?
+  }
+  Ok()
+}
+
 proc epub_cleanup_and_original_status(f: Fixture) -> Result[Unit, Error] {
   stub(f, "unzip", r"""mkdir -p "$4"; echo application/epub+zip > "$4/mimetype"
 """)?
@@ -385,6 +459,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "bridge-reload-requires-successful-server-queries" => bridge_reload_requires_successful_server_queries(f)
     "run-cancellation-preserves-earlier-failures" => run_cancellation_preserves_earlier_failures(f)
     "git-bench-rejects-sort-and-uniq-failure" => git_bench_rejects_sort_and_uniq_failure(f)
+    "epub-batch" => epub_batch(f)
     "epub-cleanup-and-original-status" => epub_cleanup_and_original_status(f)
     "review-count-and-signal" => review_count_and_signal(f)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
@@ -397,7 +472,7 @@ let cases = if args.len() > 0 { args } else {[
   "stream-parser-failure-and-filter", "memtop-required-sample-and-optional-processes", "memtop-linux-memory-read-failure",
   "bridge-reload-requires-successful-server-queries",
   "run-cancellation-preserves-earlier-failures", "git-bench-rejects-sort-and-uniq-failure",
-  "epub-cleanup-and-original-status", "review-count-and-signal",
+  "epub-batch", "epub-cleanup-and-original-status", "review-count-and-signal",
 ]}
 var failures = 0
 for name in cases {
