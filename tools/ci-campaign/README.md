@@ -27,6 +27,13 @@ ci-campaign fetch --repo OWNER/REPO --run-id 123 --out receipts.json
 ci-campaign inspect --receipts receipts.json --limit 10
 ```
 
+For a `merge_group` run, pass the verified target branch to `fetch` with
+`--branch`. The temporary head ref does not establish which rules apply.
+`inspect` reports the combined SHA and sums completed, timed, non-skipped
+jobs once per selected attempt before applying the display limit. Count
+this cost once per run and attempt, even if several PRs share it. A group
+check provides no evidence of individual PR integration or publication.
+
 Use `--attempt N` for an earlier attempt present in that receipt. The JSON
 keeps abnormal and untimed jobs, lists selected jobs' steps, and counts
 omitted timed successes. Job creation-to-start time can include dependency

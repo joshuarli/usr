@@ -1791,6 +1791,7 @@ proc accept_rig_env(r: AcceptRig, extra: Map[Str]) -> Map[Str] {
     FAKE_GH_LOG: r.gh_log.display(),
     FAKE_GH_BARE: r.origin.display(),
     FAKE_GH_BRANCH: r.branch,
+    FAKE_GH_HEAD: r.head_sha,
     FAKE_TMUX_DIR: fp"{r.root}/tmux-state".display(),
     FAKE_TMUX_LOG: fp"{r.root}/tmux.log".display(),
   }
@@ -1807,6 +1808,17 @@ log="${FAKE_GH_LOG:?}"
 printf 'ARGS=' >> "$log"
 for a in "$@"; do printf '[%s]' "$a" >> "$log"; done
 printf '\n' >> "$log"
+if [ "${1:-}" = "api" ] && [ "${2:-}" = "graphql" ]; then
+  queue=${FAKE_GH_QUEUE:-}
+  if [ -f "$FAKE_GH_DIR/enqueued" ]; then queue=queued; fi
+  case "$queue" in
+    unavailable) echo 'gh: HTTP 403 private-diagnostic' >&2; exit 1 ;;
+    queued) membership='true,"mergeQueueEntry":{"id":"q7","state":"AWAITING_CHECKS","position":1,"headCommit":null}' ;;
+    *) membership='false,"mergeQueueEntry":null' ;;
+  esac
+  printf '{"data":{"repository":{"pullRequest":{"number":7,"state":"OPEN","isDraft":false,"headRefOid":"%s","isInMergeQueue":%s}}}}\n' "$FAKE_GH_HEAD" "$membership"
+  exit 0
+fi
 if [ "${1:-}" = "repo" ] && [ "${2:-}" = "view" ]; then
   default="${FAKE_GH_DEFAULT_BRANCH:-main}"
   printf '{"defaultBranchRef":{"name":"%s"},"nameWithOwner":"%s"}\n' "$default" "${FAKE_GH_REPO_SLUG:-owner/repo}"
@@ -1844,6 +1856,10 @@ if [ "${1:-}" = "pr" ] && [ "${2:-}" = "merge" ]; then
     fi
   fi
   case "${FAKE_GH_MERGE_RESULT:-ok}" in
+    lost-reply)
+      : > "$FAKE_GH_DIR/enqueued"
+      exit 1
+      ;;
     fail-open)
       echo "auto-merge enabled; waiting for merge queue" >&2
       exit 1
@@ -2263,6 +2279,27 @@ proc test_accept_pending_merge_and_reruns(launcher: Path, scratch: Path) -> Resu
   assert_eq_int("a pending auto-merge exits 5", pending.code, 5)?
   assert_true("pending merge is named", "auto-merge pending" in pending.stderr)?
   assert_true("pending merge retires nothing", r_pending.lane.is_dir() ?? false)?
+  assert_true("scheduled auto-merge is not resubmitted", !("[pr][merge]" in r_pending.gh_log.read_text()?))?
+  let queued = accept_fixture(scratch, "accept_queued", usr_root)?
+  write_default_view(queued)?
+  write_succeeded_local_run(queued)?
+  let waiting = run_accept(launcher, queued, [], {FAKE_GH_QUEUE: "queued"})?
+  assert_eq_int("queued head waits", waiting.code, 5)?
+  assert_true("queue identity", "queue entry q7" in waiting.stderr)?
+  let missing = run_accept(launcher, queued, [], {FAKE_GH_QUEUE: "unavailable"})?
+  assert_eq_int("unknown membership refused", missing.code, 3)?
+  assert_true("queue error includes safe cause", "gh api graphql exit 1): access denied" in missing.stderr and "private-diagnostic" not in missing.stderr)?
+  let stale = run_accept(launcher, queued, [], {FAKE_GH_HEAD: queued.base_sha})?
+  assert_eq_int("changed head refused", stale.code, 3)?
+  assert_true("queue uncertainty never submits", !("[pr][merge]" in queued.gh_log.read_text()?))?
+  assert_true("queue uncertainty preserves lane", queued.lane.is_dir() ?? false)?
+  let submitted = run_accept(launcher, queued, [], {FAKE_GH_MERGE_RESULT: "lost-reply"})?
+  assert_eq_int("observed enqueue after missing response", submitted.code, 5)?
+  assert_true("observed entry after submission", "queue entry q7" in submitted.stderr)?
+  let resumed = run_accept(launcher, queued, [], {})?
+  assert_eq_int("recheck waits for integration", resumed.code, 5)?
+  assert_eq_int("only one submission", queued.gh_log.read_text()?.split("[pr][merge]").len(), 2)?
+  assert_true("pending entry never retires", queued.lane.is_dir() ?? false)?
 
   let r_merged = accept_fixture(scratch, "accept_already_merged", usr_root)?
   write_default_view(r_merged)?
