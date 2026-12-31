@@ -390,10 +390,11 @@ options:
                   branch whose
                   required checks
                   define the gates
-                  (default: the
-                  repository's default
-                  branch) (default:
-                  None)
+                  (required for
+                  merge_group,
+                  otherwise the
+                  default branch)
+                  (default: None)
   --out OUT       receipts bundle to
                   write
 
