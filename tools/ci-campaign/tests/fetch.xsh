@@ -1,6 +1,7 @@
 use ghapi
 use harness
 use jv
+use stdlib.github
 
 const FIXTURES_DIR = "tools/ci-campaign/tests"
 const FETCH_RUN = 100
@@ -387,6 +388,34 @@ proc test_fake_server_accepts_while_serving(suite: harness.Suite) -> Result[Unit
   harness.finish(ctx)
 }
 
+proc test_direct_http_boundaries(suite: harness.Suite) {
+  let ctx = harness.context(suite, "direct-http")?
+  let dir = ctx.tmp / "server"
+  let server = start_fake_server(suite, ctx, dir)?
+  defer { let _ = process.kill_group(server.pid, "TERM") }
+  let base = f"http://127.0.0.1:{fake_server_port(ctx, dir)?}/api/v3"
+  install_routes(dir, [
+    Route(key: "POST unavailable", status: 503, headers: ["Retry-After: 0"], body: {}),
+    Route(key: "GET moved", status: 302, headers: [f"Location: {base}/redirected"], body: {}),
+  ])
+  let client = ghapi.client_for(ghapi.Transport(kind: .Http, executable: "", host: "127.0.0.1", token: "fixture", api_url: base))
+  assert ghapi.request(client, "POST", "interrupted", "{}") is Err(_)
+  assert (dir / "requests.log").read_lines()?.len() == 1
+  let unavailable = ghapi.request(client, "POST", "unavailable", "{}")?
+  assert unavailable.status == 503 and unavailable.headers.get("retry-after")? == "0"
+  assert (dir / "requests.log").read_lines()?.len() == 2
+  assert ghapi.request(client, "GET", "moved", null) is Err(github.GithubError.Permanent {..})
+  let requests = (dir / "requests.log").read_lines()?
+  assert [line.split("\t")[0] for line in requests] == ["POST interrupted", "POST unavailable", "GET moved"]
+  let bin = install_gh(ctx, [Route(key: "POST unavailable", status: 503, headers: ["Retry-After: 0"], body: {})])?
+  let account = ghapi.client_for(ghapi.Transport(
+    kind: .GhCli, executable: (bin / "gh").display(), host: "github.com", token: null, api_url: github.API_URL,
+  ))
+  assert ghapi.request(account, "POST", "unavailable", "{}")?.status == 503
+  assert (bin / "requests.log").read_lines()? == ["POST unavailable"]
+  harness.finish(ctx)
+}
+
 proc fetch_over_http(suite: harness.Suite, name: Str, prefix: Str) -> Result[Unit, Error] {
   let ctx = harness.context(suite, name)?
   let server_dir = fp"{ctx.tmp}/server"
@@ -394,9 +423,9 @@ proc fetch_over_http(suite: harness.Suite, name: Str, prefix: Str) -> Result[Uni
   defer { let _ = process.kill_group(server.pid, "TERM") }
   let base = f"http://127.0.0.1:{fake_server_port(ctx, server_dir)?}{prefix}"
   install_routes(server_dir, github_routes(base)?)?
-  let unused_gh = install_gh(ctx, [])?
+  let path = if prefix == "" { install_gh(ctx, [])? } else { server_dir }
   let out = fp"{ctx.tmp}/receipts.json"
-  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: unused_gh.display(), GITHUB_API_URL: base, GH_TOKEN: "github-token", GH_ENTERPRISE_TOKEN: "test-token"})?
+  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: path.display(), GITHUB_API_URL: base, GH_TOKEN: "github-token", GH_ENTERPRISE_TOKEN: "test-token"})?
   harness.succeeded("fetch over http", result)?
   harness.eq_str("transport", harness.at_str(harness.jread(out)?, ["transport"])?, "http")?
   var tokens: List[Str] = []
@@ -479,7 +508,10 @@ proc test_fetch_refuses_two_different_hosts(suite: harness.Suite) -> Result[Unit
   let out = fp"{ctx.tmp}/receipts.json"
   let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: bin.display(), GH_HOST: "forge.example", GITHUB_API_URL: "https://api.github.com"})?
   harness.exited("fetch", result, 1)?
-  harness.has("conflict", result.stderr, "unset one")?
+  harness.has("conflict", result.stderr, "GITHUB_API_URL conflicts with GH_HOST")
+  env ({GH_HOST: "", GITHUB_API_URL: "http://forge.example/api/v3", GH_ENTERPRISE_TOKEN: "fixture"}) {
+    assert ghapi.default_transport() is Err(github.GithubError.Permanent {..})
+  }
   harness.check("no request", !fp"{bin}/requests.log".exists()?)?
   harness.finish(ctx)
 }
@@ -622,6 +654,7 @@ proc test_incomplete_rollup_is_not_complete_evidence(suite: harness.Suite) -> Re
 
 proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
+  failures += harness.report("HTTP does not replay POST or follow redirects", test_direct_http_boundaries(suite))
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
   failures += harness.report("fake server accepts a request while serving another", test_fake_server_accepts_while_serving(suite))
