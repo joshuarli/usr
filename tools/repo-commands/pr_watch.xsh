@@ -1,6 +1,7 @@
 ##! Print the reviews, review comments, issue comments and checks a pull request collected, optionally only those created at or after a timestamp, so watch loops poll one command instead of retyping four gh calls (USR-185).
 
 use footer
+use stdlib.github
 
 error WatchError = Usage | Command
 
@@ -13,6 +14,7 @@ const UTC_TIME = rx"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$"
 const USAGE = """
 usage: pr-watch OWNER/REPO#N [--since YYYY-MM-DDTHH:MM:SSZ]
        pr-watch OWNER/REPO#N --wait [--required] [--timeout SECONDS] [--interval SECONDS]
+       pr-watch OWNER/REPO#N --wait --integrated HEAD [--entry ID] [--timeout SECONDS] [--interval SECONDS]
        pr-watch -h | --version
 
 Prints one JSON object with reviews, review_comments, issue_comments and checks.
@@ -27,6 +29,10 @@ commit and the number of checks, because workflows register late after a push.
   fail     4  a check failed or was cancelled
   timeout  5  checks were still pending after --timeout (default 1800)
   none     6  four polls in a row found no checks
+--integrated waits for a merged PR at the exact qualified 40-hex HEAD.
+Use --entry to resume an observed queue entry. A replacement, removal,
+changed head or closed PR exits 4. An open PR, even with a mergeable group,
+waits until merge or timeout (5). Uses the XSH GitHub environment credential.
 Other failures exit 1, and a wrong command line exits 2.
 """
 
@@ -227,6 +233,40 @@ proc wait_checks(wanted: Waiting) -> Result[Int, Error] {
   Err(WatchError.Command("unreachable"))
 }
 
+enum Outcome: Str { Merged = "merged", Closed = "closed", Stale = "stale", Removed = "removed", Replaced = "replaced", Expired = "timeout" }
+
+proc wait_integration(wanted: Waiting, expected: Str, initial: Str?) -> Result[Int, Error] {
+  let client = github.default_client()?
+  let parts = wanted.repo.split("/")
+  let number = wanted.pr.parse_int() ?? 0
+  if number < 1 or number > 2147483647 { return Err(usage("expected a positive PR number")) }
+  let deadline = time.now()? + wanted.limit * 1000
+  var entry = initial
+  while true {
+    let pull = github.pull_request(client, parts[0], parts[1], number)?
+    var verdict: Outcome? = null
+    match github.integration(pull, expected, entry) {
+      github.Integrated => { verdict = .Merged }
+      github.Abandoned => { verdict = .Closed }
+      github.Stale => { verdict = .Stale }
+      github.Removed => { verdict = .Removed }
+      github.Replaced => { verdict = .Replaced }
+      github.InQueue(current) => { entry = current.id }
+      github.Pending => {}
+    }
+    if verdict == null and time.now()? >= deadline { verdict = .Expired }
+    if let result = verdict {
+      print json.encode({pr: wanted.spec, head: pull.headRefOid, verdict: result, entry: pull.entry})?
+      return Ok(if result == .Merged { 0 } else if result == .Expired { 5 } else { 4 })
+    }
+    let now = time.now()?
+    let left = deadline - now
+    let interval = wanted.interval * 1000
+    if left > 0 { time.sleep((if left < interval { left } else { interval }) * 1ms) }
+  }
+  Err(WatchError.Command("unreachable"))
+}
+
 proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   if argv == ["-h"] or argv == ["--help"] {
     footer.help(USAGE)
@@ -241,6 +281,8 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   var since = ""
   var waits = false
   var required = false
+  var expected: Str? = null
+  var entry: Str? = null
   var limit = 1800
   var interval = 30
   var wait_only = ""
@@ -253,6 +295,11 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
       index += 1
     } else if argv[index] == "--wait" {
       waits = true
+    } else if argv[index] in ["--integrated", "--entry"] {
+      wait_only = argv[index]
+      if index + 1 >= argv.len() or argv[index + 1] == "" { return Err(usage(f"{wait_only} requires a value")) }
+      index += 1
+      if wait_only == "--entry" { entry = argv[index] } else { expected = argv[index] }
     } else if argv[index] == "--required" {
       required = true
       wait_only = argv[index]
@@ -272,7 +319,15 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   let number = parts[1]
   if waits and since != "" { return Err(usage("--wait and --since do not combine")) }
   if !waits and wait_only != "" { return Err(usage(f"{wait_only} requires --wait")) }
-  if waits { return wait_checks(Waiting(pr: number, repo: repo, spec: spec, required: required, limit: limit, interval: interval)) }
+  if entry != null and expected == null { return Err(usage("--entry requires --integrated")) }
+  if waits {
+    let wanted = Waiting(pr: number, repo:, spec:, required:, limit:, interval:)
+    if let head = expected {
+      if required or !rx"^[0-9a-f]{40}$".matches(head) { return Err(usage("--integrated needs a full head SHA without --required")) }
+      return wait_integration(wanted, head, entry)
+    }
+    return wait_checks(wanted)
+  }
   let base = f"repos/{repo}/pulls/{number}"
   let reviews = review_rows(gh_list(base + "/reviews")?, since)
   let review_comments = comment_rows(gh_list(base + "/comments")?, since)

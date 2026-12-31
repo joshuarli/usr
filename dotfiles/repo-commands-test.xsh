@@ -161,6 +161,67 @@ case $answer in *pending*) exit 8 ;; *fail*) exit 1 ;; esac
   run_tool("pr-watch", ["owner/repo#7", "--wait", "--interval", "0"] + flags, dir, {PATH: f"{dir}/bin:{base_path}", PLAN_DIR: dir.display()})
 }
 
+proc queue_case() -> Result[Unit, Error] {
+  let dir = scratch.host_path()?
+  let listener = net.listen("127.0.0.1", 0)?
+  defer { listener.close()? }
+  let out = dir / "queue.out"
+  let err = dir / "queue.err"
+  let head = "a".repeat(40)?
+  let given = [launcher("pr-watch").display(), "owner/repo#7", "--wait", "--integrated", head, "--interval", "0", "--timeout", "10"]
+  let variables: Map[Bytes] = {
+    PATH: bytes.from_text(base_path), SYNC_XSH_CACHE: bytes.from_text(cache), HOME: dir.bytes(),
+    GITHUB_API_URL: bytes.from_text(f"http://127.0.0.1:{listener.port}/api/v3"), GH_HOST: b"",
+    GH_TOKEN: b"", GITHUB_TOKEN: b"", GH_ENTERPRISE_TOKEN: b"", GITHUB_ENTERPRISE_TOKEN: b"",
+  }
+  let child = spawn process.command_argv(given[0], given, cwd: dir, env: variables, stdin: p"/dev/null", stdout: out, stderr: err)?
+  defer { let _ = child.cancel(kill_after: 100ms) }
+  let deadline = time.now()? + 30000
+  let open = {number: 7, state: "OPEN", isDraft: false, headRefOid: head, isInMergeQueue: true}
+  let entry = {id: "first", state: "AWAITING_CHECKS", position: 1, headCommit: null}
+  let replies: List[Any] = [
+    {...open, mergeQueueEntry: entry},
+    {...open, mergeQueueEntry: {...entry, state: "MERGEABLE", headCommit: {oid: "group"}}},
+    {...open, state: "MERGED", isInMergeQueue: false, mergeQueueEntry: null},
+  ]
+  var seen = 0
+  while true {
+    if let ended = process.wait_timeout([child], 1ms)? {
+      xsh_test.same_int(f"queue exit: {err.read_text()?}", ended.status.exit_code() ?? -1, 0)?
+      break
+    }
+    xsh_test.expect(time.now()? < deadline, "queue observation did not terminate")?
+    match listener.accept(timeout: 20ms) {
+      Ok(conn) => {
+        var request = b""
+        while true {
+          if let head = net.parse_request_head(request)? {
+            xsh_test.expect(head.method == "POST" and head.target == "/api/graphql", "unexpected route")?
+            let lengths = [item.value for item in head.headers if item.name.lower() == "content-length"]
+            xsh_test.expect(lengths.len() == 1, "missing GraphQL request length")?
+            let size = lengths[0].parse_int() ?? -1
+            xsh_test.expect(size > 0 and size < 65536, "invalid GraphQL request length")?
+            if request.len() >= head.consumed + size { break }
+          }
+          let chunk = conn.recv(65536, timeout: 5s)?
+          xsh_test.expect(chunk != b"" and request.len() < 65536, "invalid GraphQL request")?
+          request = bytes.concat([request, chunk])
+        }
+        xsh_test.expect(b"mergeQueueEntry" in request and seen < replies.len(), "unexpected queue observation")?
+        let body = json.encode({data: {repository: {pullRequest: replies[seen]}}})?
+        let headers = f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {body.byte_len()}\r\nConnection: close\r\n\r\n"
+        conn.send(bytes.from_text(headers + body), timeout: 5s)?
+        conn.close()?
+        seen += 1
+      }
+      Err(NetError.Timeout {..}) => {}
+      Err(failure) => { return Err(failure) }
+    }
+  }
+  xsh_test.same_int("mergeable is still pending", seen, 3)?
+  xsh_test.has("matching head actually merged", out.read_text()?, "\"verdict\":\"merged\"")
+}
+
 proc pr_wait_case() -> Result[Unit, Error] {
   let late = waited("late", ["a none", "a ci=pass", "a ci=pass lint=pending", "a ci=pass lint=pass", "b ci=pass lint=pass", "b ci=pass lint=pass docs=skipping"], [])?
   xsh_test.same("late checks and a new head are waited for", late.out, "{\"failures\":[],\"head\":\"b\",\"passed\":3,\"pending\":[],\"pr\":\"owner/repo#7\",\"verdict\":\"pass\"}\n")?
@@ -358,6 +419,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "pr-watch-filters-since" => pr_watch_case()
     "pr-watch-reads-everything" => pr_watch_reads_everything()
     "pr-watch-waits-for-a-verdict" => pr_wait_case()
+    "pr-watch-queue" => queue_case()
     "repo-status-evidence" => repo_status_case()
     "repo-status-on-a-lane" => repo_status_on_a_lane()
     "archive-branch-roundtrip-and-secret-refusal" => archive_branch_case()
@@ -370,6 +432,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else { [
   "gh-thread-reply-resolve-react", "pr-watch-filters-since", "pr-watch-reads-everything", "pr-watch-waits-for-a-verdict",
+  "pr-watch-queue",
   "repo-status-evidence", "repo-status-on-a-lane", "archive-branch-roundtrip-and-secret-refusal",
   "archive-branch-keeps-existing-branches", "archive-branch-stores-the-named-file", "help-ends-with-the-maintainer-footer",
 ] }
