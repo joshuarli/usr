@@ -1,7 +1,6 @@
 use xsh_test
 
 type Fixture = {root: Path, bin: Path}
-type Stage = {name: Str, body: Str}
 type Failure = {env: Map[Str], status: Int}
 type Reaped = {pid: Int, status: Status}
 
@@ -56,31 +55,51 @@ proc leftovers(f: Fixture, pattern: Str) -> Result[Unit, Error] {
 }
 
 proc ecount_checks_all_stages(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "rg", r"printf 'a.PDF\nb.pdf\nc.txt\n'")?
-  let result = invoke(f, "ecount")?
+  let cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
+  for name in ["rg", "awk", "sort", "uniq"] { stub(f, name, "exit 23")? }
+  for name in ["a.PDF", "b.pdf", "c.txt"] { (f.root / name).write("") }
+  let result = invoke(f, "ecount", extra: {SYNC_XSH_CACHE: cache})?
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.has("count", result.out, "2 pdf")?
-  let stages = [
-    Stage(name: "rg", body: "echo a.pdf; exit 23"), Stage(name: "awk", body: "echo pdf; exit 23"),
-    Stage(name: "sort", body: "echo pdf; exit 23"), Stage(name: "uniq", body: "echo '1 pdf'; exit 23"),
-  ]
-  for stage in stages {
-    stub(f, stage.name, stage.body)?
-    fails(stage.name, invoke(f, "ecount")?)?
-    unstub(f, stage.name)?
-    if stage.name == "rg" {
-      stub(f, "rg", "echo a.pdf")?
-    }
+  xsh_test.same("numeric order", result.out.trim(), "1 txt\n      2 pdf")?
+  let raw = bytes.concat([f.root.bytes(), b"/line\nname.\xffZ"]) as Path
+  raw.write("")
+  let check = run.capture --bytes SYNC_XSH_CACHE=$cache sh fp"{tools}/ecount" --help
+  xsh_test.expect(check.status.ok and b"Ctrl-C" in check.stdout, "missing interrupt contract")?
+  cd (f.root) {
+    let listing = run.capture --bytes SYNC_XSH_CACHE=$cache sh fp"{tools}/ecount"
+    xsh_test.expect(listing.status.ok and b"1 \xffz\n" in listing.stdout, "lost raw suffix")?
   }
+  raw.unlink()
+  let invalid = invoke(f, "ecount", ["--unknown"], extra: {SYNC_XSH_CACHE: cache})?
+  xsh_test.same_int("bad argument", invalid.code, 2)?
+  let blocked = f.root / "unreadable"
+  blocked.mkdir()
+  (blocked / "lost.txt").write("data")
+  blocked.chmod(0o000)
+  defer { blocked.chmod(0o700) }
+  let unreadable = invoke(f, "ecount", extra: {SYNC_XSH_CACHE: cache})?
+  fails("incomplete walk", unreadable)?
+  xsh_test.same("partial count", unreadable.out, "")?
   leftovers(f, "ecount.*")
 }
 
 proc ecount_signal_cleans_up_and_preserves_signal(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "rg", r"""kill -TERM "$PPID"
-""")?
-  let result = invoke(f, "ecount")?
-  xsh_test.same_int("status", result.code, -15)?
-  xsh_test.has("stderr", result.err, "interrupted")?
+  let cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
+  let variables = environment(f, {SYNC_XSH_CACHE: cache})
+  let err = f.root / "stderr"
+  fs.mkfifo(f.root / ".rgignore", 0o600)?
+  let words = ["/bin/sh", (tools / "ecount").display()]
+  let child = spawn process.command_argv("/bin/sh", words, cwd: f.root, stderr: err,
+    env: {key: bytes.from_text(value) for {key, value} in variables})?
+  defer { let _ = child.cancel(kill_after: 100ms) }
+  # Opening the writer waits until the walker is reading its ignore file.
+  let sent = xsh_test.exec(["/bin/sh", "-c", r"""exec 3>.rgignore; kill -TERM "$1" """, "signal", f"{child.pid}"],
+    f.root, limit: 30s)?
+  xsh_test.same_int("send TERM", sent.code, 0)?
+  guard let ended = process.wait_timeout([child], 10s)? else { return Err(xsh_test.TestError.Failed("ecount did not stop")) }
+  xsh_test.killed_by("ecount", ended.status, 15)?
+  xsh_test.has("stderr", err.read_text()?, "interrupted")?
   leftovers(f, "ecount.*")
 }
 
