@@ -1,6 +1,7 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
 use sync_net
+use sync_links
 use sync_ownership
 use sync_report
 
@@ -212,6 +213,26 @@ export type ExecutableObservation = {name: Str, local_bin: Bool, alternate: Bool
 export type ProfileInventory = {host: Host, tools: List[Str], declared: List[Str], executables: List[ProfileExecutable]}
 ## Launcher names and installation prerequisites for one declared tool.
 export type ProfileExecutable = {tool: Str, names: List[Str], prerequisites: List[Str]}
+
+## Executable source selected by the dotfile link planner for one platform.
+export type DotfileLauncher = {platform: Str, name: Str, enabled: Bool, sha256: Str}
+
+## Restrict the inventory to direct executable files declared under .local/bin.
+export proc dotfile_launchers(root: Path, target: Path, platform: Str) -> Result[List[DotfileLauncher], Error] {
+  let links = sync_links.discover(root, target, platform)?
+  var rows: List[DotfileLauncher] = []
+  for enabled in [true, false] {
+    for spec in (if enabled { links.desired } else { links.disabled }) {
+      if spec.directory or !spec.relative.starts_with(".local/bin/") { continue }
+      let parts = spec.relative.split("/")
+      if parts.len() != 3 { continue }
+      let source = fs.stat(spec.source, follow_symlinks: false)?
+      if source.kind != "file" or !fs.executable(source.mode) { continue }
+      rows += [DotfileLauncher(platform:, name: parts[2], enabled:, sha256: hash.sha256(spec.source)?.hex())]
+    }
+  }
+  Ok(rows |> sort-by .name)
+}
 
 ## Compare direct file claims with both the ownership record and its verified manifest.
 export proc launcher_proof(record: Path, claims: Map[sync_ownership.Claim], file: Path) -> Result[LauncherProof, Error] {
