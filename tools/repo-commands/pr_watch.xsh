@@ -235,17 +235,20 @@ proc wait_checks(wanted: Waiting) -> Result[Int, Error] {
 
 enum Outcome: Str { Merged = "merged", Closed = "closed", Stale = "stale", Removed = "removed", Replaced = "replaced", Expired = "timeout" }
 
-proc wait_integration(wanted: Waiting, expected: Str, initial: Str?) -> Result[Int, Error] {
+type QualifiedHead = {oid: Str}
+type EntryId = {value: Str}
+
+proc wait_integration(wanted: Waiting, expected: QualifiedHead, initial: EntryId?) -> Result[Int, Error] {
   let client = github.default_client()?
   let parts = wanted.repo.split("/")
   let number = wanted.pr.parse_int() ?? 0
   if number < 1 or number > 2147483647 { return Err(usage("expected a positive PR number")) }
   let deadline = time.now()? + wanted.limit * 1000
-  var entry = initial
+  var entry: Str? = if let id = initial { id.value } else { null }
   while true {
     let pull = github.pull_request(client, parts[0], parts[1], number)?
     var verdict: Outcome? = null
-    match github.integration(pull, expected, entry) {
+    match github.integration(pull, expected.oid, entry) {
       github.Integrated => { verdict = .Merged }
       github.Abandoned => { verdict = .Closed }
       github.Stale => { verdict = .Stale }
@@ -282,7 +285,7 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   var waits = false
   var required = false
   var expected: Str? = null
-  var entry: Str? = null
+  var entry: EntryId? = null
   var limit = 1800
   var interval = 30
   var wait_only = ""
@@ -299,7 +302,7 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
       wait_only = argv[index]
       if index + 1 >= argv.len() or argv[index + 1] == "" { return Err(usage(f"{wait_only} requires a value")) }
       index += 1
-      if wait_only == "--entry" { entry = argv[index] } else { expected = argv[index] }
+      if wait_only == "--entry" { entry = EntryId(argv[index]) } else { expected = argv[index] }
     } else if argv[index] == "--required" {
       required = true
       wait_only = argv[index]
@@ -324,7 +327,7 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
     let wanted = Waiting(pr: number, repo:, spec:, required:, limit:, interval:)
     if let head = expected {
       if required or !rx"^[0-9a-f]{40}$".matches(head) { return Err(usage("--integrated needs a full head SHA without --required")) }
-      return wait_integration(wanted, head, entry)
+      return wait_integration(wanted, QualifiedHead(head), entry)
     }
     return wait_checks(wanted)
   }
