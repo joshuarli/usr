@@ -288,6 +288,7 @@ esac""")?
 proc epub_batch(f: Fixture) -> Result[Unit, Error] {
   stub(f, "rg", "exit 99")?
   stub(f, "xargs", "exit 98")?
+  xsh_test.has("usage", invoke(f, "optimize-epubs", ["--help"])?.out, "optimize-epubs DIRECTORY")?
   stub(f, "optimize-epub", r"""
 printf '%s:%s\n' "$IMG_MEMORY_BUDGET" "$1"
 exit "${BOOK_EXIT:-0}"
@@ -316,9 +317,11 @@ exit "${BOOK_EXIT:-0}"
   fp"{folder}/next.epub".write("")?
   stub(f, "optimize-epub", r"""
 trap 'echo stopped >>events; exit 0' TERM
+mkfifo pending
+exec 3<>pending
 echo started >>events
 kill -TERM "$PPID"
-sleep 5
+read -r line <&3
 """)?
   let interrupted = invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: "1"})?
   xsh_test.same_int(interrupted.err, interrupted.code, -15)?

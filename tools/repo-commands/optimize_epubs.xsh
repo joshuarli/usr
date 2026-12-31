@@ -1,5 +1,21 @@
 ##! Select visible EPUBs for the existing single-book optimizer.
 
+use footer
+
+const USAGE = """
+usage: optimize-epubs DIRECTORY
+Optimize visible EPUBs with optimize-epub. Existing outputs are skipped.
+OPTIMIZE_EPUB_JOBS sets parallelism (default 4). IMG_MEMORY_BUDGET defaults
+to 536870912 bytes per worker. Ctrl-C stops active workers before exit.
+
+  -h, --help  show this help
+
+Example:
+  optimize-epubs books
+"""
+
+enum Outcome { Success, Failed, Stop, Killed, Missing, Denied, LaunchError }
+
 pure book(path: Path) -> Bool {
   let raw = path.bytes()
   return false when raw.len() < 5 or raw.ends_with(b"-optimized.epub")
@@ -18,18 +34,24 @@ proc checkpoint() [process, error, io] {
   process.kill(process.current_pid()?, signal:)
 }
 
-proc reap() -> Result[Int, Error] {
+proc reap() -> Result[Outcome, Error] {
   loop {
     checkpoint()
     guard let done = process.wait_timeout(running, 100ms)? else { continue }
     running = running[0..done.index] + running[done.index + 1..]
+    checkpoint()
+    if done.status.signaled() {
+      eprint f"optimize-epubs: optimizer killed by signal {done.status.signal_number()?}"
+      return Ok(.Killed)
+    }
     let code = done.status.shell_code()?
-    exit 124 when code == 255
-    return Ok(if code == 0 { 0 } else { 123 })
+    return Ok(.Stop) when code == 255
+    return Ok(if code == 0 { .Success } else { .Failed })
   }
 }
 
 proc main(...argv: List[Bytes]) [fs, process, env, error, io] {
+  if argv == [b"-h"] or argv == [b"--help"] { footer.help(USAGE); return }
   guard argv.len() == 1 else {
     eprint "usage: optimize-epubs DIRECTORY"
     exit 2
@@ -51,21 +73,46 @@ proc main(...argv: List[Bytes]) [fs, process, env, error, io] {
   }
   let value = env.get_or("IMG_MEMORY_BUDGET", "")?
   let budget = if value == "" { "536870912" } else { value }
-  var status = 0
-  let base = path.absolute(root)?
-  unix.signal_setup(["INT", "TERM", "HUP"])
+  unix.signal_setup(["INT", "TERM", "HUP", "QUIT"])
   defer { checkpoint() }
+  let outcome = batch(root, jobs, budget)?
+  exit match outcome {
+    Success => 0
+    Failed => 123
+    Stop => 124
+    Killed => 125
+    Denied => 126
+    Missing => 127
+    LaunchError => 1
+  }
+}
+
+proc batch(root: Path, jobs: Int, budget: Str) -> Result[Outcome, Error] {
+  var status: Outcome = .Success
+  let base = path.absolute(root)?
+  defer { for child in running { child.cancel(signal: "TERM", kill_after: 2s) } }
   for entry in fs.walk(base, gitignore: true, hidden: false, stat: false, ignore_names: [".rgignore"])? {
     checkpoint()
     continue unless entry.kind == "file" and book(entry.path)
-    if running.len() == jobs and reap()? != 0 { status = 123 }
+    if running.len() == jobs {
+      let result = reap()?
+      return Ok(result) when result != .Success and result != .Failed
+      if result == .Failed { status = result }
+    }
     checkpoint()
     let file = root / entry.path.relative_to(base)
     let plan = process.command_argv("optimize-epub", [p"optimize-epub", file], env: {IMG_MEMORY_BUDGET: budget})
-    running += [spawn plan?]
+    match spawn plan {
+      Ok(child) => running += [child]
+      Err(ProcessError.NotFound {message: detail}) => { eprint $detail; return Ok(.Missing) }
+      Err(ProcessError.PermissionDenied {message: detail}) => { eprint $detail; return Ok(.Denied) }
+      Err(failure) => { eprint f"optimize-epubs: {failure.message}"; return Ok(.LaunchError) }
+    }
   }
   while !running.is_empty() {
-    if reap()? != 0 { status = 123 }
+    let result = reap()?
+    return Ok(result) when result != .Success and result != .Failed
+    if result == .Failed { status = result }
   }
-  exit status
+  Ok(status)
 }
