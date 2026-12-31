@@ -28,6 +28,28 @@ export type Host = {platform: Str, arch: Str, profile: Str, rustup: Bool, musl: 
 
 error InventoryError = Invalid
 
+## The first bare word can also name a builtin. It does not establish executable use.
+export type IshAlias = {name: Str, line: Int, bare_word: Str?}
+
+## Account for both shells without evaluating substitutions or exposing alias arguments.
+export proc ish_aliases(root: Path) -> Result[List[IshAlias], Error] {
+  let repo = fs.open_root(root)?
+  defer { repo.close()? }
+  let link = repo.readlink(p"dotfiles/base/.config/xshi/config.ish")?
+  fail "expected shared ish configuration" unless link.display() == "../ish/config.ish"
+  let lines = repo.read_text(p"dotfiles/base/.config/ish/config.ish")?.lines()
+  let bare = regex.compile("^[A-Za-z0-9_][A-Za-z0-9_.+-]*$")?
+  var aliases: List[IshAlias] = []
+  for index in range(lines.len()) {
+    let words = lines[index].words()
+    continue when words.is_empty() or words[0] != "alias"
+    fail f"unsupported ish alias at line {index + 1}" when words.len() < 3 or !bare.matches(words[1])
+    let bare_word: Str? = if bare.matches(words[2]) { words[2] } else { null }
+    aliases = aliases.push(IshAlias(name: words[1], line: index + 1, bare_word:))
+  }
+  Ok(aliases)
+}
+
 ## Package declarations by provisioning input. A manifest alone cannot identify an installed executable.
 export proc package_manifests(root: Path) -> Result[Map[List[Str]], Error] {
   var manifests: Map[List[Str]] = {}

@@ -77,6 +77,37 @@ let second = xp.run_script(script, argv, found, root)?
 xp.same_int("report exit", first.code, 0)?
 xp.same("report reproducible", first.out, second.out)?
 let report = json.decode(first.out)?.require(Map[Any])?
+type AliasRow = {name: Str, line: Int, bare_word: Str?}
+let aliases = report.get("ish_aliases")?.require(List[AliasRow])?
+let config = fp"{root}/dotfiles/base/.config/ish/config.ish".read_text()?.lines()
+for pair in [["fd", "fd"], ["fdh", "fd"], ["rg", "rg"], ["rgh", "rg"], ["du", "duf"]] {
+  let matches = [item for item in aliases if item.name == pair[0]]
+  xp.same_int("one declaration per shared alias", matches.len(), 1)?
+  xp.expect(matches[0].bare_word == pair[1] and config[matches[0].line - 1].words()[1] == pair[0], "alias source and word")?
+}
+let base = fp"{home}/dotfiles/base/.config"
+fp"{base}/ish".mkdir(parents: true)?
+fp"{base}/xshi".mkdir()?
+let ish = fp"{base}/ish/config.ish"
+let xshi = fp"{base}/xshi/config.ish"
+ish.write("# alias old tool\n  alias a\tnew-tool --flag\nalias b ../outside\nalias c cd $(pwd)\nalias d $PROGRAM\nalias e echo secret\n")?
+xshi.symlink(to: p"../ish/config.ish")?
+let declared = sync_inventory.ish_aliases(home)?
+let words: List[Str?] = ["new-tool", null, "cd", null, "echo"]
+xp.same_json("bare words include builtins", [item.bare_word for item in declared], words)?
+xp.same_json("declaration lines", [item.line for item in declared], [2, 3, 4, 5, 6])?
+ish.write("alias incomplete\n")?
+xp.expect(sync_inventory.ish_aliases(home) is Err(_), "reject incomplete aliases")?
+ish.remove()?
+let outside = fp"{home}/other-config"
+outside.write("alias valid tool\n")?
+ish.symlink(to: outside)?
+xp.expect(sync_inventory.ish_aliases(home) is Err(_), "never follow a substituted alias source")?
+ish.remove()?
+ish.write("alias valid tool\n")?
+xshi.remove()?
+xshi.symlink(to: p"../other/config.ish")?
+xp.expect(sync_inventory.ish_aliases(home) is Err(_), "notice a split in shell declarations")?
 let manifests = report.get("package_manifests")?.require(Map[List[Str]])?
 let portable = manifests.get("host/alpine/packages-portable.txt")?
 xp.expect("fd" in portable and "ripgrep" in portable and "github-cli" in portable, "portable package roots")?
@@ -128,6 +159,9 @@ xp.same_json("repository lock unchanged", changed.get("locked_tools")?, report.g
 let broken = xp.run_script(script, [root.display(), invalid.display()] + argv[2..], found, root)?
 xp.expect(broken.code != 0 and broken.out == "", "invalid repository lock must not yield a partial inventory")?
 let launchers = report.get("dotfile_launchers")?.require(List[sync_inventory.DotfileLauncher])?
+for item in aliases {
+  if let word = item.bare_word { xp.expect(word in observed_names, f"missing alias candidate {word}")? }
+}
 for launcher in launchers {
   xp.expect(launcher.name in observed_names, f"missing dotfile launcher {launcher.name}")?
 }
