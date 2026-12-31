@@ -77,6 +77,26 @@ let second = xp.run_script(script, argv, found, root)?
 xp.same_int("report exit", first.code, 0)?
 xp.same("report reproducible", first.out, second.out)?
 let report = json.decode(first.out)?.require(Map[Any])?
+let manifests = report.get("package_manifests")?.require(Map[List[Str]])?
+let portable = manifests.get("host/alpine/packages-portable.txt")?
+xp.expect("fd" in portable and "ripgrep" in portable and "github-cli" in portable, "portable package roots")?
+xp.expect("git" in manifests.get("host/macos/Brewfile")?, "Homebrew formula")?
+let alpine = fp"{home}/host/alpine"
+alpine.mkdir(parents: true)?
+fp"{alpine}/packages.txt".write("# ignored\n curl # dependency\n\n")?
+fp"{alpine}/packages-example.txt".write("rg\n")?
+fp"{home}/host/macos".mkdir(parents: true)?
+let brew = fp"{home}/host/macos/Brewfile"
+brew.write("brew \"tool@2\" # literal\n")?
+let layers = sync_inventory.package_manifests(home)?
+xp.same_json("base packages", layers.get("host/alpine/packages.txt")?, ["curl"])?
+xp.same_json("added layer", layers.get("host/alpine/packages-example.txt")?, ["rg"])?
+xp.same_json("versioned formula", layers.get("host/macos/Brewfile")?, ["tool@2"])?
+brew.write("brew ENV.fetch('PROGRAM')\n")?
+xp.expect(sync_inventory.package_manifests(home) is Err(_), "never evaluate dynamic Brewfile entries")?
+brew.write("brew \"tool\"\n")?
+fp"{alpine}/packages-directory.txt".mkdir()?
+xp.expect(sync_inventory.package_manifests(home) is Err(_), "reject non-file package inputs")?
 let profiles = report.get("profiles")?.require(List[sync_inventory.ProfileInventory])?
 xp.same_int("desktop profile assumptions", profiles.len(), 10)?
 for profile in profiles {
