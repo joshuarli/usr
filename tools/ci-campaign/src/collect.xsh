@@ -973,7 +973,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     fetched_at: jv.opt_str_field(bundle, "fetched_at"), observed_jobs: ranked.len(),
     omitted_successful_jobs: omitted, jobs: jobs,
   }
-  if jv.opt_str_field(run_doc, "event") == "merge_group" {
+  if run_scope(run_doc) == .MergeGroup {
     report = report.set("merge_group", {
       combined_sha: head, timed_jobs: timed_jobs, observed_job_seconds: timed_seconds,
     })
@@ -1029,6 +1029,15 @@ proc inspect_job(jobs: List[evidence.JobReceipt], id: Str) -> Result[evidence.Jo
 
 type InspectJob = {id: Int, rank: Int, retain: Bool, value: Map[Any]}
 
+enum RunScope { MergeGroup, Ordinary }
+
+proc run_scope(run_doc: Map[Any]) -> RunScope {
+  match jv.opt_str_field(run_doc, "event") ?? "" {
+    "merge_group" => MergeGroup
+    else => Ordinary
+  }
+}
+
 ## Fetch a run's provider data into a receipts bundle.
 export proc fetch(opts: cmdline.Opts) -> Result[Int, Error] {
   let repo = cmdline.text(opts, "repo") ?? ""
@@ -1051,7 +1060,7 @@ export proc fetch(opts: cmdline.Opts) -> Result[Int, Error] {
 proc fetch_bundle(repo: Str, run_number: Int, branch_option: Str?) -> Result[Map[Any], Error] {
   let client = ghapi.default_client()?
   let run_doc = ghapi.workflow_run(client, repo, run_number)?
-  if jv.opt_str_field(run_doc, "event") == "merge_group" and (branch_option ?? "").trim() == "" {
+  if run_scope(run_doc) == .MergeGroup and (branch_option ?? "").trim() == "" {
     return Err(invalid("merge_group requires --branch with the queue target branch"))
   }
   let run_key = jv.strict_int(jv.member(run_doc, "id")) ?? 0
