@@ -1,6 +1,7 @@
 ##! Verify a succeeded lane run, merge its pull request, retire its worktree, and record the outcome.
 
 use arguments
+use stdlib.github
 use claude_script
 use record
 use runner
@@ -47,10 +48,11 @@ type PrInfo = {
   head_repo: Str?,
   base_repo: Str?,
   merge_commit: Str?,
+  auto_merge: Bool,
 }
-type MergedInfo = {state: Str, merge_sha: Str?, head_sha: Str?, url: Str?, auto_merge: Bool}
+type MergedInfo = {state: github.PullState, merge_sha: Str?, head_sha: Str?, url: Str?, auto_merge: Bool}
 
-const GH_VIEW_FIELDS = "state,isDraft,mergeable,headRefName,headRefOid,baseRefName,baseRefOid,statusCheckRollup,mergeCommit,url,isCrossRepository,headRepository"
+const GH_VIEW_FIELDS = "state,isDraft,mergeable,headRefName,headRefOid,baseRefName,baseRefOid,statusCheckRollup,mergeCommit,url,isCrossRepository,headRepository,autoMergeRequest"
 const HEX_OID = rx"^([0-9a-f]{40}|[0-9a-f]{64})$"
 
 const CHECK_SCRIPT = r"""
@@ -244,6 +246,21 @@ proc gh_view(spec: arguments.PrSpec, fields: Str) -> Result[Str, Error] {
   Ok(res.out)
 }
 
+proc queue_observation(spec: arguments.PrSpec, head: github.QualifiedHead) -> Result[github.EntryId?, Error] {
+  let parts = spec.repo.split("/")
+  guard parts.len() == 2 else { return Err(fail("invalid repository")) }
+  let response = gh_run(["api", "graphql", "-f", "query=" + github.PULL_QUERY,
+    "-f", "owner=" + parts[0], "-f", "name=" + parts[1], "-F", f"number={spec.number}"])?
+  guard response.code == 0 else { return Err(fail("queue observation unavailable")) }
+  let pull = github.decode_pull(response.out, spec.number)?
+  guard !pull.isDraft else { return Err(fail("PR became a draft")) }
+  match github.integration(pull, head, null) {
+    github.InQueue(entry) => Ok(github.EntryId(entry.id))
+    github.Pending => Ok(null)
+    else => Err(fail("PR state or head changed during queue observation"))
+  }
+}
+
 proc parse_pr_info(text: Str, spec_repo: Str) -> Result[PrInfo, Error] {
   let decoded = match json.decode(text) {
     Ok(value) => value
@@ -274,6 +291,7 @@ proc parse_pr_info(text: Str, spec_repo: Str) -> Result[PrInfo, Error] {
     head_repo: head_repo,
     base_repo: spec_repo,
     merge_commit: text_of(member(member(decoded, "mergeCommit"), "oid")),
+    auto_merge: member(decoded, "autoMergeRequest") != null,
   ))
 }
 
@@ -282,7 +300,12 @@ proc parse_merged_info(text: Str) -> Result[MergedInfo, Error] {
     Ok(value) => value
     Err(failure) => { return Err(fail(f"gh pr view after merge returned invalid JSON: {failure.message}")) }
   }
-  let state = text_of(member(decoded, "state")) ?? ""
+  let state: github.PullState = match text_of(member(decoded, "state")) ?? "" {
+    "MERGED" => github.Merged
+    "OPEN" => github.Open
+    "CLOSED" => github.Closed
+    else => { return Err(fail("unexpected PR state after merge")) }
+  }
   let merge_sha = text_of(member(member(decoded, "mergeCommit"), "oid"))
   Ok(MergedInfo(
     state: state,
@@ -848,6 +871,19 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   if !already_merged and checks.len() == 0 and !opts.allow_no_checks {
     pending_notes = pending_notes.push("checks pending: no checks were reported (pass --allow-no-checks to accept without checks)")
   }
+  let qualified = github.QualifiedHead(pr.head_sha)
+  if !already_merged and errors.is_empty() and pending_notes.is_empty() {
+    if pr.auto_merge {
+      pending_notes += ["auto-merge pending, nothing was retired"]
+    } else {
+      match queue_observation(spec, qualified) {
+        Ok(entry) => {
+          if let known = entry { pending_notes += [f"merge queue entry {known.value} pending, nothing was retired"] }
+        }
+        Err(failure) => { errors += ["cannot verify queue membership: " + failure.message] }
+      }
+    }
+  }
   let hard_error = errors.len() > 0
   for note in pending_notes { errors = errors.push(note) }
 
@@ -936,17 +972,24 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     }
   }
   let merged = parse_merged_info(post_view_text)?
-  if merged.state != "MERGED" {
-    let pending_merge = merged.state == "OPEN" and merged.auto_merge
-    let message = if pending_merge {
-      f"PR is still OPEN with auto-merge pending (merge queue or scheduled auto-merge); rerun accept when it merges, nothing was retired"
-    } else if merged.state == "OPEN" {
+  if merged.state != .Merged {
+    var queue_entry: github.EntryId? = null
+    let still_open = merged.state == .Open and merged.head_sha == pr.head_sha
+    if still_open {
+      queue_entry = queue_observation(spec, qualified)?
+    }
+    let pending_merge = still_open and (merged.auto_merge or queue_entry != null)
+    let message = if let known = queue_entry {
+      f"merge queue entry {known.value} pending, rerun accept after integration, nothing was retired"
+    } else if pending_merge {
+      "PR is still OPEN with auto-merge pending, rerun accept after integration, nothing was retired"
+    } else if merged.state == .Open {
       let suffix = if merge_failed { f" ({merge_detail})" } else { "" }
       f"gh pr merge {spec.number} --merge did not complete: PR is still OPEN, not merged{suffix}; auto-merge or a merge queue may be pending, nothing was retired"
     } else if merge_failed {
-      f"gh pr merge {spec.number} --merge failed ({merge_detail}) and PR state is {merged.state}"
+      f"gh pr merge {spec.number} --merge failed ({merge_detail}) and PR state is CLOSED"
     } else {
-      f"PR state after merge is {merged.state}, expected MERGED"
+      "PR state after merge is CLOSED, expected MERGED"
     }
     let outcome_code = if pending_merge { 5 } else { 1 }
     return Ok(AcceptOutcome(code: outcome_code, report: Report(
