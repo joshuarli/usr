@@ -289,16 +289,19 @@ proc the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree() -
   let root = Path(args[0])
   let read = sync_usr_hook.read_pin(fp"{root}/tools/sync/usr-hook.pin.json")?
   same("pin problem", read.problem, "")?
+  let required = (env.get("USR_HOOK_REQUIRE_PIN") ?? "") == "1"
   guard let pinned = read.pin else {
+    expect(!required, "the proposed merge must pin a usr-hook release")?
     print "SKIP no usr-hook release is pinned in tools/sync/usr-hook.pin.json"
     return Ok()
   }
   let drift = usr_hook_release.drifted_paths(root, pinned.tag, usr_hook_release.release_inputs(root)?)?
   guard let changed = drift else {
+    expect(!required, "the proposed merge must include the pinned release commit in history")?
     print f"SKIP {pinned.tag} is not in local history; fetch it to compare"
     return Ok()
   }
-  if !changed.is_empty() and args.len() == 2 and args[1] == "--pending" {
+  if !required and !changed.is_empty() and args.len() == 2 and args[1] == "--pending" {
     print "Hook release pending. Pin the PR build before merging."
     return Ok()
   }
