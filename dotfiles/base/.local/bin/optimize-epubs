@@ -1,30 +1,38 @@
 #!/bin/sh
 set -eu
+usage='usage: optimize-epubs DIRECTORY'
+short=-h
+help=--help
+version=--version
 exec_mode=help
-case "$#:${1-}" in
-    0:|1:-h|1:--help)
-        cat <<'HELP'
-usage: optimize-epubs DIRECTORY
+if [ "$#" -gt 1 ]; then
+    printf '%s\n' "$usage" >&2
+    exit 2
+fi
+case "${1-"$help"}" in
+    "$short"|"$help")
+        cat <<HELP
+$usage
 Optimize visible EPUBs with optimize-epub. Existing outputs are skipped.
 OPTIMIZE_EPUB_JOBS sets parallelism (default 4). IMG_MEMORY_BUDGET defaults
 to 536870912 bytes per worker. Ctrl-C stops active workers at the next
 checkpoint and exits by SIGINT (130 in a shell). A second Ctrl-C during
 cleanup forces exit.
 
-  -h, --help  show this help
-  --version   show the source-tree version
+  $short, $help  show this help
+  $version   show the source-tree version
 
 Example:
   optimize-epubs books
 HELP
         ;;
-    1:--version)
-        printf '%s\n' 'optimize-epubs 1 (source sha256 0232aec140efc195)'
+    "$version")
+        printf '%s\n' 'optimize-epubs 1 (source sha256 efd547572df72409)'
         [ -t 1 ] || exit 0
         ;;
     *) exec_mode=run ;;
 esac
-if [ "${exec_mode:-}" != run ]; then
+if [ "$exec_mode" != run ]; then
     cat <<'OWNED_HELP'
 Maintained by Joshua Li: https://github.com/joshuarli/usr
 Bugs and features: work/tickets in that repository (follow its AGENTS.md), or its issue tracker.

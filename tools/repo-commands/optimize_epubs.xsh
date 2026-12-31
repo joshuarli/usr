@@ -37,10 +37,7 @@ proc reap() -> Result[Outcome, Error] {
 }
 
 proc main(...argv: List[Bytes]) [fs, process, env, error, io] {
-  guard argv.len() == 1 else {
-    eprint "usage: optimize-epubs DIRECTORY"
-    exit 2
-  }
+  guard argv.len() == 1 else { fail "expected a single directory from the launcher" }
   let root = argv[0] as Path
   if !(root.is_dir() ?? false) {
     eprint f"optimize-epubs: not a directory: {root}"

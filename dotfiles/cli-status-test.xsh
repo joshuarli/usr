@@ -295,6 +295,7 @@ proc epub_batch(f: Fixture) -> Result[Unit, Error] {
   let bare = invoke(f, "optimize-epubs")?
   xsh_test.same_int("bare help", bare.code, 0)?
   xsh_test.same("bare", bare.out, help.out)?
+  xsh_test.same_int("extra operand", invoke(f, "optimize-epubs", ["books", "books"])?.code, 2)?
   xsh_test.same("short", invoke(f, "optimize-epubs", ["-h"])?.out, help.out)?
   let digest = hash.sha256(fp"{source}/tools/repo-commands/optimize_epubs.xsh")?.hex().byte_slice(0, length: 16)
   xsh_test.same("version", invoke(f, "optimize-epubs", ["--version"])?.out, f"optimize-epubs 1 (source sha256 {digest})\n")?
