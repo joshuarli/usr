@@ -12,6 +12,7 @@ use journey
 use guest
 use resolve
 use sync_fetch
+use tty1
 
 error VmTestError = Failed
 
@@ -22,6 +23,47 @@ proc expect(condition: Bool, detail: Str) -> Result[Unit, Error] {
 
 proc same(label: Str, got: Str, want: Str) -> Result[Unit, Error] {
   expect(got == want, f"{label}: expected [{want}], got [{got}]")?
+  Ok()
+}
+
+proc filter_accepts(script: Str, sample: Str) -> Result[Bool, Error] {
+  let status = process.run(process.command_argv("/bin/sh", ["sh", "-c", script], stdin: bytes.from_text(sample), stdout: p"/dev/null", stderr: p"/dev/null"))?
+  Ok(status.exited_with(0))
+}
+
+proc tty1_tests() -> Result[Unit, Error] {
+  let prompt = tty1.screen_filter(.Prompt)
+  expect(!filter_accepts(prompt, "home-session: exiting\n")?, "pre-prompt screen accepted")?
+  expect(!filter_accepts(prompt, "josh@homevm ~ $\nOME_DESKTOP=dwl\n")?, "stale prompt before partial input accepted")?
+  expect(!filter_accepts(prompt, "josh@homevm ~ $ H\n")?, "partial input accepted")?
+  expect(filter_accepts(prompt, "home-session: exited\njosh@homevm ~ $           \n")?, "complete prompt rejected")?
+  let probe = tty1.screen_filter(.Probe)
+  expect(!filter_accepts(probe, "josh@homevm ~ $ zqvready\n")?, "probe missing its shifted first key accepted")?
+  expect(filter_accepts(probe, "josh@homevm ~ $ Hzqvready       \n")?, "complete probe rejected")?
+  let command = tty1.screen_filter(.Recovery)
+  expect(!filter_accepts(command, "josh@homevm ~ $ OME_DESKTOP=dwl home-session\n")?, "truncated recovery command accepted")?
+  expect(filter_accepts(command, "josh@homevm ~ $ HOME_DESKTOP=dwl home-session      \n")?, "complete recovery command rejected")?
+  let raw = tty1.mode_filter(true)
+  expect(filter_accepts(raw, "-isig -icanon -iexten -echo; min = 0; time = 0;\n")?, "ish raw mode rejected")?
+  expect(!filter_accepts(raw, "isig icanon iexten echo; min = 1; time = 0;\n")?, "canonical mode accepted as ish raw mode")?
+  expect(!filter_accepts(raw, "-icanon echo;\n")?, "raw mode with echo accepted")?
+  let canonical = tty1.mode_filter(false)
+  expect(filter_accepts(canonical, "isig icanon echo;\n")?, "canonical echo mode rejected")?
+  expect(!filter_accepts(canonical, "-icanon -echo;\n")?, "raw mode accepted as canonical echo mode")?
+  let temp = fs.tempdir()?
+  defer { temp.close()? }
+  let root = temp.host_path()?
+  let display = fp"{root}/vcs1"
+  let attributes = fp"{root}/vcsa1"
+  let row = "josh@homevm ~ $ HOME_DESKTOP=dwl home-session"
+  display.write(" ".repeat(80)? + row + " ".repeat(80 - row.count_chars())?)?
+  let recovery = tty1.cursor_check(display, attributes, .Recovery)
+  attributes.write(bytes.from_ints([2, 80, "josh@homevm ~ $ HOME_DESK".count_chars(), 1])?)?
+  expect(!filter_accepts(recovery, "")?, "suggested suffix after cursor accepted as typed")?
+  attributes.write(bytes.from_ints([2, 80, row.count_chars(), 1])?)?
+  expect(filter_accepts(recovery, "")?, "recovery text before cursor rejected")?
+  attributes.write(bytes.from_ints([2, 80, 81, 1])?)?
+  expect(!filter_accepts(recovery, "")?, "out-of-bounds cursor accepted")?
   Ok()
 }
 
@@ -1073,8 +1115,8 @@ proc main() -> Result[Int, Error] {
   if args.len() > 0 and args[0] == "publish" { return child_publish(args) }
   if args.len() > 0 and args[0] == "prune" { return child_prune(args) }
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "keys", "manifests", "checkpoint refusal", "provenance", "publication", "retention", "concurrent publishers", "reader during publication", "reader across processes", "export", "resolution", "command line", "CI workflow", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), key_tests(), manifest_tests(), refusal_tests(), provenance_tests(), publication_tests(), prune_tests(), publishers_tests(), reader_tests(), other_process_tests(), export_tests(), resolve_tests(), asked_tests(), workflow_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
+  let names = ["tty1 readiness", "qcode", "type steps", "targets and firmware", "argv", "vars store", "keys", "manifests", "checkpoint refusal", "provenance", "publication", "retention", "concurrent publishers", "reader during publication", "reader across processes", "export", "resolution", "command line", "CI workflow", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
+  let outcomes = [tty1_tests(), qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), key_tests(), manifest_tests(), refusal_tests(), provenance_tests(), publication_tests(), prune_tests(), publishers_tests(), reader_tests(), other_process_tests(), export_tests(), resolve_tests(), asked_tests(), workflow_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"
