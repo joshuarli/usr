@@ -6,7 +6,8 @@ const STATUSES = ["verified", "manual", "unverified", "unsupported"]
 ## The switches in harnesses.json that turn on a feature rather than a harness.
 export const FEATURE_SWITCHES = ["subagent-bridge", "devin-free", "fx-worker", "xfx-worker", "codex-bridge-worker", "vercel-token-pass", "pi-codex-api", "xfx-subscription"]
 
-const ROUTE_ORDER = "bridge-route-order"
+## The member of harnesses.json that ranks the bridge routes and is no switch.
+export const ROUTE_ORDER = "bridge-route-order"
 
 ## An inventory the doctor refuses to read.
 export error CapabilityError = Invalid

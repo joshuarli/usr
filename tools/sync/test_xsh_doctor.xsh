@@ -95,7 +95,7 @@ proc switch(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
 }
 
 proc harness_names(c: xp.Case) -> Result[List[Str], Error] {
-  Ok(json.read(fp"{c.root}/harnesses.json")?.require(Map[Any])?.keys())
+  Ok([name for name in json.read(fp"{c.root}/harnesses.json")?.require(Map[Any])?.keys() if name != sync_capabilities.ROUTE_ORDER])
 }
 
 proc only(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
@@ -261,7 +261,7 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   healthy(c)?
   let seen = recorded(observe(c, true)?)
-  let source = xp.reference(MODULE, HEALTHY, fp"{xp.fixtures()?}/{MODULE}", "", false)?
+  let source = xp.reference(MODULE, HEALTHY, fp"{xp.fixtures()?}/{MODULE}", env.get(xp.OVERLAY) ?? "", false)?
   let text = source.read_text()?
   let marker = "\"quiet_stderr\": []"
   let at = text.find(marker) ?? -1

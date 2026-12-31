@@ -166,18 +166,16 @@ proc host_token(api_url: Str) -> Str? {
   null
 }
 
-## The transport the environment selects: gh when it is installed and can address the API host,
-## else HTTP. As in gh, GH_TOKEN and GITHUB_TOKEN belong to github.com; any other host takes
-## GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN.
+## Use HTTP for explicit host credentials. Only gh can read its stored account.
 export proc default_transport() -> Result[Transport, Error] {
   let api_url = configured_api()?
   let host = if api_url == API_URL { PUBLIC_HOST } else { split_url(api_url).netloc }
-  if api_url == rest_base(host) {
+  let token = host_token(api_url)
+  if token == null and api_url == rest_base(host) {
     if let Ok(found) = process.which("gh") {
       return Ok(Transport(kind: .GhCli, executable: found.display(), host: host, token: null, api_url: api_url))
     }
   }
-  let token = host_token(api_url)
   if token != null and !carries_credentials(api_url) {
     return Err(api_error("refusing to send a GitHub token to " + api_url + "; the API URL must use https"))
   }

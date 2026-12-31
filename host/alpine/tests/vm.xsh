@@ -449,6 +449,15 @@ proc dump_graphical_state(rig: guest.Rig, label: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
+proc wait_tty1(rig: guest.Rig, condition: Str, label: Str) -> Result[Unit, Error] {
+  let status = guest.run_code(rig, f"for i in $(seq 90); do {condition} && break; sleep 1; done; {condition}", 120000)?
+  if status != 0 {
+    dump_graphical_state(rig, label)?
+    return Err(fail(label))
+  }
+  Ok()
+}
+
 proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig)?
@@ -499,10 +508,20 @@ proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Resu
   vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   guest.must(rig, "! pidof Xwayland >/dev/null")?
   guest.must(rig, "kill $(pidof tinyland)")?
-  # The login shell exists before it can receive QMP keystrokes. Check its prompt on the active console.
-  let ready = "! pidof tinyland >/dev/null && ps -o user,tty,args | grep -Eq \"^josh *4,1 *(-sh|/home/josh/[.]local/bin/ish)$\" && tr -s ' \\n' ' ' < /dev/vcs1 | grep -q ' [$] *$'"
-  guest.must(rig, f"for i in $(seq 90); do {ready} && break; sleep 1; done; {ready}", 120000)?
-  vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("HOME_DESKTOP=dwl home-session\n")?, 30000)?
+  let screen = vm_qemu.tty_cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Prompt)
+  let ish = f"ps -o user,tty,args | grep -Eq '^josh *4,1 */home/josh/[.]local/bin/ish$' && stty -F /dev/tty1 -a | {vm_qemu.tty_mode_filter(true)}"
+  let shell = f"ps -o user,tty,args | grep -Eq '^josh *4,1 *-sh$' && stty -F /dev/tty1 -a | {vm_qemu.tty_mode_filter(false)}"
+  let ready = f"! pidof tinyland >/dev/null && test \"$(cat /sys/class/tty/tty0/active)\" = tty1 && {{ {{ {ish}; }} || {{ {shell}; }}; }} && {screen}"
+  wait_tty1(rig, ready, "tty1 shell was not ready")?
+  let qmp = fp"{rig.work}/qmp.sock"
+  vm.qmp_run(qmp, vm_qemu.type_steps(vm_qemu.TTY_PROBE)?, 30000)?
+  wait_tty1(rig, vm_qemu.tty_cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Probe), "tty1 keyboard probe was not received")?
+  let clear = json.encode({keys: [{type: "qcode", data: "ctrl"}, {type: "qcode", data: "u"}]})?
+  vm.qmp_run(qmp, [.QmpExecute("send-key", clear, vm.QmpMutation), .QmpDelay(120)], 30000)?
+  wait_tty1(rig, ready, "tty1 keyboard probe was not cleared")?
+  vm.qmp_run(qmp, vm_qemu.type_steps(vm_qemu.TTY_RECOVERY)?, 30000)?
+  wait_tty1(rig, vm_qemu.tty_cursor_check(p"/dev/vcs1", p"/dev/vcsa1", .Recovery), "tty1 recovery command was not received intact")?
+  vm.qmp_run(qmp, vm_qemu.type_steps("\n")?, 30000)?
   let dwl_started = guest.run_code(rig, "for i in $(seq 90); do pidof dwl >/dev/null && break; sleep 1; done; pidof dwl >/dev/null")?
   if dwl_started != 0 {
     dump_graphical_state(rig, "dwl recovery session did not start")?
