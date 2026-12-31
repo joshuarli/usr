@@ -39,6 +39,10 @@ pure rollup_reply(nodes: List[Any], total: Int, cursor: Str?) -> Map[Any] {
 }
 
 proc github_routes(base: Str) -> Result[List[Route], Error] {
+  event_routes(base, "pull_request")
+}
+
+proc event_routes(base: Str, event: Str) -> Result[List[Route], Error] {
   let jobs_path = f"repos/{harness.REPO}/actions/runs/{FETCH_RUN}/jobs"
   let second_page = f"repositories/1/actions/runs/{FETCH_RUN}/jobs?filter=all&per_page=100&page=2"
   let status: Map[Any] = {
@@ -84,7 +88,7 @@ proc github_routes(base: Str) -> Result[List[Route], Error] {
     path: ".github/workflows/backend.yml",
     run_number: 7,
     run_attempt: 1,
-    event: "pull_request",
+    event: event,
     status: "completed",
     conclusion: "success",
     head_sha: harness.SHA_A,
@@ -198,6 +202,28 @@ proc test_fetch_through_gh_feeds_collect(suite: harness.Suite) -> Result[Unit, E
   harness.finish(ctx)
 }
 
+proc test_merge_group(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "merge-group")?
+  let bin = install_gh(ctx, event_routes("https://api.github.com", "merge_group")?)?
+  let receipts = fp"{ctx.tmp}/group.json"
+  let flags = fetch_args(receipts, f"{FETCH_RUN}")
+  let missing = harness.invoke_in(suite, ctx.tmp, flags, {PATH: bin.display()})?
+  harness.exited("unknown target", missing, 1)?
+  harness.has("need explicit branch", missing.stderr, "merge_group requires --branch")?
+  harness.check("no assumed rules", !receipts.exists()?)?
+  harness.succeeded("fetch group", harness.invoke_in(suite, ctx.tmp, flags + ["--branch", "main"], {PATH: bin.display()})?)?
+  let result = harness.invoke(ctx, ["inspect", "--receipts", receipts.display(), "--limit", "1"])?
+  harness.succeeded("inspect group", result)?
+  let output = fp"{ctx.tmp}/summary.json"
+  output.write(result.stdout)?
+  let report = harness.jread(output)?
+  harness.eq_int("omitted", harness.at_int(report, ["omitted_successful_jobs"])?, 2)?
+  harness.eq_json("combined jobs before display limit", harness.at(report, ["merge_group"])?, {
+    combined_sha: harness.SHA_A, timed_jobs: 3, observed_job_seconds: 180.0,
+  })?
+  harness.finish(ctx)
+}
+
 proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -> Result[Unit, Error] {
   let ctx = harness.context(suite, "inspect-receipt")?
   let receipts = fetch_with_gh(ctx, default_routes()?)?
@@ -223,6 +249,7 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   output.write(result.stdout)?
   let report = harness.jread(output)?
   harness.eq_int("attempt", harness.at_int(report, ["run_attempt"])?, 2)?
+  harness.check("ordinary run", jv.member(harness.at_map(report, [])?, "merge_group") == null)?
   harness.eq_int("observed", harness.at_int(report, ["observed_jobs"])?, 7)?
   harness.eq_int("omitted", harness.at_int(report, ["omitted_successful_jobs"])?, 1)?
   let seen = harness.at_list(report, ["jobs"])?
@@ -624,6 +651,7 @@ proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
+  failures += harness.report("fetch and inspect a combined merge group", test_merge_group(suite))
   failures += harness.report("fake server accepts a request while serving another", test_fake_server_accepts_while_serving(suite))
   failures += harness.report("fetch over http sends a host only its own token", test_fetch_over_http_sends_a_host_only_its_own_token(suite))
   failures += harness.report("explicit tokens select direct HTTP", test_token_transport(suite))

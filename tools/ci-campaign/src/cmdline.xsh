@@ -778,7 +778,7 @@ pure commands() -> List[CommandSpec] {
       options: [
         option("--repo", KindText, true, [], null, "owner/name"),
         option("--run-id", KindWhole, true, [], null, "workflow run ID"),
-        option("--branch", KindText, false, [], null, "branch whose required checks define the gates (default: the repository's default branch)"),
+        option("--branch", KindText, false, [], null, "branch whose required checks define the gates (required for merge_group, otherwise the default branch)"),
         option("--out", KindText, true, [], null, "receipts bundle to write"),
       ],
     ),
