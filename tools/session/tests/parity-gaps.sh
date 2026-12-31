@@ -21,19 +21,17 @@ run_report() {
 }
 printf '%s\377%s\n' '{"type":"message","timestamp":"2026-12-21T00:00:00Z","ignored":"' '","message":{"role":"assistant","model":"m","usage":{"input":1}}}' > "$file"
 run_report "$baseline" > "$scratch/before" 2> "$scratch/before.err"
-if run_report "$root" > "$scratch/after" 2> "$scratch/after.err"; then
-  printf 'expected current consumer to reject invalid UTF-8 in an ignored field\n' >&2
-  exit 1
-fi
+unlink "$scratch/bin/jaq"
+run_report "$root" > "$scratch/after"
+cmp "$scratch/before" "$scratch/after"
 model=$("$jaq" -r '.models[0].model' "$scratch/before")
 [ "$model" = m ]
-printf 'invalid UTF-8 in ignored field: baseline accepts; current consumer rejects\n'
+ln -s "$jaq" "$scratch/bin/jaq"
 printf '%s\n' '{"type":"message","timestamp":"2026-12-21T00:00:00Z","ignored":999999999999999999999999999999999999,"message":{"role":"assistant","model":"m","usage":{"input":1}}}' > "$file"
 run_report "$baseline" > "$scratch/before" 2> "$scratch/before.err"
-if run_report "$root" > "$scratch/after" 2> "$scratch/after.err"; then
-  printf 'expected current consumer to reject an oversized integer in an ignored field\n' >&2
-  exit 1
-fi
+unlink "$scratch/bin/jaq"
+run_report "$root" > "$scratch/after"
+cmp "$scratch/before" "$scratch/after"
 count=$("$jaq" -r '.models | length' "$scratch/before")
 [ "$count" = 1 ]
-printf 'oversized integer in ignored field: baseline counts call; current consumer rejects\n'
+printf 'Pi ignored fields match the pinned baseline for invalid UTF-8 and oversized integers\n'

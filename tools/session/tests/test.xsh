@@ -1281,17 +1281,25 @@ proc cost_rejects_invalid_utf8() -> Result[Unit, Error] {
   pi.write(invalid)?
   let codex = fp"{home}/.codex/sessions/rollout-invalid.jsonl"
   codex.parent().mkdir(true)?
-  codex.write(invalid)?
+  codex.write(b"{\"type\":\"event_msg\",\"payload\":\"\xff\"}\n")?
   for harness in ["pi", "codex"] {
     let ran = tool(home, ["cost", harness, "--since", "2026-12-20T00:00:00Z", "--json"])?
     expect(ran.code == 1, f"cost {harness} accepted invalid UTF-8: {ran.out} {ran.err}")?
   }
-  let oversized = r"""{"ignored":999999999999999999999999999999999999}""" + "\n"
+  let oversized = r"""{"timestamp":999999999999999999999999999999999999}""" + "\n"
   pi.write(oversized)?
   codex.write(oversized)?
   for harness in ["pi", "codex"] {
     let ran = tool(home, ["cost", harness, "--since", "2026-12-20T00:00:00Z", "--json"])?
     expect(ran.code == 1, f"cost {harness} accepted an oversized integer: {ran.out} {ran.err}")?
+  }
+  let extras = b"\"unused\":\"\xff\",\"ignored\":999999999999999999999999999999999999,"
+  let prefix = bytes.concat([b"{malformed\n{\"timestamp\":\"2026-12-21T00:00:00Z\",", extras])
+  pi.write(bytes.concat([prefix, b"\"type\":\"message\",\"message\":{\"role\":\"assistant\",\"model\":\"m\",\"usage\":{\"input\":1}}}\n"]))?
+  codex.write(bytes.concat([prefix, b"\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":1}}}}\n"]))?
+  for harness in ["pi", "codex"] {
+    let ran = tool(home, ["cost", harness, "--since", "2026-12-20T00:00:00Z", "--json"])?
+    expect(ran.code == 0 and "\"calls\": 1" in ran.out, f"cost {harness} lost a valid row: {ran.out} {ran.err}")?
   }
   Ok()
 }

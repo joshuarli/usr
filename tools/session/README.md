@@ -212,12 +212,13 @@ timestamp in `unknown_timestamp_calls`. Pi's recorded catalog `cost` object is
 not used; the report counts tokens only.
 
 Pi and Codex cost reports read transcript records as a stream and do not invoke
-`jaq`. Malformed JSON lines are skipped, and invalid UTF-8 fails the report.
-Codex rejects a non-null `last_token_usage` that is not an object. The typed
-reader still differs from the previous projection for invalid UTF-8 in ignored
-fields and integers outside the signed 64-bit range; qualification remains open.
-To reproduce both differences with a checkout of `7008648d` and the pinned jaq
-3.1.2 executable, run:
+`jaq`. The decoder selects top-level fields before converting their values.
+An oversized integer or invalid UTF-8 inside an unselected value does not
+discard the row. Selected values, including entire message and payload
+objects, still have to fit XSH integers and use valid UTF-8. Malformed
+JSON lines are skipped. Codex rejects a non-null `last_token_usage` that
+is not an object. To check byte-for-byte report parity on the two ignored
+field cases, use a checkout of `7008648d` and the pinned jaq 3.1.2 executable.
 
 ```sh
 JAQ=/path/to/jaq sh tools/session/tests/parity-gaps.sh /path/to/checkout

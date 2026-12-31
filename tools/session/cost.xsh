@@ -388,10 +388,10 @@ proc pi_report(request: Request) -> Result[Int, Error] {
     let session = header.id ?? "unknown"
     var position = 0
     for line in Path(name).bytes_lines()? {
-      let raw = match json.decode(line.utf8()?) {
+      let raw = match json.project(line, ["timestamp", "id", "type", "message"]) {
         Ok(value) => value
         Err(CodecError.Overflow {..}) => { return Err(transcript.SessionError.Failed(f"JSON number out of range in {name}")) }
-        Err(_) => { continue }
+        Err(_) => { let _ = line.utf8()?; continue }
       }
       if view.text_member(raw, "type") != "message" { continue }
       let message = view.member(raw, "message")
@@ -497,10 +497,10 @@ proc codex_report(request: Request) -> Result[Int, Error] {
     var active_model = "unknown"
     var position = 0
     for line in location.bytes_lines()? {
-      let raw = match json.decode(line.utf8()?) {
+      let raw = match json.project(line, ["timestamp", "ordinal", "type", "payload"]) {
         Ok(value) => value
         Err(CodecError.Overflow {..}) => { return Err(transcript.SessionError.Failed(f"JSON number out of range in {name}")) }
-        Err(_) => { continue }
+        Err(_) => { let _ = line.utf8()?; continue }
       }
       let kind = view.text_member(raw, "type") ?? ""
       let payload = view.member(raw, "payload")
