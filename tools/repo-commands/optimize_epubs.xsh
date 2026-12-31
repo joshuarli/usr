@@ -6,9 +6,12 @@ const USAGE = """
 usage: optimize-epubs DIRECTORY
 Optimize visible EPUBs with optimize-epub. Existing outputs are skipped.
 OPTIMIZE_EPUB_JOBS sets parallelism (default 4). IMG_MEMORY_BUDGET defaults
-to 536870912 bytes per worker. Ctrl-C stops active workers before exit.
+to 536870912 bytes per worker. Ctrl-C stops active workers at the next
+checkpoint and exits by SIGINT (130 in a shell). A second Ctrl-C during
+cleanup forces exit.
 
   -h, --help  show this help
+  --version   show the source-tree version
 
 Example:
   optimize-epubs books
@@ -29,8 +32,8 @@ proc checkpoint() [process, error, io] {
   return when signals.is_empty()
   let signal = signals[0]
   eprint "optimize-epubs: interrupted"
-  for child in running { child.cancel(signal:, kill_after: 2s) }
   process.set_signal_action(signal, "default")
+  for child in running { child.cancel(signal:, kill_after: 2s) }
   process.kill(process.current_pid()?, signal:)
 }
 
@@ -51,7 +54,7 @@ proc reap() -> Result[Outcome, Error] {
 }
 
 proc main(...argv: List[Bytes]) [fs, process, env, error, io] {
-  if argv == [b"-h"] or argv == [b"--help"] { footer.help(USAGE); return }
+  if argv.is_empty() or argv == [b"-h"] or argv == [b"--help"] { footer.help(USAGE); return }
   guard argv.len() == 1 else {
     eprint "usage: optimize-epubs DIRECTORY"
     exit 2

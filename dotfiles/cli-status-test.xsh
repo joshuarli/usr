@@ -288,7 +288,15 @@ esac""")?
 proc epub_batch(f: Fixture) -> Result[Unit, Error] {
   stub(f, "rg", "exit 99")?
   stub(f, "xargs", "exit 98")?
-  xsh_test.has("usage", invoke(f, "optimize-epubs", ["--help"])?.out, "optimize-epubs DIRECTORY")?
+  let help = invoke(f, "optimize-epubs", ["--help"])?
+  xsh_test.has("usage", help.out, "optimize-epubs DIRECTORY")?
+  xsh_test.has("interrupt", help.out, "130 in a shell")?
+  xsh_test.has("footer", help.out, "Maintained by Joshua Li")?
+  let bare = invoke(f, "optimize-epubs")?
+  xsh_test.same_int("bare help", bare.code, 0)?
+  xsh_test.same("bare", bare.out, help.out)?
+  xsh_test.same("short", invoke(f, "optimize-epubs", ["-h"])?.out, help.out)?
+  xsh_test.same("version", invoke(f, "optimize-epubs", ["--version"])?.out, "optimize-epubs 1 (source tree)\n")?
   stub(f, "optimize-epub", r"""
 printf '%s:%s\n' "$IMG_MEMORY_BUDGET" "$1"
 exit "${BOOK_EXIT:-0}"
@@ -316,16 +324,36 @@ exit "${BOOK_EXIT:-0}"
   xsh_test.same_int("invalid root", invoke(f, "optimize-epubs", ["missing"])?.code, 2)?
   fp"{folder}/next.epub".write("")?
   stub(f, "optimize-epub", r"""
-trap 'echo stopped >>events; exit 0' TERM
-mkfifo pending
-exec 3<>pending
-echo started >>events
-kill -TERM "$PPID"
-read -r line <&3
+set -eu
+cd "$SCENARIO"
+if mkdir first 2>/dev/null; then
+  trap 'echo stopped >>events; exit 0' TERM QUIT
+  mkfifo pending
+  exec 3<>pending
+  echo started >>events
+  echo ready >ready
+  read -r line <&3
+else
+  read -r line <ready
+  echo second >>events
+  if [ "$SCENARIO" = fatal ]; then exit 255; fi
+  trap 'exit 0' TERM QUIT
+  exec 3<>pending
+  kill -"$SCENARIO" "$PPID"
+  read -r line <&3
+fi
 """)?
-  let interrupted = invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: "1"})?
-  xsh_test.same_int(interrupted.err, interrupted.code, -15)?
-  xsh_test.same("cancel active child before exit", fp"{f.root}/events".read_text()?, "started\nstopped\n")
+  for scenario in ["fatal", "TERM", "QUIT"] {
+    let dir = fp"{f.root}/{scenario}"
+    dir.mkdir()?
+    let fifo = run.capture --text mkfifo f"{dir}/ready"
+    xsh_test.same_int("control pipe", fifo.status.shell_code()?, 0)?
+    let stopped = invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: "2", SCENARIO: scenario})?
+    let expected = if scenario == "fatal" { 124 } else if scenario == "TERM" { -15 } else { -3 }
+    xsh_test.same_int(stopped.err, stopped.code, expected)?
+    xsh_test.same("cancel sibling", fp"{dir}/events".read_text()?, "started\nsecond\nstopped\n")?
+  }
+  Ok()
 }
 
 proc epub_cleanup_and_original_status(f: Fixture) -> Result[Unit, Error] {
