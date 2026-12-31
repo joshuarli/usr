@@ -226,6 +226,13 @@ export proc launcher_proof(record: Path, claims: Map[sync_ownership.Claim], file
   Ok(if file.is_symlink()? { .LinkMatch } else { .FileMatch })
 }
 
+## Interpret the complete elf.inspect kind vocabulary at the API boundary.
+export pure is_elf(kind: Str) -> Result[Bool, Error] {
+  return Ok(false) when kind == "not-elf"
+  return Ok(true) when kind in ["none", "relocatable", "executable", "shared", "core", "unknown"]
+  Err(InventoryError.Invalid("unrecognized elf.inspect kind"))
+}
+
 ## Observe local launchers, alternate PATH providers, and the installed Codex rg bundle.
 export proc observations(names: List[Str], home: Path, search: Str, record: Path) -> Result[List[ExecutableObservation], Error] {
   let claims = sync_ownership.load(record)?
@@ -260,7 +267,7 @@ export proc observations(names: List[Str], home: Path, search: Str, record: Path
         seen = seen.add(identity)
         let digest = hash.sha256(file)?.hex()
         let info = elf.inspect(file)?
-        let linkage = if info.type == "not-elf" { null } else {
+        let linkage = if !is_elf(info.type)? { null } else {
           let libraries = [name for name in info.needed if "/" not in name]
           ElfLinkage(machine: info.machine, interpreter: info.interpreter != "", needed: libraries,
                      path_dependencies: info.needed.len() - libraries.len())

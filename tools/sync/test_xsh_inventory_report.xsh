@@ -37,7 +37,8 @@ let sample = fp"{alternate}/sample"
 sample.symlink(to: p"/bin/sh")?
 let shell = sync_inventory.observations(["sample"], home, alternate.display(), record)?
 let executable = elf.inspect(p"/bin/sh")?
-if executable.type != "not-elf" {
+xp.expect(sync_inventory.is_elf("new-kind") is Err(_), "unknown inspection vocabulary must fail")?
+if sync_inventory.is_elf(executable.type)? {
   if let info = shell[0].providers[0].elf_linkage {
     xp.same("machine", info.machine, executable.machine)?
     xp.expect(info.interpreter == (executable.interpreter != ""), "ELF interpreter status")?
