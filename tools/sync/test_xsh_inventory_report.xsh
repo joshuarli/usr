@@ -28,7 +28,7 @@ xp.same_int("managed fd has a single receipt", rows[0].providers.len(), 1)?
 xp.same_int("launcher target bytes", rows[0].providers[0].bytes, 7)?
 xp.same("launcher target sha256", rows[0].providers[0].sha256, hash.sha256(b"fixture").hex())?
 xp.same_int("duplicate PATH entries collapse and distinct copies remain", rows[1].providers.len(), 2)?
-xp.expect(rows[1].providers[0].source == "bundled" and rows[1].providers[1].source == "alternate", "provider sources")?
+xp.expect(rows[1].providers[0].source == .Bundled and rows[1].providers[1].source == .Alternate, "provider sources")?
 xp.expect(rows[2].providers.is_empty(), "no receipt for missing program")?
 fp"{package}/codex-path/rg".remove()?
 fp"{alternate}/rg".hardlink(at: fp"{managed}/rg")?
@@ -53,8 +53,11 @@ xp.same_int("desktop profile assumptions", profiles.len(), 10)?
 for profile in profiles {
   xp.expect("fd" in profile.tools and "rg" in profile.tools and "gh" in profile.tools, "desktop selection omits a target utility")?
 }
-let results = report.get("observations")?.require(List[sync_inventory.ExecutableObservation])?
+type Receipt = {source: Str, bytes: Int, sha256: Str}
+type Observation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Receipt]}
+let results = report.get("observations")?.require(List[Observation])?
 let rg = [row for row in results if row.name == "rg"]
 xp.same_int("rg observation count", rg.len(), 1)?
 xp.expect(!rg[0].local_bin and rg[0].alternate and !rg[0].bundled, "report must distinguish providers")?
+xp.same("wire source", rg[0].providers[0].source, "alternate")?
 print "inventory observations passed"

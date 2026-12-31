@@ -196,10 +196,11 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
 }
 
-enum ProviderSource { LocalBin, Alternate, Bundled }
+## Location of the first observed name for the file.
+export enum ProviderSource { LocalBin, Alternate, Bundled }
 type Candidate = {source: ProviderSource, path: Path}
 ## Logical file length and content digest, independent of launcher spelling.
-export type Provider = {source: Str, bytes: Int, sha256: Str}
+export type Provider = {source: ProviderSource, bytes: Int, sha256: Str}
 ## Observations do not establish absence outside the locations examined.
 export type ExecutableObservation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Provider]}
 ## Declared tools, launchers and prerequisites for a specific host selection.
@@ -243,12 +244,9 @@ export proc observations(names: List[Str], home: Path, search: Str) -> Result[Li
         if stat.dev != after.dev or stat.ino != after.ino or stat.size != after.size or stat.mtime_ns != after.mtime_ns {
           return Err(InventoryError.Invalid(f"{name} changed during inventory"))
         }
-        let source = match candidate.source {
-          LocalBin => { local_bin = true; "local_bin" }
-          Bundled => "bundled"
-          Alternate => { alternate = true; "alternate" }
-        }
-        yield Provider(source:, bytes: stat.size, sha256: digest)
+        if candidate.source == .LocalBin { local_bin = true }
+        if candidate.source == .Alternate { alternate = true }
+        yield Provider(source: candidate.source, bytes: stat.size, sha256: digest)
       }
     }
     rows += [ExecutableObservation(name:, local_bin:, alternate:, bundled:, providers:)]
