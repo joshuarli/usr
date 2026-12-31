@@ -211,6 +211,20 @@ without a usage object in `missing_usage_calls` and requests without a recorded
 timestamp in `unknown_timestamp_calls`. Pi's recorded catalog `cost` object is
 not used; the report counts tokens only.
 
+Pi and Codex cost reports read transcript records as a stream and do not invoke
+`jaq`. Malformed JSON lines are skipped, and invalid UTF-8 fails the report.
+Codex rejects a non-null `last_token_usage` that is not an object. The typed
+reader still differs from the previous projection for invalid UTF-8 in ignored
+fields and integers outside the signed 64-bit range; qualification remains open.
+To reproduce both differences with a checkout of `7008648d` and the pinned jaq
+3.1.2 executable, run:
+
+```sh
+JAQ=/path/to/jaq sh tools/session/tests/parity-gaps.sh /path/to/checkout
+```
+
+The witness checks the jaq SHA-256 before running.
+
 `cost xfx` also prints `unresolved_effects` for embedded xd effects in `doubt`
 or `unknown` state, from every session in the store regardless of the time
 window, until an operator resolves them with `xd.xsh resolve`; `unknown` stays

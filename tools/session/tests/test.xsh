@@ -1235,10 +1235,13 @@ proc pi_scan_and_cost_keep_audit_coverage() -> Result[Unit, Error] {
     f"""{{"type":"session","version":3,"id":"pi-unknown","timestamp":"2026-12-20T16:50:00.000Z","cwd":"{dir}","parentSession":null}}""",
     r"""{"type":"message","id":"x1","parentId":null,"timestamp":"2026-12-20T17:10:00.000Z","message":{"role":"assistant","model":"deepseek-v4.1-flash","responseId":"resp_unknown_1","content":[{"type":"text","text":"partial"}],"usage":{"input":120,"output":null,"cacheRead":40}}}""",
     r"""{"type":"message","id":"x2","parentId":"x1","timestamp":"2026-12-20T17:11:00.000Z","message":{"role":"assistant","model":"deepseek-v4.1-flash","responseId":"resp_unknown_2","content":[{"type":"text","text":"no usage"}]}}""",
-    r"""{"type":"message","id":"x3","parentId":"x2","message":{"role":"assistant","model":"deepseek-v4.1-flash","responseId":"resp_unknown_3","content":[{"type":"text","text":"no timestamp"}],"usage":{"input":5,"output":5}}}"""
+    r"""{"type":"message","id":"x3","parentId":"x2","message":{"role":"assistant","model":"deepseek-v4.1-flash","responseId":"resp_unknown_3","content":[{"type":"text","text":"no timestamp"}],"usage":{"input":5,"output":5}}}""",
+    "{malformed",
+    "null"
   ])?
   fp"{home}/.pi/agent/sessions/p/2026-12-20_copy.jsonl".write(fp"{home}/.pi/agent/sessions/p/2026-12-20_{identifier}.jsonl".read_text()?)?
-  let exact = tool(home, ["cost", "pi", @window, "--json"])?
+  let no_jaq = fixture_bin(home, "jaq", "#!/bin/sh\nexit 127\n", home)?
+  let exact = tool(home, ["cost", "pi", @window, "--json"], overlay: no_jaq)?
   expect(exact.code == 0, f"cost pi: {exact.code} {exact.err}")?
   let report = json.decode(exact.out)?
   expect(view.text_member(report, "harness") == "pi", "cost pi harness")?
@@ -1269,6 +1272,30 @@ proc pi_scan_and_cost_keep_audit_coverage() -> Result[Unit, Error] {
   Ok()
 }
 
+proc cost_rejects_invalid_utf8() -> Result[Unit, Error] {
+  let home = fresh("cost-invalid-utf8")?
+  let invalid = bytes.concat([bytes.from_text("{\"type\":\"message\",\"message\":\""), bytes.from_ints([255])?,
+                              bytes.from_text("\"}\n")])
+  let pi = fp"{home}/.pi/agent/sessions/p/invalid.jsonl"
+  pi.parent().mkdir(true)?
+  pi.write(invalid)?
+  let codex = fp"{home}/.codex/sessions/rollout-invalid.jsonl"
+  codex.parent().mkdir(true)?
+  codex.write(invalid)?
+  for harness in ["pi", "codex"] {
+    let ran = tool(home, ["cost", harness, "--since", "2026-12-20T00:00:00Z", "--json"])?
+    expect(ran.code == 1, f"cost {harness} accepted invalid UTF-8: {ran.out} {ran.err}")?
+  }
+  let oversized = r"""{"ignored":999999999999999999999999999999999999}""" + "\n"
+  pi.write(oversized)?
+  codex.write(oversized)?
+  for harness in ["pi", "codex"] {
+    let ran = tool(home, ["cost", harness, "--since", "2026-12-20T00:00:00Z", "--json"])?
+    expect(ran.code == 1, f"cost {harness} accepted an oversized integer: {ran.out} {ran.err}")?
+  }
+  Ok()
+}
+
 proc codex_cost_counts_each_token_count_once() -> Result[Unit, Error] {
   let home = fresh("codex-cost")?
   let repo = fresh("codex-cost-repo")?
@@ -1284,7 +1311,9 @@ proc codex_cost_counts_each_token_count_once() -> Result[Unit, Error] {
     r"""{"timestamp":"2026-12-20T17:02:01Z","ordinal":6,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":10,"output_tokens":5}}}}""",
     r"""{"timestamp":"2026-12-20T17:03:00Z","ordinal":7,"type":"event_msg","payload":{"type":"token_count","info":null}}""",
     r"""{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":999,"output_tokens":99}}}}""",
-    r"""{"timestamp":"2026-12-20T18:00:00Z","ordinal":9,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":7,"output_tokens":7}}}}"""
+    r"""{"timestamp":"2026-12-20T18:00:00Z","ordinal":9,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":7,"output_tokens":7}}}}""",
+    "{malformed",
+    "null"
   ])?
   let copy = fp"{home}/.codex/archived_sessions/rollout-2026-12-20T17-00-00-codex-a.jsonl"
   jsonl(copy, [
@@ -1299,7 +1328,8 @@ proc codex_cost_counts_each_token_count_once() -> Result[Unit, Error] {
     r"""{"timestamp":"2026-12-20T17:06:00Z","ordinal":2,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":1000,"cached_input_tokens":900,"cache_write_input_tokens":0,"output_tokens":100,"reasoning_output_tokens":10}}}}"""
   ])?
   let window = ["cost", "codex", "--since", "2026-12-20T16:54:58Z", "--until", "2026-12-20T18:00:00Z"]
-  let exact = tool(home, [@window, "--json"])?
+  let no_jaq = fixture_bin(home, "jaq", "#!/bin/sh\nexit 127\n", home)?
+  let exact = tool(home, [@window, "--json"], overlay: no_jaq)?
   expect(exact.code == 0, f"cost codex: {exact.code} {exact.err}")?
   let report = json.decode(exact.out)?
   expect(view.text_member(report, "harness") == "codex", "cost codex harness")?
@@ -1341,6 +1371,12 @@ proc codex_cost_counts_each_token_count_once() -> Result[Unit, Error] {
   let missing_home = fresh("codex-cost-missing")?
   let missing = tool(missing_home, ["cost", "codex", "--since", "2026-12-20T16:54:58Z"])?
   expect(missing.code == 1 and "no session store" in missing.err, f"cost codex missing: {missing.code} {missing.err}")?
+  let invalid_home = fresh("codex-cost-invalid")?
+  jsonl(fp"{invalid_home}/.codex/sessions/rollout-invalid.jsonl", [
+    r"""{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":4}}}"""
+  ])?
+  let invalid = tool(invalid_home, [@window, "--json"], overlay: no_jaq)?
+  expect(invalid.code == 1 and "invalid last_token_usage" in invalid.err, f"cost codex invalid usage: {invalid.code} {invalid.err}")?
   let help = tool(home, ["cost", "--help"])?
   expect(help.code == 0 and "{claude,codex,pi,xfx}" in help.out, f"cost help: {help.code} {help.err}")?
   Ok()
@@ -1844,6 +1880,7 @@ let results = [
   report("fx evidence stays readable after adoption and removal", fx_evidence_stays_readable_after_xfx_adoption_and_removal()),
   report("pi exact latest and handoff fixture", pi_exact_latest_and_handoff_fixture()),
   report("pi scan and cost keep audit coverage", pi_scan_and_cost_keep_audit_coverage()),
+  report("cost rejects invalid UTF-8", cost_rejects_invalid_utf8()),
   report("codex cost counts each token_count event once", codex_cost_counts_each_token_count_once()),
   report("codex history stays readable read-only", codex_history_stays_readable_read_only()),
   report("xd backup restore preserves state and classifies doubt", xd_backup_restore_preserves_state_and_classifies_doubt()),
