@@ -341,6 +341,7 @@ proc build_remote_exec_script(
   exit_remote: Str,
   codex_bypass: Bool,
   resume_id: Str?,
+  timeout: Int?,
 ) -> Str {
   var cmd = ""
   if harness == "codex" {
@@ -378,9 +379,10 @@ proc build_remote_exec_script(
   "export PATH\n" +
   "cd " + sh_quote(cwd) + " || { printf '%s\\n' 127 > " + sh_quote(exit_remote) + "; exit 127; }\n" +
   "set +e\n" +
-  resources.register_script(sh_quote(remote_run_dir + "/pid"), sh_quote(harness), sh_quote(Path(remote_run_dir).basename()), sh_quote(Path(cwd).basename())) + "\n" +
+  resources.register_script(sh_quote(remote_run_dir + "/pid"), sh_quote(harness), sh_quote(Path(remote_run_dir).basename()), sh_quote(Path(cwd).basename()), timeout) + "\n" +
   cmd + "\n" +
   r"""rc=$?""" + "\n" +
+  resources.complete_script(sh_quote(events_remote)) + "\n" +
   r"""printf '%s\n' "$rc" > """ + sh_quote(exit_remote + ".tmp") + " && mv -f " + sh_quote(exit_remote + ".tmp") + " " + sh_quote(exit_remote) + "\n" +
   r"""exit $rc""" + "\n"
 }
@@ -397,6 +399,7 @@ proc launch_remote(
   tmux_session: Str,
   turn: Int,
   resume_id: Str?,
+  timeout: Int?,
 ) -> Result[record.RunRecord, Error] {
   let probe_script = "PATH=" + REMOTE_PATH + "; export PATH; " +
     "mkdir -p " + sh_quote(remote_run_dir) + " || exit 1; " +
@@ -447,7 +450,7 @@ proc launch_remote(
   let exec_script = build_remote_exec_script(
     harness, binary_abs, resolved.model, resolved.effort, profile, cwd,
     remote_run_dir, brief_remote, events_remote, stderr_remote, last_remote, exit_remote,
-    codex_bypass, resume_id,
+    codex_bypass, resume_id, timeout,
   )
   let script_local = fp"{run_dir}/remote-exec-turn-{turn}.sh"
   script_local.write(exec_script)?
@@ -748,7 +751,7 @@ proc start_lane(opts: arguments.RunOptions, resolved: policy.ResolvedTarget, cwd
   if let host = opts.host {
     let run_name = run_dir.basename()
     let remote_run_dir = f"{cwd}/.work/tmp/agent-run/{run_name}"
-    return Ok(launch_remote(host, opts.harness, resolved, opts.profile, cwd, run_dir, brief_copy, remote_run_dir, sanitize_session(run_name), 1, null)?)
+    return Ok(launch_remote(host, opts.harness, resolved, opts.profile, cwd, run_dir, brief_copy, remote_run_dir, sanitize_session(run_name), 1, null, opts.timeout_seconds)?)
   }
   save_running_local(
     run_dir, opts.harness, resolved, opts.profile, cwd,
@@ -886,7 +889,7 @@ proc start_resume(root: Path, run_dir: Path, opts: arguments.ResumeOptions) -> R
     }
     let rec = launch_remote(
       host, existing.harness, resolved, existing.profile, existing.cwd,
-      run_dir, brief_copy, remote.run_dir, remote.tmux_session, next_turn, resume_id,
+      run_dir, brief_copy, remote.run_dir, remote.tmux_session, next_turn, resume_id, opts.timeout_seconds,
     )?
     return Ok(Resumed(existing: existing, resolved: resolved, resume_id: resume_id, brief_text: brief_text, turn: next_turn, rec: rec))
   }

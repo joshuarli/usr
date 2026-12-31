@@ -522,6 +522,9 @@ proc test_wait_on_tmux_lanes_ends_with_a_resource_warning(launcher: Path, scratc
     gate.write("")?
     let done = wait_json(launcher, r, out, variables)?
     assert_eq_str(f"{host}: the lane finishes", exec_status(done)?, "succeeded")?
+    let size = fs.stat(fp"{pid_file.parent()}/events.jsonl", follow_symlinks: false)?.size
+    assert_true("the turn emitted events", size > 0)?
+    assert_true("tmux reports completion", f"--state completed --output-bytes {size}" in calls.read_text()?)?
   }
   Ok()
 }
@@ -1347,10 +1350,16 @@ proc test_remote_exact_session(launcher: Path, scratch: Path) -> Result[Unit, Er
   let out = fp"{r.root}/pre"
   let remote_dir = fp"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/pre"
   let env_r = rig_env(r, {FAKE_AGY_LOG: fp"{r.root}/agy.log".display(), FAKE_AGY_MODE: "success", FAKE_AGY_CONV: "conv-remote-exact"})
-  let launched = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--out", out.display()], env_r)?
+  let calls = fp"{r.root}/stats.log"
+  write_exec(fp"{r.fake_bin}/stats", f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shell_quote(calls.display())}\n")?
+  let launched = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--timeout", "90", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--out", out.display()], env_r)?
   assert_eq_int("remote agy lane starts", launched.code, 0)?
   let waited = invoke(launcher, ["wait", out.display(), "--timeout", "60", "--json"], env_r)?
   assert_eq_int("remote agy lane finishes", waited.code, 0)?
+  let reports = calls.read_text()?
+  assert_true("remote launch reports the requested deadline", "--timeout-seconds 90 --state running --output-bytes 0" in reports)?
+  let size = fs.stat(fp"{remote_dir}/events.jsonl", follow_symlinks: false)?.size
+  assert_true("remote completion reports the final size", f"--timeout-seconds 90 --state completed --output-bytes {size}" in reports)?
   let lane = fp"{r.root}/tmux-state/agent-run-pre".read_text()?.trim().parse_int()?
   for _ in range(50) {
     if process.kill(lane, "0") is Err(_) { break }

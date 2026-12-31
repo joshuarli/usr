@@ -31,9 +31,26 @@ export proc report(args: List[Str], events: Path, state: Str, previous: Int) -> 
 
 ## The sh lines with which a lane script records its own pid in the file `pid_file` and registers itself.
 ## The arguments are quoted for sh. Registration waits for a process scan, so the lane does not wait for it.
-export pure register_script(pid_file: Str, harness: Str, run_id: Str, worktree: Str) -> Str {
+export pure register_script(pid_file: Str, harness: Str, run_id: Str, worktree: Str, timeout: Int?) -> Str {
+  let deadline = if let seconds = timeout { f" --timeout-seconds {seconds}" } else { "" }
   "printf '%s\\n' \"$$\" > " + pid_file + "\n" +
-  "command -v stats >/dev/null 2>&1 && stats register --pid \"$$\" --agent " + harness + " --run " + run_id + " --worktree " + worktree + " >/dev/null 2>&1 </dev/null &"
+  "stats_lane() { stats register --pid \"$$\" --agent " + harness + " --run " + run_id + " --worktree " + worktree + " \"$@\"; }\n" +
+  "stats_state() { stats_lane" + deadline + " --state \"$1\" --output-bytes \"$2\"; }\n" +
+  r"""stats_start=
+if command -v stats >/dev/null 2>&1; then
+  (stats_state running 0 || { stats_lane; exit 1; }) >/dev/null 2>&1 </dev/null &
+  stats_start=$!
+fi"""
+}
+
+## Order completion after registration even for a command that exits immediately.
+export pure complete_script(events: Str) -> Str {
+  "stats_events=" + events + "\n" +
+  r"""if [ -n "$stats_start" ] && wait "$stats_start"; then
+  bytes=0
+  if [ -f "$stats_events" ]; then bytes=$(wc -c < "$stats_events") || bytes=0; fi
+  stats_state completed "${bytes##* }" >/dev/null 2>&1 </dev/null || :
+fi"""
 }
 
 ## The sh that prints the active warnings about the lane whose pid is in `pid_file` (quoted for sh).
