@@ -1,6 +1,7 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
 use sync_net
+use sync_ownership
 use sync_report
 
 const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
@@ -200,7 +201,11 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
 export enum ProviderSource { LocalBin, Alternate, Bundled }
 type Candidate = {source: ProviderSource, path: Path}
 ## Logical file length and content digest, independent of launcher spelling.
-export type Provider = {source: ProviderSource, bytes: Int, sha256: Str}
+export type Provider = {source: ProviderSource, bytes: Int, sha256: Str, launcher_proof: LauncherProof, elf_linkage: ElfLinkage?}
+## Direct load requirements. Withhold path-valued dependency names from the report.
+export type ElfLinkage = {machine: Str, interpreter: Bool, needed: List[Str], path_dependencies: Int}
+## Evidence at a launcher path. A matching link proves only the link text and mode.
+export enum LauncherProof { Unproven, Drift, FileMatch, LinkMatch }
 ## Observations do not establish absence outside the locations examined.
 export type ExecutableObservation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Provider]}
 ## Declared tools, launchers and prerequisites for a specific host selection.
@@ -208,8 +213,29 @@ export type ProfileInventory = {host: Host, tools: List[Str], declared: List[Str
 ## Launcher names and installation prerequisites for one declared tool.
 export type ProfileExecutable = {tool: Str, names: List[Str], prerequisites: List[Str]}
 
+## Compare direct file claims with both the ownership record and its verified manifest.
+export proc launcher_proof(record: Path, claims: Map[sync_ownership.Claim], file: Path) -> Result[LauncherProof, Error] {
+  let claim = match claims.get(file.display()) {
+    Ok(value) => value
+    Err(_) => { return Ok(.Unproven) }
+  }
+  return Ok(.Unproven) when claim.kind != "F"
+  return Ok(.Drift) unless sync_ownership.recorded(record, claim.kind, file)?
+  let actual = sync_ownership.fingerprint(file, claim.kind)?
+  return Ok(.Drift) when actual == null or actual != claim.fingerprint
+  Ok(if file.is_symlink()? { .LinkMatch } else { .FileMatch })
+}
+
+## Interpret the complete elf.inspect kind vocabulary at the API boundary.
+export pure is_elf(kind: Str) -> Result[Bool, Error] {
+  return Ok(false) when kind == "not-elf"
+  return Ok(true) when kind in ["none", "relocatable", "executable", "shared", "core", "unknown"]
+  Err(InventoryError.Invalid("unrecognized elf.inspect kind"))
+}
+
 ## Observe local launchers, alternate PATH providers, and the installed Codex rg bundle.
-export proc observations(names: List[Str], home: Path, search: Str) -> Result[List[ExecutableObservation], Error] {
+export proc observations(names: List[Str], home: Path, search: Str, record: Path) -> Result[List[ExecutableObservation], Error] {
+  let claims = sync_ownership.load(record)?
   let bindir = fp"{home}/.local/bin"
   let codex = fp"{bindir}/codex".resolve()
   var rows: List[ExecutableObservation] = []
@@ -240,13 +266,20 @@ export proc observations(names: List[Str], home: Path, search: Str) -> Result[Li
         continue when identity in seen
         seen = seen.add(identity)
         let digest = hash.sha256(file)?.hex()
+        let info = elf.inspect(file)?
+        let linkage = if !is_elf(info.type)? { null } else {
+          let libraries = [name for name in info.needed if "/" not in name]
+          ElfLinkage(machine: info.machine, interpreter: info.interpreter != "", needed: libraries,
+                     path_dependencies: info.needed.len() - libraries.len())
+        }
+        let proof: LauncherProof = if candidate.source == .LocalBin { launcher_proof(record, claims, file)? } else { .Unproven }
         let after = fs.stat(file, follow_symlinks: true)?
         if stat.dev != after.dev or stat.ino != after.ino or stat.size != after.size or stat.mtime_ns != after.mtime_ns {
           return Err(InventoryError.Invalid(f"{name} changed during inventory"))
         }
         if candidate.source == .LocalBin { local_bin = true }
         if candidate.source == .Alternate { alternate = true }
-        yield Provider(source: candidate.source, bytes: stat.size, sha256: digest)
+        yield Provider(source: candidate.source, bytes: stat.size, sha256: digest, launcher_proof: proof, elf_linkage: linkage)
       }
     }
     rows += [ExecutableObservation(name:, local_bin:, alternate:, bundled:, providers:)]
