@@ -296,7 +296,8 @@ proc epub_batch(f: Fixture) -> Result[Unit, Error] {
   xsh_test.same_int("bare help", bare.code, 0)?
   xsh_test.same("bare", bare.out, help.out)?
   xsh_test.same("short", invoke(f, "optimize-epubs", ["-h"])?.out, help.out)?
-  xsh_test.same("version", invoke(f, "optimize-epubs", ["--version"])?.out, "optimize-epubs 1 (source tree)\n")?
+  let digest = hash.sha256(fp"{source}/tools/repo-commands/optimize_epubs.xsh")?.hex().byte_slice(0, length: 16)
+  xsh_test.same("version", invoke(f, "optimize-epubs", ["--version"])?.out, f"optimize-epubs 1 (source sha256 {digest})\n")?
   stub(f, "optimize-epub", r"""
 printf '%s:%s\n' "$IMG_MEMORY_BUDGET" "$1"
 exit "${BOOK_EXIT:-0}"
@@ -327,7 +328,7 @@ exit "${BOOK_EXIT:-0}"
 set -eu
 cd "$SCENARIO"
 if mkdir first 2>/dev/null; then
-  trap 'echo stopped >>events; exit 0' TERM QUIT
+  trap 'echo stopped >>events; exit 0' INT TERM QUIT
   mkfifo pending
   exec 3<>pending
   echo started >>events
@@ -337,19 +338,20 @@ else
   read -r line <ready
   echo second >>events
   if [ "$SCENARIO" = fatal ]; then exit 255; fi
-  trap 'exit 0' TERM QUIT
+  trap 'exit 0' INT TERM QUIT
   exec 3<>pending
   kill -"$SCENARIO" "$PPID"
   read -r line <&3
 fi
 """)?
-  for scenario in ["fatal", "TERM", "QUIT"] {
+  for scenario in ["fatal", "INT", "TERM", "QUIT"] {
     let dir = fp"{f.root}/{scenario}"
     dir.mkdir()?
     let fifo = run.capture --text mkfifo f"{dir}/ready"
     xsh_test.same_int("control pipe", fifo.status.shell_code()?, 0)?
     let stopped = invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: "2", SCENARIO: scenario})?
-    let expected = if scenario == "fatal" { 124 } else if scenario == "TERM" { -15 } else { -3 }
+    let expected = if scenario == "fatal" { 124 } else if scenario == "TERM" { -15 } else if scenario == "INT" { -2 } else { -3 }
+    if scenario != "fatal" { xsh_test.has("interrupt", stopped.err, "optimize-epubs: interrupted")? }
     xsh_test.same_int(stopped.err, stopped.code, expected)?
     xsh_test.same("cancel sibling", fp"{dir}/events".read_text()?, "started\nsecond\nstopped\n")?
   }

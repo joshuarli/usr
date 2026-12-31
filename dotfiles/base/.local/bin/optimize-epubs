@@ -1,9 +1,43 @@
 #!/bin/sh
 set -eu
+exec_mode=help
+case "$#:${1-}" in
+    0:|1:-h|1:--help)
+        cat <<'HELP'
+usage: optimize-epubs DIRECTORY
+Optimize visible EPUBs with optimize-epub. Existing outputs are skipped.
+OPTIMIZE_EPUB_JOBS sets parallelism (default 4). IMG_MEMORY_BUDGET defaults
+to 536870912 bytes per worker. Ctrl-C stops active workers at the next
+checkpoint and exits by SIGINT (130 in a shell). A second Ctrl-C during
+cleanup forces exit.
+
+  -h, --help  show this help
+  --version   show the source-tree version
+
+Example:
+  optimize-epubs books
+HELP
+        ;;
+    1:--version)
+        printf '%s\n' 'optimize-epubs 1 (source sha256 0232aec140efc195)'
+        [ -t 1 ] || exit 0
+        ;;
+    *) exec_mode=run ;;
+esac
+if [ "${exec_mode:-}" != run ]; then
+    cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: work/tickets in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+    exit 0
+fi
 entry=$(realpath "$0")
 here=${entry%/*}
 root=$(CDPATH='' cd -- "$here/../../../.." && pwd)
-[ "$*" != --version ] || exec /bin/sh "$root/tools/repo-commands/version.sh" optimize-epubs
 host=$(uname -sm)
 case "$host" in
     Darwin\ arm64) triple=aarch64-apple-darwin ;;

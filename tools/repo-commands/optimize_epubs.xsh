@@ -1,22 +1,5 @@
 ##! Select visible EPUBs for the existing single-book optimizer.
 
-use footer
-
-const USAGE = """
-usage: optimize-epubs DIRECTORY
-Optimize visible EPUBs with optimize-epub. Existing outputs are skipped.
-OPTIMIZE_EPUB_JOBS sets parallelism (default 4). IMG_MEMORY_BUDGET defaults
-to 536870912 bytes per worker. Ctrl-C stops active workers at the next
-checkpoint and exits by SIGINT (130 in a shell). A second Ctrl-C during
-cleanup forces exit.
-
-  -h, --help  show this help
-  --version   show the source-tree version
-
-Example:
-  optimize-epubs books
-"""
-
 enum Outcome { Success, Failed, Stop, Killed, Missing, Denied, LaunchError }
 
 pure book(path: Path) -> Bool {
@@ -31,7 +14,7 @@ proc checkpoint() [process, error, io] {
   let signals = unix.take_signals()?
   return when signals.is_empty()
   let signal = signals[0]
-  eprint "optimize-epubs: interrupted"
+  eprint "optimize-epubs: interrupted, rerun to skip completed books"
   process.set_signal_action(signal, "default")
   for child in running { child.cancel(signal:, kill_after: 2s) }
   process.kill(process.current_pid()?, signal:)
@@ -54,7 +37,6 @@ proc reap() -> Result[Outcome, Error] {
 }
 
 proc main(...argv: List[Bytes]) [fs, process, env, error, io] {
-  if argv.is_empty() or argv == [b"-h"] or argv == [b"--help"] { footer.help(USAGE); return }
   guard argv.len() == 1 else {
     eprint "usage: optimize-epubs DIRECTORY"
     exit 2
@@ -92,6 +74,7 @@ proc main(...argv: List[Bytes]) [fs, process, env, error, io] {
 
 proc batch(root: Path, jobs: Int, budget: Str) -> Result[Outcome, Error] {
   var status: Outcome = .Success
+  checkpoint()
   let base = path.absolute(root)?
   defer { for child in running { child.cancel(signal: "TERM", kill_after: 2s) } }
   for entry in fs.walk(base, gitignore: true, hidden: false, stat: false, ignore_names: [".rgignore"])? {
