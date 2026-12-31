@@ -463,6 +463,20 @@ proc test_wait_ends_with_a_resource_warning(launcher: Path, scratch: Path) -> Re
   assert_eq_int(f"a refused registration does not stop the lane: {ran.stderr}", ran.code, 0)?
   let pid = fp"{run_dir}/launcher.pid".read_text()?.trim()
   assert_eq_str("registration", registered.read_text()?.trim(), f"register --pid {pid} --agent codex --run run --worktree repo")?
+  write_exec(fp"{fake_bin}/stats", f"#!/bin/sh\nprintf '%s ' \"$@\" >> {shell_quote(registered.display())}\n")?
+  for limit in ["", "20"] {
+    let name = f"tracked{limit}"
+    let tracked = fp"{root}/{name}"
+    registered.write("")?
+    let extra = if limit == "" { [] } else { ["--timeout", limit] }
+    let launch = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--out", tracked.display(), "--brief", brief.display(), @extra], variables)?
+    assert_eq_int(f"tracked launch: {launch.stderr}", launch.code, 0)?
+    let launcher_pid = fp"{tracked}/launcher.pid".read_text()?.trim()
+    let deadline = if limit == "" { "" } else { " --timeout-seconds 20" }
+    let args = f"register --pid {launcher_pid} --agent codex --run {name} --worktree repo{deadline}"
+    let bytes = fs.stat(fp"{tracked}/events.jsonl")?.size
+    assert_eq_str("workload lifecycle", registered.read_text()?.trim(), f"{args} --state running --output-bytes 0 {args} --state completed --output-bytes {bytes}")?
+  }
 
   # This test is the launcher that still runs the lane.
   let record_path = fp"{run_dir}/run.json"
@@ -508,6 +522,9 @@ proc test_wait_on_tmux_lanes_ends_with_a_resource_warning(launcher: Path, scratc
     gate.write("")?
     let done = wait_json(launcher, r, out, variables)?
     assert_eq_str(f"{host}: the lane finishes", exec_status(done)?, "succeeded")?
+    let size = fs.stat(fp"{pid_file.parent()}/events.jsonl", follow_symlinks: false)?.size
+    assert_true("the turn emitted events", size > 0)?
+    assert_true("tmux reports completion", f"--state completed --output-bytes {size}" in calls.read_text()?)?
   }
   Ok()
 }
@@ -1333,10 +1350,16 @@ proc test_remote_exact_session(launcher: Path, scratch: Path) -> Result[Unit, Er
   let out = fp"{r.root}/pre"
   let remote_dir = fp"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/pre"
   let env_r = rig_env(r, {FAKE_AGY_LOG: fp"{r.root}/agy.log".display(), FAKE_AGY_MODE: "success", FAKE_AGY_CONV: "conv-remote-exact"})
-  let launched = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--out", out.display()], env_r)?
+  let calls = fp"{r.root}/stats.log"
+  write_exec(fp"{r.fake_bin}/stats", f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shell_quote(calls.display())}\n")?
+  let launched = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--timeout", "90", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--out", out.display()], env_r)?
   assert_eq_int("remote agy lane starts", launched.code, 0)?
   let waited = invoke(launcher, ["wait", out.display(), "--timeout", "60", "--json"], env_r)?
   assert_eq_int("remote agy lane finishes", waited.code, 0)?
+  let reports = calls.read_text()?
+  assert_true("remote launch reports the requested deadline", "--timeout-seconds 90 --state running --output-bytes 0" in reports)?
+  let size = fs.stat(fp"{remote_dir}/events.jsonl", follow_symlinks: false)?.size
+  assert_true("remote completion reports the final size", f"--timeout-seconds 90 --state completed --output-bytes {size}" in reports)?
   let lane = fp"{r.root}/tmux-state/agent-run-pre".read_text()?.trim().parse_int()?
   for _ in range(50) {
     if process.kill(lane, "0") is Err(_) { break }
