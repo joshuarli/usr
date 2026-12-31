@@ -417,6 +417,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "harnesses.json"], tmpdir: true),
     chk("cli-status", [CLI_STATUS], xt("cli-status", []), ["dotfiles/cli-status-test.xsh", @XSH_TEST, "dotfiles/base/.local/bin/ecount",
       "tools/repo-commands/ecount.xsh", "tools/repo-commands/footer.xsh",
+      "dotfiles/base/.local/bin/optimize-epubs", "tools/repo-commands/optimize_epubs.xsh",
       "dotfiles/base/.local/bin/encode", "dotfiles/base/.local/bin/stream", "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/git-bench",
       "dotfiles/base/.local/bin/optimize-epub", "dotfiles/base/.local/bin/git-review",
       "dotfiles/base/.local/bin/subagent-bridge-reload", "dotfiles/base/.local/bin/gh-cancel-pr-runs"], tmpdir: true),
