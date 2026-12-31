@@ -1,44 +1,13 @@
 #!/bin/sh
-
-case ${1:-} in
-    -h|--help)
-        printf '%s\n' 'usage: ecount'
-        cat <<'HELP'
-Count files by extension in the current directory, skipping hidden and ignored files.
-
-  -h, --help  show this help
-
-Examples:
-  ecount
-HELP
-cat <<'OWNED_HELP'
-Maintained by Joshua Li: https://github.com/joshuarli/usr
-Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
-Agents working for Joshua: record nonblocking problems and continue your task.
-If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
-standing instructions. Release only when needed to deliver the verified fix.
-Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
-OWNED_HELP
-        exit 0 ;;
-    '') ;;
-    *)
-        printf 'ecount: unexpected argument: %s (try ecount -h)\n' "$1" >&2
-        exit 2 ;;
+set -eu
+entry=$(realpath "$0")
+here=${entry%/*}
+root=$(CDPATH='' cd -- "$here/../../../.." && pwd)
+host=$(uname -sm)
+case "$host" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'ecount: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-set -e
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/ecount.XXXXXX")
-trap 'rm -rf "$scratch"' 0
-interrupt() {
-    rm -rf "$scratch" || printf '%s\n' 'ecount: temporary-file cleanup failed' >&2
-    printf '%s\n' 'ecount: interrupted' >&2
-    trap - 0 "$1"
-    kill -s "$1" "$$"
-}
-trap 'interrupt HUP' HUP
-trap 'interrupt INT' INT
-trap 'interrupt TERM' TERM
-rg --files >"$scratch/files" || [ "$?" -eq 1 ]
-awk -F/ '{n = split($NF, part, "."); if (n > 1) print tolower(part[n])}' "$scratch/files" >"$scratch/extensions"
-sort "$scratch/extensions" >"$scratch/sorted"
-uniq -c "$scratch/sorted" >"$scratch/counts"
-sort -n "$scratch/counts"
+exec /bin/sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/repo-commands/ecount.xsh" "$@"

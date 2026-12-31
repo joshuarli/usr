@@ -92,8 +92,16 @@ proc review_starts_at_the_remote_branch(f: Fixture) -> Result[Unit, Error] {
 }
 
 proc ecount_reads_only_file_names(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "rg", r"printf 'my.app/README\nmy.app/v1.2/main.RS\nsrc/lib.rs\nMakefile\n'")?
-  let result = invoke(f, fp"{tools}/ecount")?
+  stub(f, "rg", "exit 23")?
+  (f.root / "my.app/v1.2").mkdir(true)?
+  for name in ["my.app/README", "my.app/v1.2/main.RS", "lib.rs", "Makefile", ".hidden.txt", "skip.pdf"] {
+    (f.root / name).write("")
+  }
+  (f.root / ".rgignore").write("skip.pdf\n")
+  (f.root / ".fdignore").write("lib.rs\n")
+  let cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
+  let result = xsh_test.exec(["/bin/sh", (tools / "ecount").display()], f.root,
+    overlay: environment(f).set("SYNC_XSH_CACHE", cache), limit: 180s)?
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.same("counts", result.out.trim(), "2 rs")
 }
