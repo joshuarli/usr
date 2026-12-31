@@ -196,8 +196,12 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
 }
 
+enum ProviderSource { LocalBin, Alternate, Bundled }
+type Candidate = {source: ProviderSource, path: Path}
+## Logical file length and content digest, independent of launcher spelling.
+export type Provider = {source: Str, bytes: Int, sha256: Str}
 ## Observations do not establish absence outside the locations examined.
-export type ExecutableObservation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool}
+export type ExecutableObservation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Provider]}
 ## Declared tools, launchers and prerequisites for a specific host selection.
 export type ProfileInventory = {host: Host, tools: List[Str], declared: List[Str], executables: List[ProfileExecutable]}
 ## Launcher names and installation prerequisites for one declared tool.
@@ -209,20 +213,45 @@ export proc observations(names: List[Str], home: Path, search: Str) -> Result[Li
   let codex = fp"{bindir}/codex".resolve()
   var rows: List[ExecutableObservation] = []
   for name in names {
-    let managed = runnable(fp"{bindir}/{name}")
-    var alternate = false
+    var candidates = [Candidate(.LocalBin, fp"{bindir}/{name}")]
+    if let Ok(binary) = codex {
+      if name == "rg" { candidates += [Candidate(.Bundled, fp"{binary.parent().parent()}/codex-path/rg")] }
+    }
     for directory in search.split(":") {
-      if directory != "" and Path(directory).normalize() != bindir.normalize() {
-        let candidate = fp"{directory}/{name}"
-        if runnable(candidate) {
-          let managed_target = fp"{bindir}/{name}".resolve()
-          let candidate_target = candidate.resolve()
-          if managed_target is Err(_) or candidate_target is Err(_) or managed_target? != candidate_target? { alternate = true }
-        }
+      if directory != "" {
+        candidates += [Candidate(.Alternate, fp"{directory}/{name}")]
       }
     }
-    let bundled = if let Ok(binary) = codex { name == "rg" and runnable(fp"{binary.parent().parent()}/codex-path/rg") } else { false }
-    rows = rows.push(ExecutableObservation(name: name, local_bin: managed, alternate: alternate, bundled: bundled))
+    var seen: Set[Str] = set.empty()
+    var bundled = false
+    var local_bin = false
+    var alternate = false
+    let providers: List[Provider] = collect {
+      for candidate in candidates {
+        let file = candidate.path
+        let stat = match fs.stat(file, follow_symlinks: true) {
+          Ok(value) => value
+          Err(_) => { continue }
+        }
+        continue unless stat.kind == "file" and fs.executable(stat.mode)
+        if candidate.source == .Bundled { bundled = true }
+        let identity = f"{stat.dev}:{stat.ino}"
+        continue when identity in seen
+        seen = seen.add(identity)
+        let digest = hash.sha256(file)?.hex()
+        let after = fs.stat(file, follow_symlinks: true)?
+        if stat.dev != after.dev or stat.ino != after.ino or stat.size != after.size or stat.mtime_ns != after.mtime_ns {
+          return Err(InventoryError.Invalid(f"{name} changed during inventory"))
+        }
+        let source = match candidate.source {
+          LocalBin => { local_bin = true; "local_bin" }
+          Bundled => "bundled"
+          Alternate => { alternate = true; "alternate" }
+        }
+        yield Provider(source:, bytes: stat.size, sha256: digest)
+      }
+    }
+    rows += [ExecutableObservation(name:, local_bin:, alternate:, bundled:, providers:)]
   }
   Ok(rows)
 }
