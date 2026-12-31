@@ -318,6 +318,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-progress", "test_xsh_progress.xsh", []),
     chk("sync-launcher", [DAG], xs("tools/sync/test_launcher.xsh", []), ["sync", @XSH_RUNTIME, "tools/sync/test_launcher.xsh",
       "tools/sync/sync_inventory.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"], tmpdir: true, xsh: true),
+    xsh_check("xsh-inventory", "test_xsh_inventory_report.xsh", [], fixture: [
+      @HOME_FIXTURE, "tools/sync/tools.lock.json", "host/alpine/packages*.txt",
+      "dotfiles/base/.local/bin/", "dotfiles/linux/.local/bin/", "dotfiles/darwin/.local/bin/",
+    ]),
     xsh_check("xsh-json-text", "test_json_text.xsh", [], replayed: true),
     xsh_check("xsh-prepared", "test_xsh_prepared.xsh", [], replayed: true),
     xsh_check("xsh-bridge-worker", "test_xsh_bridge_worker.xsh", [], fixture: ["harnesses.json", "tools/pi/runtime.pin.json"]),
