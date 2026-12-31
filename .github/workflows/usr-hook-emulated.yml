@@ -30,17 +30,29 @@ jobs:
           target=aarch64-apple-darwin
           export guest="$HOME/.s/hook"
           mkdir -p "$guest"
+          zig cc -target aarch64-macos.27.0 "$tools/../qualification/usr/guest_shell.c" -o "$guest/shell"
           export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="$guest/run-tests"
           cat > "$guest/run-tests" <<'SCRIPT'
           #!/bin/sh
           set -eu
           cp "$1" "$guest/tests"
-          shift
           cd "$guest"
-          exec "$LAUNCHER" run --timeout 300 -- ./tests "$@"
+          exec "$LAUNCHER" run --timeout 300 -- ./shell -c '
+            set -eu
+            # The headless session lacks the normal login process tree. Exercise
+            # ps and proc_pidinfo against real, stable children of this user.
+            children=""
+            trap "kill \$children 2>/dev/null || :; wait" EXIT
+            for n in 1 2 3 4; do
+              /bin/sleep 320 &
+              children="$children $!"
+            done
+            ps -axo pid=,ppid=,uid=,comm=
+            ./tests --test-threads=1
+          '
           SCRIPT
           chmod +x "$guest/run-tests"
-          cargo test --locked --release --target "$target" -- --test-threads=1
+          cargo test --locked --release --target "$target"
           cargo build --locked --release --target "$target" --bin usr-hook
           cp "target/$target/release/usr-hook" "$guest/"
           cd "$guest"
