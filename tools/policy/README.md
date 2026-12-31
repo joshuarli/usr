@@ -3,6 +3,11 @@
 [`harnesses.json`](../../harnesses.json) is the single on/off control for every
 harness, subscription provider and the shared bridge, and it sets the [order of the bridge routes](#route-order).
 Flip one boolean or move one route, then run `make generate`.
+
+Generation and `generate --check` reject a rendered Codex or Claude lean
+contract that reaches the startup byte limit including its bootstrap.
+The error identifies the projection and combined size before any writes.
+Adjust the shared rule or authored contract at its source.
 Disabled harnesses disappear from shared instructions, delegation tables and
 native reopen commands; their configured pins and authored definitions remain in
 source so enabling the same switch restores them. Read-only transcript locations

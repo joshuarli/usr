@@ -459,7 +459,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("standards-xsh", [STANDARDS], ["sh", "tools/standards/reference-corpus.sh", "check"], STANDARDS_INPUTS),
     chk("standards-declared", [STANDARDS], ["sh", "tools/standards/declared-test.sh"], STANDARDS_INPUTS, tmpdir: true),
     chk("policy-generated", [POLICY], ["sh", "tools/policy/policy.sh", "generate", "--check"], ["harnesses.json", "tools/policy/",
-      "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", @GENERATED_POLICY]),
+      "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "dotfiles/base/.agents/instructions/bootstrap.md", @GENERATED_POLICY]),
     chk("policy-generator", [POLICY], ["sh", "tools/policy/tests/run.sh", "generate"], POLICY_TESTS, tmpdir: true, xsh: true),
     chk("policy-pins", [POLICY], ["sh", "tools/policy/tests/run.sh", "pins"], POLICY_TESTS, tmpdir: true, xsh: true),
     chk("policy-toggles", [POLICY], ["sh", "tools/policy/tests/run.sh", "toggle"], POLICY_TESTS, tmpdir: true, xsh: true),
