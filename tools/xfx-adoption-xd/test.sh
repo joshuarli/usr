@@ -34,8 +34,9 @@ if [ -n "${XFX_MODULES:-}" ]; then
     export XFX_MODULES
 fi
 export XFX_SRC XD_SRC
-mkdir -p "${TMPDIR:-$root/.work/tmp}"
-TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
+# run.sh refuses a namespace outside this directory, so a TMPDIR from the caller cannot be used.
+mkdir -p "$root/.work/tmp"
+TMPDIR=$(CDPATH='' cd -- "$root/.work/tmp" && pwd -P)
 export TMPDIR
 if [ -n "${XFX_XD_RUNTIME_CACHE:-}" ]; then
     cache=$XFX_XD_RUNTIME_CACHE

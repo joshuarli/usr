@@ -6,10 +6,11 @@ launcher `dotfiles/base/.local/bin/ci-campaign` acquires the runtime through
 `bootstrap/xsh-run` and needs no Python.
 
 `fetch` reads github.com unless `GITHUB_API_URL` or `GH_HOST` names another host.
-It refuses to run when the two disagree. It uses `gh` when available, or built-in HTTP
-when `gh` is missing or cannot address the URL, such as a plain-HTTP loopback
-server. HTTP follows `gh`'s token rule: `GH_TOKEN` or `GITHUB_TOKEN` for github.com,
-and `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` for any other host. Tokens go
+It refuses to run when the two disagree. A matching token selects built-in HTTP
+even if `gh` is installed. Without one, it uses `gh` for stored account access
+when installed and able to address the host, otherwise anonymous HTTP.
+HTTP checks `GH_TOKEN` then `GITHUB_TOKEN` for github.com,
+and `GH_ENTERPRISE_TOKEN` then `GITHUB_ENTERPRISE_TOKEN` for any other host. Tokens go
 only over https or to loopback. An `/api/v3` base sends GraphQL to `/api/graphql`.
 
 Run `ci-campaign --help` after syncing the launcher into your home. From

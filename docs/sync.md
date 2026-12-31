@@ -1,5 +1,39 @@
 # Home-directory sync
 
+`sh sync list --inventory` prints JSON without installing tools. Compare
+`selected` on this host with `profiles`, which models desktop selections for
+macOS arm64 and Linux amd64 and arm64 under the current harness switches.
+`observations` reports local launchers, distinct executables on PATH and
+the active Codex bundle's copy of rg. The lookup covers launchers declared
+by the current selection and modeled profiles, plus displacement candidates
+such as tree and jq. All observations come from the current host. A name
+from another profile does not add it to this host's installation plan.
+A local launcher can be personal.
+An unobserved provider can still be installed. Check `coverage` before
+using these results to assess a removal.
+
+Each observation lists its `providers` in local, bundled, then PATH order.
+Each row gives the first source, logical target bytes and SHA-256, without
+publishing the host path. Multiple links to one inode count once per command.
+
+`launcher_proof` compares local file claims with the sync record and verified
+manifest. A `file_match` covers the file's contents and mode. A `link_match`
+covers the symlink itself and says nothing about ownership of its target.
+`drift` flags a missing claim line or a changed fingerprint. Other providers
+and paths without a direct file proof are `unproven`. Inventory never grants
+permission to remove a launcher.
+
+For ELF targets, `elf_linkage` reports the machine, whether the loader is
+named, and direct `DT_NEEDED` names. Entries containing slashes are counted
+in `path_dependencies` instead of exposing host paths. A null value indicates
+a non-ELF file. These fields cannot prove static libc provenance, dynamically
+loaded plugins or the transitive closure of a script interpreter.
+
+Identical copies on different inodes count separately. A change in identity,
+size or modification time during hashing fails the report. A digest identifies
+file content, not who installed it. Bytes across commands can overlap and
+exclude shared libraries, so they do not measure recoverable space.
+
 Parallel downloads announce their start on stdout (stderr with `--json`). The Claude Code native installer runs without interactive input and has a ten-minute limit. Sync prints captured installer output on failure.
 
 `sh sync` selects `dotfiles/base` and the matching OS layer, discovers both with `tools/sync/sync_links.xsh`, and reconciles the combined desired links and declared generated files under `$HOME`. Each relative destination has one owner; duplicate and overlapping claims are rejected before any mutation.

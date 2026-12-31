@@ -109,6 +109,42 @@ export proc type_steps(text: Str) -> Result[List[vm.QmpStep], Error] {
   Ok(steps)
 }
 
+## The text expected after the interactive shell's prompt.
+export enum TtyScreen { Prompt, Probe, Recovery }
+
+## Harmless shifted input typed and cleared before submitting a command.
+export const TTY_PROBE = "Hzqvready"
+## Recovery command submitted only after its entire input is observed.
+export const TTY_RECOVERY = "HOME_DESKTOP=dwl home-session"
+
+## Match the last screen contents, after folding console row padding.
+export pure tty_screen_filter(screen: TtyScreen) -> Str {
+  let suffix = match screen {
+    Prompt => ""
+    Probe => " " + TTY_PROBE
+    Recovery => " " + TTY_RECOVERY
+  }
+  "tr -s ' \\n' ' ' | grep -q ' [$]" + suffix + " *$'"
+}
+
+pure shell_path(path: Path) -> Str {
+  "'" + path.display().replace("'", with: "'\\''") + "'"
+}
+
+## Check only cells before the hardware cursor, excluding visible editor suggestions.
+export pure tty_cursor_check(screen: Path, attributes: Path, expected: TtyScreen) -> Str {
+  let display = shell_path(screen)
+  let cursor = shell_path(attributes)
+  let filter = tty_screen_filter(expected)
+  f"od -An -tu1 -N4 {cursor} | {{ read -r rows cols x y || exit 1; [ \"$rows\" -gt 0 ] && [ \"$cols\" -gt 0 ] && [ \"$x\" -lt \"$cols\" ] && [ \"$y\" -lt \"$rows\" ] || exit 1; dd if={display} bs=1 count=\"$((y * cols + x))\" 2>/dev/null | {filter}; }}"
+}
+
+## Match ish's raw editor or either interactive mode used by sh.
+export pure tty_mode_filter(ish: Bool) -> Str {
+  let ready = if ish { "raw && mute" } else { "(raw && mute) || (canonical && echo)" }
+  "tr ';\\n' '  ' | awk '{for (i=1;i<=NF;i++) {if ($i==\"-icanon\") raw=1; if ($i==\"-echo\") mute=1; if ($i==\"icanon\") canonical=1; if ($i==\"echo\") echo=1}} END {exit !(" + ready + ")}'"
+}
+
 ## Capture a guest screenshot through QMP.
 export proc screendump(socket: Path, output: Path, timeout_ms: Int = 30000) -> Result[Unit, Error] {
   vm.qmp_run(socket, [.QmpExecute("screendump", json.encode({filename: output.display()})?, vm.QmpReadOnly)], timeout_ms)

@@ -1,0 +1,104 @@
+use sync_inventory
+use sync_ownership
+use xsh_prepared as xp
+
+let temp = fs.tempdir()?
+defer { temp.close()? }
+let home = temp.host_path()?
+let managed = fp"{home}/.local/bin"
+let alternate = fp"{home}/other"
+managed.mkdir(parents: true)?
+alternate.mkdir()?
+fp"{managed}/fd".write("fixture", mode: 0o755)?
+fp"{alternate}/rg".write("fixture", mode: 0o755)?
+fp"{alternate}/tree".write("fixture", mode: 0o755)?
+fp"{alternate}/fd".symlink(to: fp"{managed}/fd")?
+let package = fp"{home}/package"
+fp"{package}/bin".mkdir(parents: true)?
+fp"{package}/codex-path".mkdir()?
+fp"{package}/bin/codex".write("fixture", mode: 0o755)?
+fp"{package}/codex-path/rg".write("fixture", mode: 0o755)?
+fp"{managed}/codex".symlink(to: fp"{package}/bin/codex")?
+let record = fp"{home}/.local/state/sync/dl-owned"
+let rows = sync_inventory.observations(["fd", "rg", "gh"], home, f"{alternate}:{alternate}", record)?
+xp.expect(rows[0].local_bin, "local fd")?
+xp.expect(!rows[0].alternate, "a symlink to the managed fd is not another provider")?
+xp.expect(!rows[1].local_bin, "missing rg launcher")?
+xp.expect(rows[1].alternate, "alternate rg")?
+xp.expect(rows[1].bundled, "bundled rg")?
+xp.expect(!rows[2].alternate, "missing gh")?
+xp.same_int("managed fd has a single receipt", rows[0].providers.len(), 1)?
+xp.same_int("launcher target bytes", rows[0].providers[0].bytes, 7)?
+xp.same("launcher target sha256", rows[0].providers[0].sha256, hash.sha256(b"fixture").hex())?
+xp.same_int("duplicate PATH entries collapse and distinct copies remain", rows[1].providers.len(), 2)?
+xp.expect(rows[1].providers[0].source == .Bundled and rows[1].providers[1].source == .Alternate, "provider sources")?
+xp.expect(rows[2].providers.is_empty(), "no receipt for missing program")?
+xp.expect(rows[0].providers[0].elf_linkage == null, "a non-ELF file has no ELF evidence")?
+let sample = fp"{alternate}/sample"
+sample.symlink(to: p"/bin/sh")?
+let shell = sync_inventory.observations(["sample"], home, alternate.display(), record)?
+let executable = elf.inspect(p"/bin/sh")?
+xp.expect(sync_inventory.is_elf("new-kind") is Err(_), "unknown inspection vocabulary must fail")?
+if sync_inventory.is_elf(executable.type)? {
+  if let info = shell[0].providers[0].elf_linkage {
+    xp.same("machine", info.machine, executable.machine)?
+    xp.expect(info.interpreter == (executable.interpreter != ""), "ELF interpreter status")?
+    xp.same_int("all dynamic dependencies accounted for", info.needed.len() + info.path_dependencies, executable.needed.len())?
+  } else {
+    xp.fail("missing ELF receipt")?
+  }
+}
+fp"{package}/codex-path/rg".remove()?
+fp"{alternate}/rg".hardlink(at: fp"{managed}/rg")?
+let linked = sync_inventory.observations(["rg"], home, alternate.display(), record)?
+xp.same_int("a hard link shares its provider", linked[0].providers.len(), 1)?
+xp.expect(linked[0].local_bin and !linked[0].alternate, "prefer local provenance")?
+fp"{managed}/rg".remove()?
+let missing = sync_inventory.observations(["rg"], home, "", record)?
+xp.expect(!missing[0].bundled, "unverified bundle")?
+xp.expect(!missing[0].alternate, "no alternate")?
+let fd = fp"{managed}/fd"
+let codex = fp"{managed}/codex"
+sync_ownership.merge(record, [sync_ownership.Owned(kind: "F", path: fd), sync_ownership.Owned(kind: "F", path: codex)], [])?
+let claims = sync_ownership.load(record)?
+xp.expect(sync_inventory.launcher_proof(record, claims, fd)? == sync_inventory.FileMatch, "record and fingerprint agree")?
+xp.expect(sync_inventory.launcher_proof(record, claims, codex)? == sync_inventory.LinkMatch, "link claim does not verify payload")?
+fd.write("changed", mode: 0o755)?
+xp.expect(sync_inventory.launcher_proof(record, claims, fd)? == sync_inventory.Drift, "same-size change invalidates proof")?
+fd.write("fixture", mode: 0o755)?
+xp.expect(sync_inventory.launcher_proof(record, {}, fd)? == sync_inventory.Unproven, "legacy ownership line is insufficient")?
+xp.expect(sync_inventory.launcher_proof(fp"{home}/missing", claims, fd)? == sync_inventory.Drift, "manifest alone is insufficient")?
+let root = xp.repository()?
+let found = xp.environment(home, home: home, search: [alternate])?
+let argv = [root.display(), f"{root}/tools/sync/tools.lock.json", "x86_64-unknown-linux-musl", "list", "--inventory"]
+let script = fp"{root}/tools/sync/sync.xsh"
+let first = xp.run_script(script, argv, found, root)?
+let second = xp.run_script(script, argv, found, root)?
+xp.same_int("report exit", first.code, 0)?
+xp.same("report reproducible", first.out, second.out)?
+let report = json.decode(first.out)?.require(Map[Any])?
+let profiles = report.get("profiles")?.require(List[sync_inventory.ProfileInventory])?
+xp.same_int("desktop profile assumptions", profiles.len(), 10)?
+for profile in profiles {
+  xp.expect("fd" in profile.tools and "rg" in profile.tools and "gh" in profile.tools, "desktop selection omits a target utility")?
+}
+type Receipt = {source: Str, bytes: Int, sha256: Str, launcher_proof: Str}
+type Observation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Receipt]}
+let results = report.get("observations")?.require(List[Observation])?
+let observed_names = [row.name for row in results]
+xp.expect(observed_names == (observed_names.to_set().to_list() |> sort), "observation names must be unique and sorted")?
+for profile in profiles {
+  for executable in profile.executables {
+    for name in executable.names { xp.expect(name in observed_names, f"missing profile launcher {name}")? }
+  }
+}
+let tree = [row for row in results if row.name == "tree"]
+xp.expect(tree.len() == 1 and tree[0].alternate and !tree[0].local_bin, "observe an unmanaged candidate separately")?
+let rg = [row for row in results if row.name == "rg"]
+xp.same_int("rg observation count", rg.len(), 1)?
+xp.expect(!rg[0].local_bin and rg[0].alternate and !rg[0].bundled, "report must distinguish providers")?
+xp.same("wire source", rg[0].providers[0].source, "alternate")?
+xp.same("alternate provider proof", rg[0].providers[0].launcher_proof, "unproven")?
+let local = [row for row in results if row.name == "fd"]
+xp.same("managed file proof", local[0].providers[0].launcher_proof, "file_match")?
+print "inventory observations passed"

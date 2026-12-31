@@ -1,6 +1,7 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
 use sync_net
+use sync_ownership
 use sync_report
 
 const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
@@ -18,7 +19,8 @@ const TOOL_EXECUTABLES = [
 ## What a CPU older than x86-64-v3 runs instead of an owned build: Alpine's package, for plain x86-64, and the program it installs.
 export const ALPINE_TOOLS = [["fd", "fd", "fd"], ["rg", "ripgrep", "rg"], ["git", "git", "git"], ["python3", "python3", "python3"], ["uv", "uv", "uv"],
                       ["gh", "github-cli", "gh"], ["shuck", "shellcheck", "shellcheck"], ["lz", "less", "less"]]
-const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
+## Platform and architecture pairs eligible for the default desktop selection.
+export const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
 
 ## The host facts that select the default tool profile.
 export type Host = {platform: Str, arch: Str, profile: Str, rustup: Bool, musl: Bool}
@@ -193,4 +195,102 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   if profile == "" and platform == "linux" and os_id()? == "laputa" { profile = "laputa" }
   let musl = if platform == "linux" and arch in ["x86_64", "aarch64"] { musl_userland()? } else { false }
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
+}
+
+## Location of the first observed name for the file.
+export enum ProviderSource { LocalBin, Alternate, Bundled }
+type Candidate = {source: ProviderSource, path: Path}
+## Logical file length and content digest, independent of launcher spelling.
+export type Provider = {source: ProviderSource, bytes: Int, sha256: Str, launcher_proof: LauncherProof, elf_linkage: ElfLinkage?}
+## Direct load requirements. Withhold path-valued dependency names from the report.
+export type ElfLinkage = {machine: Str, interpreter: Bool, needed: List[Str], path_dependencies: Int}
+## Evidence at a launcher path. A matching link proves only the link text and mode.
+export enum LauncherProof { Unproven, Drift, FileMatch, LinkMatch }
+## Observations do not establish absence outside the locations examined.
+export type ExecutableObservation = {name: Str, local_bin: Bool, alternate: Bool, bundled: Bool, providers: List[Provider]}
+## Declared tools, launchers and prerequisites for a specific host selection.
+export type ProfileInventory = {host: Host, tools: List[Str], declared: List[Str], executables: List[ProfileExecutable]}
+## Launcher names and installation prerequisites for one declared tool.
+export type ProfileExecutable = {tool: Str, names: List[Str], prerequisites: List[Str]}
+
+## Compare direct file claims with both the ownership record and its verified manifest.
+export proc launcher_proof(record: Path, claims: Map[sync_ownership.Claim], file: Path) -> Result[LauncherProof, Error] {
+  let claim = match claims.get(file.display()) {
+    Ok(value) => value
+    Err(_) => { return Ok(.Unproven) }
+  }
+  return Ok(.Unproven) when claim.kind != "F"
+  return Ok(.Drift) unless sync_ownership.recorded(record, claim.kind, file)?
+  let actual = sync_ownership.fingerprint(file, claim.kind)?
+  return Ok(.Drift) when actual == null or actual != claim.fingerprint
+  Ok(if file.is_symlink()? { .LinkMatch } else { .FileMatch })
+}
+
+## Interpret the complete elf.inspect kind vocabulary at the API boundary.
+export pure is_elf(kind: Str) -> Result[Bool, Error] {
+  return Ok(false) when kind == "not-elf"
+  return Ok(true) when kind in ["none", "relocatable", "executable", "shared", "core", "unknown"]
+  Err(InventoryError.Invalid("unrecognized elf.inspect kind"))
+}
+
+## Observe local launchers, alternate PATH providers, and the installed Codex rg bundle.
+export proc observations(names: List[Str], home: Path, search: Str, record: Path) -> Result[List[ExecutableObservation], Error] {
+  let claims = sync_ownership.load(record)?
+  let bindir = fp"{home}/.local/bin"
+  let codex = fp"{bindir}/codex".resolve()
+  var rows: List[ExecutableObservation] = []
+  for name in names {
+    var candidates = [Candidate(.LocalBin, fp"{bindir}/{name}")]
+    if let Ok(binary) = codex {
+      if name == "rg" { candidates += [Candidate(.Bundled, fp"{binary.parent().parent()}/codex-path/rg")] }
+    }
+    for directory in search.split(":") {
+      if directory != "" {
+        candidates += [Candidate(.Alternate, fp"{directory}/{name}")]
+      }
+    }
+    var seen: Set[Str] = set.empty()
+    var bundled = false
+    var local_bin = false
+    var alternate = false
+    let providers: List[Provider] = collect {
+      for candidate in candidates {
+        let file = candidate.path
+        let stat = match fs.stat(file, follow_symlinks: true) {
+          Ok(value) => value
+          Err(_) => { continue }
+        }
+        continue unless stat.kind == "file" and fs.executable(stat.mode)
+        if candidate.source == .Bundled { bundled = true }
+        let identity = f"{stat.dev}:{stat.ino}"
+        continue when identity in seen
+        seen = seen.add(identity)
+        let digest = hash.sha256(file)?.hex()
+        let info = elf.inspect(file)?
+        let linkage = if !is_elf(info.type)? { null } else {
+          let libraries = [name for name in info.needed if "/" not in name]
+          ElfLinkage(machine: info.machine, interpreter: info.interpreter != "", needed: libraries,
+                     path_dependencies: info.needed.len() - libraries.len())
+        }
+        let proof: LauncherProof = if candidate.source == .LocalBin { launcher_proof(record, claims, file)? } else { .Unproven }
+        let after = fs.stat(file, follow_symlinks: true)?
+        if stat.dev != after.dev or stat.ino != after.ino or stat.size != after.size or stat.mtime_ns != after.mtime_ns {
+          return Err(InventoryError.Invalid(f"{name} changed during inventory"))
+        }
+        if candidate.source == .LocalBin { local_bin = true }
+        if candidate.source == .Alternate { alternate = true }
+        yield Provider(source: candidate.source, bytes: stat.size, sha256: digest, launcher_proof: proof, elf_linkage: linkage)
+      }
+    }
+    rows += [ExecutableObservation(name:, local_bin:, alternate:, bundled:, providers:)]
+  }
+  Ok(rows)
+}
+
+## Select a profile with the same tool and prerequisite rules as sync.
+export proc profile_inventory(host: Host, server_tools: Path, switches: Map[Bool]) -> Result[ProfileInventory, Error] {
+  let tools = default_tools(host, server_tools, switches)? |> sort
+  let all = declared(tools)
+  let entries = [ProfileExecutable(tool: tool, names: executables(tool), prerequisites: prerequisites(tool)) for tool in all]
+  Ok(ProfileInventory(host: host, tools: tools, declared: all, executables: entries))
 }

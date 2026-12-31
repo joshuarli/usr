@@ -69,7 +69,7 @@ proc config_options(args: Args) -> List[Any] {
 
 proc append_model_call(args: Args, cause: Str, seconds: Int = 477266) -> Result[Unit, Error] {
   let location = fp"{args.home}/sessions/v2/{SESSION_ID}/log.jsonl"
-  let row = json.encode({v: 1, seq: 2, ts: 1798200000000, kind: "item", turn: 1, type: "model_call",
+  let row = json.encode({v: 1, seq: 2, ts: time.now(), kind: "item", turn: 1, type: "model_call",
                          data: {purpose: "turn", outcome: "failed", failure: cause, provider: args.provider, model: args.model, retry_after_s: seconds}})?
   location.write((location.read_text() ?? "") + row + "\n", mode: 0o600)?
   Ok()

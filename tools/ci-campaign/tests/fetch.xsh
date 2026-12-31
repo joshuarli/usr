@@ -1,3 +1,4 @@
+use ghapi
 use harness
 use jv
 
@@ -429,6 +430,28 @@ proc test_fetch_over_http_sends_a_host_only_its_own_token(suite: harness.Suite) 
   fetch_over_http(suite, "fetch-http-enterprise", "/api/v3")
 }
 
+proc test_token_transport(suite: harness.Suite) {
+  let ctx = harness.context(suite, "token-transport")?
+  let bin = install_gh(ctx, [])?
+  for row in [
+    {host: "github.com", primary: "public", enterprise: "other", expected: "public"},
+    {host: "github.com", primary: "", enterprise: "other", expected: "public-second"},
+    {host: "forge.example", primary: "other", enterprise: "private", expected: "private"},
+    {host: "forge.example", primary: "other", enterprise: "", expected: "private-second"},
+  ] {
+    env ({
+      PATH: bin.display(), GH_HOST: row.host, GITHUB_API_URL: "",
+      GH_TOKEN: row.primary, GITHUB_TOKEN: "public-second",
+      GH_ENTERPRISE_TOKEN: row.enterprise, GITHUB_ENTERPRISE_TOKEN: "private-second",
+    }) {
+      let transport = ghapi.default_transport()?
+      harness.eq_str("token transport", ghapi.transport_name(transport), "http")
+      harness.check("host-specific token precedence", transport.token == row.expected)
+    }
+  }
+  harness.finish(ctx)
+}
+
 proc test_fetch_through_gh_names_the_configured_host(suite: harness.Suite) -> Result[Unit, Error] {
   let forge = "https://forge.example/api/v3"
   let cases = [
@@ -603,6 +626,7 @@ proc main_tests(suite: harness.Suite) -> Int {
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
   failures += harness.report("fake server accepts a request while serving another", test_fake_server_accepts_while_serving(suite))
   failures += harness.report("fetch over http sends a host only its own token", test_fetch_over_http_sends_a_host_only_its_own_token(suite))
+  failures += harness.report("explicit tokens select direct HTTP", test_token_transport(suite))
   failures += harness.report("fetch through gh names the configured host", test_fetch_through_gh_names_the_configured_host(suite))
   failures += harness.report("fetch refuses two different hosts", test_fetch_refuses_two_different_hosts(suite))
   failures += harness.report("fetch reports GitHub errors", test_fetch_reports_github_errors(suite))

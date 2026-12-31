@@ -10,8 +10,9 @@ case "$host" in
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
     *) printf 'fx-d6 test: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-mkdir -p "${TMPDIR:-$root/.work/tmp}"
-TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
+# run.sh refuses a namespace outside this directory, so a TMPDIR from the caller cannot be used.
+mkdir -p "$root/.work/tmp"
+TMPDIR=$(CDPATH='' cd -- "$root/.work/tmp" && pwd -P)
 export TMPDIR
 if [ -n "${XFX_D6_RUNTIME_CACHE:-}" ]; then
     cache=$XFX_D6_RUNTIME_CACHE
