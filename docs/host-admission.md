@@ -252,8 +252,10 @@ was 24G until 2026-12-22, when one session, Niceforge and one 10G build filled i
 the tree used about 7G.
 
 A background daemon started by a build keeps the build's leaf, and its commitment, alive
-after the build ends. A `kache-engine` daemon held a 10G leaf this way for seven minutes on
-2026-12-22. If a leaf outlives its command, read its `cgroup.procs`.
+until the daemon exits. From release `641def0c` (2026-12-31), a `kache-engine` daemon that
+Kache started itself exits after five minutes without a connection. Daemons from older
+releases never exit: on 2026-12-31 two of them held 6G. If a leaf outlives its command, read
+its `cgroup.procs`.
 
 ## What is not budgeted
 
