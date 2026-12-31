@@ -720,7 +720,11 @@ probe=$(mktemp -d "${TMPDIR:-/tmp}/setup-kache-probe.XXXXXX")
 trap 'rm -rf "$probe"' EXIT INT TERM
 (
     cd "$probe"
-    cargo init --bin --name kache_probe . >/dev/null 2>&1
+    # Not cargo init: with TMPDIR inside a Cargo workspace it adds the probe to
+    # that workspace's Cargo.toml. The empty [workspace] keeps the probe apart.
+    mkdir src
+    printf '[package]\nname = "kache_probe"\nversion = "0.1.0"\nedition = "2024"\n\n[workspace]\n' > Cargo.toml
+    printf 'fn main() {}\n' > src/main.rs
     printf '[toolchain]\nchannel = "%s"\n' "$nightly" > rust-toolchain.toml
     quiet cargo build
     [ -x "target/debug/kache_probe" ] || die "probe build produced no binary"
