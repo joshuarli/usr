@@ -211,8 +211,7 @@ File deferred work in `work/tickets/` with the [intake command](../tools/work/RE
 
 `README.md` is a clean, up-to-date end-user guide: what the project is, how to get and use it, configuration and output users need, where to get help, and license. Keep developer setup, architecture, internals, and contributor workflow in `AGENTS.md` or `docs/`.
 
-`sh tools/pi/tests/test.sh offline` reports each runtime case it skips as `SKIP` when Node is absent or below major 26. `test_pi_bridge_offline` runs `sh sync bridge` twice with a scratch home, a seeded Pi release cache, and a matching Node release from the pin in `tools/sync/sync_node.xsh`. It can create and remove an ignored bridge dependency link in the checkout and skips the journey if an installation already exists or the Node version differs from the pin, and prints `SKIPPED test_sync_bridge_offline: REASON` to stderr so `make test` shows the skip. Run it in a disposable checkout for end-to-end coverage.
-`XshLinkTests.test_57_deleted_stage_with_journal_finishes_owned_destination` in `tools/sync/test_links.xsh` replays the interrupted link journal. `tools/sync/test_xsh_tools_pi.xsh` covers offline Pi installation and repeat, the retained vendored runtime, foreign launchers and prefixes, and refusal of an old Node runtime. `dotfiles/pi-test.xsh` checks the local profiles against the runtime pin and generated policy. Live provider checks require local account authentication and remain separate from fixture proof.
+`XshLinkTests.test_57_deleted_stage_with_journal_finishes_owned_destination` in `tools/sync/test_links.xsh` replays the interrupted link journal.
 
 ## CI toolchains
 
@@ -280,10 +279,9 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline (suite) and `gh actions-lock --verify` with GitHub authentication (CI).
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh` (suite); `decide` CLI and JSON: `tools/decide/tests/test.sh` (suite).
 - Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.
-- Worker bridge commands, provider processes and session records: `dotfiles/bridge-*-test.xsh` and `*-worker-test.xsh` (changed-only); the Pi SDK boundary: `sh tools/pi/tests/test.sh bridge_worker` (changed-only), which needs Node and the installed Pi runtime.
+- Worker bridge commands, provider processes and session records: `dotfiles/bridge-*-test.xsh` and `*-worker-test.xsh` (changed-only).
 - Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
 - Grok Build headless runner, lab and qualification gates: `tools/grok-pilot/tests/test.sh` (suite); pinned installer journey: `tools/sync/test_xsh_tools_grok.xsh` (suite).
-- Pi release and runtime formats: `tools/sync/test_pi_release_install.xsh`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).
 - Policy generation and projections: `tools/policy/tests/run.sh` with `generate`, `pins` or `toggle` (suite); skills metadata: `dotfiles/skills-tool-test.xsh` (changed-only).
 - Alpine provisioner CLI and configuration: `sh host/alpine/provision.sh --test` (`host/alpine/provision-test.xsh`), `host/alpine/tuning-test.xsh` (changed-only); VM journey is separate.
 - macOS setup sequence: `host/macos/sync-test.xsh` through `host/macos/test.sh` (suite); macOS utilities: `host/macos/macos-test.xsh`, `lean-test.xsh` through `host/macos/test.sh` (changed-only).
