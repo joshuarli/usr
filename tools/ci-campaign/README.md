@@ -6,12 +6,18 @@ launcher `dotfiles/base/.local/bin/ci-campaign` acquires the runtime through
 `bootstrap/xsh-run` and needs no Python.
 
 `fetch` reads github.com unless `GITHUB_API_URL` or `GH_HOST` names another host.
-It refuses to run when the two disagree. A matching token selects built-in HTTP
+It refuses to run when the two disagree. Unset one to resolve the conflict.
+A matching token selects built-in HTTP
 even if `gh` is installed. Without one, it uses `gh` for stored account access
 when installed and able to address the host, otherwise anonymous HTTP.
 HTTP checks `GH_TOKEN` then `GITHUB_TOKEN` for github.com,
 and `GH_ENTERPRISE_TOKEN` then `GITHUB_ENTERPRISE_TOKEN` for any other host. Tokens go
 only over https or to loopback. An `/api/v3` base sends GraphQL to `/api/graphql`.
+
+The XSH `stdlib.github` client selects host credentials and handles direct
+HTTP requests and REST pagination. It rejects redirects. Use the final API
+URL. Only GET requests can retry, up to three attempts. Both transports
+send each GraphQL POST once and report an interrupted response as a failure.
 
 Run `ci-campaign --help` after syncing the launcher into your home. From
 this checkout, run `dotfiles/base/.local/bin/ci-campaign --help`.
@@ -26,6 +32,13 @@ For a quick run diagnosis, fetch a receipt and inspect it without a campaign or 
 ci-campaign fetch --repo OWNER/REPO --run-id 123 --out receipts.json
 ci-campaign inspect --receipts receipts.json --limit 10
 ```
+
+For a `merge_group` run, pass the verified target branch to `fetch` with
+`--branch`. The temporary head ref does not establish which rules apply.
+`inspect` reports the combined SHA and sums completed, timed, non-skipped
+jobs once per selected attempt before applying the display limit. Count
+this cost once per run and attempt, even if several PRs share it. A group
+check provides no evidence of individual PR integration or publication.
 
 Use `--attempt N` for an earlier attempt present in that receipt. The JSON
 keeps abnormal and untimed jobs, lists selected jobs' steps, and counts

@@ -1,28 +1,56 @@
 #!/bin/sh
-
 set -eu
-
-if [ "$#" -ne 1 ]; then
-  printf '%s\n' 'usage: optimize-epubs DIRECTORY' >&2
-  exit 2
+usage='usage: optimize-epubs DIRECTORY'
+short=-h
+help=--help
+version=--version
+exec_mode=help
+if [ "$#" -gt 1 ]; then
+    printf '%s\n' "$usage" >&2
+    exit 2
 fi
+case "${1-"$help"}" in
+    "$short"|"$help")
+        cat <<HELP
+$usage
+Optimize visible EPUBs with optimize-epub. Existing outputs are skipped.
+OPTIMIZE_EPUB_JOBS sets parallelism (default 4). IMG_MEMORY_BUDGET defaults
+to 536870912 bytes per worker. Ctrl-C stops active workers at the next
+checkpoint and exits by SIGINT (130 in a shell). A second Ctrl-C during
+cleanup forces exit.
 
-[ -d "$1" ] || {
-  printf 'optimize-epubs: not a directory: %s\n' "$1" >&2
-  exit 2
-}
+  $short, $help  show this help
+  $version   show the source-tree version
 
-jobs=${OPTIMIZE_EPUB_JOBS:-4}
-case "$jobs" in
-  ''|*[!0-9]*) printf 'optimize-epubs: invalid OPTIMIZE_EPUB_JOBS: %s\n' "$jobs" >&2; exit 2 ;;
+Example:
+  optimize-epubs books
+HELP
+        ;;
+    "$version")
+        printf '%s\n' 'optimize-epubs 1 (source sha256 efd547572df72409)'
+        [ -t 1 ] || exit 0
+        ;;
+    *) exec_mode=run ;;
 esac
-[ "$jobs" -gt 0 ] || {
-  printf '%s\n' 'optimize-epubs: OPTIMIZE_EPUB_JOBS must be positive' >&2
-  exit 2
-}
-
-IMG_MEMORY_BUDGET=${IMG_MEMORY_BUDGET:-$((512 * 1024 * 1024))}
-export IMG_MEMORY_BUDGET
-
-rg --files --null --type-add 'epub:*.[eE][pP][uU][bB]' --type epub --glob '!*-optimized.epub' -- "$1" |
-  xargs -0 -r -n 1 -P "$jobs" optimize-epub
+if [ "$exec_mode" != run ]; then
+    cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: work/tickets in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+    exit 0
+fi
+entry=$(realpath "$0")
+here=${entry%/*}
+root=$(CDPATH='' cd -- "$here/../../../.." && pwd)
+host=$(uname -sm)
+case "$host" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'optimize-epubs: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
+esac
+exec /bin/sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/repo-commands/optimize_epubs.xsh" "$@"

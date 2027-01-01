@@ -1,13 +1,14 @@
 use xsh_test
 
 type Fixture = {root: Path, bin: Path}
-type Stage = {name: Str, body: Str}
 type Failure = {env: Map[Str], status: Int}
 type Reaped = {pid: Int, status: Status}
 
 let source = p".".resolve()?
 let tools = fp"{source}/dotfiles/base/.local/bin"
 let system_path = "/usr/bin:/bin:/usr/sbin:/sbin"
+let xsh_cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
+let xsh_prepared = f"{source}/.work/tmp/repo-commands-xsh-prepared"
 
 pure with_extra(base: Map[Str], extra: Map[Str]) -> Map[Str] {
   var merged = base
@@ -18,7 +19,8 @@ pure with_extra(base: Map[Str], extra: Map[Str]) -> Map[Str] {
 }
 
 pure environment(f: Fixture, extra: Map[Str]) -> Map[Str] {
-  with_extra({PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f.root.display()}, extra)
+  with_extra({PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f.root.display(),
+              SYNC_XSH_CACHE: xsh_cache, XSH_PREPARED_CACHE: xsh_prepared}, extra)
 }
 
 proc fixture(root: Path) -> Result[Fixture, Error] {
@@ -56,31 +58,56 @@ proc leftovers(f: Fixture, pattern: Str) -> Result[Unit, Error] {
 }
 
 proc ecount_checks_all_stages(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "rg", r"printf 'a.PDF\nb.pdf\nc.txt\n'")?
+  for name in ["rg", "awk", "sort", "uniq"] { stub(f, name, "exit 23")? }
+  for name in ["a.PDF", "b.pdf", "c.txt"] { (f.root / name).write("") }
   let result = invoke(f, "ecount")?
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.has("count", result.out, "2 pdf")?
-  let stages = [
-    Stage(name: "rg", body: "echo a.pdf; exit 23"), Stage(name: "awk", body: "echo pdf; exit 23"),
-    Stage(name: "sort", body: "echo pdf; exit 23"), Stage(name: "uniq", body: "echo '1 pdf'; exit 23"),
-  ]
-  for stage in stages {
-    stub(f, stage.name, stage.body)?
-    fails(stage.name, invoke(f, "ecount")?)?
-    unstub(f, stage.name)?
-    if stage.name == "rg" {
-      stub(f, "rg", "echo a.pdf")?
+  xsh_test.same("numeric order", result.out.trim(), "1 txt\n      2 pdf")?
+  let check = run.capture --bytes SYNC_XSH_CACHE=$xsh_cache sh fp"{tools}/ecount" --help
+  xsh_test.expect(check.status.ok and b"Ctrl-C" in check.stdout, "missing interrupt contract")?
+  let raw = bytes.concat([f.root.bytes(), b"/line\nname.\xffZ"]) as Path
+  match raw.write("") {
+    Ok(_) => {
+      cd (f.root) {
+        let listing = run.capture --bytes SYNC_XSH_CACHE=$xsh_cache sh fp"{tools}/ecount"
+        xsh_test.expect(listing.status.ok and b"1 \xffz\n" in listing.stdout, "lost raw suffix")?
+      }
+      raw.unlink()
+    }
+    Err(_) => {
+      # APFS refuses file names that are not valid UTF-8, so the raw suffix case runs only where the filesystem accepts them.
+      eprint "skip raw-byte file name: the filesystem refuses it"
     }
   }
+  let invalid = invoke(f, "ecount", ["--unknown"])?
+  xsh_test.same_int("bad argument", invalid.code, 2)?
+  let blocked = f.root / "unreadable"
+  blocked.mkdir()
+  (blocked / "lost.txt").write("data")
+  blocked.chmod(0o000)
+  defer { blocked.chmod(0o700) }
+  let unreadable = invoke(f, "ecount")?
+  fails("incomplete walk", unreadable)?
+  xsh_test.same("partial count", unreadable.out, "")?
   leftovers(f, "ecount.*")
 }
 
 proc ecount_signal_cleans_up_and_preserves_signal(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "rg", r"""kill -TERM "$PPID"
-""")?
-  let result = invoke(f, "ecount")?
-  xsh_test.same_int("status", result.code, -15)?
-  xsh_test.has("stderr", result.err, "interrupted")?
+  let variables = environment(f, {})
+  let err = f.root / "stderr"
+  fs.mkfifo(f.root / ".rgignore", 0o600)?
+  let words = ["/bin/sh", (tools / "ecount").display()]
+  let child = spawn process.command_argv("/bin/sh", words, cwd: f.root, stderr: err,
+    env: {key: bytes.from_text(value) for {key, value} in variables})?
+  defer { let _ = child.cancel(kill_after: 100ms) }
+  # Opening the writer waits until the walker is reading its ignore file.
+  let sent = xsh_test.exec(["/bin/sh", "-c", r"""exec 3>.rgignore; kill -TERM "$1" """, "signal", f"{child.pid}"],
+    f.root, limit: 30s)?
+  xsh_test.same_int("send TERM", sent.code, 0)?
+  guard let ended = process.wait_timeout([child], 10s)? else { return Err(xsh_test.TestError.Failed("ecount did not stop")) }
+  xsh_test.killed_by("ecount", ended.status, 15)?
+  xsh_test.has("stderr", err.read_text()?, "interrupted")?
   leftovers(f, "ecount.*")
 }
 
@@ -285,6 +312,80 @@ esac""")?
   Ok()
 }
 
+proc epub_batch(f: Fixture) -> Result[Unit, Error] {
+  stub(f, "rg", "exit 99")?
+  stub(f, "xargs", "exit 98")?
+  let help = invoke(f, "optimize-epubs", ["--help"])?
+  xsh_test.has("usage", help.out, "optimize-epubs DIRECTORY")?
+  xsh_test.has("interrupt", help.out, "130 in a shell")?
+  xsh_test.has("footer", help.out, "Maintained by Joshua Li")?
+  let bare = invoke(f, "optimize-epubs")?
+  xsh_test.same_int("bare help", bare.code, 0)?
+  xsh_test.same("bare", bare.out, help.out)?
+  xsh_test.same_int("extra operand", invoke(f, "optimize-epubs", ["books", "books"])?.code, 2)?
+  xsh_test.same("short", invoke(f, "optimize-epubs", ["-h"])?.out, help.out)?
+  let digest = hash.sha256(fp"{source}/tools/repo-commands/optimize_epubs.xsh")?.hex().byte_slice(0, length: 16)
+  xsh_test.same("version", invoke(f, "optimize-epubs", ["--version"])?.out, f"optimize-epubs 1 (source sha256 {digest})\n")?
+  stub(f, "optimize-epub", r"""
+printf '%s:%s\n' "$IMG_MEMORY_BUDGET" "$1"
+exit "${BOOK_EXIT:-0}"
+""")?
+  let folder = fp"{f.root}/books"
+  folder.mkdir()?
+  let empty = invoke(f, "optimize-epubs", ["books"])?
+  xsh_test.same_int(empty.err, empty.code, 0)?
+  xsh_test.same("empty batch", empty.out, "")?
+  fp"{folder}/.rgignore".write("ignored.epub\n")?
+  fp"{folder}/.fdignore".write("a b.EpUb\n")?
+  for name in ["a b.EpUb", "ignored.epub", ".hidden.epub", "a-optimized.epub", "other.zip"] {
+    fp"{folder}/{name}".write("")?
+  }
+  let result = invoke(f, "optimize-epubs", ["books"], extra: {IMG_MEMORY_BUDGET: ""})?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("selected books", result.out, "536870912:books/a b.EpUb\n")?
+  let limited = invoke(f, "optimize-epubs", ["books"], extra: {IMG_MEMORY_BUDGET: "123", BOOK_EXIT: "7"})?
+  xsh_test.same("custom budget", limited.out, "123:books/a b.EpUb\n")?
+  xsh_test.same_int("child failure", limited.code, 123)?
+  xsh_test.same_int("fatal child failure", invoke(f, "optimize-epubs", ["books"], extra: {BOOK_EXIT: "255"})?.code, 124)?
+  for jobs in ["-1", "0", "a", "+2"] {
+    xsh_test.same_int("invalid jobs", invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: jobs})?.code, 2)?
+  }
+  xsh_test.same_int("invalid root", invoke(f, "optimize-epubs", ["missing"])?.code, 2)?
+  fp"{folder}/next.epub".write("")?
+  stub(f, "optimize-epub", r"""
+set -eu
+cd "$SCENARIO"
+if mkdir first 2>/dev/null; then
+  trap 'echo stopped >>events; exit 0' INT TERM QUIT
+  mkfifo pending
+  exec 3<>pending
+  echo started >>events
+  echo ready >ready
+  read -r line <&3
+else
+  read -r line <ready
+  echo second >>events
+  if [ "$SCENARIO" = fatal ]; then exit 255; fi
+  trap 'exit 0' INT TERM QUIT
+  exec 3<>pending
+  kill -"$SCENARIO" "$PPID"
+  read -r line <&3
+fi
+""")?
+  for scenario in ["fatal", "INT", "TERM", "QUIT"] {
+    let dir = fp"{f.root}/{scenario}"
+    dir.mkdir()?
+    let fifo = run.capture --text mkfifo f"{dir}/ready"
+    xsh_test.same_int("control pipe", fifo.status.shell_code()?, 0)?
+    let stopped = invoke(f, "optimize-epubs", ["books"], extra: {OPTIMIZE_EPUB_JOBS: "2", SCENARIO: scenario})?
+    let expected = if scenario == "fatal" { 124 } else if scenario == "TERM" { -15 } else if scenario == "INT" { -2 } else { -3 }
+    if scenario != "fatal" { xsh_test.has("interrupt", stopped.err, "optimize-epubs: interrupted")? }
+    xsh_test.same_int(stopped.err, stopped.code, expected)?
+    xsh_test.same("cancel sibling", fp"{dir}/events".read_text()?, "started\nsecond\nstopped\n")?
+  }
+  Ok()
+}
+
 proc epub_cleanup_and_original_status(f: Fixture) -> Result[Unit, Error] {
   stub(f, "unzip", r"""mkdir -p "$4"; echo application/epub+zip > "$4/mimetype"
 """)?
@@ -366,6 +467,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "bridge-reload-requires-successful-server-queries" => bridge_reload_requires_successful_server_queries(f)
     "run-cancellation-preserves-earlier-failures" => run_cancellation_preserves_earlier_failures(f)
     "git-bench-rejects-sort-and-uniq-failure" => git_bench_rejects_sort_and_uniq_failure(f)
+    "epub-batch" => epub_batch(f)
     "epub-cleanup-and-original-status" => epub_cleanup_and_original_status(f)
     "review-count-and-signal" => review_count_and_signal(f)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
@@ -378,7 +480,7 @@ let cases = if args.len() > 0 { args } else {[
   "stream-parser-failure-and-filter", "memtop-required-sample-and-optional-processes", "memtop-linux-memory-read-failure",
   "bridge-reload-requires-successful-server-queries",
   "run-cancellation-preserves-earlier-failures", "git-bench-rejects-sort-and-uniq-failure",
-  "epub-cleanup-and-original-status", "review-count-and-signal",
+  "epub-batch", "epub-cleanup-and-original-status", "review-count-and-signal",
 ]}
 var failures = 0
 for name in cases {

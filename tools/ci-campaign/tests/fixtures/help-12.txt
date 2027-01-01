@@ -576,10 +576,11 @@ options:
     checks
     define the
     gates
-    (default:
-    the reposit
-    ory's
-    default
+    (required
+    for merge_g
+    roup,
+    otherwise
+    the default
     branch)
     (default:
     None)
