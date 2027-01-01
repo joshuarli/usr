@@ -1,5 +1,5 @@
 predicate tools/sync/sync.xsh 1
-predicate tools/sync/sync_app_tools.xsh 12
+predicate tools/sync/sync_app_tools.xsh 11
 predicate tools/sync/sync_archive_tools.xsh 22
 predicate tools/sync/sync_harness_tools.xsh 1
 predicate tools/sync/sync_host.xsh 1
