@@ -50,24 +50,6 @@ export const TERMINAL_OK = ["success", "skipped", "neutral"]
 ## The conclusions that finish a gate badly.
 export const TERMINAL_BAD = ["failure", "cancelled", "timed_out", "canceled"]
 
-## Provider job states needed for timing; unknown includes missing and future values.
-export enum JobTiming: Str {
-  JobCompleted = "completed",
-  JobRunning = "running",
-  JobWaiting = "waiting",
-  JobTimingUnknown = "unknown",
-}
-
-## Provider conclusions needed for timing; other or missing values stay unknown.
-export enum JobConclusion: Str {
-  JobSuccess = "success",
-  JobSkipped = "skipped",
-  JobFailure = "failure",
-  JobTimedOut = "timed_out",
-  JobCancelled = "cancelled",
-  JobConclusionUnknown = "unknown",
-}
-
 ## The job receipt of one provider job.
 export type JobReceipt = {
   id: Int,
@@ -78,8 +60,6 @@ export type JobReceipt = {
   name: Str,
   status: Str?,
   conclusion: Str?,
-  timing: JobTiming,
-  result: JobConclusion,
   created_at: Str?,
   started_at: Str?,
   completed_at: Str?,
@@ -299,30 +279,6 @@ export proc job_name(job: Map[Any], where: Str) -> Result[Str, Error] {
   Err(jv.invalid(where + " lacks a job name"))
 }
 
-pure job_timing(status: Str?) -> JobTiming {
-  match status ?? "" {
-    "completed" => .JobCompleted
-    "in_progress" => .JobRunning
-    "queued" => .JobWaiting
-    "waiting" => .JobWaiting
-    "pending" => .JobWaiting
-    "requested" => .JobWaiting
-    else => .JobTimingUnknown
-  }
-}
-
-pure job_conclusion(conclusion: Str?) -> JobConclusion {
-  match conclusion ?? "" {
-    "success" => .JobSuccess
-    "skipped" => .JobSkipped
-    "failure" => .JobFailure
-    "timed_out" => .JobTimedOut
-    "cancelled" => .JobCancelled
-    "canceled" => .JobCancelled
-    else => .JobConclusionUnknown
-  }
-}
-
 ## The receipt of one provider job row.
 export proc job_receipt(job: Map[Any], where: Str) -> Result[JobReceipt, Error] {
   let job_id = jv.strict_int(jv.member(job, "id"))
@@ -345,8 +301,6 @@ export proc job_receipt(job: Map[Any], where: Str) -> Result[JobReceipt, Error] 
       if found.len() == 0 or found[2] != f"{run_id}" {
         return Err(jv.invalid(where + " run_url " + url + " does not name run " + f"{run_id}"))
       }
-      let status = jv.opt_str_field(job, "status")
-      let conclusion = jv.opt_str_field(job, "conclusion")
       Ok(JobReceipt(
         id: job_id,
         repo: found[1],
@@ -354,10 +308,8 @@ export proc job_receipt(job: Map[Any], where: Str) -> Result[JobReceipt, Error] 
         run_attempt: attempt,
         head_sha: head,
         name: job_name(job, where)?,
-        status: status,
-        conclusion: conclusion,
-        timing: job_timing(status),
-        result: job_conclusion(conclusion),
+        status: jv.opt_str_field(job, "status"),
+        conclusion: jv.opt_str_field(job, "conclusion"),
         created_at: jv.opt_str_field(job, "created_at"),
         started_at: jv.opt_str_field(job, "started_at"),
         completed_at: jv.opt_str_field(job, "completed_at"),
