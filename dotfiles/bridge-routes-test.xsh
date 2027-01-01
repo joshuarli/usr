@@ -61,6 +61,15 @@ proc in_order() -> Result[Unit, Error] {
   bridge_lab.shows("the end on Codex", on_codex, {state: "succeeded", backend: "codex", fallback_reason: "Earlier enabled routes are unavailable; continued on Codex before edits."})
 }
 
+proc pi_providers(lab: bridge_lab.Lab) -> Result[Str, Error] {
+  var routes = []
+  for turn in range(1, bridge_lab.turns(lab, "pi") + 1) {
+    let job = json.decode(bridge_lab.written(lab, f"pi.{turn}.job")?)?
+    routes += [bridge_lab.at(job, ["params", "model"]).split("/")[0]]
+  }
+  Ok(routes.join(" "))
+}
+
 proc ladder() -> Result[Unit, Error] {
   let lab = pi_before_codex("ladder", ["opencode-go", "vercel-ai-gateway"])?
   bridge_lab.step(lab, "pi", f"fail '{bridge_lab.QUOTA}'")?
@@ -69,8 +78,7 @@ proc ladder() -> Result[Unit, Error] {
   bridge_lab.shows("the end", done, {state: "succeeded", backend: "codex", error: "", fallback_reason: "Pi provider/model unavailable during execution; continued on Codex before edits."})?
   xsh_test.has("the first failure", bridge_lab.at(done, ["fallback_detail"]), "usage limit")?
   xsh_test.same_int("the Pi turns", bridge_lab.turns(lab, "pi"), 2)?
-  let providers = [bridge_lab.at(json.decode(bridge_lab.written(lab, f"pi.{turn}.job")?)?, ["params", "model"]).split("/")[0] for turn in [1, 2]]
-  xsh_test.same("the Pi providers", providers.join(" "), "opencode-go vercel-ai-gateway")?
+  xsh_test.same("the Pi providers", pi_providers(lab)?, "opencode-go vercel-ai-gateway")?
   let next = bridge_lab.start(lab, changes: TOKEN_PASS)?
   bridge_lab.shows("the next session", bridge_lab.ended(lab, next, changes: TOKEN_PASS)?, {backend: "codex", state: "succeeded"})?
   xsh_test.same_int("the Pi turns", bridge_lab.turns(lab, "pi"), 2)
@@ -332,14 +340,10 @@ proc direct_fallback() -> Result[Unit, Error] {
   bridge_lab.step(expert, "pi", revoked, turn: 1)?
   bridge_lab.step(expert, "pi", f"fail '{bridge_lab.QUOTA}'", turn: 2)?
   let laddered = bridge_lab.start(expert, tier: "expert", changes: TOKEN_PASS)?
-  var routes = ["openai"]
-  for _ in range(200) {
-    let now = provider(bridge_lab.ask(expert, bridge_lab.about(expert, "status", laddered)?, changes: TOKEN_PASS)?)
-    if now != routes[-1] { routes += [now] }
-    break when now == "vercel-ai-gateway"
-    time.sleep(50ms)?
-  }
-  xsh_test.same("the expert's routes", routes.join(" "), "openai opencode-go vercel-ai-gateway")?
+  let finished = bridge_lab.ended(expert, laddered, changes: TOKEN_PASS)?
+  bridge_lab.shows("the final gateway turn", finished, {state: "succeeded", backend: "pi"})?
+  xsh_test.same("the final gateway provider", provider(finished), "vercel-ai-gateway")?
+  xsh_test.same("the expert's routes", pi_providers(expert)?, "openai opencode-go vercel-ai-gateway")?
   let edited = direct_lab("direct-edit")?
   bridge_lab.step(edited, "pi", f"echo partial >'{edited.work}/partial'\n{rejected}")?
   bridge_lab.shows("no replay after edits", bridge_lab.ended(edited, bridge_lab.start(edited)?)?, {state: "blocked_partial_work"})?
