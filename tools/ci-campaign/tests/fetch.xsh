@@ -225,7 +225,43 @@ proc test_merge_group(suite: harness.Suite) -> Result[Unit, Error] {
   harness.finish(ctx)
 }
 
-proc test_unassigned_cancellations(suite: harness.Suite) -> Result[Unit, Error] {
+proc test_shard_cost(suite: harness.Suite) {
+  let ctx = harness.context(suite, "shard-spreads")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  let run_doc = harness.at_map(bundle, ["run"])?.set("run_attempt", 2)
+  let page = harness.at_map(bundle, ["jobs"])?
+  let first = fetch_job(20, "Test shard native 1/2")?.set("run_attempt", 2).set("labels", ["x64", "linux"])
+  let second = first.set("id", 21).set("name", "Test shard native 2/2").set("labels", ["linux", "x64"]).set("completed_at", "2026-12-02T00:46:10Z")
+  let prior = first.set("run_attempt", 1).set("id", 10)
+  let flags = ["inspect", "--receipts", receipts.display(), "--limit", "1"]
+  let output = fp"{ctx.tmp}/summary.json"
+  let complete = [second, first, prior]
+  harness.edit_json(receipts, {run: run_doc, jobs: page.set("jobs", complete).set("total_count", complete.len())})
+  let result = harness.invoke(ctx, flags)?
+  harness.succeeded("inspect complete shards", result)
+  output.write(result.stdout)
+  let report = harness.jread(output)?
+  harness.eq_int("one displayed job", harness.at_list(report, ["jobs"])?.len(), 1)
+  harness.eq_json("same runner set", harness.at(report, ["shard_spreads"])?, [
+    {family: "Test shard native", labels: ["linux", "x64"], jobs: 2, shortest_s: 60.0, longest_s: 170.0, spread_s: 110.0}
+  ])
+  for rows in [
+    [second, prior], [first, first.set("id", 22)], [first, second, first.set("id", 23)],
+    [first, second.set("labels", ["arm64"])], [first, second.set("labels", [])],
+    [first, second.set("conclusion", "failure")], [first, second.set("completed_at", "2026-12-02T00:42:01Z")],
+    [first, second.set("name", "Test shard native 2/3")], [first, second.set("name", "Test shard rust 2/2")]
+  ] {
+    harness.edit_json(receipts, {jobs: page.set("jobs", rows).set("total_count", rows.len())})
+    let probe = harness.invoke(ctx, flags)?
+    harness.succeeded("inspect incomparable shards", probe)
+    output.write(probe.stdout)
+    harness.eq_json("no comparison", harness.at(harness.jread(output)?, ["shard_spreads"])?, [])
+  }
+  harness.finish(ctx)
+}
+
+proc test_unassigned_cancellations(suite: harness.Suite) {
   let ctx = harness.context(suite, "unassigned-cancellations")?
   let receipts = fetch_with_gh(ctx, default_routes()?)?
   let bundle = harness.jread(receipts)?
@@ -238,29 +274,29 @@ proc test_unassigned_cancellations(suite: harness.Suite) -> Result[Unit, Error] 
   let invalid_time = seed.set("id", 34).set("completed_at", "bad")
   let prior = fetch_job(10, "prior")?
   let rows = [seed, second, assigned, legacy, invalid_time, prior]
-  harness.edit_json(receipts, {run: run_doc, jobs: page.set("jobs", rows).set("total_count", rows.len())})?
+  harness.edit_json(receipts, {run: run_doc, jobs: page.set("jobs", rows).set("total_count", rows.len())})
   let flags = ["inspect", "--receipts", receipts.display(), "--limit", "1"]
   let result = harness.invoke(ctx, [@flags, "--handoff", "30:32", "--handoff", "32:31"])?
-  harness.succeeded("inspect cancellations", result)?
+  harness.succeeded("inspect cancellations", result)
   let output = fp"{ctx.tmp}/summary.json"
-  output.write(result.stdout)?
+  output.write(result.stdout)
   let report = harness.jread(output)?
-  harness.eq_json("attempt cost", harness.at(report, ["attempt_cost"])?, {timed_jobs: 2, observed_job_seconds: 3576.0, failed_job_seconds: 0.0, cancelled_job_seconds: 3576.0, unassigned_cancellations: 3})?
-  harness.eq_json("merge group excludes unassigned", harness.at(report, ["merge_group"])?, {combined_sha: harness.SHA_A, timed_jobs: 2, observed_job_seconds: 3576.0})?
+  harness.eq_json("attempt cost", harness.at(report, ["attempt_cost"])?, {timed_jobs: 2, observed_job_seconds: 3576.0, failed_job_seconds: 0.0, cancelled_job_seconds: 3576.0, unassigned_cancellations: 3})
+  harness.eq_json("merge group excludes unassigned", harness.at(report, ["merge_group"])?, {combined_sha: harness.SHA_A, timed_jobs: 2, observed_job_seconds: 3576.0})
   let seen = harness.at_list(report, ["jobs"])?
   var found = 0
   for job in seen {
     let id = harness.at_int(job, ["id"])?
     if id == 30 or id == 31 {
-      harness.eq_json("no execution", harness.at(job, ["duration_s"])?, null)?
-      harness.eq_json("no start wait", harness.at(job, ["job_created_to_started_s"])?, null)?
-      harness.eq_json("cancellation wait", harness.at(job, ["job_created_to_cancelled_s"])?, 1788.0)?
+      harness.eq_json("no execution", harness.at(job, ["duration_s"])?, null)
+      harness.eq_json("no start wait", harness.at(job, ["job_created_to_started_s"])?, null)
+      harness.eq_json("cancellation wait", harness.at(job, ["job_created_to_cancelled_s"])?, 1788.0)
       found += 1
     }
-    if id == 34 { harness.eq_json("invalid cancellation time", harness.at(job, ["job_created_to_cancelled_s"])?, null)? }
+    if id == 34 { harness.eq_json("invalid cancellation time", harness.at(job, ["job_created_to_cancelled_s"])?, null) }
   }
-  harness.eq_int("both spellings", found, 2)?
-  for handoff in harness.at_list(report, ["handoffs"])? { harness.eq_json("unassigned handoff", harness.at(handoff, ["end_to_start_s"])?, null)? }
+  harness.eq_int("both spellings", found, 2)
+  for handoff in harness.at_list(report, ["handoffs"])? { harness.eq_json("unassigned handoff", harness.at(handoff, ["end_to_start_s"])?, null) }
   var missing_name: Map[Any] = {}
   var missing_steps: Map[Any] = {}
   var missing_runner: Map[Any] = {}
@@ -276,21 +312,21 @@ proc test_unassigned_cancellations(suite: harness.Suite) -> Result[Unit, Error] 
     seed.set("started_at", "2026-12-30T05:00:28Z"),
     seed.set("conclusion", "failure"),
   ] {
-    harness.edit_json(receipts, {jobs: page.set("jobs", [control]).set("total_count", 1)})?
+    harness.edit_json(receipts, {jobs: page.set("jobs", [control]).set("total_count", 1)})
     let checked = harness.invoke(ctx, flags)?
-    harness.succeeded("negative control", checked)?
-    output.write(checked.stdout)?
+    harness.succeeded("negative control", checked)
+    output.write(checked.stdout)
     let control_report = harness.jread(output)?
-    harness.eq_int("not proven unassigned", harness.at_int(control_report, ["attempt_cost", "unassigned_cancellations"])?, 0)?
-    harness.eq_int("control timed", harness.at_int(control_report, ["attempt_cost", "timed_jobs"])?, 1)?
+    harness.eq_int("not proven unassigned", harness.at_int(control_report, ["attempt_cost", "unassigned_cancellations"])?, 0)
+    harness.eq_int("control timed", harness.at_int(control_report, ["attempt_cost", "timed_jobs"])?, 1)
   }
-  harness.edit_json(receipts, {jobs: page.set("jobs", [missing_name]).set("total_count", 1)})?
-  harness.exited("missing required runner name", harness.invoke(ctx, flags)?, 2)?
-  harness.edit_json(receipts, {jobs: page.set("jobs", rows).set("total_count", rows.len())})?
+  harness.edit_json(receipts, {jobs: page.set("jobs", [missing_name]).set("total_count", 1)})
+  harness.exited("missing required runner name", harness.invoke(ctx, flags)?, 2)
+  harness.edit_json(receipts, {jobs: page.set("jobs", rows).set("total_count", rows.len())})
   let old = harness.invoke(ctx, [@flags, "--attempt", "1"])?
-  harness.succeeded("old attempt", old)?
-  output.write(old.stdout)?
-  harness.eq_json("prior attempt cost", harness.at(harness.jread(output)?, ["attempt_cost"])?, {timed_jobs: 1, observed_job_seconds: 60.0, failed_job_seconds: 0.0, cancelled_job_seconds: 0.0, unassigned_cancellations: 0})?
+  harness.succeeded("old attempt", old)
+  output.write(old.stdout)
+  harness.eq_json("prior attempt cost", harness.at(harness.jread(output)?, ["attempt_cost"])?, {timed_jobs: 1, observed_job_seconds: 60.0, failed_job_seconds: 0.0, cancelled_job_seconds: 0.0, unassigned_cancellations: 0})
   harness.finish(ctx)
 }
 
@@ -322,7 +358,7 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   harness.check("ordinary run", jv.member(harness.at_map(report, [])?, "merge_group") == null)?
   harness.eq_int("observed", harness.at_int(report, ["observed_jobs"])?, 7)?
   harness.eq_int("omitted", harness.at_int(report, ["omitted_successful_jobs"])?, 1)?
-  harness.eq_json("ordinary attempt cost before limit", harness.at(report, ["attempt_cost"])?, {timed_jobs: 4, observed_job_seconds: 240.0, failed_job_seconds: 60.0, cancelled_job_seconds: 60.0, unassigned_cancellations: 0})?
+  harness.eq_json("ordinary attempt cost before limit", harness.at(report, ["attempt_cost"])?, {timed_jobs: 4, observed_job_seconds: 240.0, failed_job_seconds: 60.0, cancelled_job_seconds: 60.0, unassigned_cancellations: 0})
   let seen = harness.at_list(report, ["jobs"])?
   var ids: List[Int] = []
   for job in seen { ids = ids.push(harness.at_int(job, ["id"])?) }
@@ -753,6 +789,7 @@ proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
   failures += harness.report("HTTP does not replay POST or follow redirects", test_direct_http_boundaries(suite))
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
+  failures += harness.report("compare complete shards within the same attempt", test_shard_cost(suite))
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
   failures += harness.report("fetch and inspect a combined merge group", test_merge_group(suite))
   failures += harness.report("unassigned cancellations", test_unassigned_cancellations(suite))

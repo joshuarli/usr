@@ -927,9 +927,10 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
   var timed_jobs = 0
   var failed_seconds = 0.0
   var cancelled_seconds = 0.0
-  var unassigned_ids: List[Int] = []
+  var unassigned_ids = []
   var selected: List[evidence.JobReceipt] = []
   var ranked: List[InspectJob] = []
+  var shards: List[observe.Shard] = []
   for i in range(rows.len()) {
     let job = rows[i]
     let receipt = evidence.job_receipt(job, "receipts job " + f"{i}")?
@@ -942,10 +943,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     let cancelled = receipt.status == "completed" and (receipt.conclusion ?? "") in ["cancelled", "canceled"]
     let raw_wait = observe.step_duration(receipt.created_at, receipt.started_at)
     let runner_name = jv.member(job, "runner_name")
-    let empty_steps = match jv.member(job, "steps").require(List[Any]) {
-      Ok(steps) => steps.is_empty()
-      Err(_) => false
-    }
+    let empty_steps = if let Ok(steps) = jv.member(job, "steps").require(List[Any]) { steps.is_empty() } else { false }
     let unassigned = cancelled and jv.strict_int(jv.member(job, "runner_id")) == 0 and "runner_name" in job and (runner_name == null or runner_name == "") and empty_steps and receipt.created_at != null and receipt.created_at == receipt.started_at and raw_wait == 0.0
     if unassigned { unassigned_ids += [receipt.id] }
     let raw_elapsed = observe.step_duration(receipt.started_at, receipt.completed_at)
@@ -960,6 +958,9 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     let cancellation_wait = if unassigned and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
     let waiting_age = if waiting and observed_wait != null and observed_wait >= 0.0 { observed_wait } else { null }
     let running_age = if receipt.status == "in_progress" and wait_seconds != null and observed_running != null and observed_running >= 0.0 { observed_running } else { null }
+    if let shard = observe.shard(receipt.name, jv.member(job, "labels"), if successful { elapsed } else { null }) {
+      shards += [shard]
+    }
     var value = summarize_job(job, receipt)?
     if let seconds = elapsed {
       timed_seconds += seconds
@@ -986,6 +987,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     event: jv.opt_str_field(run_doc, "event"), run_created_at: jv.opt_str_field(run_doc, "created_at"),
     fetched_at: jv.opt_str_field(bundle, "fetched_at"), observed_jobs: ranked.len(),
     omitted_successful_jobs: omitted, jobs: jobs,
+    shard_spreads: observe.shard_spreads(shards),
     attempt_cost: {timed_jobs: timed_jobs, observed_job_seconds: timed_seconds, failed_job_seconds: failed_seconds, cancelled_job_seconds: cancelled_seconds, unassigned_cancellations: unassigned_ids.len()},
   }
   if run_scope(run_doc) == .MergeGroup {

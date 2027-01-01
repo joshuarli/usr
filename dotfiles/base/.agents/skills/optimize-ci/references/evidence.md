@@ -9,9 +9,14 @@ delta is trusted.
 
 ```sh
 ci-campaign fetch --repo OWNER/REPO --run-id RUN --out receipts.json
+ci-campaign inspect --receipts receipts.json --limit 10
 ci-campaign collect --receipts receipts.json --repo OWNER/REPO \
   --run-id RUN --head SHA --scenario NAME --out evidence.json
 ```
+
+Read `attempt_cost` and `shard_spreads` before tuning the job graph.
+Count each run and attempt once, including shared merge groups. A spread
+includes setup time. Check individual steps before changing the split.
 
 `fetch` makes read-only API calls through `gh api` when `gh` is on `PATH`,
 and otherwise over HTTP with `GH_TOKEN` or `GITHUB_TOKEN`. It reads
