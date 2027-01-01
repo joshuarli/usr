@@ -24,7 +24,11 @@ These cut time and flakiness together; apply them in the repository's own test c
   - Build through the `kache` rustc wrapper.
   - Persist its store keyed by `Cargo.lock` and `rust-toolchain.toml`, and check that the cache is written as well as read.
   - Run tests with the repository's existing parallel runner.
-- **Owned tools stay owned:** never speed a job by replacing an owned tool, image or toolchain with an upstream build. If the owned producer is slow, record that in the producer and fix it there.
+- **Owned tools stay owned:** apply the repo's tier, policy and qualification gates; use owned Forge, Freight, kache, Crabc and Buildlib where applicable. Verify the compiler, cache and libc actually used from runtime/build evidence; missing identity or fallback is unknown, not a pass. Fix a missing or slow owned capability at its producer.
+- **Price cache and artifact paths:** measure restore, save, setup and decompression time and bytes against the work avoided. Across jobs, match artifact inputs and toolchain identities before crediting reuse; include cache misses and cold-run failures.
+- **Size runners from resource evidence:** measure CPU saturation, peak RSS and I/O wait before changing runner size or parallelism; setup and decompression can dominate even when tests use little CPU.
+- **Count paid attempts:** include failed, canceled and retried runs, merge-group runs, and repeated setup in runner-minute cost; a faster successful path can still increase total spend.
+- **Select tests against failures:** replay historical failures, apply independent mutations, and compare with the full-suite oracle before selection. Per-test impact reports inform selection but never authorize skipping a required check.
 
 ## Change the shape, keep the contract
 
