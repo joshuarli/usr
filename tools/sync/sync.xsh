@@ -17,6 +17,7 @@ use sync_ownership
 use sync_pi_tasks
 use sync_report
 use sync_tools
+use sync_stats_menu_bar
 use sync_uninstall
 use sync_usr_hook
 use tool_cache
@@ -566,6 +567,13 @@ proc uninstall() -> Result[Int, Error] {
   bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
   bridge_removal(sync_bridges.mail_remove(mail_env()?), "agent-mail and Intercom removal")?
+  let platform = if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }
+  if sync_stats_menu_bar.supported(platform, "stats-menu-bar") {
+    let plist = fp"{home()?}/Library/LaunchAgents/xyz.17166969.stats-menu-bar.plist"
+    if [item for item in inventory if item.path == plist].len() > 0 {
+      sync_stats_menu_bar.unload(sync_locked.site(home()?, tools_lock, triple, ownership_file()?)?)?
+    }
+  }
   sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, sync_uninstall.releases_cache(home()?)?, remove_kache)?
   Ok(0)
 }
