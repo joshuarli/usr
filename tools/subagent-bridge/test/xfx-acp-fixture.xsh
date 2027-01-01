@@ -299,7 +299,12 @@ proc provider_reply(args: Args, home: Str) -> Result[Answer, Error] {
   let providers = settings.get("providers")?.require(Map[Any])?
   let connection = providers.get(provider)?.require(Map[Any])?
   let base = connection.get("base_url")?.require(Str)?
-  let answer = net.request({method: "POST", url: f"{base}/chat/completions", headers: [{name: "Content-Type", value: "application/json"}],
+  var headers = [{name: "Content-Type", value: "application/json"}]
+  if provider == "stencil" {
+    let key = e"XFX_BROKER_KEY"?
+    headers += [{name: "Authorization", value: f"Bearer {key}"}]
+  }
+  let answer = net.request({method: "POST", url: f"{base}/chat/completions", headers: headers,
                             body: bytes.from_text(json.encode({model: args.model, stream: true, stream_options: {include_usage: true}, messages: [{role: "user", content: "say hello"}]})?),
                             timeout: 10s, redirects: 0, max_body_bytes: 1048576})?
   if answer.status != 200 { return Err(failed(f"provider proxy answered {answer.status}")) }

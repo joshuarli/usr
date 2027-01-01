@@ -24,6 +24,7 @@ const CASES = [
   "rollback-is-refused-without-an-incumbent-or-attempt",
   "subscription-keyless-broker-and-receipts", "subscription-admission-refusals", "subscription-typed-provider-stops",
   "subscription-cancellation", "subscription-bridge-route-and-resume",
+  "stencil-keyless-broker-and-receipts",
   "gateway-route-materializes-key-and-runs", "openrouter-route-materializes-key-and-runs", "xfx-route-switches-and-order",
   "a-quota-stop-falls-back-to-the-next-route", "go-expiry-falls-through", "xfx-fallback-exhaustion", "an-admitted-plan-survives-switch-changes",
   "expert-admits-xfx-routes-in-order", "an-expert-completes-on-xfx", "an-expert-falls-back-from-xfx-to-pi", "an-expert-stays-pi-only-with-xfx-switches-off",
@@ -54,6 +55,9 @@ const BASE_URL = "baseUrl: \"https://opencode.ai/inference/go/openai/v1\""
 const SUB_PROVIDER = "subscription"
 const SUB_MODEL = "gpt-5"
 const SUB_EFFORT = "high"
+const STENCIL_PROVIDER = "stencil"
+const STENCIL_MODEL = "meta/muse-glimmer-1.5"
+const STENCIL_EFFORT = "low"
 const SUB_EMAIL = "private-email@example.invalid"
 const SUB_LEGACY = "codex-legacy-token-canary-91c2"
 const SUB_BROKER_MODES = ["plan-limit", "not-entitled", "unauthorized"]
@@ -306,6 +310,7 @@ printf '%s\\n' "$*" >> "$HOME/xfx-calls"
 case "$1" in
   --version) printf '0.0.21\\n'; exit 0 ;;
   subscription) shift; exec '{runtime}' '{source}/tools/subagent-bridge/test/xfx-subscription-fixture.xsh' "$@" ;;
+  stencil) shift; exec '{runtime}' '{source}/tools/subagent-bridge/test/xfx-stencil-fixture.xsh' "$@" ;;
 esac
 mode=$(cat "$HOME/mode" 2>/dev/null || printf 'end-turn')
 exec '{runtime}' '{source}/tools/subagent-bridge/test/xfx-acp-fixture.xsh' "$mode" "$FX_HOME" -- "$@"
@@ -534,6 +539,119 @@ proc sub_given(extra: Map[Any] = {}) -> Map[Any] {
   var given: Map[Any] = {provider: SUB_PROVIDER, model: SUB_MODEL, effort: SUB_EFFORT}
   for {key, value} in extra { given[key] = value }
   given
+}
+
+proc stencil_given(extra: Map[Any] = {}) -> Map[Any] {
+  var given: Map[Any] = {provider: STENCIL_PROVIDER, model: STENCIL_MODEL, effort: STENCIL_EFFORT}
+  for {key, value} in extra { given[key] = value }
+  given
+}
+
+proc stencil_lab(name: Str) -> Result[Lab, Error] {
+  let lab = new_lab(name, "sse")?
+  (lab.root / "mode").write("end-turn")?
+  Ok(lab)
+}
+
+proc stencil_transport() -> Result[Unit, Error] {
+  let lab = stencil_lab("stencil-transport")?
+  defer { stop_upstream(lab.upstream) }
+  let profile = json.read(lab.checkout / "dotfiles/base/.fx/profiles/stencil/settings.json")?
+  xsh_test.same("profile provider", at(profile, ["provider"]), STENCIL_PROVIDER)?
+  xsh_test.same("profile protocol", at(profile, ["providers", STENCIL_PROVIDER, "protocol"]), "openai-chat-completions")?
+  xsh_test.same("profile auth", at(profile, ["providers", STENCIL_PROVIDER, "auth", "type"]), "broker")?
+  xsh_test.same("profile base url", at(profile, ["providers", STENCIL_PROVIDER, "base_url"]), "http://127.0.0.1:0/v1")?
+  let profile_text = json.encode(profile)?
+  for banned in ["api_key", "apiKey", "\"token\"", "cloud.stencil.so"] {
+    xsh_test.expect(banned not in profile_text, f"the stencil profile contains {banned}")?
+  }
+  mode(lab, "gate")?
+  let ran = probe(lab, "start", given: stencil_given())?
+  xsh_test.expect("refused" not in ran, ran)?
+  let output = at(json.decode(ran)?, ["output"])
+  let job_record = json.read(fp"{output}.job.json")?
+  let home = at(job_record, ["fxHome"])
+  xsh_test.same("job provider", at(job_record, ["selection", "provider"]), STENCIL_PROVIDER)?
+  xsh_test.same("job model", at(job_record, ["selection", "model"]), STENCIL_MODEL)?
+  xsh_test.same("job effort", at(job_record, ["selection", "effort"]), STENCIL_EFFORT)?
+  xsh_test.same("job runtime", at(job_record, ["selection", "runtimeVersion"]), RUNTIME)?
+  let env_text = json.encode(json.get(job_record, ["env"], null))?
+  for banned in ["XFX_BROKER_KEY", "OPENAI_API_KEY", "OPENCODE_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", TOKEN] {
+    xsh_test.expect(banned not in env_text, f"the worker env record holds {banned}")?
+  }
+  let key_file = at(job_record, ["env_files", "XFX_BROKER_KEY"])
+  xsh_test.expect(key_file.starts_with("/"), f"the key file path is not absolute: {key_file}")?
+  xsh_test.expect(!key_file.starts_with(home + "/"), "the key file is inside the worker FX_HOME")?
+  let key_dir = fp"{key_file}".parent()
+  let key = wait_saw_key(lab)?.trim()
+  xsh_test.same_int("key length", key.count_chars(), 64)?
+  xsh_test.expect(!(fp"{key_file}".exists() ?? true), f"the broker key file {key_file} existed while the worker ran")?
+  xsh_test.expect(!(key_dir.exists() ?? true), f"the broker key directory {key_dir.display()} existed while the worker ran")?
+  let settings = json.read(fp"{home}/settings.json")?
+  let port = at(json.get(job_record, ["proxy"], {}).require(Map[Any])?, ["port"])
+  xsh_test.same("settings provider", at(settings, ["provider"]), STENCIL_PROVIDER)?
+  xsh_test.same("settings protocol", at(settings, ["providers", STENCIL_PROVIDER, "protocol"]), "openai-chat-completions")?
+  xsh_test.same("settings auth", at(settings, ["providers", STENCIL_PROVIDER, "auth", "type"]), "broker")?
+  xsh_test.same("settings base url", at(settings, ["providers", STENCIL_PROVIDER, "base_url"]), f"http://127.0.0.1:{port}/v1")?
+  xsh_test.same("settings model", at(settings, ["models", STENCIL_PROVIDER]), STENCIL_MODEL)?
+  xsh_test.same("settings effort", at(settings, ["effort"]), STENCIL_EFFORT)?
+  xsh_test.same("settings steps", at(settings, ["max_agent_steps"]), "1000")?
+  let tools = [value.require(Str)? for value in json.get(settings, ["tools"], []).require(List[Any])?]
+  xsh_test.same("settings tools", tools.join(" "), "read_file write_file edit_file shell")?
+  let settings_text = json.encode(settings)?
+  for banned in ["api_key", "apiKey", "\"key\"", "\"token\"", "cloud.stencil.so", key] {
+    xsh_test.expect(banned not in settings_text, f"the worker settings contain {banned}")?
+  }
+  let broker_out = fp"{output}.broker.out".read_text() ?? ""
+  xsh_test.has("broker banner", broker_out, f"xfx stencil broker listening on 127.0.0.1:{port}")?
+  xsh_test.expect(key not in broker_out, "the broker printed its key")?
+  let base = f"http://127.0.0.1:{port}/v1"
+  let post_body = bytes.from_text(json.encode({model: STENCIL_MODEL, messages: [{role: "user", content: "hi"}], stream: true})?)
+  let json_head = [{name: "Content-Type", value: "application/json"}]
+  let missing = net.request({method: "POST", url: f"{base}/chat/completions", headers: json_head, body: post_body, timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker missing key", missing.status, 401)?
+  let wrong = net.request({method: "POST", url: f"{base}/chat/completions",
+                           headers: [{name: "Content-Type", value: "application/json"}, {name: "Authorization", value: "Bearer wrong-key"}],
+                           body: post_body, timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker wrong key", wrong.status, 401)?
+  let unlisted_body = bytes.from_text(json.encode({model: "other-model", messages: [], stream: true})?)
+  let unlisted = net.request({method: "POST", url: f"{base}/chat/completions",
+                              headers: [{name: "Content-Type", value: "application/json"}, {name: "Authorization", value: f"Bearer {key}"}],
+                              body: unlisted_body, timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker unlisted model", unlisted.status, 403)?
+  xsh_test.has("broker model_not_allowed", unlisted.body.utf8() ?? "", "model_not_allowed")?
+  let models = net.request({method: "GET", url: f"{base}/models", headers: [{name: "Authorization", value: f"Bearer {key}"}], timeout: 10s, redirects: 0})?
+  xsh_test.same_int("broker models", models.status, 200)?
+  (lab.root / "xfx-release").write("go\n")?
+  let outcome = ended(lab, ran, given: stencil_given())?
+  xsh_test.expect(at(outcome, ["state"]) == "succeeded" and at(outcome, ["text"]) == TEXT, json.encode(outcome)?)?
+  xsh_test.same("the ACP worker received the broker key", (fp"{lab.root}/xfx-acp-saw-key".read_text() ?? "").trim(), key)?
+  xsh_test.expect(!(fp"{key_file}".exists() ?? true), f"the broker key file {key_file} survived teardown")?
+  let proxy = json.get(job_record, ["proxy"], {}).require(Map[Any])?
+  let broker_pid = json.get(proxy, ["pid"], 0).require(Int)?
+  xsh_test.expect(!(bridge_lab.alive(f"{broker_pid}")?), "the broker process survived teardown")?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("receipt reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.same("receipt provider", at(receipt, ["selection", "provider"]), STENCIL_PROVIDER)?
+  xsh_test.same("receipt model", at(receipt, ["selection", "model"]), STENCIL_MODEL)?
+  xsh_test.same("receipt effort", at(receipt, ["selection", "effort"]), STENCIL_EFFORT)?
+  let requests = broker_requests(lab)?
+  let completions = [row for row in requests if at(row, ["path"]) == "/v1/chat/completions" and at(row, ["authorized"]) == "true" and at(row, ["model"]) == STENCIL_MODEL]
+  xsh_test.same_int("broker worker completions", completions.len(), 1)?
+  xsh_test.same("broker request model", at(completions[0], ["model"]), STENCIL_MODEL)?
+  xsh_test.same("broker request stream", at(completions[0], ["stream_true"]), "true")?
+  let request_log = (lab.root / "xfx-broker-requests.jsonl").read_text() ?? ""
+  xsh_test.expect(key not in request_log, "the broker request log holds a secret")?
+  for needle in [key, TOKEN] {
+    let hits = files_with(lab.logs, needle)? + files_with(fp"{home}", needle)? + files_with(lab.root / ".local/share", needle)?
+    xsh_test.same(f"files holding secret {needle[..8]}", hits.join(" "), "")?
+  }
+  let calls = (fp"{lab.root}/xfx-calls".read_text() ?? "").split("\n") |> sort
+  let call_text = calls.join("\n")
+  xsh_test.expect("login" not in call_text, f"usr launched a login command: {call_text}")?
+  xsh_test.expect(key not in call_text, "the launcher arguments hold a secret")?
+  Ok()
 }
 
 proc sub_status(account: Str = "acct-fixture", host_id: Str = "host-fixture", configured: Bool = true, cached: Bool = true, expired: Bool = false,
@@ -3311,6 +3429,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "subscription-typed-provider-stops" => subscription_stops()
     "subscription-cancellation" => subscription_cancellation()
     "subscription-bridge-route-and-resume" => subscription_bridge()
+    "stencil-keyless-broker-and-receipts" => stencil_transport()
     "gateway-route-materializes-key-and-runs" => gateway_route()
     "openrouter-route-materializes-key-and-runs" => openrouter_route()
     "xfx-route-switches-and-order" => switches_order()

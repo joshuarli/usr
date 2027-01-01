@@ -493,6 +493,10 @@ proc build_receipt(termination: Str) -> Result[Str, Error] {
     parts += ["\"provider_stop_kind\":" + fx.quoted(provider_stop_kind)?]
   }
   let subscription_raw = records.field(job_raw, "subscription")
+  if job_provider == "stencil" {
+    let selection = {provider: job_provider, model: job_model, effort: job_effort}
+    parts += ["\"selection\":" + json.encode(selection)?]
+  }
   if subscription_raw != null { parts += ["\"subscription\":" + json.encode(subscription_raw)?] }
   let budgets_raw = records.field(job_raw, "budgets")
   if budgets_raw != null { parts += ["\"budgets\":" + json.encode(budgets_raw)?] }

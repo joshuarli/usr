@@ -101,7 +101,7 @@ emitter wrote the session directory mtime in seconds; the same applies to
 ## XFX worker contract (opt-in)
 
 `xfx-worker` is an opt-in bridge route, off by default: `harnesses.json` keeps
-`xfx: false` and `xfx-worker: false`. With `subagent-bridge`, `xfx`,
+`xfx: true` and `xfx-worker: false`. With `subagent-bridge`, `xfx`,
 `opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`,
 `mechanic`, `worker` and `expert`; expert admits the XFX OpenCode Go, gateway
 and OpenRouter routes at `max` ahead of its Pi OpenCode Go, Token Pass and

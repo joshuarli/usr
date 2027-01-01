@@ -21,7 +21,7 @@
     "deepseek": false,
     "openrouter": true,
     "vercel-token-pass": true,
-    "xfx": false,
+    "xfx": true,
     "xfx-subscription": false
   },
   "tiers": [

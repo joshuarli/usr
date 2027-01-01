@@ -200,7 +200,7 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
 
 ### Goal and acceptance
 
-No first-party TypeScript or JavaScript in usr except the adapters that a JavaScript SDK or host requires: the Pi SDK, extensions that Pi or omp loads, and page scripts. An adapter holds SDK or host calls only; policy, tests and fixtures around it are XSH. Done means `tools/js-allowlist/allowlist.txt` holds only those. This is usr's part of [Stuff's campaign](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-typescript-scripting-to-xsh).
+No first-party TypeScript or JavaScript in usr except the adapters that a JavaScript SDK or host requires: the Pi SDK, extensions that Pi loads, and page scripts. An adapter holds SDK or host calls only; policy, tests and fixtures around it are XSH. Done means `tools/js-allowlist/allowlist.txt` holds only those. This is usr's part of [Stuff's campaign](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-typescript-scripting-to-xsh).
 
 ### Rules
 
@@ -223,7 +223,7 @@ No first-party TypeScript or JavaScript in usr except the adapters that a JavaSc
 ### Status
 
 - **All slices are done (2026-12-25).** Before the campaign usr had 205 TypeScript and JavaScript files with 2,109,876 bytes. Now it has 19 files with 74,658 bytes, of which 23,292 are the vendored pi-goal extension. `tools/js-allowlist/allowlist.txt` gives each file its reason and size limit.
-- **What remains needs a JavaScript host:** the Pi SDK session of the bridge and of the API launchers, the guards that Pi loads in a session, the extensions that Pi or omp loads, the hosts that let XSH tests call Pi, and one page script. They hold calls into Pi; XSH holds the decisions, policy, fixtures and expectations.
+- **What remains needs a JavaScript host:** the Pi SDK session of the bridge and of the API launchers, the guards that Pi loads in a session, the extensions that Pi loads, the hosts that let XSH tests call Pi, and one page script. They hold calls into Pi; XSH holds the decisions, policy, fixtures and expectations.
 - **The gates:** `tools/js-allowlist` refuses an unlisted file, a file over its limit, a JavaScript package manifest, a JavaScript shebang and JavaScript inside a shell or XSH script. `bridge-native` runs whole Codex and FX sessions with every JavaScript command trapped, and the CI job of that name runs the bridge suites on Alpine, amd64 and arm64, where no runtime is installed.
 - **The FX pilot is `dotfiles/bridge-fx-test.xsh`,** which that CI job also runs with the pinned release. It runs whole bridge sessions on the released FX binary against a loopback model: checks, commit and push, steering, cancellation, long commands, a hostile scout, the deadline and the step limit. Run it with `FX_BINARY` naming the candidate before a new FX pin. The experiment that let an FX root start children of its own was not ported, because no production route used it.
 - **Cost, old to new, on the busy Linux host (medians of 11 interleaved pairs):** `policy` 43 to 16 ms, `worker_model_check` 506 to 94 ms for a scout and 477 to 76 ms for an expert, `worker_status` for an unknown session 62 to 17 ms. The MCP server uses 20 MB instead of 87.

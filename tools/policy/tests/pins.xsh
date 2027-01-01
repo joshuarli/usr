@@ -264,7 +264,7 @@ proc routes_are_exact() -> Result[Unit, Error] {
 
 proc xfx_subscription_route() -> Result[Unit, Error] {
   let shipped = shipped_policy()?
-  xsh_test.expect(!data.on(shipped.switches, .XfxSubscription) and !data.on(shipped.switches, .XfxWorker) and !data.on(shipped.switches, .Xfx), "the shipped XFX switches changed")?
+  xsh_test.expect(!data.on(shipped.switches, .XfxSubscription) and !data.on(shipped.switches, .XfxWorker) and data.on(shipped.switches, .Xfx), "the shipped XFX switches changed")?
   for tier in data.TIERS {
     for route in shipped.routes[tier] { xsh_test.expect(!(route is data.XfxRoute(_)), f"{tier} has an XFX route in the shipped default")? }
     if tier in LOWER {
