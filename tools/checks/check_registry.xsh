@@ -172,11 +172,12 @@ const PI_FIXTURE = ["harnesses.json", "dotfiles/base/.pi/agent/settings.json", "
 const HOME_FIXTURE = ["harnesses.json", "host/alpine/tools-server.txt", "host/macos/Brewfile"]
 const XSH_TEST = ["dotfiles/xsh-test.sh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
 
-pure xsh_check(id: Str, script: Str, tests: List[Str], fixture: List[Str] = [], slow: Bool = false, replayed: Bool = false) -> Check {
+pure xsh_check(id: Str, script: Str, tests: List[Str], fixture: List[Str] = [], slow: Bool = false, replayed: Bool = false,
+               platform: Platform = Everywhere) -> Check {
   let source = f"tools/sync/{script}"
   let launcher = ["sync", @XSH_RUNTIME, "tools/sync/*.xsh", "tools/sync/run-xsh.sh"]
   let recordings = if replayed { [@launcher, f"tools/sync/fixtures/{stem(script)}/", "tools/sync/fixtures/update"] } else { launcher }
-  chk(id, [XSH], xs(source, tests), [@recordings, @fixture, source], tmpdir: true, xsh: true, slow: slow)
+  chk(id, [XSH], xs(source, tests), [@recordings, @fixture, source], tmpdir: true, xsh: true, slow: slow, platform: platform)
 }
 
 proc lint_pins(root: Path) -> Result[Pins, Error] {
@@ -350,7 +351,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-doctor", "test_xsh_doctor.xsh", [], slow: true, replayed: true),
     xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", [], fixture: ["harnesses.json", "tools/sync/build.pin.json"], slow: true,
       replayed: true),
-    xsh_check("xsh-tools-stats-menu-bar", "test_xsh_stats_menu_bar.xsh", []),
+    xsh_check("xsh-tools-stats-menu-bar", "test_xsh_stats_menu_bar.xsh", [], platform: Darwin),
     chk("usr-hook-release", [INSTALLER], ["sh", "tools/sync/usr-hook-release.sh", "--test"], ["tools/sync/usr-hook-release.sh",
       "tools/sync/usr_hook_release.xsh", "tools/sync/usr_hook_release_cli.xsh", "tools/sync/test_usr_hook_release.xsh",
       "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/sync_fetch.xsh", "tools/sync/usr-hook.pin.json",
