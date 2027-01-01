@@ -240,8 +240,8 @@ export const DIRECT_API_TIER_MODELS: Map[ModelPin] = {
   expert: ModelPin(model: CODEX_FRONTIER, effort: Medium),
 }
 ## What one direct API turn may send. OpenAI's own spend limits on the key, project and organization bound the cost.
-export const DIRECT_API_LIMITS = {maxRequests: 200, maxOutputTokens: 32768, maxRequestBytes: 786432}
-## The part of a 272,000-token window that Pi leaves free, so it summarizes a long history before a request reaches maxRequestBytes.
+export const DIRECT_API_LIMITS = {maxRequests: 200, maxOutputTokens: 32768}
+## The part of a 272,000-token window that Pi leaves free. Lanes share the account's tokens per minute, and each request sends the history again.
 export const DIRECT_API_COMPACTION_RESERVE = 122000
 const CODEX_NATIVE: Map[ModelPin] = {
   ...DIRECT_API_TIER_MODELS,

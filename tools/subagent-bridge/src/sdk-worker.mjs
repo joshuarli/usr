@@ -40,7 +40,7 @@ async function directCatalog(model, thinking) {
 async function directApiRuntime({ directApi, provider, model, thinking, modelsPath, auth }) {
   const { agentDir, socketDir, wireEffort, limits } = directApi
   if (provider !== "openai" || modelsPath || auth || !agentDir || getAgentDir() !== agentDir ||
-      !socketDir || wireEffort !== thinking || ![limits?.maxRequests, limits?.maxOutputTokens, limits?.maxRequestBytes].every(value => value > 0))
+      !socketDir || wireEffort !== thinking || ![limits?.maxRequests, limits?.maxOutputTokens].every(value => value > 0))
     throw new Error("Invalid admitted direct OpenAI API setup")
   process.umask(0o077)
   apiKey = readCredential({ placeholder })
