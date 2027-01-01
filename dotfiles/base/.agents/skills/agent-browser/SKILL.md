@@ -16,8 +16,10 @@ For native macOS controls, OS dialogs, and system surfaces, use the
 
 On this `usr` installation, install or update the verified native release
 with `sh sync tools agent-browser` (after normal approval to change the host).
-It requires no Node.js runtime. `agent-browser install` is only for a managed
-Chrome for Testing browser; the system Chromium can be used instead.
+It requires no Node.js runtime. Attach to the running Helium
+with `agent-browser --cdp 9222 --pin-tab tab new URL`: a plain `open` would
+navigate the user's current tab. Never run `agent-browser install`: it downloads
+Chrome for Testing, which is banned.
 
 Confirm `agent-browser --version` reports **0.43.0 or newer**. The managed
 installation bundles upstream `skill-data/` alongside its binary, so

@@ -4,7 +4,8 @@
 //! in-place file edits through `sed -i`, `perl -i` or a Python string replace that writes a file,
 //! which the harness's edit tool replaces. `grep` and `find` are allowed because the PATH shims
 //! translate them to rg and fd. `yes` is denied outright: it spins a core until killed and
-//! outlives the shell that started it. Pipe filters (`... | grep -c x`), words inside quotes and
+//! outlives the shell that started it. Google Chrome and Chrome for Testing are denied in favor of the
+//! running Helium. Pipe filters (`... | grep -c x`), words inside quotes and
 //! arguments of other tools are allowed.
 //! FX runs commands in /bin/zsh without the darwin shim, so an allowed FX `run` comes back with its
 //! command wrapped to execute under zsh's sh emulation. FX shows the model the wrapped command, and the
@@ -20,6 +21,7 @@ const REPLACEMENTS: [(&str, &str); 3] = [("egrep", "rg"), ("fgrep", "rg"), ("jq"
 const PKILL_VALUE_OPTIONS: &str = "FGPUgtu";
 const SED_VALUE_OPTIONS: &str = "efl";
 const PERL_VALUE_OPTIONS: &str = "eEIMmxlCdDF0";
+const CHROME_EXECUTABLE: &str = "/Contents/MacOS/Google Chrome";
 const SHELL_TOOLS: [&str; 4] = ["Bash", "bash", "shell", "exec"];
 const COMMAND_FIELDS: [&str; 2] = ["command", "cmd"];
 const FX_SHELL_TOOL: &str = "shell";
@@ -34,6 +36,7 @@ enum Denial {
     FullCommandLineKill,
     InPlaceEdit { name: &'static str },
     Yes,
+    GoogleChrome,
 }
 
 fn is_signal(cluster: &str) -> bool {
@@ -102,8 +105,34 @@ fn edits_in_place(arguments: &[String], value_options: &str) -> bool {
     false
 }
 
+fn installs_chrome(words: &[&str]) -> bool {
+    let Some(tool) = words.iter().position(|word| matches!(basename(word), "playwright" | "agent-browser")) else {
+        return false;
+    };
+    let rest = &words[tool + 1..];
+    rest.first() == Some(&"install") && !rest.iter().any(|word| matches!(*word, "firefox" | "webkit"))
+}
+
+fn runs_google_chrome(base: &str, arguments: &[String]) -> bool {
+    if base.starts_with("google-chrome") || base.starts_with("Google Chrome") || base == "chrome-headless-shell" {
+        return true;
+    }
+    if base == "open" {
+        return arguments.iter().any(|argument| argument.contains("Google Chrome"));
+    }
+    let words: Vec<&str> = std::iter::once(base).chain(arguments.iter().map(String::as_str)).collect();
+    match base {
+        "playwright" | "agent-browser" | "npx" | "bunx" => installs_chrome(&words),
+        "pnpm" | "yarn" | "bun" | "npm" => matches!(words.get(1), Some(&("exec" | "dlx" | "x"))) && installs_chrome(&words),
+        _ => false,
+    }
+}
+
 fn denial(word: &str, arguments: &[String]) -> Option<Denial> {
     let base = basename(word);
+    if runs_google_chrome(base, arguments) {
+        return Some(Denial::GoogleChrome);
+    }
     if base == "yes" {
         return Some(Denial::Yes);
     }
@@ -133,6 +162,10 @@ fn reason(denial: Denial) -> String {
         Denial::Yes => "Use printf 'y\\n' instead of yes: yes is banned because it spins a CPU core until something kills it, \
              and a backgrounded or orphaned yes keeps running after the command that started it. Pipe a fixed answer such as \
              `printf 'y\\n' | cmd` or use the tool's non-interactive flag. Do not generate artificial CPU load on shared hosts."
+            .to_string(),
+        Denial::GoogleChrome => "Use the running Helium over CDP at http://127.0.0.1:9222 instead of Google Chrome: installing, \
+             launching or targeting Google Chrome or Chrome for Testing (Playwright's cached browsers included) is banned. \
+             Helium is the user's own browser: open your own tabs and leave the others alone."
             .to_string(),
         Denial::FullCommandLineKill => "Use spkill PATTERN instead of pkill -f: pkill -f signals every process whose command line \
              contains the pattern, including the shell running it and other sessions' processes. spkill matches the same way but \
@@ -170,6 +203,10 @@ fn python_string_edit(command: &str) -> Option<Denial> {
         Ok(Some(())) => Some(Denial::InPlaceEdit { name: "a Python string replace" }),
         Ok(None) | Err(LexError) => None,
     }
+}
+
+fn names_chrome_executable(command: &str) -> Option<Denial> {
+    command.replace('\\', "").contains(CHROME_EXECUTABLE).then_some(Denial::GoogleChrome)
 }
 
 fn single_quoted(text: &str) -> String {
@@ -219,7 +256,7 @@ fn decide(data: &Value) -> Vec<u8> {
     if let Ok(Some(found)) = scan(command, 0, &rule) {
         return deny(tool, found);
     }
-    if let Some(found) = python_string_edit(command) {
+    if let Some(found) = python_string_edit(command).or_else(|| names_chrome_executable(command)) {
         return deny(tool, found);
     }
     let fx_run = tool == FX_SHELL_TOOL && input.get("action").and_then(Value::as_str) == Some("run");
@@ -373,6 +410,43 @@ mod tests {
             assert!(found.starts_with("Use printf 'y\\n' instead of yes:"), "{command:?}: {found}");
         }
         for command in ["echo yes", "printf 'y\\n' | cmd", "git commit -m 'say yes'", "rg yes src"] {
+            assert_eq!(verdict(command), None, "{command:?}");
+        }
+    }
+
+    #[test]
+    fn google_chrome_is_denied_in_favor_of_helium() {
+        let rejected = [
+            "'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless",
+            "/Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --headless",
+            "BROWSER=\"$HOME/Library/Caches/ms-playwright/chromium-1/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing\" make test",
+            "google-chrome --headless",
+            "cd x && /usr/bin/google-chrome-stable --headless",
+            "chrome-headless-shell --dump-dom about:blank",
+            "open -a 'Google Chrome' https://example.com",
+            "open -na \"Google Chrome Canary\"",
+            "playwright install",
+            "npx playwright install chromium",
+            "npx -y playwright install --with-deps",
+            "pnpm exec playwright install chrome",
+            "agent-browser install",
+        ];
+        for command in rejected {
+            let found = verdict(command).unwrap_or_else(|| panic!("{command:?} was allowed"));
+            assert!(found.starts_with("Use the running Helium"), "{command:?}: {found}");
+        }
+        let allowed = [
+            "curl -s http://127.0.0.1:9222/json/version",
+            "agent-browser --cdp 9222 open https://example.com",
+            "open -a Helium",
+            "rg 'Google Chrome' docs",
+            "git commit -m 'ban Google Chrome'",
+            "npx playwright test",
+            "npx playwright install firefox",
+            "pnpm install playwright",
+            "pkill -x 'Google Chrome for Testing'",
+        ];
+        for command in allowed {
             assert_eq!(verdict(command), None, "{command:?}");
         }
     }
