@@ -14,9 +14,10 @@ ci-campaign collect --receipts receipts.json --repo OWNER/REPO \
   --run-id RUN --head SHA --scenario NAME --out evidence.json
 ```
 
-Read `attempt_cost` and `shard_spreads` before tuning the job graph.
-Count each run and attempt once, including shared merge groups. A spread
-includes setup time. Check individual steps before changing the split.
+Count `attempt_cost` once per run and attempt, including shared merge groups.
+Compare `shard_spreads` with `repeated_steps` to separate setup costs from
+uneven test work. Follow the job IDs to confirm matching inputs and outputs
+before proposing reuse. Deduct the cost of transfer and verification.
 
 `fetch` makes read-only API calls through `gh api` when `gh` is on `PATH`,
 and otherwise over HTTP with `GH_TOKEN` or `GITHUB_TOKEN`. It reads

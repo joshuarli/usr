@@ -899,8 +899,28 @@ export proc collect(opts: cmdline.Opts) -> Result[Int, Error] {
   Ok(0)
 }
 
-type StepJob = {id: Int, started_at: Str?, completed_at: Str?, labels: Any, steps: Any}
+type TimedStep = {name: Str, labels: List[Str], job: Int, micros: Int}
 type RepeatedStep = {name: Str, labels: List[Str], job_ids: List[Int], observed_s: Float}
+
+proc timed_steps(job: Map[Any], receipt: evidence.JobReceipt) -> List[TimedStep] {
+  let labels = (jv.member(job, "labels").require(List[Str]) ?? []) |> sort()
+  if labels.is_empty() or [label for label in labels if label.trim() == ""].len() > 0 { return [] }
+  guard let start = clock.parse_time(receipt.started_at ?? "") else { return [] }
+  guard let end = clock.parse_time(receipt.completed_at ?? "") else { return [] }
+  let steps = jv.member(job, "steps").require(List[Map[Any]]) ?? []
+  var timed: List[TimedStep] = []
+  for group in steps |> group-by { |step| jv.opt_str_field(step, "name") ?? "" } {
+    continue when group.key.trim() == "" or group.items.len() != 1
+    let step = group.items[0]
+    continue unless jv.opt_str_field(step, "status") == "completed" and jv.opt_str_field(step, "conclusion") == "success"
+    guard let first = clock.parse_time(jv.opt_str_field(step, "started_at") ?? "") else { continue }
+    guard let last = clock.parse_time(jv.opt_str_field(step, "completed_at") ?? "") else { continue }
+    if start <= first and first < last and last <= end {
+      timed += [TimedStep(name: group.key, labels:, job: receipt.id, micros: last - first)]
+    }
+  }
+  timed
+}
 
 pure labels_before(left: List[Str], right: List[Str]) -> Bool {
   for i in range(if left.len() < right.len() { left.len() } else { right.len() }) {
@@ -909,38 +929,14 @@ pure labels_before(left: List[Str], right: List[Str]) -> Bool {
   left.len() < right.len()
 }
 
-proc repeated_steps(jobs: List[StepJob]) -> List[RepeatedStep] {
-  var groups: List[RepeatedStep] = []
-  for job in jobs {
-    let labels = (job.labels.require(List[Str]) ?? []) |> sort()
-    if labels.is_empty() or [label for label in labels if label.trim() == ""].len() > 0 { continue }
-    let steps = job.steps.require(List[Map[Any]]) ?? []
-    for step in steps {
-      let name = jv.opt_str_field(step, "name") ?? ""
-      if name.trim() == "" or jv.opt_str_field(step, "status") != "completed" or jv.opt_str_field(step, "conclusion") != "success" { continue }
-      if [other for other in steps if jv.opt_str_field(other, "name") == name].len() != 1 { continue }
-      let started = jv.member(step, "started_at")
-      let completed = jv.member(step, "completed_at")
-      let seconds = observe.step_duration(started, completed)
-      let after_start = observe.step_duration(job.started_at, started)
-      let before_end = observe.step_duration(completed, job.completed_at)
-      if seconds == null or seconds <= 0.0 or after_start == null or after_start < 0.0 or before_end == null or before_end < 0.0 { continue }
-      var found = false
-      for i in range(groups.len()) {
-        let group = groups[i]
-        if group.name == name and group.labels == labels {
-          groups[i] = RepeatedStep(name:, labels:, job_ids: group.job_ids + [job.id], observed_s: group.observed_s + seconds)
-          found = true
-          break
-        }
-      }
-      if !found { groups += [RepeatedStep(name:, labels:, job_ids: [job.id], observed_s: seconds)] }
-    }
-  }
+pure repeated_steps(steps: List[TimedStep]) -> List[RepeatedStep] {
   var ordered: List[RepeatedStep] = []
-  for group in groups {
-    if group.job_ids.len() < 2 { continue }
-    let item = RepeatedStep(name: group.name, labels: group.labels, job_ids: group.job_ids |> sort(), observed_s: group.observed_s)
+  for group in steps |> group-by { |step| [step.name, @step.labels] } {
+    continue when group.items.len() < 2
+    let first = group.items[0]
+    let ids = [step.job for step in group.items] |> sort()
+    let micros = [step.micros for step in group.items] |> sum()
+    let item = RepeatedStep(name: first.name, labels: first.labels, job_ids: ids, observed_s: micros.float() / 1000000.0)
     var position = 0
     for current in ordered {
       if item.name < current.name or (item.name == current.name and labels_before(item.labels, current.labels)) { break }
@@ -982,7 +978,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
   var unassigned_count = 0
   var ranked: List[InspectJob] = []
   var shards: List[observe.Shard] = []
-  var step_jobs: List[StepJob] = []
+  var timed: List[TimedStep] = []
   for i in range(rows.len()) {
     let job = rows[i]
     let receipt = evidence.job_receipt(job, "receipts job " + f"{i}")?
@@ -1002,7 +998,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     let raw_elapsed = observe.step_duration(receipt.started_at, receipt.completed_at)
     let elapsed = if !unassigned and timing == .JobCompleted and conclusion != .JobSkipped and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
     if successful and elapsed != null {
-      step_jobs += [StepJob(id: receipt.id, started_at: receipt.started_at, completed_at: receipt.completed_at, labels: jv.member(job, "labels"), steps: jv.member(job, "steps"))]
+      timed += timed_steps(job, receipt)
     }
     # A queued provider row can carry a placeholder started_at equal to created_at.
     # Report only its observed waiting age, never a completed start interval.
@@ -1048,7 +1044,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     fetched_at: jv.opt_str_field(bundle, "fetched_at"), observed_jobs: ranked.len(),
     omitted_successful_jobs: omitted, jobs: jobs,
     shard_spreads: observe.shard_spreads(shards),
-    repeated_steps: repeated_steps(step_jobs),
+    repeated_steps: repeated_steps(timed),
     attempt_cost: {timed_jobs: timed_jobs, observed_job_seconds: timed_seconds, failed_job_seconds: failed_seconds, cancelled_job_seconds: cancelled_seconds, unassigned_cancellations: unassigned_count},
   }
   if run_scope(run_doc) == .MergeGroup {

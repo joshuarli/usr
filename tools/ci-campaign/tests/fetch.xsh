@@ -263,6 +263,71 @@ proc test_shard_cost(suite: harness.Suite) {
   harness.finish(ctx)
 }
 
+pure repeat_step(name: Str, number: Int, start: Str?, end: Str?) -> Map[Any] {
+  {name, number, status: "completed", conclusion: "success", started_at: start, completed_at: end}
+}
+
+proc test_repeated_steps(suite: harness.Suite) {
+  let ctx = harness.context(suite, "repeated-steps")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  let run_doc = harness.at_map(bundle, ["run"])?.set("run_attempt", 2)
+  let page = harness.at_map(bundle, ["jobs"])?
+  let start = "2026-12-02T00:43:20Z"
+  let first_steps = [
+    repeat_step("Compile", 1, start, "2026-12-02T00:43:30Z"),
+    repeat_step("Alpha", 2, start, "2026-12-02T00:43:25Z"),
+    repeat_step("Beta", 3, start, "2026-12-02T00:43:24Z"),
+    repeat_step("", 4, start, "2026-12-02T00:43:25Z"),
+    repeat_step("Zero", 5, start, start),
+    repeat_step("Backwards", 6, "2026-12-02T00:43:30Z", start),
+    repeat_step("Outside", 7, "2026-12-02T00:43:19Z", "2026-12-02T00:43:25Z"),
+    repeat_step("Late", 8, start, "2026-12-02T00:44:21Z"),
+    repeat_step("Missing", 9, null, "2026-12-02T00:43:25Z"),
+    repeat_step("Failed", 10, start, "2026-12-02T00:43:25Z").set("conclusion", "failure"),
+    repeat_step("Incomplete", 11, start, "2026-12-02T00:43:25Z").set("status", "in_progress"),
+    repeat_step("Malformed", 12, "bad", "2026-12-02T00:43:25Z"),
+  ]
+  let second_steps = [
+    repeat_step("Compile", 1, start, "2026-12-02T00:43:32Z"),
+    repeat_step("Alpha", 2, start, "2026-12-02T00:43:25Z"),
+    repeat_step("Beta", 3, start, "2026-12-02T00:43:26Z"),
+    @first_steps[3..],
+  ]
+  let first = (fetch_job(20, "Test shard native 1/2")?).set("run_attempt", 2).set("labels", ["x64", "linux"]).set("steps", first_steps)
+  let second = first.set("id", 21).set("name", "Test shard native 2/2").set("labels", ["linux", "x64"]).set("steps", second_steps)
+  let ambiguous = first.set("id", 22).set("steps", [first_steps[0], first_steps[0].set("number", 2).set("conclusion", "failure")])
+  let prior = first.set("id", 23).set("run_attempt", 1)
+  let failed = first.set("id", 24).set("conclusion", "failure")
+  let incomplete = first.set("id", 25).set("status", "in_progress")
+  let bad_job = first.set("id", 26).set("completed_at", "2026-12-02T00:43:19Z")
+  let bad_labels = first.set("id", 27).set("labels", [""])
+  let bad_labels_other = bad_labels.set("id", 28)
+  let no_labels = first.set("id", 29).set("labels", [])
+  let no_labels_other = no_labels.set("id", 30)
+  let no_start = first.set("id", 31).set("started_at", null)
+  let no_conclusion = first.set("id", 32).set("conclusion", null)
+  let arm = first.set("id", 40).set("labels", ["linux", "arm64"]).set("steps", [repeat_step("Compile", 1, start, "2026-12-02T00:43:31Z")])
+  let arm_other = arm.set("id", 41).set("labels", ["arm64", "linux"])
+  let rows = [arm_other, second, failed, ambiguous, prior, arm, bad_labels, no_labels, no_start, no_conclusion,
+    first, bad_job, incomplete, bad_labels_other, no_labels_other]
+  harness.edit_json(receipts, {run: run_doc, jobs: page.set("jobs", rows).set("total_count", rows.len())})
+  let result = harness.invoke(ctx, ["inspect", "--receipts", receipts.display(), "--limit", "1"])?
+  harness.succeeded("inspect repeated steps", result)
+  let report = harness.jparse(result.stdout)?
+  assert harness.at_int(report, ["omitted_successful_jobs"])? > 0
+  harness.eq_json("all eligible repeated steps before limit", harness.at(report, ["repeated_steps"])?, [
+    {name: "Compile", labels: ["arm64", "linux"], job_ids: [40, 41], observed_s: 22.0},
+    {name: "Compile", labels: ["linux", "x64"], job_ids: [20, 21], observed_s: 22.0},
+    {name: "Alpha", labels: ["linux", "x64"], job_ids: [20, 21], observed_s: 10.0},
+    {name: "Beta", labels: ["linux", "x64"], job_ids: [20, 21], observed_s: 10.0},
+  ])
+  let old = harness.invoke(ctx, ["inspect", "--receipts", receipts.display(), "--attempt", "1"])?
+  harness.succeeded("inspect prior attempt", old)
+  harness.eq_json("one prior job is not repeated", harness.at(harness.jparse(old.stdout)?, ["repeated_steps"])?, [])
+  harness.finish(ctx)
+}
+
 proc test_unassigned_cancellations(suite: harness.Suite) {
   let ctx = harness.context(suite, "unassigned-cancellations")?
   let receipts = fetch_with_gh(ctx, default_routes()?)?
@@ -865,6 +930,7 @@ proc main_tests(suite: harness.Suite) -> Int {
   failures += harness.report("HTTP does not replay POST or follow redirects", test_direct_http_boundaries(suite))
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
   failures += harness.report("compare complete shards within the same attempt", test_shard_cost(suite))
+  failures += harness.report("aggregate repeated steps from eligible jobs", test_repeated_steps(suite))
   failures += harness.report("inspect provider timing choices", test_inspect_provider_choices(suite))
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
   failures += harness.report("fetch and inspect a combined merge group", test_merge_group(suite))
