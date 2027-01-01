@@ -68,7 +68,7 @@
     },
     {
       "cpu_lanes": null,
-      "disk_free_min": "100G",
+      "disk_free_min": "32G",
       "lifecycle": "static",
       "memory_reserved": null,
       "name": "threadripper",
