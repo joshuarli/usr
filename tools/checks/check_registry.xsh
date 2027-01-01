@@ -316,6 +316,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-doctor", "test_xsh_doctor.xsh", [], slow: true, replayed: true),
     xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", [], fixture: ["harnesses.json", "tools/sync/build.pin.json"], slow: true,
       replayed: true),
+    xsh_check("xsh-tools-stats-menu-bar", "test_xsh_stats_menu_bar.xsh", []),
     chk("usr-hook-release", [INSTALLER], ["sh", "tools/sync/usr-hook-release.sh", "--test"], ["tools/sync/usr-hook-release.sh",
       "tools/sync/usr_hook_release.xsh", "tools/sync/usr_hook_release_cli.xsh", "tools/sync/test_usr_hook_release.xsh",
       "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/sync_fetch.xsh", "tools/sync/usr-hook.pin.json",

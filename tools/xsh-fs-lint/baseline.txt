@@ -17,6 +17,7 @@ chmod tools/sync/sync_library.xsh 1
 chmod tools/sync/sync_node.xsh 4
 chmod tools/sync/sync_pi.xsh 2
 chmod tools/sync/sync_release_tools.xsh 1
+chmod tools/sync/sync_stats_menu_bar.xsh 1
 chmod tools/sync/sync_usr_hook.xsh 1
 chmod tools/sync/sync_xfx.xsh 2
 chmod tools/sync/test_xsh_acquire.xsh 7

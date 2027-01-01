@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 48,
+     "apply": 49,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -198,6 +198,11 @@
      {
       "detail": "missing srv",
       "name": "tool:srv",
+      "state": "apply"
+     },
+     {
+      "detail": "no stats-menu-bar release is pinned",
+      "name": "tool:stats-menu-bar",
       "state": "apply"
      },
      {

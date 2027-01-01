@@ -109,6 +109,16 @@
         }
       }
     },
+    "stats-menu-bar": {
+      "repository": "joshuarli/stats",
+      "tag": "v0.1.1",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "stats-menu-bar-0.1.0-aarch64-apple-darwin",
+          "sha256": "38b9f7776e0a2483cef40f6e69680e3d38181bafe3b553bc28e240d2726ba006"
+        }
+      }
+    },
     "fx": {
       "repository": "laputa-systems/fx",
       "tag": "release-aa4dc93ca90a0a2f4bb76766d0b90a59eeccb978",
