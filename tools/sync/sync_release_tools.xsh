@@ -10,7 +10,7 @@ use sync_release
 const MAX_BODY = 4294967296
 const LLVM_COV_VERSION = "0.9.2"
 const LLVM_COV_REPOSITORY = "taiki-e/cargo-llvm-cov"
-const APP_TOOLS = ["view"]
+
 const STATIC_TOOLS = ["ish", "rage", "slsk", "shuck"]
 const MUSL_TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing", "stuff", "gh"]
 const PRERELEASE_PLATFORMS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
@@ -23,13 +23,10 @@ export error ReleaseError = Command | Missing
 export const TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff", "ish", "gh", "syncthing", "slsk", "bylaws", "shuck",
                       "cargo-mutants", "gdrive", "img", "lz", "cargo-llvm-cov", "zzz"]
 
-## Whether this module installs a tool on a platform; `view` also installs an application on darwin.
+## Whether this module installs a tool on a platform.
 export pure supported(_platform: Str, tool: Str) -> Bool {
-  tool in TOOLS or tool in APP_TOOLS
+  tool in TOOLS
 }
-
-const PLIST_HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n"
-const VIEW_INFO = PLIST_HEAD + "\t<key>CFBundleName</key><string>View</string>\n\t<key>CFBundleDisplayName</key><string>View</string>\n\t<key>CFBundleIdentifier</key><string>com.view</string>\n\t<key>CFBundleExecutable</key><string>view</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSMinimumSystemVersion</key><string>27.0</string>\n\t<key>NSPrincipalClass</key><string>NSApplication</string>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSQuitAlwaysKeepsWindows</key><false/>\n\t<key>NSSupportsAutomaticTermination</key><false/>\n\t<key>NSSupportsSuddenTermination</key><false/>\n</dict>\n</plist>\n"
 
 pure arch_of(site: sync_locked.Site) -> Str {
   site.triple.split("-")[0]
@@ -184,7 +181,7 @@ proc install_raw_release(site: sync_locked.Site, prog: Str, install_name: Str, o
 
 proc owner_of(prog: Str) -> Str {
   if prog in ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff"] { return "laputa-systems" }
-  if prog in ["ish", "view", "gh", "syncthing", "slsk", "bylaws", "shuck"] { return "joshuarli" }
+  if prog in ["ish", "gh", "syncthing", "slsk", "bylaws", "shuck"] { return "joshuarli" }
   ""
 }
 
@@ -272,127 +269,6 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   Ok(sync_locked.Effect(claims: effect.claims.push(sync_locked.owned("F", keygen)), removed: [], changed: true))
 }
 
-proc applications() -> Result[Path, Error] {
-  let configured = env.get_or("SYNC_APPLICATIONS_DIR", "")?
-  Ok(Path(if configured == "" { "/Applications" } else { configured }))
-}
-
-pure app_name(_tool: Str) -> Str {
-  "View.app"
-}
-
-proc is_real_dir(location: Path) -> Bool {
-  match fs.stat(location, follow_symlinks: false) {
-    Ok(stat) => stat.kind == "dir"
-    Err(_) => false
-  }
-}
-
-
-proc require_managed(site: sync_locked.Site, ownership: Path, tool: Str, location: Path, kind: Str) -> Result[Unit, Error] {
-  let stat = match fs.stat(location, follow_symlinks: false) {
-    Ok(found) => found
-    Err(failure) => {
-      return Ok() when failure.errno == 2
-      return Err(failure)
-    }
-  }
-  if stat.kind != (if kind == "D" { "dir" } else { "file" }) or !sync_ownership.owns(ownership, kind, location)? {
-    return Err(sync_locked.skip(site, tool, f"existing {location} is not managed by sync"))
-  }
-  Ok()
-}
-
-proc require_app_slots(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[Unit, Error] {
-  require_managed(site, ownership, tool, fp"{applications()?}/{app_name(tool)}", "D")?
-  Ok()
-}
-
-proc app_stale(site: sync_locked.Site, tool: Str, app: Path) -> Bool {
-  let installed = match hash.sha256(fp"{site.dest}/{tool}") {
-    Ok(found) => found.hex()
-    Err(_) => { return true }
-  }
-  let bundled = match hash.sha256(fp"{app}/Contents/MacOS/{tool}") {
-    Ok(found) => found.hex()
-    Err(_) => { return true }
-  }
-  installed != bundled
-}
-
-
-pure reason(failure: Error) -> Str {
-  let parts = failure.message.split(": ")
-  parts[parts.len() - 1]
-}
-
-proc put_back(app: Path, aside: Path) -> List[Str] {
-  return [f"cannot restore {app} from {aside}: File exists (os error 17)"] when sync_locked.lexists(app)
-  match aside.rename(to: app, overwrite: false) {
-    Ok(_) => []
-    Err(failure) => [f"cannot restore {app} from {aside}: {reason(failure)}"]
-  }
-}
-
-proc annotate(site: sync_locked.Site, failure: Error, rollback: List[Str]) -> Error {
-  return failure when rollback.len() == 0
-  if failure is ReleaseError.Command {
-    return ReleaseError.Command(f"{failure.message}; rollback failed: {rollback.join(separator: "; ")}")
-  }
-  for line in rollback { sync_locked.warn(site, f"Warning: rollback failed: {line}") }
-  failure
-}
-
-
-proc install_app(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[List[sync_ownership.Owned], Error] {
-  let apps = applications()?
-  let app = fp"{apps}/{app_name(tool)}"
-  require_app_slots(site, ownership, tool)?
-  sync_locked.fetching(site, f"Installing {app} ...")
-  let holder = fs.tempdir_in(apps)?
-  let reserved = holder.host_path()?
-  let name = reserved.basename().replace(".tmp", with: "")
-  let staged = fp"{apps}/.{tool}.{name}"
-  reserved.rename(to: staged, overwrite: false)?
-  defer { let _ = staged.remove(missing_ok: true) }
-  fp"{staged}/Contents".mkdir()?
-  fp"{staged}/Contents/MacOS".mkdir()?
-  let source = fp"{site.dest}/{tool}"
-  let permissions = fs.stat(source, follow_symlinks: true)?.mode.bit_and(4095)
-  let executable = fp"{staged}/Contents/MacOS/{tool}"
-  let _ = fs.copy_file(source, executable, reflink: "never", mode: permissions, overwrite: true)?
-  executable.chmod(permissions)?
-  let info = fp"{staged}/Contents/Info.plist"
-  info.write(VIEW_INFO)?
-  command(site, ["codesign", "--force", "--sign", "-", staged.display()], true)?
-  command(site, ["xattr", "-dr", "com.apple.quarantine", staged.display()], false)?
-  require_app_slots(site, ownership, tool)?
-  let aside = fp"{apps}/.{tool}-previous.{name}"
-  let had = is_real_dir(app)
-  if had { app.rename(to: aside, overwrite: false)? }
-  match staged.rename(to: app, overwrite: false) {
-    Ok(_) => {}
-    Err(failure) => {
-      var rollback: List[Str] = []
-      if had { rollback = put_back(app, aside) }
-      return Err(annotate(site, failure, rollback))
-    }
-  }
-  sync_locked.ok(site, f"Installed {app}")
-  let claims = [sync_locked.owned("D", app)]
-  if had { let _ = aside.remove(missing_ok: true) }
-  Ok(claims)
-}
-
-proc install_with_app(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[sync_locked.Effect, Error] {
-  if site.platform == "darwin" { require_app_slots(site, ownership, tool)? }
-  let effect = install_release(site, tool)?
-  return Ok(effect) when site.platform != "darwin" or fs.stat(fp"{site.dest}/{tool}", follow_symlinks: true) is Err(_)
-  let app = fp"{applications()?}/{app_name(tool)}"
-  return Ok(effect) when !effect.changed and sync_locked.followed_dir(app) and !app_stale(site, tool, app)
-  let claims = install_app(site, ownership, tool)?
-  Ok(sync_locked.Effect(claims: effect.claims + claims, removed: effect.removed, changed: true))
-}
 
 proc install_sha_prerelease(site: sync_locked.Site, tool: Str, repo: Str, install_name: Str,
                             platforms: List[List[Str]]) -> Result[sync_locked.Effect, Error] {
@@ -512,7 +388,7 @@ export proc install(site: sync_locked.Site, ownership: Path, tool: Str) -> Resul
     "zzz" => install_zzz(site)
     else => {
       return Err(sync_locked.skip(site, tool, "not a release tool")) when !supported(site.platform, tool)
-      if tool in APP_TOOLS { install_with_app(site, ownership, tool) } else { install_release(site, tool) }
+      install_release(site, tool)
     }
   }
 }

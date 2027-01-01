@@ -1591,6 +1591,7 @@ proc antigravity_musl_refusals(c: xp.Case) -> Result[Unit, Error] {
 }
 
 const UNRECORDED = [
+  "test_app_bundles_install_from_tar_xz_archives",
   "test_antigravity_musl_refusals",
   "test_agent_desktop_retains_two_releases",
   "test_pins_ignore_newer_releases",
@@ -1672,6 +1673,77 @@ proc a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict(c: 
   xp.expect(".local/bin/fx" not in pinned.home, "a release other than the pinned one was installed")
 }
 
+proc app_bundle_release(c: xp.Case, tool: Str, repository: Str, bundle: Str, binary: Str, asset: Str, tag: Str, etag: Str,
+                        bundle_id: Str, body: Str, extra: List[rig.Member] = []) -> Result[Unit, Error] {
+  rig.feed(c, repository, [[tag, "2026-01-02T00:00:00Z"]])?
+  let base = f"https://github.com/{repository}/releases/download/{tag}"
+  let packed = rig.packed(c, [
+    rig.dir(f"{bundle}/Contents"),
+    rig.dir(f"{bundle}/Contents/MacOS"),
+    rig.dir(f"{bundle}/Contents/Resources"),
+    rig.text_file(f"{bundle}/Contents/MacOS/{binary}", f"#!/bin/sh\necho {binary} {body}\n", 0o755),
+    rig.text_file(f"{bundle}/Contents/Info.plist", f"<key>CFBundleIdentifier</key><string>{bundle_id}</string>", 0o644),
+  ] + extra)?
+  rig.put(c, f"{base}/{asset}", packed, {etag: etag})?
+  rig.sums(c, base, listed(asset, rig.digest(packed)))?
+  Ok(())
+}
+
+proc app_bundle_setup(c: xp.Case) -> Result[Unit, Error> {
+  rig.script(c, "bin/plutil", "#!/bin/sh\nprintf 'plutil %s\\n' \"\x242\" >> '" + commands_log(c).display() + "'\n[ ! -f '" + flags_dir(c).display() + "/plutil-fails' ] || exit 1\nsed -n 's:.*<string>\\([^<]*\\)</string>.*:\\1:p' \"\x246\" | head -n 1\n")?
+  rig.script(c, "bin/xattr", "#!/bin/sh\nprintf 'xattr %s\\n' \"\x24*\" >> '" + commands_log(c).display() + "'\nprintf 'xattr: No such xattr: com.apple.quarantine\\n' >&2\nexit 1\n")?
+  Ok(())
+}
+
+proc app_bundle_installs_repeats_upgrades_and_refuses(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  app_bundle_setup(c)?
+  rig.setenv(c, "SYNC_APPLICATIONS_DIR", f"{c.root}/home/Applications")?
+  begin(c)?
+  let apps = f"{c.root}/home/Applications"
+  app_bundle_release(c, "view", "joshuarli/view", "View.app", "view", "View.app.tar.xz", "release-1", "\"one\"", "com.view", "v1")?
+  let first = step_unchecked(c, ["view"], 0)?
+  app_bundle_release(c, "view", "joshuarli/view", "View.app", "view", "View.app.tar.xz", "release-1", "\"one\"", "com.view", "v1")?
+  let repeat = step_unchecked(c, ["view"], 0)?
+  app_bundle_release(c, "xtty", "laputa-systems/xtty", "XTTY.app", "xtty", "XTTY-aarch64-apple-darwin.tar.xz", "release-1", "\"one\"", "com.laputa-systems.xtty", "v1")?
+  let xtty_first = step_unchecked(c, ["xtty"], 0)?
+  app_bundle_release(c, "view", "joshuarli/view", "View.app", "view", "View.app.tar.xz", "release-2", "\"two\"", "com.view", "v2")?
+  rig.feed(c, "joshuarli/view", [["release-2", "2026-01-03T00:00:00Z"], ["release-1", "2026-01-02T00:00:00Z"]])?
+  let upgraded = step_unchecked(c, ["view"], 0)?
+  same("states", rig.states(first)?, ["applied"])?
+  xp.same("launcher", first.home.get(".local/bin/view")?, f"link {apps}/View.app/Contents/MacOS/view")?
+  xp.same("record", rig.content_of(first.home.get(".local/state/dl/view")?), "\"one\"\n")?
+  xp.expect([each for each in first.commands if each.starts_with("xattr -dr com.apple.quarantine")].len() == 1, "the staged bundle was not de-quarantined")?
+  same("repeat", repeat.stderr, ["· view is current (release-1)"])?
+  xp.same_json("repeat home", repeat.home, first.home)?
+  same("xtty states", rig.states(xtty_first)?, ["applied"])?
+  xp.same("xtty launcher", xtty_first.home.get(".local/bin/xtty")?, f"link {apps}/XTTY.app/Contents/MacOS/xtty")?
+  xp.has("upgraded payload", upgraded.home.get("Applications/View.app/Contents/MacOS/view")?, "v2")?
+  # A corrupt archive is rejected before anything lands.
+  begin(c)?
+  let bad = rig.packed(c, [rig.text_file("View.app/Contents/Info.plist", "<key>CFBundleIdentifier</key><string>com.view</string>", 0o644)])?
+  rig.put(c, "https://github.com/joshuarli/view/releases/download/release-1/View.app.tar.xz", bad, {etag: "\"bad\""})?
+  rig.feed(c, "joshuarli/view", [["release-1", "2026-01-02T00:00:00Z"]])?
+  rig.sums(c, "https://github.com/joshuarli/view/releases/download/release-1", listed("View.app.tar.xz", rig.digest(bad)))?
+  let refused = step_unchecked(c, ["view"], 1)?
+  rig.expect_failure(refused, ["release archive is invalid"])?
+  xp.expect("Applications/View.app" not in refused.home, "a bundle without an executable was installed")
+  # A wrong bundle id is rejected.
+  begin(c)?
+  app_bundle_release(c, "view", "joshuarli/view", "View.app", "view", "View.app.tar.xz", "release-1", "\"one\"", "com.example.other", "v1")?
+  let wrong = step_unchecked(c, ["view"], 1)?
+  rig.expect_failure(wrong, ["bundle id com.example.other does not match com.view"])?
+  xp.expect("Applications/View.app" not in wrong.home, "a bundle with the wrong id was installed")
+  # An unmanaged bundle is refused untouched.
+  begin(c)?
+  app_bundle_release(c, "view", "joshuarli/view", "View.app", "view", "View.app.tar.xz", "release-1", "\"one\"", "com.view", "v1")?
+  fp"{apps}/View.app/Contents".mkdir(parents: true)?
+  let unmanaged = step_unchecked(c, ["view"], 1)?
+  rig.expect_failure(unmanaged, [f"existing {apps}/View.app is not managed by dl"])?
+  same("unmanaged commands", unmanaged.commands, [])
+  Ok(())
+}
+
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name[OWNER.byte_len()..c.name.byte_len()] {
     "test_antigravity_musl_refusals" => antigravity_musl_refusals(c)
@@ -1703,6 +1775,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_agent_desktop_untrustworthy_bundles_are_reported_like_python" => agent_desktop_untrustworthy_bundles_are_reported(c)
     "test_agent_desktop_activation_failure_restores_everything_like_python" => agent_desktop_activation_failure_restores_everything(c)
     "test_the_pinned_mirror_digests_match_python" => the_pinned_mirror_digests_match(c)
+    "test_app_bundles_install_from_tar_xz_archives" => app_bundle_installs_repeats_upgrades_and_refuses(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
