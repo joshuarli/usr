@@ -1,4 +1,4 @@
-##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl, safari-cloud-tabs, optimize-epub, git-bench, git-tune, git push, the tmux keys and the Tailscale policy, with the input they meet in everyday use.
+##! Commands that a person runs at the terminal: git-review, ecount, stream, freeport, vdl, mdl, safari-cloud-tabs, optimize-epub, git-bench, git-tune, git push, the tmux keys and the Tailscale policy, with the input they meet in everyday use.
 
 use xsh_test
 
@@ -144,18 +144,18 @@ esac""")?
   xsh_test.has("the port", freed.out, "Port 8080 is free.")
 }
 
-# yt-dlp matches each --sub-langs pattern against the whole language name; YouTube calls the original one en-orig.
-proc vdl_asks_for_the_original_subtitles(f: Fixture) -> Result[Unit, Error] {
-  fp"{tools}/vdl".copy(to: fp"{f.bin}/vdl")?
-  stub(f, "yt-dlp", r"""printf '%s\n' "$@" """)?
-  let asked = invoke(f, fp"{f.bin}/vdl", argv: ["https://example.test/watch?v=1"])?
-  xsh_test.same_int(asked.err, asked.code, 0)?
-  let words = asked.out.lines()
-  let at = [n for n in range(words.len()) if words[n] == "--sub-langs"]
-  xsh_test.same_int("--sub-langs", at.len(), 1)?
-  let wanted = regex.compile(f"^(?:{words[at[0] + 1]})$")?
-  xsh_test.expect(wanted.matches("en-orig") and wanted.matches("pt-BR-orig"), "the original language is not asked for")?
-  xsh_test.expect(!wanted.matches("en") and !wanted.matches("de"), "translations are asked for")
+proc vdl_and_mdl_save_into_the_current_folder(f: Fixture) -> Result[Unit, Error] {
+  let missing = invoke(f, fp"{tools}/vdl", argv: ["https://youtu.be/1"])?
+  xsh_test.same_int("without dl", missing.code, 1)?
+  xsh_test.has("the missing command", missing.err, "repos/extensions/dl is missing")?
+  fp"{f.root}/repos/extensions".mkdir(parents: true)?
+  xsh_test.write_exec(fp"{f.root}/repos/extensions/dl", "#!/bin/sh\nprintf '<%s>' \"$@\"\n")?
+  let video = invoke(f, fp"{tools}/vdl", argv: ["https://youtu.be/1?a=b c", "--max-height", "480"])?
+  xsh_test.same_int(video.err, video.code, 0)?
+  xsh_test.same("vdl", video.out, "<youtube><download><https://youtu.be/1?a=b c><--max-height><480><--out><.>")?
+  let music = invoke(f, fp"{tools}/mdl", argv: ["https://youtu.be/1"])?
+  xsh_test.same_int(music.err, music.code, 0)?
+  xsh_test.same("mdl", music.out, "<youtube><download><https://youtu.be/1><--audio><--out><.>")
 }
 
 # sqlite3 3.41 and later can be built to take "http%" for a column name.
@@ -350,7 +350,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "ecount-reads-only-file-names" => ecount_reads_only_file_names(f)
     "stream-shows-names-and-cleans-up" => stream_shows_names_and_cleans_up(f)
     "freeport-leaves-clients-alone" => freeport_leaves_clients_alone(f)
-    "vdl-asks-for-the-original-subtitles" => vdl_asks_for_the_original_subtitles(f)
+    "vdl-and-mdl-save-into-the-current-folder" => vdl_and_mdl_save_into_the_current_folder(f)
     "safari-cloud-tabs-quotes-text-as-text" => safari_cloud_tabs_quotes_text_as_text(f)
     "tmux-takes-any-window-name" => tmux_takes_any_window_name(f)
     "tmux-moves-a-pane-to-the-window" => tmux_moves_a_pane_to_the_window(f)
@@ -366,7 +366,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "review-goes-on-after-the-pager-is-left", "review-starts-at-the-remote-branch", "ecount-reads-only-file-names", "stream-shows-names-and-cleans-up",
-  "freeport-leaves-clients-alone", "vdl-asks-for-the-original-subtitles", "tmux-takes-any-window-name",
+  "freeport-leaves-clients-alone", "vdl-and-mdl-save-into-the-current-folder", "tmux-takes-any-window-name",
   "safari-cloud-tabs-quotes-text-as-text", "tmux-moves-a-pane-to-the-window", "a-new-branch-is-pushed-to-origin",
   "optimize-epub-reads-the-named-book", "git-bench-measures-the-file-it-names", "git-tune-takes-yes",
   "tailscale-apply-refuses-a-changed-policy", "bridge-reload-stops-only-servers",
