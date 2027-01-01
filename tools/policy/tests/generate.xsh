@@ -1120,7 +1120,8 @@ proc devin_modes(f: Fixture) -> Result[Unit, Error] {
 proc lean_budget(f: Fixture) -> Result[Unit, Error] {
   let bootstrap = fp"{f.root}/{generate_core.BOOTSTRAP}"
   let original = bootstrap.read_text()?
-  let claude = "dotfiles/base/.agents/instructions/lean.claude.md"
+  # On this branch Claude owns the shared lean source, so lean.md is rendered before lean.claude.md with the same content.
+  let claude = "dotfiles/base/.agents/instructions/lean.md"
   let size = rendered(f, fixture.enabled(), claude)?.byte_len() + original.byte_len()
   let padding = "x".repeat(9349 - size)?
   bootstrap.write(original + padding)?

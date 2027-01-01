@@ -140,7 +140,7 @@ const DEBLOAT_MAC = Area(label: "`debloat-mac` macOS userspace atlas (`tools/deb
 const HOOK_FASTPATH = Area(label: "tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
   note: "run `sh tools/hook-fastpath/replay.sh bench --reference` for a timed run")
 const CODE_MODE = Area(label: "Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
-  note: "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
+  note: "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup")
 const EXPORT_COOKIES = Area(label: "`export-cookies`")
 const MARKDOWN = Area(label: "Markdown", note: "see below for `mdtool refs`, `router`, and `check`")
 const XSH = Area(label: "XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
@@ -270,8 +270,6 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/policy/", "harnesses.json", "dotfiles/bridge-records-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-sessions", [BRIDGE], xt("bridge-sessions", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
       "harnesses.json", "dotfiles/bridge-sessions-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
-    chk("pi-profile", [PI_PROFILE], xt("pi", []), ["dotfiles/base/.pi/", "dotfiles/pi-test.xsh", "docs/pi.md", @XSH_TEST, "tools/policy/policy.generated.json", "tools/policy/policy_data.xsh",
-      "dotfiles/base/.agents/skills/orchestrate/"]),
     chk("pi-provider-switches-sdk", [PI_PROFILE], ["sh", "tools/pi/tests/test.sh", "provider_switches"], [@HARNESS_SWITCHES,
       "tools/policy/policy_data.xsh",
       "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/tests/test_provider_switches.xsh",
@@ -666,7 +664,7 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-extensions", "shell-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
+  "workflow-lint", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",

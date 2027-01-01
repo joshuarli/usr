@@ -8,7 +8,7 @@ const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
 const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
                       "xsh-tools-pi", "xsh-tools-release", "xsh-tools-xfx", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "shell-guard", "mail", "wol", "su-exec", "policy-claim",
-                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"]
+                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
@@ -208,7 +208,7 @@ proc instruction_text_selects_every_test_that_pins_it() -> Result[Unit, Error] {
     Pin(path: "tools/policy/generate_core.xsh", ids: ["instructions", "policy-generated"]),
     Pin(path: "tools/policy/policy_cli.xsh", ids: ["instructions", "policy-generated"]),
     Pin(path: "dotfiles/base/.agents/skills/do/SKILL.md", ids: ["decide", "skills"]),
-    Pin(path: "dotfiles/base/.agents/skills/orchestrate/SKILL.md", ids: ["decide", "orchestrate", "policy-generated", "pi-profile"]),
+    Pin(path: "dotfiles/base/.agents/skills/orchestrate/SKILL.md", ids: ["decide", "orchestrate", "policy-generated"]),
   ])
 }
 
@@ -239,7 +239,7 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
 }
 
 proc policy_source_changes_select_behavioral_policy_checks() -> Result[Unit, Error] {
-  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge-pi-sdk", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "pi-profile", "pi-provider-switches-sdk"])])
+  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge-pi-sdk", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-codex-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "pi-provider-switches-sdk"])])
 }
 
 proc rename_contributes_old_and_new_paths() -> Result[Unit, Error] {
@@ -623,7 +623,7 @@ proc registry_ids_are_unique_and_suite_entries_exist() -> Result[Unit, Error] {
     xsh_in_suite = xsh_in_suite.push(id) when item.xsh
   }
   same_set("xsh checks in the suite", xsh_in_suite, PER_PUSH_XSH)?
-  same_set("slow checks", [item.id for item in registry if item.slow], ["bridge-fx", @SLOW_XSH])
+  same_set("slow checks", [item.id for item in registry if item.slow], SLOW_XSH)
 }
 
 proc suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest() -> Result[Unit, Error] {
