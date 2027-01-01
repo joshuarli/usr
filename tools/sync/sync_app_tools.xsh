@@ -598,7 +598,6 @@ proc install_terminal(site: sync_locked.Site, tool: Str) -> Result[sync_locked.E
       pinned_tag = held.tag
       pinned_sha = wanted.sha256
     } else if tool == "xtty" and wanted.name.ends_with(".dmg") {
-      # The pinned XTTY release still ships a disk image until a tar.xz release is published.
       pinned_tag = held.tag
       pinned_sha = wanted.sha256
       asset = wanted.name
