@@ -137,7 +137,9 @@ never carries key material). The
 `subscription` profile pins `XFX_SUBSCRIPTION_MODEL` at `XFX_SUBSCRIPTION_EFFORT`, uses broker auth
 with the `http://127.0.0.1:0/v1` loopback placeholder and emits `max_agent_steps` from
 `XfxSubscriptionBudgets`; the bridge enforces the step limit and wall deadline and records the
-remaining typed bounds (tool calls, output tokens, attempts, continuations) as policy data only. `xfx.openRouter` records that the dedicated route is projected with
+remaining typed bounds (tool calls, output tokens, attempts, continuations) as policy data only. The
+`stencil` profile pins `XFX_STENCIL_MODEL` at `XFX_STENCIL_EFFORT` on the worker writer permission
+tier, with broker auth and the `http://127.0.0.1:0/v1` loopback placeholder. `xfx.openRouter` records that the dedicated route is projected with
 producer-side ZDR and spend gates. The `xfx-settings-and-profiles-match-the-typed-policy` fixture
 compares every schema field with the recorded golden in
 `tools/policy/tests/fixtures/xfx-settings-generate.json`: the pinned `xfx settings generate` output for

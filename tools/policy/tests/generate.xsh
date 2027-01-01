@@ -21,7 +21,7 @@ const FX_SETTINGS = "tools/sync/fx-settings.json"
 const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
 const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
 const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "expert", "interactive"]
-const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "subscription"]
+const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "subscription", "stencil"]
 const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES]
 const XFX_HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
 const XFX_HOOK_COUNTS: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 2}
@@ -618,6 +618,21 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
   xsh_test.same("subscription typed", json.encode(subscription)?, json.encode(xfx_mcp_extension(expected_subscription, "subscription")?)?)?
   xsh_test.expect(sub.model == data.XFX_SUBSCRIPTION_MODEL and f"{sub.effort}" == f"{data.XFX_SUBSCRIPTION_EFFORT}", "subscription pin disagrees with the typed constants")?
   xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer |access_token|refresh_token".matches(subscription_text), "subscription profile holds a credential")?
+  let stencil_text = fixture.content(outputs, "dotfiles/base/.fx/profiles/stencil/settings.json")?
+  let stencil = json.decode(stencil_text)?
+  same_json("stencil golden", stencil, at(golden, ["profiles", "stencil"]))?
+  same_json("stencil checked in", json.decode(fp"{source}/dotfiles/base/.fx/profiles/stencil/settings.json".read_text()?)?, stencil)?
+  let stencil_pin = policy.pins.xfxWorker.stencil
+  let stencil_connection = xfx.connections.stencil
+  let expected_stencil: Map[Any] = {
+    schema: "xfx.settings.generate/v1", provider: "stencil", models: {stencil: stencil_pin.model},
+    providers: {stencil: {protocol: f"{stencil_connection.protocol}", base_url: stencil_connection.baseUrl, auth: {type: "broker"}}},
+    effort: f"{stencil_pin.effort}", tools: xfx.profiles["stencil"].tools, permission: xfx_writer_permission(), interactive: false,
+  }
+  xsh_test.same("stencil typed", json.encode(stencil)?, json.encode(xfx_mcp_extension(expected_stencil, "stencil")?)?)?
+  xsh_test.expect(stencil_pin.model == data.XFX_STENCIL_MODEL and f"{stencil_pin.effort}" == f"{data.XFX_STENCIL_EFFORT}", "stencil pin disagrees with the typed constants")?
+  xsh_test.expect(f"{stencil_connection.protocol}" == f"{data.XFX_STENCIL_PROTOCOL}" and stencil_connection.baseUrl == data.XFX_STENCIL_URL, "stencil connection disagrees with the typed constants")?
+  xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer |access_token|refresh_token".matches(stencil_text), "stencil profile holds a credential")?
   let exported = json.decode(fixture.content(outputs, fixture.JSON_PATH)?)?
   same_json("profile dir", at(exported, ["xfx", "profileDir"]), data.XFX_PROFILE_DIR)?
   same_json("OpenRouter projected", at(exported, ["xfx", "openRouter", "projected"]), true)?
@@ -629,6 +644,7 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
     maxAgentSteps: 1000, wallMs: 14400000, maxToolCalls: 256, maxOutputTokens: 128000, maxAttempts: 2, maxContinuations: 2,
   })?
   same_json("subscription profile provider", at(exported, ["xfx", "profiles", "subscription", "provider"]), "subscription")?
+  same_json("stencil profile provider", at(exported, ["xfx", "profiles", "stencil", "provider"]), "stencil")?
   let artifact = env.get_or("XFX_ARTIFACT", "") ?? ""
   if artifact != "" {
     let binary = xfx_binary(artifact, f.root)?
