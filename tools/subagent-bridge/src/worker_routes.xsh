@@ -50,6 +50,7 @@ pure xfx_key(provider: data.XfxProvider) -> Str {
     data.XfxGateway => "xfxGateway"
     data.XfxOpenRouter => "xfxOpenRouter"
     data.XfxSubscriptionProvider => "subscription"
+    data.XfxStencilProvider => "stencil"
   }
 }
 
@@ -125,7 +126,8 @@ export pure enabled(target: session_record.Target, switches: List[data.SwitchSta
       data.xfx_worker_enabled(switches) and (provider == "opencode-go" or
         (provider == "gateway" and data.on(switches, .VercelTokenPass)) or
         (provider == "openrouter" and data.on(switches, .OpenRouter)) or
-        (provider == "subscription" and data.on(switches, .XfxSubscription)))
+        (provider == "subscription" and data.on(switches, .XfxSubscription)) or
+        provider == "stencil")
     }
     session_record.Pi => provider_on(target.provider ?? "", switches)
   }
