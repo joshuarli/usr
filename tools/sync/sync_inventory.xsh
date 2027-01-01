@@ -5,10 +5,10 @@ use sync_links
 use sync_ownership
 use sync_report
 
-const NODE_RUNTIME_TOOLS = ["cf", "dsh"]
-const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode"]
+const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
+const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "pi"]
 const CLI_HARNESSES = [
-  ["claude", "claude"], ["opencode", "opencode"],
+  ["claude", "claude"], ["pi", "pi"], ["opencode", "opencode"],
   ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
   ["fx", "fx"], ["grok", "grok"], ["muse", "muse"], ["dsh", "deepseek"], ["xfx", "xfx"],
 ]
@@ -79,7 +79,11 @@ export proc package_manifests(root: Path) -> Result[Map[List[Str]], Error] {
 ## Whether the switchboard enables the harness a tool belongs to; tools outside the switchboard are always enabled.
 export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {
-    if pair[0] == tool { return Ok(switches.get(pair[1])?) }
+    if pair[0] == tool {
+      # The direct OpenAI API-credit launchers keep the Pi runtime though the Pi harness switch is off.
+      if tool == "pi" { return Ok(switches.get("pi")? or switches.get("pi-codex-api")?) }
+      return Ok(switches.get(pair[1])?)
+    }
   }
   Ok(true)
 }
@@ -88,7 +92,8 @@ export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] 
 export proc install_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {
     if pair[0] == tool {
-      return Ok(switches.get(pair[1])?)
+      if tool == "pi" { return Ok(switches.get("pi")? or switches.get("pi-codex-api")?) }
+      return Ok(switches.get(pair[1])? or (tool == "opencode" and !sync_net.portable()? and switches.get("pi")? and switches.get("opencode-go")?))
     }
   }
   Ok(true)
@@ -137,7 +142,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   return Ok([]) when host.profile in ["control-plane", "laputa"]
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
-  tools += "claude devin opencode fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
+  tools += "claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
   # Google publishes no musl build of Antigravity.
   if host.musl { tools = [tool for tool in tools if tool != "agy"] }
   if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "gdrive", "img", "gluon", "lz", "ctrs", "zig"] }

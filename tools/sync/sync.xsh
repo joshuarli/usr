@@ -14,6 +14,7 @@ use sync_links
 use sync_locked
 use sync_net
 use sync_ownership
+use sync_pi_tasks
 use sync_report
 use sync_tools
 use sync_uninstall
@@ -297,6 +298,7 @@ proc tool_site() -> Result[sync_locked.Site, Error] {
 }
 
 proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
+  return sync_pi_tasks.auth_status(home()?) when name == "pi-auth"
   let site = tool_site()?
   let tool = name[5..]
   let probe = sync_tools.probe(site, root, tool)?
@@ -309,6 +311,7 @@ proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
 }
 
 proc install_tool(name: Str) -> Result[Unit, Error] {
+  return sync_pi_tasks.auth_apply(home()?) when name == "pi-auth"
   sync_tools.apply(tool_site()?, root, ownership_file()?, name[5..])
 }
 
@@ -380,7 +383,7 @@ proc with_claims(name: Str) -> Result[Unit, Error] {
 
 proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
   return observe_links() when name == "links"
-  return observe_tool(name) when name.starts_with("tool:")
+  return observe_tool(name) when name.starts_with("tool:") or name == "pi-auth"
   match name {
     "host:laputa" => sync_host.laputa_status(host_context()?)
     "host:mac-packages" => sync_host.mac_packages_status(host_context()?)
@@ -394,7 +397,7 @@ proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
 
 proc apply_home(name: Str) -> Result[Unit, Error] {
   return with_claims(name) when name == "links" or name == "kache"
-  return install_tool(name) when name.starts_with("tool:")
+  return install_tool(name) when name.starts_with("tool:") or name == "pi-auth"
   match name {
     "host:laputa" => sync_host.laputa_apply()
     "host:mac-packages" => sync_host.mac_packages_apply(host_context()?)

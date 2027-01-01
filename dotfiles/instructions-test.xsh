@@ -340,7 +340,12 @@ proc lean_entry_points_exclude_the_normal_contract_and_stay_within_the_byte_budg
   for harness in harnesses() {
     let entry = if harness == "claude" { fp"{base}/.claude/CLAUDE.md" } else { codex }
     xsh_test.expect(fp"{source}/{contracts.entries[harness]}" == entry, f"{harness}: wrong startup adapter")?
-    xsh_test.expect(fp"{source}/{contracts.lean[harness]}" == contract_path(harness, "lean"), f"{harness}: wrong lean contract")?
+    # Codex is retired on this branch: the shared lean projection (lean.md) is Claude's, not a Codex inventory entry.
+    if harness in contracts.lean.keys() {
+      xsh_test.expect(fp"{source}/{contracts.lean[harness]}" == contract_path(harness, "lean"), f"{harness}: wrong lean contract")?
+    } else {
+      xsh_test.expect(contract_path(harness, "lean") == lean, f"{harness}: wrong lean contract")?
+    }
     entry_resolves_to_bootstrap(entry)?
     let context = entry.read_text()? + contract_path(harness, "lean").read_text()?
     let size = bytes.from_text(context).len()
@@ -400,6 +405,8 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     present(harness, text, "Antigravity main:", harness == "antigravity" and active)?
   }
   for harness in harnesses() {
+    # Codex is retired on this branch: the shared lean projection is Claude's and Codex has no lean contract.
+    if harness == "codex" and !json.get(switches, ["codex"], false).require(Bool)? { continue }
     let text = contract_path(harness, "lean").read_text()?
     xsh_test.expect(blocks_removed(text) == blocks_removed(lean.read_text()?), f"{harness}: the lean contract differs from lean.md outside policy blocks")?
     present(f"{harness} lean", text, claude_rule, harness == "claude" and json.get(switches, [harness], false).require(Bool)?)?
