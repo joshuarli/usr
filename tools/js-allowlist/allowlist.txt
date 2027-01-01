@@ -12,7 +12,6 @@ tools/pi/codex-api.mjs 13000
 tools/pi/codex-api-transport.mjs 5600
 
 # SDK-bound: sends the first requests of a cold Pi process to a loopback server at the one hook that does not load Pi; XSH serves the answers
-tools/pi/tests/fixtures/tui-cold-start.mjs 700
 
 # host: extensions that Pi loads
 dotfiles/base/.pi/agent/extensions/agent-mail.js 900
