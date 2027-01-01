@@ -149,6 +149,7 @@ fi
 @REGISTER@
 @CLAUDE@
 rc=$?
+@COMPLETE@
 bg_scan > "$turn/bg.tmp"
 if [ -s "$turn/bg.tmp" ]; then
   sleep 2
@@ -239,7 +240,8 @@ export proc turn_script(spec: TurnSpec) -> Str {
   script = fill(script, "BRIEF", q(spec.brief))
   script = fill(script, "PROMPT", q(prompt))
   script = fill(script, "CLAUDE", claude_command(spec, prompt, events, stderr))
-  script = fill(script, "REGISTER", resources.register_script(q(dir + "/pid"), "claude", q(Path(spec.run_dir).parent().basename()), q(Path(spec.cwd).basename())))
+  script = fill(script, "REGISTER", resources.register_script(q(dir + "/pid"), "claude", q(Path(spec.run_dir).parent().basename()), q(Path(spec.cwd).basename()), null))
+  script = fill(script, "COMPLETE", resources.complete_script(q(events)))
   script = fill(script, "POOL", pool_text.trim())
   script = fill(script, "LINGER", f"{LINGER_SECONDS}")
   fill(script, "BG_SCAN", BG_SCAN.trim()) + "\n"

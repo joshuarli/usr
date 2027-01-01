@@ -33,6 +33,16 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         continue
     fi
     printf 'pre-push: running changed checks for %s; each suite reports as it finishes\n' "$local_ref" >&2
-    sh sync check --changed "$@" || status=1
+    release_pending=
+    case "$remote_ref" in
+        refs/heads/feat/*|refs/heads/fix/*)
+            base=$remote_sha
+            if [ "$base" = "$zero" ]; then base=$main; fi
+            if git diff --quiet "$base" "$head" -- tools/sync/usr-hook.pin.json; then
+                release_pending=1
+            fi
+            ;;
+    esac
+    USR_HOOK_RELEASE_PENDING=$release_pending sh sync check --changed "$@" || status=1
 done
 exit "$status"

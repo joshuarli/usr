@@ -52,6 +52,7 @@ proc drift(root: Path, output: Path?) -> Result[Int, Error] {
     changed = paths
   } else {
     print "no usr-hook release is pinned"
+    if output == null { return Ok(1) }
   }
   for name in changed {
     print $name

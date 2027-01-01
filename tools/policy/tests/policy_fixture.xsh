@@ -48,6 +48,8 @@ export proc populate(source: Path, root: Path, policy: data.Policy) -> Result[Li
     path.dirname().mkdir(parents: true)?
     path.write(output.content)?
   }
+  let bootstrap = generate_core.BOOTSTRAP
+  fp"{root}/{bootstrap}".write(fp"{source}/{bootstrap}".read_text()?)?
   fp"{root}/harnesses.json".write(switches_json(policy)?)?
   Ok([output.path for output in outputs])
 }

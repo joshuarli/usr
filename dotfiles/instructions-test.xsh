@@ -7,11 +7,16 @@ let normal = fp"{base}/.agents/instructions/AGENTS.md"
 let lean = fp"{base}/.agents/instructions/lean.md"
 let child = fp"{base}/.agents/instructions/child.claude.md"
 let bootstrap = fp"{base}/.agents/instructions/bootstrap.md"
-let lean_budget_bytes = 9350
 let child_budget_bytes = 2048
 type Broken = {harness: Str, model: Str, relative: Str}
 type Variant = {model: Str, profile: Str}
-type Adapter = {harness: Str, relative: Str}
+type Inventory = {normal: Map[Str], lean: Map[Str], entries: Map[Str], bootstrap: Str, child: Str, river: Str, lean_limit: Int}
+
+proc inventory() -> Result[Inventory, Error] {
+  let result = xsh_test.exec(["sh", "tools/policy/policy.sh", "generate", "--contracts"], source)?
+  xsh_test.same_int(result.err, result.code, 0)?
+  Ok(json.decode(result.out)?.require(Inventory)?)
+}
 type Rule = {owner: Str, text: Str}
 type Models = {claude: Str, codex: Str}
 let models = Models(claude: "claude-opus-5-6", codex: "gpt-6.3-astra")
@@ -332,11 +337,18 @@ proc entry_resolves_to_bootstrap(entry: Path) -> Result[Unit, Error] {
 }
 
 proc lean_entry_points_exclude_the_normal_contract_and_stay_within_the_byte_budget() -> Result[Unit, Error] {
+  let contracts = inventory()?
+  let lean_budget_bytes = contracts.lean_limit
+  xsh_test.expect(fp"{source}/{contracts.bootstrap}" == bootstrap and fp"{source}/{contracts.child}" == child, "contract inventory disagrees with startup")?
+  xsh_test.expect(fp"{source}/{contracts.entries["omp"]}".resolve()? == normal.resolve()?, "OMP inventory misses the normal contract")?
+  xsh_test.expect(fp"{source}/{contracts.river}".is_file()?, "missing River contract")?
   let override = fp"{base}/.codex/AGENTS.override.md"
   let codex = if override.read_text()?.trim().is_empty() { normal } else { override }
   let normal_text = normal.read_text()?
   for harness in harnesses() {
     let entry = if harness == "claude" { fp"{base}/.claude/CLAUDE.md" } else { codex }
+    xsh_test.expect(fp"{source}/{contracts.entries[harness]}" == entry, f"{harness}: wrong startup adapter")?
+    xsh_test.expect(fp"{source}/{contracts.lean[harness]}" == contract_path(harness, "lean"), f"{harness}: wrong lean contract")?
     entry_resolves_to_bootstrap(entry)?
     let context = entry.read_text()? + contract_path(harness, "lean").read_text()?
     let size = bytes.from_text(context).len()
@@ -362,12 +374,7 @@ proc present(label: Str, text: Str, needle: Str, wanted: Bool) -> Result[Unit, E
 }
 
 proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rules() -> Result[Unit, Error] {
-  let adapters = [Adapter(harness: "muse", relative: ".config/muse/AGENTS.md"),
-                  Adapter(harness: "opencode", relative: ".config/opencode/AGENTS.md"), Adapter(harness: "devin", relative: ".config/devin/AGENTS.md"),
-                  Adapter(harness: "deepseek", relative: ".dsh/AGENTS.md"), Adapter(harness: "fx", relative: ".fx/AGENTS.md"), Adapter(harness: "grok", relative: ".grok/AGENTS.md"),
-                  Adapter(harness: "pi", relative: ".pi/agent/AGENTS.md"), Adapter(harness: "antigravity", relative: ".gemini/config/AGENTS.md"),
-                  Adapter(harness: "copilot", relative: ".copilot/copilot-instructions.md"),
-                  Adapter(harness: "claude", relative: ".agents/instructions/normal.claude.md"), Adapter(harness: "codex", relative: ".agents/instructions/AGENTS.md")]
+  let adapters = inventory()?.normal
   let switches = json.decode(fp"{source}/harnesses.json".read_text()?)?
   let enabled = json.get(switches, ["subagent-bridge"], false).require(Bool)?
   let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
@@ -376,10 +383,8 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
                Rule(owner: "copilot", text: "A top-level Copilot CLI session"), Rule(owner: "muse", text: "A top-level Muse session"),
                Rule(owner: "claude", text: claude_rule)]
   let reference = blocks_removed(normal.read_text()?)
-  for adapter in adapters {
-    let harness = adapter.harness
-    let relative = adapter.relative
-    let location = fp"{base}/{relative}"
+  for harness in adapters.keys() {
+    let location = fp"{source}/{adapters[harness]}"
     let linked = shell(f"test -L '{location.display()}'")?
     xsh_test.expect(linked.code != 0, f"{harness}: the adapter is a symlink")?
     let text = location.read_text()?

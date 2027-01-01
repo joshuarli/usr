@@ -916,8 +916,10 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
   }
   # Only the suite is split, so a changed-file run must be the whole of it.
   return Err(CheckError.Usage(SUITE_USAGE)) when (shard ?? Shard(index: 1, count: 1)).count > 1
-  if mode == .Preview { return show_plan(root, bases, as_json, registry, sink) }
+  let pending = (env.get("USR_HOOK_RELEASE_PENDING") ?? "") == "1"
+  let checks = [if pending and check.id == "usr-hook-release" { {...check, argv: check.argv.push("--pending")} } else { check } for check in registry]
+  if mode == .Preview { return show_plan(root, bases, as_json, checks, sink) }
   let half = cpu.count() / 2
   let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", if half > 1 { half } else { 1 })?
-  run_changed(root, bases, as_json, registry, jobs, sink)
+  run_changed(root, bases, as_json, checks, jobs, sink)
 }

@@ -97,6 +97,7 @@ const CASES = [
   "native-parents-keep-direct-scope-checks",
   "devin-modes-stay-native",
   "contracts-render-the-shared-rules-from-one-source",
+  "lean-budget-includes-bootstrap-before-writing",
   "coordinator-lanes-follow-the-antigravity-and-codex-switches",
   "generated-destinations-stay-inside-the-checkout",
   "every-capability-covers-every-harness-with-an-existing-check",
@@ -1097,6 +1098,20 @@ proc devin_modes(f: Fixture) -> Result[Unit, Error] {
   }
 }
 
+proc lean_budget(f: Fixture) -> Result[Unit, Error] {
+  let bootstrap = fp"{f.root}/{generate_core.BOOTSTRAP}"
+  let original = bootstrap.read_text()?
+  let claude = "dotfiles/base/.agents/instructions/lean.claude.md"
+  let size = rendered(f, fixture.enabled(), claude)?.byte_len() + original.byte_len()
+  let padding = "x".repeat(9349 - size)?
+  bootstrap.write(original + padding)?
+  let _ = render(f, fixture.enabled())?
+  bootstrap.write(original + padding + "x")?
+  fixture.refused("exact limit", render(f, fixture.enabled()), f"{claude}: 9350 bytes")?
+  bootstrap.write(original + padding + "é")?
+  fixture.refused("UTF-8", render(f, fixture.enabled()), f"{claude}: 9351 bytes")
+}
+
 proc shared_contracts() -> Result[Unit, Error] {
   let outputs = generate_core.render_outputs(source, fixture.enabled())?
   for contract in [@generate_core.NORMAL_CONTRACTS, @generate_core.LEAN_CONTRACTS] {
@@ -1228,6 +1243,7 @@ proc dispatch(name: Str, f: Fixture) -> Result[Unit, Error] {
     "native-parents-keep-direct-scope-checks" => native_parent_scope()
     "devin-modes-stay-native" => devin_modes(f)
     "contracts-render-the-shared-rules-from-one-source" => shared_contracts()
+    "lean-budget-includes-bootstrap-before-writing" => lean_budget(f)
     "coordinator-lanes-follow-the-antigravity-and-codex-switches" => coordinator_lanes(f)
     "generated-destinations-stay-inside-the-checkout" => destinations(f)
     "every-capability-covers-every-harness-with-an-existing-check" => capability_coverage()

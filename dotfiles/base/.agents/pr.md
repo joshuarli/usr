@@ -8,6 +8,10 @@ Use a Conventional Commits subject: `type(scope): subject`. Take the scope from 
 
 Check every new commit subject against the branch base before pushing, then check the PR title before opening it. Fix unpushed subjects in place and edit open PR titles when needed. Do not rewrite published commits just to fix formatting.
 
+## Waiting for checks
+
+When asked to monitor a PR, run `pr-watch OWNER/REPO#N --wait` once and keep its handle while doing independent work. Add `--required` for required checks only. Keep separate handles for different PRs. Use the returned head, verdict and failure links to decide what needs inspection. A timeout or missing checks leaves the result unresolved. Check the head again before acting on a verdict.
+
 ## Body
 
 Omit any section with nothing verified to say. For upstream PRs, use a link-free, self-contained body: inline the minimal reproduction, exact commands, and decisive output. Use the `bug-report` skill's upstream rule; keep supplementary links in the fork's tracking note. For other PRs, link long logs rather than pasting them.

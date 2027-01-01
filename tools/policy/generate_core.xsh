@@ -36,10 +36,15 @@ const PI_SETTINGS_SOURCE = "tools/policy/templates/pi-settings.json"
 const PI_MODELS_SOURCE = "tools/policy/templates/pi-models.json"
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
+## Shared startup text loaded before the selected Codex or Claude contract.
+export const BOOTSTRAP = "dotfiles/base/.agents/instructions/bootstrap.md"
+## Exclusive byte limit for the combined bootstrap and lean contract.
+export const LEAN_LIMIT = 9350
 const SOURCE = "tools/policy/policy_data.xsh"
 const RULES_SOURCE = "tools/policy/contract_rules.xsh"
 const RULES_BLOCKS = ["shared-rules", "commit-rule"]
-const CHILD_CONTRACT = "dotfiles/base/.agents/instructions/child.claude.md"
+## Contract loaded by Claude subagents.
+export const CHILD_CONTRACT = "dotfiles/base/.agents/instructions/child.claude.md"
 const COMMIT_HOOK = "tools/owned-git-hook/hook.xsh"
 const MARKDOWN = Marks(open: "<!-- policy:", close: " -->")
 const YAML = Marks(open: "# policy:", close: "")
@@ -349,6 +354,7 @@ proc contract_outputs(root: Path, policy: data.Policy) -> Result[List[Output], E
   let direct = text.direct_models(policy)
   let normal = read(root, NORMAL_SOURCE)?
   let lean = read(root, LEAN_SOURCE)?
+  let bootstrap_bytes = read(root, BOOTSTRAP)?.byte_len()
   let antigravity = collect {
     yield text.delegation(policy, false, .Antigravity)
     yield text.ROUTING_ADVICE
@@ -371,7 +377,10 @@ proc contract_outputs(root: Path, policy: data.Policy) -> Result[List[Output], E
     yield Output(path: RIVER_CONTRACT, content: replace_blocks(lean, river, Markdown)?, previous: read_if_present(root, RIVER_CONTRACT)?)
     for contract in LEAN_CONTRACTS {
       let blocks = [Block(id: "delegation", body: text.delegation(policy, true, contract.parent)), shared]
-      yield Output(path: contract.path, content: replace_blocks(lean, blocks, Markdown)?, previous: read(root, contract.path)?)
+      let content = replace_blocks(lean, blocks, Markdown)?
+      let size = bootstrap_bytes + content.byte_len()
+      return Err(failed(f"{contract.path}: {size} bytes including bootstrap must be below {LEAN_LIMIT}")) when size >= LEAN_LIMIT
+      yield Output(path: contract.path, content:, previous: read(root, contract.path)?)
     }
   })
 }

@@ -204,7 +204,9 @@ proc instruction_text_selects_every_test_that_pins_it() -> Result[Unit, Error] {
     Pin(path: "dotfiles/base/.agents/instructions/AGENTS.md", ids: policy),
     Pin(path: "dotfiles/base/.agents/instructions/lean.claude.md", ids: policy),
     Pin(path: "dotfiles/base/.agents/instructions/normal.claude.md", ids: policy),
-    Pin(path: "dotfiles/base/.agents/instructions/bootstrap.md", ids: ["decide", "skills-campaign", "instructions"]),
+    Pin(path: "dotfiles/base/.agents/instructions/bootstrap.md", ids: ["decide", "skills-campaign", "instructions", "policy-generated"]),
+    Pin(path: "tools/policy/generate_core.xsh", ids: ["instructions", "policy-generated"]),
+    Pin(path: "tools/policy/policy_cli.xsh", ids: ["instructions", "policy-generated"]),
     Pin(path: "dotfiles/base/.agents/skills/do/SKILL.md", ids: ["decide", "skills"]),
     Pin(path: "dotfiles/base/.agents/skills/orchestrate/SKILL.md", ids: ["decide", "orchestrate", "policy-generated", "pi-profile"]),
   ])
@@ -538,7 +540,10 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.expect(!("if:" in step), "the step does not run on every shard and event")?
   xsh_test.expect("tools/checks/checks.xsh -- \"$MODE\" --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the changed files against HEAD^1")?
   xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
-  xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
+  xsh_test.expect(r"fetch-depth: ${{ matrix.shard == 1 && '0' || '2' }}" in ubuntu, "the pin shard needs full history and every other shard needs HEAD^1")?
+  let pin_step = ubuntu.split("Require the hook release to match the proposed merge")[1].split("\n\n")[0]
+  xsh_test.expect("if: matrix.shard == 1" in pin_step and "USR_HOOK_REQUIRE_PIN: \"1\"" in pin_step and
+    "tools/checks/checks.xsh -- --only usr-hook-release" in pin_step, "the shard with full history must reject hook drift")?
   xsh_test.expect(r"MODE: ${{ (needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '--full' || '--changed' }}" in step, "the suite is skipped without a successful path filter")?
   let shards = ubuntu.split("shard: ")[1].split("\n")[0]
   xsh_test.expect(shards.starts_with(r"${{ fromJSON((needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '["), "the shards do not follow the path filter")?
