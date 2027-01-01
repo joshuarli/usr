@@ -413,6 +413,7 @@ proc direct_profiles() -> Result[Unit, Error] {
     xsh_test.same(name, at(profile, ["tools"]), if index == 0 { r"""["read","grep","find","ls"]""" } else { r"""["read","bash","edit","write","grep","find","ls"]""" })?
     xsh_test.has(name, agent, "\nallowedAgents:\n---\n")?
     xsh_test.same(name, at(settings, ["subagents", "modelScope", "allow"]), json.encode([model])?)?
+    xsh_test.same(name, at(settings, ["compaction", "reserveTokens"]), "122000")?
     xsh_test.same(name, at(settings, ["subagents", "agentOverrides", name, "thinking"]), pins[index][2])?
     xsh_test.expect(!(directory / "auth.json").exists()? and !(directory / "models.json").exists()?, "private profile copied credentials or model overrides")?
   }

@@ -174,6 +174,7 @@ export proc write_direct_api(directory: Path, tier: Str, switches: List[data.Swi
   })?
   let settings = json.encode({
     defaultProvider: pin.providerID, defaultModel: pin.id, defaultThinkingLevel: pin.variant, cacheWarming: "off", packages: [],
+    compaction: {reserveTokens: data.DIRECT_API_COMPACTION_RESERVE},
     subagents: {
       disableBuiltins: true, defaultProvider: pin.providerID, defaultModel: pin.id, defaultThinking: pin.variant, maxThinking: pin.variant,
       defaultExtensions: [], agentExcludeDirs: ["~/.agents"], agentOverrides: {[name]: {model, thinking: pin.variant}},
