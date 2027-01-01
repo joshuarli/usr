@@ -183,6 +183,18 @@ proc below(top: Int) -> List[Int] {
   found
 }
 
+# Refuses a request for the account's rate, in the stream and then by status. OpenAI says when to send it again.
+proc refuse_for_rate(listener: TcpListener) -> Result[Unit, Error] {
+  let message = "Rate limit reached for the model on tokens per min (TPM): Limit 1000000, Used 953037, Requested 71141. Please try again in 15ms."
+  let refusal = json.encode({type: "error", error: {type: "tokens", code: "rate_limit_exceeded", message}})?
+  let answers = [{status: "200 OK", kind: "text/event-stream", body: "data: " + refusal + "\n\n"}, {status: "429 Too Many Requests", kind: "application/json", body: refusal}]
+  for answer in answers {
+    let conn = listener.accept(timeout: 15s)?
+    let _ = codex_cases.read_http(conn)?
+    codex_cases.send_http(conn, answer.status, ["content-type: " + answer.kind], answer.body)?
+  }
+}
+
 # Checks the one request that the child may send and answers it.
 proc answer_direct(name: Str, tier: Str, secret: Str, listener: TcpListener, out: Path, log: Path) -> Result[Unit, Error] {
   let conn = listener.accept(timeout: 15s) ?? { |failure| return Err(xsh_test.TestError.Failed(f"missing direct request {failure.message}: {out.read_text()?} {log.read_text()?}")) }
@@ -251,6 +263,7 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
     model: f"{data.pi_model(pin)}:{pin.variant}", options: {agentScope: "user"}, timeoutMs: 60000,
   }}
   unix.write_all_fd(input.holder, bytes.from_text(json.encode(setup)? + "\n" + json.encode(rpc)? + "\n"))?
+  if name == "paced" { refuse_for_rate(listener)? }
   answer_direct(name, tier, secret, listener, out, log)?
   for _ in range(300) {
     let events = [json.decode(line)? for line in out.read_text()?.lines()]
@@ -259,8 +272,8 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
       let text = out.read_text()? + log.read_text()?
       xsh_test.expect(rejected == (name in REJECTIONS) and secret not in text, "wrong rejection or exposed key")?
       if name == "limited" { xsh_test.has("request count", text, "Direct API request budget exhausted")? }
+      if name in ["allowed", "paced"] { xsh_test.has("direct child output", text, "ACCEPTANCE: met")? }
       if name == "allowed" {
-        xsh_test.has("direct child output", text, "ACCEPTANCE: met")?
         let hosted = json.encode({model: pin.id, reasoning: {effort: pin.variant}, input: [{type: "additional_tools", tools: [{type: "web_search"}]}]})?
         let refused = process.capture(process.command_argv("curl", ["curl", "-sS", "--unix-socket", f"{sockets}/api", "-H", "authorization: Bearer sk-pi-codex-api-placeholder",
                                                                     "-H", "content-type: application/json", "--data", hosted, "http://localhost/v1/responses"], timeout: 20s))?
@@ -288,6 +301,7 @@ if !xsh_test.report("direct-luna-429", direct_worker("rejected", "mechanic")) { 
 if !xsh_test.report("direct-luna-401", direct_worker("revoked", "mechanic")) { failures += 1 }
 if !xsh_test.report("direct-luna-403", direct_worker("forbidden", "mechanic")) { failures += 1 }
 if !xsh_test.report("direct-luna-refused-in-stream", direct_worker("exhausted", "mechanic")) { failures += 1 }
+if !xsh_test.report("direct-luna-waits-for-the-rate-limit", direct_worker("paced", "mechanic")) { failures += 1 }
 if !xsh_test.report("direct-luna-cut-off-after-output", direct_worker("cut-off", "mechanic")) { failures += 1 }
 if !xsh_test.report("pi-serves-every-pin", pins_are_served()) { failures += 1 }
 if !xsh_test.report("a-worker-is-guarded-steered-resumed-and-ends-with-its-host", a_worker_runs()) { failures += 1 }
