@@ -137,6 +137,16 @@
         }
       }
     },
+    "view": {
+      "repository": "joshuarli/view",
+      "tag": "release-13f1571c3d094816ad983c61845081b05e043e8d",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "View.app.tar.xz",
+          "sha256": "18678a33b7063e7580f8d6fe296cf3efd3e52441dceac582f1f52cec36be3cbc"
+        }
+      }
+    },
     "ghostty-custom": {
       "repository": "joshuarli/ghostty",
       "tag": "release-4bdd99c4e85b10eb496437eb5bf67d8d7a44d1be",

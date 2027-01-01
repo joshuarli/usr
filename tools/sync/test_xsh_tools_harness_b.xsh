@@ -1592,6 +1592,7 @@ proc antigravity_musl_refusals(c: xp.Case) -> Result[Unit, Error] {
 
 const UNRECORDED = [
   "test_app_bundles_install_from_tar_xz_archives",
+  "test_app_bundle_pin_requires_the_app_archive_asset",
   "test_antigravity_musl_refusals",
   "test_agent_desktop_retains_two_releases",
   "test_pins_ignore_newer_releases",
@@ -1744,6 +1745,45 @@ proc app_bundle_installs_repeats_upgrades_and_refuses(c: xp.Case) -> Result[Unit
   Ok(())
 }
 
+# The app archive asset is the only form the installer accepts: a pin stays on its bundled release
+# when a newer release ships the bare executable, and a release without View.app.tar.xz is named.
+proc app_bundle_pin_requires_the_app_archive_asset(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  app_bundle_setup(c)?
+  rig.setenv(c, "SYNC_APPLICATIONS_DIR", f"{c.root}/home/Applications")?
+  let apps = f"{c.root}/home/Applications"
+  let downloads = "https://github.com/joshuarli/view/releases/download"
+  let bundled = rig.packed(c, [
+    rig.dir("View.app/Contents"),
+    rig.dir("View.app/Contents/MacOS"),
+    rig.text_file("View.app/Contents/MacOS/view", "#!/bin/sh\necho view v1\n", 0o755),
+    rig.text_file("View.app/Contents/Info.plist", "<key>CFBundleIdentifier</key><string>com.view</string>", 0o644),
+  ])?
+  let bare = rig.packed(c, [rig.text_file("view-aarch64-apple-darwin", "#!/bin/sh\necho view\n", 0o755)])?
+  begin(c)?
+  rig.put(c, f"{downloads}/release-1/View.app.tar.xz", bundled, {etag: "\"one\""})?
+  rig.sums(c, f"{downloads}/release-1", listed("View.app.tar.xz", rig.digest(bundled)))?
+  rig.put(c, f"{downloads}/release-2/view-aarch64-apple-darwin.tar.xz", bare, {etag: "\"two\""})?
+  rig.sums(c, f"{downloads}/release-2", listed("view-aarch64-apple-darwin.tar.xz", rig.digest(bare)))?
+  rig.feed(c, "joshuarli/view", [["release-2", "2026-01-03T00:00:00Z"], ["release-1", "2026-01-02T00:00:00Z"]])?
+  pin_tool(c, "view", "joshuarli/view", "release-1", "View.app.tar.xz", rig.digest(bundled))?
+  let pinned = step_unchecked(c, ["view"], 0)?
+  xp.same("pinned launcher", pinned.home.get(".local/bin/view")?, f"link {apps}/View.app/Contents/MacOS/view")?
+  xp.same("pinned record", rig.content_of(pinned.home.get(".local/state/dl/view")?), "\"one\"\n")?
+  begin(c)?
+  pin_tool(c, "view", "joshuarli/view", "release-2", "view-aarch64-apple-darwin.tar.xz", rig.digest(bare))?
+  let wrong = step_unchecked(c, ["view"], 1)?
+  rig.expect_failure(wrong, ["pinned view release release-2 lists view-aarch64-apple-darwin.tar.xz, not View.app.tar.xz"])?
+  xp.expect("Applications/View.app" not in wrong.home, "a pin naming the bare executable installed an application")
+  begin(c)?
+  pin_tool(c, "view", "joshuarli/view", "release-2", "View.app.tar.xz", rig.digest(bundled))?
+  rig.sums(c, f"{downloads}/release-2", listed("view-aarch64-apple-darwin.tar.xz", rig.digest(bare)))?
+  rig.feed(c, "joshuarli/view", [["release-2", "2026-01-03T00:00:00Z"]])?
+  let unlisted = step_unchecked(c, ["view"], 1)?
+  rig.expect_failure(unlisted, ["View.app.tar.xz is not available in release-2; pinned release release-2: its SHA256SUMS lists view-aarch64-apple-darwin.tar.xz"])?
+  Ok(())
+}
+
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name[OWNER.byte_len()..c.name.byte_len()] {
     "test_antigravity_musl_refusals" => antigravity_musl_refusals(c)
@@ -1776,6 +1816,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_agent_desktop_activation_failure_restores_everything_like_python" => agent_desktop_activation_failure_restores_everything(c)
     "test_the_pinned_mirror_digests_match_python" => the_pinned_mirror_digests_match(c)
     "test_app_bundles_install_from_tar_xz_archives" => app_bundle_installs_repeats_upgrades_and_refuses(c)
+    "test_app_bundle_pin_requires_the_app_archive_asset" => app_bundle_pin_requires_the_app_archive_asset(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

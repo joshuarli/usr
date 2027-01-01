@@ -899,6 +899,55 @@ export proc collect(opts: cmdline.Opts) -> Result[Int, Error] {
   Ok(0)
 }
 
+type TimedStep = {name: Str, labels: List[Str], job: Int, micros: Int}
+type RepeatedStep = {name: Str, labels: List[Str], job_ids: List[Int], observed_s: Float}
+
+proc timed_steps(job: Map[Any], receipt: evidence.JobReceipt) -> List[TimedStep] {
+  let labels = (jv.member(job, "labels").require(List[Str]) ?? []) |> sort()
+  if labels.is_empty() or [label for label in labels if label.trim() == ""].len() > 0 { return [] }
+  guard let start = clock.parse_time(receipt.started_at ?? "") else { return [] }
+  guard let end = clock.parse_time(receipt.completed_at ?? "") else { return [] }
+  let steps = jv.member(job, "steps").require(List[Map[Any]]) ?? []
+  var timed: List[TimedStep] = []
+  for group in steps |> group-by { |step| jv.opt_str_field(step, "name") ?? "" } {
+    continue when group.key.trim() == "" or group.items.len() != 1
+    let step = group.items[0]
+    continue unless job_timing(jv.opt_str_field(step, "status")) == .JobCompleted
+    continue unless job_conclusion(jv.opt_str_field(step, "conclusion")) == .JobSuccess
+    guard let first = clock.parse_time(jv.opt_str_field(step, "started_at") ?? "") else { continue }
+    guard let last = clock.parse_time(jv.opt_str_field(step, "completed_at") ?? "") else { continue }
+    if start <= first and first < last and last <= end {
+      timed += [TimedStep(name: group.key, labels:, job: receipt.id, micros: last - first)]
+    }
+  }
+  timed
+}
+
+pure labels_before(left: List[Str], right: List[Str]) -> Bool {
+  for i in range(if left.len() < right.len() { left.len() } else { right.len() }) {
+    if left[i] != right[i] { return left[i] < right[i] }
+  }
+  left.len() < right.len()
+}
+
+pure repeated_steps(steps: List[TimedStep]) -> List[RepeatedStep] {
+  var ordered: List[RepeatedStep] = []
+  for group in steps |> group-by { |step| [step.name, @step.labels] } {
+    continue when group.items.len() < 2
+    let first = group.items[0]
+    let ids = [step.job for step in group.items] |> sort()
+    let micros = [step.micros for step in group.items] |> sum()
+    let item = RepeatedStep(name: first.name, labels: first.labels, job_ids: ids, observed_s: micros.float() / 1000000.0)
+    var position = 0
+    for current in ordered {
+      if item.name < current.name or (item.name == current.name and labels_before(item.labels, current.labels)) { break }
+      position += 1
+    }
+    ordered = ordered[0..position] + [item] + ordered[position..ordered.len()]
+  }
+  ordered |> sort-by(desc: true) .observed_s
+}
+
 ## Print job diagnostics for one attempt in a saved receipt; this is not a gate verdict.
 export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
   let file = cmdline.text(opts, "receipts") ?? ""
@@ -930,6 +979,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
   var unassigned_count = 0
   var ranked: List[InspectJob] = []
   var shards: List[observe.Shard] = []
+  var timed: List[TimedStep] = []
   for i in range(rows.len()) {
     let job = rows[i]
     let receipt = evidence.job_receipt(job, "receipts job " + f"{i}")?
@@ -948,6 +998,9 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     if unassigned { unassigned_count += 1 }
     let raw_elapsed = observe.step_duration(receipt.started_at, receipt.completed_at)
     let elapsed = if !unassigned and timing == .JobCompleted and conclusion != .JobSkipped and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
+    if successful and elapsed != null {
+      timed += timed_steps(job, receipt)
+    }
     # A queued provider row can carry a placeholder started_at equal to created_at.
     # Report only its observed waiting age, never a completed start interval.
     let waiting = timing == .JobWaiting
@@ -992,6 +1045,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     fetched_at: jv.opt_str_field(bundle, "fetched_at"), observed_jobs: ranked.len(),
     omitted_successful_jobs: omitted, jobs: jobs,
     shard_spreads: observe.shard_spreads(shards),
+    repeated_steps: repeated_steps(timed),
     attempt_cost: {timed_jobs: timed_jobs, observed_job_seconds: timed_seconds, failed_job_seconds: failed_seconds, cancelled_job_seconds: cancelled_seconds, unassigned_cancellations: unassigned_count},
   }
   if run_scope(run_doc) == .MergeGroup {

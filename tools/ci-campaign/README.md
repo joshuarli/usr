@@ -60,6 +60,14 @@ runner labels and a successful timing for every member. The longest minus
 shortest duration includes setup. Inspect the slowest steps before moving
 work between shards.
 
+`repeated_steps` ranks step names by total observed seconds across successful
+jobs with the same runner labels in the selected attempt, before `--limit`.
+Each group lists the contributing job IDs. A job contributes only a unique
+occurrence of that name with a successful, positive interval inside the job.
+At least two jobs must qualify. Use the IDs to compare commands and inputs.
+Identically named shards can do different work, so the total is not a savings
+estimate.
+
 Use `--attempt N` for an earlier attempt present in that receipt. The JSON
 keeps abnormal and untimed jobs, lists selected jobs' steps, and counts
 omitted timed successes. Job creation-to-start time can include dependency
