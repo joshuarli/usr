@@ -224,7 +224,7 @@ The Astra pin is allowed only as this route's `expert`. Policy generation refuse
 
 **Spending.** `DIRECT_API_LIMITS` bounds each turn to 200 requests, 32,768 output tokens and 768 KiB per request. A turn that reaches a limit fails. The bridge sets no spending limit: OpenAI's hard monthly limits on the key, its project and the organization do that. [`usage openai`](../usage/README.md) shows them with this month's cost, given an Admin API key. `worker_status` reports the cost of a turn as `estimated`, from Pi's catalog prices; it is not a bill.
 
-**Failure.** If OpenAI refuses the first request with `401`, `403` or `429`, before the model could act, the next route takes over and `fallback_detail` holds the refusal. A `429` is also remembered as [exhaustion](#provider-exhaustion-memory); a refused key is not, so each new worker tries it again. Any other failure ends the turn with its edits kept, and nothing is sent again elsewhere. If the host process dies, the SDK worker stops the run and exits.
+**Failure.** If OpenAI refuses the first request with `401`, `403` or `429`, or reports a failure in the stream before the model's first item, the next route takes over and `fallback_detail` holds the refusal. A `429` is also remembered as [exhaustion](#provider-exhaustion-memory); a refused key is not, so each new worker tries it again. Any other failure ends the turn with its edits kept, and nothing is sent again elsewhere. If the host process dies, the SDK worker stops the run and exits.
 
 Three steps need the owner:
 

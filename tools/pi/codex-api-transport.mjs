@@ -32,6 +32,30 @@ function requestedEffort(body) {
     return efforts.size === 1 && body.reasoning?.effort === "medium" ? [...efforts][0] : undefined;
 }
 
+// OpenAI can also refuse inside the stream of a 200 response. No tool can have run before the model's first item.
+function watchFirstEvents(body, onRefused) {
+    const decoder = new TextDecoder();
+    let pending = "";
+    let settled = false;
+    return body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+            if (!settled) {
+                const lines = (pending + decoder.decode(chunk, { stream: true })).split("\n");
+                pending = lines.pop();
+                for (const line of lines.filter(line => line.startsWith("data:"))) {
+                    let event;
+                    try { event = JSON.parse(line.slice(5)); } catch { continue; }
+                    if (["response.created", "response.queued", "response.in_progress"].includes(event?.type)) continue;
+                    settled = true;
+                    if (event?.error || event?.type === "error" || event?.type === "response.failed") onRefused();
+                    break;
+                }
+            }
+            controller.enqueue(chunk);
+        },
+    }));
+}
+
 // Pi gets a placeholder key. Only a request that already has the right endpoint, model and effort gets the real one.
 export function guardTransport({ key, catalog, placeholder, models, wireEffort, limits, onRejected, onViolation = () => {} }) {
     let violation;
@@ -77,11 +101,15 @@ export function guardTransport({ key, catalog, placeholder, models, wireEffort, 
             throw Object.assign(new Error(redacted(error.message ?? error)), { name: redacted(error.name ?? "Error") });
         });
         // OpenAI refused the key or its budget before any work, so another route may take the turn.
-        if (limits && [401, 403, 429].includes(response.status) && requests === 1) {
-            violation = new Error(`Direct API first request rejected (${response.status})`);
-            onRejected(response.status);
+        const first = limits && requests === 1;
+        const reject = status => {
+            violation = new Error(`Direct API first request rejected (${status})`);
+            onRejected(status);
+        };
+        if (first && [401, 403, 429].includes(response.status)) reject(response.status);
+        if (response.ok) {
+            return first && response.body ? new Response(watchFirstEvents(response.body, () => reject(429)), response) : response;
         }
-        if (response.ok) return response;
         // A provider error can echo the rejected key, and Pi would show and persist it.
         const headers = new Headers([...response.headers].map(([name, value]) => [name, redacted(value)]));
         headers.delete("content-length");

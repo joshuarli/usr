@@ -36,7 +36,7 @@ export type Unread = {id: Str, title: Str, worktree: Str, backend: Str, reason: 
 ## A stored session record.
 export enum Stored { Readable(session_record.Session), Damaged(Unread) }
 
-const QUOTA = rx"(?i)\b(402|429|token_pass_(?:quota|limit|credits?)_exceeded|rate[ -]?limit(ed)?|quota|usage[ -]?limit|allowance exhausted|insufficient credits|credits? exhausted|resource_exhausted|too many requests)\b"
+const QUOTA = rx"(?i)\b(402|429|token_pass_(?:quota|limit|credits?)_exceeded|rate[ -]?limit(ed)?|quota|usage[ -]?limit|allowance exhausted|insufficient credits|credits? exhausted|no credits remaining|resource_exhausted|too many requests)\b"
 const UNAVAILABLE = rx"(?i)\b(model (?:is |was )?(?:unavailable|not available|not found|unsupported)|unknown model|unsupported model|no such model|model does not exist|provider unavailable|provider not found|not logged in|not authenticated|authentication required|missing credentials|flagged for possible cybersecurity risk|exited (?:with status -?\d+|on SIG[A-Z0-9]+) without a terminal event)\b"
 const STOPPED_ON = rx"(?i)^STOPPED_ON:\s*(.+)$"
 const EMPHASIS = rx"[`*]"

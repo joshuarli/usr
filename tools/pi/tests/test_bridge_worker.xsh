@@ -18,7 +18,8 @@ const GO = "deepseek-v4.1-flash"
 const CHECKPOINT = "deepseek/deepseek-v4.1-flash-1214"
 const PROOF = "proof\nACCEPTANCE: met"
 const LIMIT = 120
-const REJECTIONS: Map[Str] = {rejected: "429 Too Many Requests", revoked: "401 Unauthorized", forbidden: "403 Forbidden"}
+const REJECTIONS: Map[Str] = {rejected: "429 Too Many Requests", revoked: "401 Unauthorized", forbidden: "403 Forbidden", exhausted: "429 in the stream"}
+const REFUSED = r"""data: {"type":"error","error":{"type":"insufficient_quota","message":"You have no credits remaining."}}""" + "\n\n"
 
 let source = fp"{args[0]}"
 let runtime = sdk_cases.runtime_for(source, if args.len() > 1 { args[1] } else { "" })?
@@ -194,7 +195,12 @@ proc answer_direct(name: Str, tier: Str, secret: Str, listener: TcpListener, out
   xsh_test.expect(wanted |> all { |tool| tool in offered }, f"missing tools: {json.encode(offered)?}")?
   for tool in ["subagent", @(if tier == "scout" { ["bash", "edit", "write"] } else { [] })] { xsh_test.expect(tool not in offered, f"{tier} was offered {tool}")? }
   xsh_test.has("child input", json.encode(request.body)?, "DIRECT TASK")?
-  if name in REJECTIONS {
+  let created = "data: " + json.encode({type: "response.created", response: {id: "resp_1", status: "in_progress"}})? + "\n\n"
+  let added = "data: " + json.encode({type: "response.output_item.added", output_index: 0, item: {type: "message", id: "msg_one", role: "assistant", status: "in_progress", content: []}})? + "\n\n"
+  if name in ["exhausted", "cut-off"] {
+    let begun = if name == "exhausted" { created } else { created + added }
+    codex_cases.send_http(conn, "200 OK", ["content-type: text/event-stream"], begun + REFUSED)?
+  } else if name in REJECTIONS {
     codex_cases.send_http(conn, REJECTIONS[name], ["content-type: application/json"], json.encode({error: {message: secret}})?)?
   } else {
     let limited = name == "limited"
@@ -281,6 +287,8 @@ if !xsh_test.report("direct-scout-read-only", direct_worker("read-only", "scout"
 if !xsh_test.report("direct-luna-429", direct_worker("rejected", "mechanic")) { failures += 1 }
 if !xsh_test.report("direct-luna-401", direct_worker("revoked", "mechanic")) { failures += 1 }
 if !xsh_test.report("direct-luna-403", direct_worker("forbidden", "mechanic")) { failures += 1 }
+if !xsh_test.report("direct-luna-refused-in-stream", direct_worker("exhausted", "mechanic")) { failures += 1 }
+if !xsh_test.report("direct-luna-cut-off-after-output", direct_worker("cut-off", "mechanic")) { failures += 1 }
 if !xsh_test.report("pi-serves-every-pin", pins_are_served()) { failures += 1 }
 if !xsh_test.report("a-worker-is-guarded-steered-resumed-and-ends-with-its-host", a_worker_runs()) { failures += 1 }
 exit 1 when failures > 0
