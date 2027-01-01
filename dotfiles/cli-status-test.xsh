@@ -17,7 +17,8 @@ pure with_extra(base: Map[Str], extra: Map[Str]) -> Map[Str] {
 }
 
 pure environment(f: Fixture, extra: Map[Str]) -> Map[Str] {
-  with_extra({PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f.root.display()}, extra)
+  with_extra({PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f.root.display(),
+              XSH_PREPARED_CACHE: f"{f.root}/.cache/xsh-prepared"}, extra)
 }
 
 proc fixture(root: Path) -> Result[Fixture, Error] {
@@ -62,15 +63,22 @@ proc ecount_checks_all_stages(f: Fixture) -> Result[Unit, Error] {
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.has("count", result.out, "2 pdf")?
   xsh_test.same("numeric order", result.out.trim(), "1 txt\n      2 pdf")?
-  let raw = bytes.concat([f.root.bytes(), b"/line\nname.\xffZ"]) as Path
-  raw.write("")
   let check = run.capture --bytes SYNC_XSH_CACHE=$cache sh fp"{tools}/ecount" --help
   xsh_test.expect(check.status.ok and b"Ctrl-C" in check.stdout, "missing interrupt contract")?
-  cd (f.root) {
-    let listing = run.capture --bytes SYNC_XSH_CACHE=$cache sh fp"{tools}/ecount"
-    xsh_test.expect(listing.status.ok and b"1 \xffz\n" in listing.stdout, "lost raw suffix")?
+  let raw = bytes.concat([f.root.bytes(), b"/line\nname.\xffZ"]) as Path
+  match raw.write("") {
+    Ok(_) => {
+      cd (f.root) {
+        let listing = run.capture --bytes SYNC_XSH_CACHE=$cache sh fp"{tools}/ecount"
+        xsh_test.expect(listing.status.ok and b"1 \xffz\n" in listing.stdout, "lost raw suffix")?
+      }
+      raw.unlink()
+    }
+    Err(_) => {
+      # APFS refuses file names that are not valid UTF-8, so the raw suffix case runs only where the filesystem accepts them.
+      eprint "skip raw-byte file name: the filesystem refuses it"
+    }
   }
-  raw.unlink()
   let invalid = invoke(f, "ecount", ["--unknown"], extra: {SYNC_XSH_CACHE: cache})?
   xsh_test.same_int("bad argument", invalid.code, 2)?
   let blocked = f.root / "unreadable"
