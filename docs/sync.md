@@ -115,7 +115,7 @@ Automatic release selection takes the newest complete release for the host, not 
 
 `sh sync tools devin` installs the Devin CLI from the vendor manifest at `static.devin.ai/cli/current/manifest.json` for macOS arm64 (macOS 27 or later) and Linux arm64/x86_64, verifies the tarball against the manifest `sha256`, and keeps versioned trees under `${XDG_DATA_HOME:-$HOME/.local/share}/devin/cli/_versions/` with `current` and `~/.local/bin/devin` symlinked through it — the same layout as the official installer, which sync adopts rather than duplicates. macOS x86_64 is not a supported platform. `devin` is in the default target set; `devin auth login` remains a separate interactive step, and sync never runs the installer's `devin setup` wizard.
 
-The base layer also links a `yt-dlp` shim. It downloads the upstream nightly on first use and checks for a newer nightly at most once a day; `vdl`, `mdl`, and `mpdl` run through it. Remove `${XDG_DATA_HOME:-$HOME/.local/share}/yt-dlp` and `${XDG_STATE_HOME:-$HOME/.local/state}/yt-dlp` to reclaim the download and its state.
+The base layer also links a `yt-dlp` shim. It downloads the upstream nightly on first use and checks for a newer nightly at most once a day; `mpdl` runs through it. `vdl` and `mdl` save YouTube videos and audio into the current folder with `~/repos/extensions/dl`, and take its `youtube download` options; for other sites, run `yt-dlp`. Remove `${XDG_DATA_HOME:-$HOME/.local/share}/yt-dlp` and `${XDG_STATE_HOME:-$HOME/.local/state}/yt-dlp` to reclaim the download and its state.
 
 Some configured commands require separately installed tools:
 
