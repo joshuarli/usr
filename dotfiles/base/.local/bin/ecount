@@ -1,5 +1,33 @@
 #!/bin/sh
 set -eu
+usage='usage: ecount'
+if [ "$#" -gt 1 ]; then
+    printf '%s\n' "$usage" >&2
+    exit 2
+fi
+case "${1-}" in
+    -h|--help)
+        cat <<HELP
+$usage
+Count files by extension in the current directory, skipping hidden and ignored files.
+Ctrl-C stops at the next entry or output row and exits by SIGINT (130 in a shell).
+Repeated interrupts can coalesce during a blocked filesystem read.
+
+  -h, --help  show this help
+
+Examples:
+  ecount
+HELP
+        cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+        exit 0 ;;
+esac
 entry=$(realpath "$0")
 here=${entry%/*}
 root=$(CDPATH='' cd -- "$here/../../../.." && pwd)

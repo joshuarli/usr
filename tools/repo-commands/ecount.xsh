@@ -1,19 +1,5 @@
 ##! Count extensions using the basename bytes of each visible regular file.
 
-use footer
-
-const USAGE = """
-usage: ecount
-Count files by extension in the current directory, skipping hidden and ignored files.
-Ctrl-C stops at the next entry or output row and exits by SIGINT (130 in a shell).
-Repeated interrupts can coalesce during a blocked filesystem read.
-
-  -h, --help  show this help
-
-Examples:
-  ecount
-"""
-
 type Count = {total: Int, suffix: Bytes}
 type Order = {a_total: Int, b_suffix: Str}
 pure order(item: Count) -> Order { Order(item.total, item.suffix.hex()) }
@@ -57,8 +43,6 @@ if args.is_empty() {
   let _ = unix.signal_setup(["INT", "TERM", "HUP"])?
   defer { interrupted() }
   report()
-} else if args[0] in ["--help", "-h"] {
-  footer.help(USAGE)
 } else {
   eprint f"ecount: unexpected argument: {args[0]} (try ecount -h)"
   exit 2

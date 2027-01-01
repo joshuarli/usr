@@ -7,6 +7,8 @@ type Fixture = {root: Path, bin: Path}
 let source = p".".resolve()?
 let tools = fp"{source}/dotfiles/base/.local/bin"
 let system_path = "/usr/bin:/bin:/usr/sbin:/sbin"
+let xsh_cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
+let xsh_prepared = f"{source}/.work/tmp/repo-commands-xsh-prepared"
 
 proc fixture(root: Path) -> Result[Fixture, Error] {
   let bin = fp"{root}/bin"
@@ -16,7 +18,7 @@ proc fixture(root: Path) -> Result[Fixture, Error] {
 }
 
 pure environment(f: Fixture) -> Map[Str] {
-  {PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f"{f.root}/tmp", XSH_PREPARED_CACHE: f"{f.root}/.cache/xsh-prepared",
+  {PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f"{f.root}/tmp", SYNC_XSH_CACHE: xsh_cache, XSH_PREPARED_CACHE: xsh_prepared,
    MPV: "", PAGER: "", GIT_PAGER: "head -n 1", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: f"{f.root}/.gitconfig", TERM: "xterm"}
 }
 
@@ -99,9 +101,7 @@ proc ecount_reads_only_file_names(f: Fixture) -> Result[Unit, Error] {
   }
   (f.root / ".rgignore").write("skip.pdf\n")
   (f.root / ".fdignore").write("lib.rs\n")
-  let cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
-  let result = xsh_test.exec(["/bin/sh", (tools / "ecount").display()], f.root,
-    overlay: environment(f).set("SYNC_XSH_CACHE", cache), limit: 180s)?
+  let result = xsh_test.exec(["/bin/sh", (tools / "ecount").display()], f.root, overlay: environment(f), limit: 180s)?
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.same("counts", result.out.trim(), "2 rs")
 }

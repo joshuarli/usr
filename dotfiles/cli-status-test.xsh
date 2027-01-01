@@ -7,6 +7,8 @@ type Reaped = {pid: Int, status: Status}
 let source = p".".resolve()?
 let tools = fp"{source}/dotfiles/base/.local/bin"
 let system_path = "/usr/bin:/bin:/usr/sbin:/sbin"
+let xsh_cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
+let xsh_prepared = f"{source}/.work/tmp/repo-commands-xsh-prepared"
 
 pure with_extra(base: Map[Str], extra: Map[Str]) -> Map[Str] {
   var merged = base
@@ -18,7 +20,7 @@ pure with_extra(base: Map[Str], extra: Map[Str]) -> Map[Str] {
 
 pure environment(f: Fixture, extra: Map[Str]) -> Map[Str] {
   with_extra({PATH: f"{f.bin}:{system_path}", HOME: f.root.display(), TMPDIR: f.root.display(),
-              XSH_PREPARED_CACHE: f"{f.root}/.cache/xsh-prepared"}, extra)
+              SYNC_XSH_CACHE: xsh_cache, XSH_PREPARED_CACHE: xsh_prepared}, extra)
 }
 
 proc fixture(root: Path) -> Result[Fixture, Error] {
@@ -56,20 +58,19 @@ proc leftovers(f: Fixture, pattern: Str) -> Result[Unit, Error] {
 }
 
 proc ecount_checks_all_stages(f: Fixture) -> Result[Unit, Error] {
-  let cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
   for name in ["rg", "awk", "sort", "uniq"] { stub(f, name, "exit 23")? }
   for name in ["a.PDF", "b.pdf", "c.txt"] { (f.root / name).write("") }
-  let result = invoke(f, "ecount", extra: {SYNC_XSH_CACHE: cache})?
+  let result = invoke(f, "ecount")?
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.has("count", result.out, "2 pdf")?
   xsh_test.same("numeric order", result.out.trim(), "1 txt\n      2 pdf")?
-  let check = run.capture --bytes SYNC_XSH_CACHE=$cache sh fp"{tools}/ecount" --help
+  let check = run.capture --bytes SYNC_XSH_CACHE=$xsh_cache sh fp"{tools}/ecount" --help
   xsh_test.expect(check.status.ok and b"Ctrl-C" in check.stdout, "missing interrupt contract")?
   let raw = bytes.concat([f.root.bytes(), b"/line\nname.\xffZ"]) as Path
   match raw.write("") {
     Ok(_) => {
       cd (f.root) {
-        let listing = run.capture --bytes SYNC_XSH_CACHE=$cache sh fp"{tools}/ecount"
+        let listing = run.capture --bytes SYNC_XSH_CACHE=$xsh_cache sh fp"{tools}/ecount"
         xsh_test.expect(listing.status.ok and b"1 \xffz\n" in listing.stdout, "lost raw suffix")?
       }
       raw.unlink()
@@ -79,22 +80,21 @@ proc ecount_checks_all_stages(f: Fixture) -> Result[Unit, Error] {
       eprint "skip raw-byte file name: the filesystem refuses it"
     }
   }
-  let invalid = invoke(f, "ecount", ["--unknown"], extra: {SYNC_XSH_CACHE: cache})?
+  let invalid = invoke(f, "ecount", ["--unknown"])?
   xsh_test.same_int("bad argument", invalid.code, 2)?
   let blocked = f.root / "unreadable"
   blocked.mkdir()
   (blocked / "lost.txt").write("data")
   blocked.chmod(0o000)
   defer { blocked.chmod(0o700) }
-  let unreadable = invoke(f, "ecount", extra: {SYNC_XSH_CACHE: cache})?
+  let unreadable = invoke(f, "ecount")?
   fails("incomplete walk", unreadable)?
   xsh_test.same("partial count", unreadable.out, "")?
   leftovers(f, "ecount.*")
 }
 
 proc ecount_signal_cleans_up_and_preserves_signal(f: Fixture) -> Result[Unit, Error] {
-  let cache = env.get_or("SYNC_XSH_CACHE", f"{source}/.work/tmp/repo-commands-xsh-cache")?
-  let variables = environment(f, {SYNC_XSH_CACHE: cache})
+  let variables = environment(f, {})
   let err = f.root / "stderr"
   fs.mkfifo(f.root / ".rgignore", 0o600)?
   let words = ["/bin/sh", (tools / "ecount").display()]
