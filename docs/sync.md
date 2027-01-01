@@ -132,10 +132,11 @@ On Linux, `sh sync` runs as the user and leaves host packages, services and `/et
 
 On Apple Silicon, `sh sync tools view` and `sh sync tools xtty` install the
 prebuilt `View.app.tar.xz` / `XTTY-aarch64-apple-darwin.tar.xz` application
-archives: SHA-256 against `SHA256SUMS` (or the `build.pin.json` pin), bundle ID
-via `plutil`, de-quarantine, atomic swap into `/Applications`, and a
-`~/.local/bin` symlink to the bundled executable. Until a tar.xz XTTY release
-is published, the pinned XTTY DMG is still accepted. Use
+archives: SHA-256 against `SHA256SUMS` (or the `build.pin.json` pin, which
+holds each tool on a release publishing its app archive when a newer release
+ships something else), bundle ID via `plutil`, de-quarantine, atomic swap into
+`/Applications`, and a `~/.local/bin` symlink to the bundled executable. Until
+a tar.xz XTTY release is published, the pinned XTTY DMG is still accepted. Use
 `SYNC_APPLICATIONS_DIR` to override `/Applications` for testing. Ghostty
 Custom remains available for rollback.
 
