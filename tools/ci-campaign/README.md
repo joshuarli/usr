@@ -40,6 +40,26 @@ jobs once per selected attempt before applying the display limit. Count
 this cost once per run and attempt, even if several PRs share it. A group
 check provides no evidence of individual PR integration or publication.
 
+For every event, `attempt_cost` totals completed jobs with valid execution
+intervals before `--limit`, excluding skipped and proven unassigned jobs.
+`failed_job_seconds` counts failures and timeouts (`failure`, `timed_out`).
+`cancelled_job_seconds` counts both `cancelled` and `canceled`. A completed
+job with any other or missing conclusion contributes only to the total.
+An unfamiliar status leaves completion and waiting unknown. A missing or null
+status invalidates the receipt. Job output preserves the provider's raw
+status and conclusion.
+
+A cancelled job with runner ID zero, an empty or null runner name, no steps and a start
+identical to creation contributes only to `unassigned_cancellations`. Its
+`job_created_to_cancelled_s` measures waiting when both timestamps are valid.
+Missing runner evidence leaves the provider interval unattributed to a cause.
+
+`shard_spreads` compares jobs named like `Test shard native 2/3` in one
+attempt. Each family needs every ordinal exactly once, matching nonempty
+runner labels and a successful timing for every member. The longest minus
+shortest duration includes setup. Inspect the slowest steps before moving
+work between shards.
+
 Use `--attempt N` for an earlier attempt present in that receipt. The JSON
 keeps abnormal and untimed jobs, lists selected jobs' steps, and counts
 omitted timed successes. Job creation-to-start time can include dependency
