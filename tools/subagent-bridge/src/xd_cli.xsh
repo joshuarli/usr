@@ -70,7 +70,7 @@ export proc dispatch(words: List[Str]) -> Result[Int, Error] {
     let tier = positional[2]
     return Err(invalid("Unknown bridge tier")) when tier not in data.TIERS
     let scope = scope_of(readable(positional[3], "SCOPE_JSON_FILE")?, tier)?
-    let brief = session_record.required(readable(positional[4], "BRIEF_FILE")?, "task brief", limit: 32000)?
+    let brief = session_record.required(readable(positional[4], "BRIEF_FILE")?, "task brief", limit: null)?
     let request = xd_lane.Start(cwd: positional[0], title:, tier:, scope:, brief:, store: flag(parsed.flags, "--store"),
                                 xfx_src: flag(parsed.flags, "--xfx-src"), xd_src: flag(parsed.flags, "--xd-src"))
     let answer = xd_lane.start(request)?

@@ -24,7 +24,6 @@ const UNSAFE = rx"[/\\\x00]"
 const ALREADY_EXISTS = 17
 const GENERATION_WAIT = 5000
 const LOCKED = "Another process holds the owner generation lock"
-const TEXT_LIMIT = 32000
 const ID_LIMIT = 128
 
 ## An open endpoint. The state directory is the repository's; the listener belongs to this process.
@@ -187,7 +186,7 @@ pure target_of(params: Map[Any]) -> Result[Target, Error] {
 
 pure text_of(params: Map[Any], name: Str) -> Result[Str, Error] {
   let text = records.text(params, name) ?? ""
-  return Err(refused(f"Invalid {name}")) when text.trim() == "" or records.units(text) > TEXT_LIMIT
+  return Err(refused(f"Invalid {name}")) when text.trim() == ""
   Ok(text)
 }
 
