@@ -126,7 +126,7 @@ proc stderr_prefix_case(corpus: Corpus) -> Result[Unit, Error] {
 
 proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   let base = all_pass(corpus)
-  run_case("all-pass", base, 0, ["PASS FX-01", "PASS CG-13", "105 pass", "ok: 105 required items pass"])?
+  run_case("all-pass", base, 0, ["PASS FX-01", "PASS CG-13", "119 pass", "ok: 119 required items pass"])?
   let missing = [line for line in base.split("\n") if !line.starts_with("| FX-01 |")].join(separator: "\n") + "\n"
   run_case("missing-row", missing, 1, ["missing evidence row for FX-01", "MISSING FX-01"])?
   let invalid = base.replace("| FX-01 | pass |", with: "| FX-01 | wibble |")
@@ -134,7 +134,7 @@ proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   let no_evidence = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: "| FX-01 | pass | - |")
   run_case("pass-without-evidence", no_evidence, 1, ["FX-01: pass requires evidence"])?
   let no_reference = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: "| FX-01 | pass | done |")
-  run_case("pass-without-reference", no_reference, 1, ["FX-01: pass evidence requires a backticked path:line reference"], ["ok: 105 required items pass"])?
+  run_case("pass-without-reference", no_reference, 1, ["FX-01: pass evidence requires a backticked path:line reference"], ["ok: 119 required items pass"])?
   let no_check = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | {CITE} |")
   run_case("pass-without-check", no_check, 1, ["FX-01: pass requires a backticked check:<check-id> reference"])?
   let unknown_check = base.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | {CITE}, `check:nope` |")
@@ -144,9 +144,9 @@ proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   let owner = base.replace("| G6 | pass |", with: "| G6 | owner-decision |").replace("| G7 | pass |", with: "| G7 | owner-decision |")
   run_case("principal-decision", owner, 3, ["pending principal decision", "G6 principal-production-default", "G7 principal-retirement"])?
   let verified_activation = owner.replace(f"| PI-14 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: verified_row())
-  run_case("verified-awaiting-activation", verified_activation, 3, ["VERIFIED PI-14", "items: 104 pass, 1 verified, 0 pending", "functional: 105 of 105 required items verified by pass or verified rows; open: 0", "activation: 1 verified rows await the principal's G6/G7 decision (PI-14)", "pending principal decision: G6 principal-production-default, G7 principal-retirement"])?
+  run_case("verified-awaiting-activation", verified_activation, 3, ["VERIFIED PI-14", "items: 118 pass, 1 verified, 0 pending", "functional: 119 of 119 required items verified by pass or verified rows; open: 0", "activation: 1 verified rows await the principal's G6/G7 decision (PI-14)", "pending principal decision: G6 principal-production-default, G7 principal-retirement"])?
   let verified_open = verified_activation.replace(f"| FX-01 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: "| FX-01 | pending | - | 2026-12-26 | synthetic open |")
-  run_case("verified-with-open-items", verified_open, 1, ["PENDING FX-01", "functional: 104 of 105 required items verified by pass or verified rows; open: 1", "pending: 1 of 105 required items not pass or verified"])?
+  run_case("verified-with-open-items", verified_open, 1, ["PENDING FX-01", "functional: 118 of 119 required items verified by pass or verified rows; open: 1", "pending: 1 of 119 required items not pass or verified"])?
   let verified_no_check = verified_activation.replace(f"| PI-14 | verified | {PASS_CELL} |", with: f"| PI-14 | verified | {CITE} |")
   run_case("verified-without-check", verified_no_check, 1, ["PI-14: verified requires a backticked check:<check-id> reference"])?
   let verified_no_date = verified_activation.replace(f"{PASS_CELL} | 2026-12-26 | capability verified", with: f"{PASS_CELL} | - | capability verified")
@@ -252,13 +252,13 @@ proc lint_mode_case(corpus: Corpus) -> Result[Unit, Error] {
   clean.write(all_pass(corpus))?
   let ran = run_qualify(["--lint", "--evidence", clean.display()])?
   expect("lint-clean", ran.code == 0, f"expected exit 0, got {ran.code}; err={ran.err.trim()}")?
-  expect("lint-clean", "ok: evidence valid (105 pass, 0 verified of 105 items" in ran.out, f"missing summary in: {ran.out.trim()}")?
+  expect("lint-clean", "ok: evidence valid (119 pass, 0 verified of 119 items" in ran.out, f"missing summary in: {ran.out.trim()}")?
   let partial = clean.read_text()?.replace(f"| FX-01 | pass | {PASS_CELL} |", with: "| FX-01 | pending | - |")
   let pending_file = temp / "evidence-lint-pending.md"
   pending_file.write(partial)?
   let pending = run_qualify(["--lint", "--evidence", pending_file.display()])?
   expect("lint-pending", pending.code == 0, f"expected exit 0, got {pending.code}; err={pending.err.trim()}")?
-  expect("lint-pending", "ok: evidence valid (104 pass, 0 verified of 105 items" in pending.out, f"missing summary in: {pending.out.trim()}")?
+  expect("lint-pending", "ok: evidence valid (118 pass, 0 verified of 119 items" in pending.out, f"missing summary in: {pending.out.trim()}")?
   let broken = clean.read_text()?.replace(f"| FX-01 | pass | {PASS_CELL} |", with: f"| FX-01 | pass | {CITE} |")
   let broken_file = temp / "evidence-lint-broken.md"
   broken_file.write(broken)?
@@ -269,7 +269,7 @@ proc lint_mode_case(corpus: Corpus) -> Result[Unit, Error] {
   verified_file.write(clean.read_text()?.replace(f"| PI-14 | pass | {PASS_CELL} | 2026-12-26 | synthetic pass |", with: verified_row()).replace("| G6 | pass |", with: "| G6 | owner-decision |").replace("| G7 | pass |", with: "| G7 | owner-decision |"))?
   let verified_ran = run_qualify(["--lint", "--evidence", verified_file.display()])?
   expect("lint-verified", verified_ran.code == 0, f"expected exit 0, got {verified_ran.code}; err={verified_ran.err.trim()}")?
-  expect("lint-verified", "ok: evidence valid (104 pass, 1 verified of 105 items" in verified_ran.out, f"missing summary in: {verified_ran.out.trim()}")?
+  expect("lint-verified", "ok: evidence valid (118 pass, 1 verified of 119 items" in verified_ran.out, f"missing summary in: {verified_ran.out.trim()}")?
   print "ok: lint-mode"
   Ok()
 }
@@ -279,7 +279,7 @@ proc status_mode_case(corpus: Corpus) -> Result[Unit, Error] {
   file.write(all_pass(corpus))?
   let ran = run_qualify(["--status", "--evidence", file.display()])?
   expect("status-mode", ran.code == 0, f"expected exit 0, got {ran.code}; err={ran.err.trim()}")?
-  for needle in ["counts by status: pass=105 verified=0", "group FX: 23 total, 23 pass", "group SY: 6 total, 6 pass", "gate table:", "G1 corpus-complete: pass", "G8 performance-deferred: deferred"] {
+  for needle in ["counts by status: pass=119 verified=0", "group FX: 23 total, 23 pass", "group SY: 6 total, 6 pass", "gate table:", "G1 corpus-complete: pass", "G8 performance-deferred: deferred"] {
     expect("status-mode", needle in ran.out, f"missing '{needle}' in: {ran.out.trim()}")?
   }
   print "ok: status-mode"

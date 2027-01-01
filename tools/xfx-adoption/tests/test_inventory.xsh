@@ -68,8 +68,8 @@ proc expect_doc_failure(label: Str, doc: Path, needle: Str) -> Result[Unit, Erro
 proc real_repository() -> Result[Unit, Error] {
   let ran = run_inventory(source)?
   expect("real inventory passes", ran.code == 0, f"exit {ran.code}: {ran.err.trim()}")?
-  expect("real corpus summary", "ok: corpus schema 1, 105 consumers, 9 gates" in ran.out, ran.out)?
-  expect("real mapping summary", "ok: 105 corpus rows mapped to A0-A4 with matching replacements" in ran.out, ran.out)?
+  expect("real corpus summary", "ok: corpus schema 1, 119 consumers, 9 gates" in ran.out, ran.out)?
+  expect("real mapping summary", "ok: 119 corpus rows mapped to A0-A4 with matching replacements" in ran.out, ran.out)?
   expect("real citation summary", "citations resolve within file bounds" in ran.out, ran.out)?
   Ok()
 }
@@ -79,13 +79,13 @@ proc wrong_schema() -> Result[Unit, Error] {
   let corpus = case_file("schema", "docs/xfx-xd-retirement-corpus.json")
   let text = corpus.read_text()?
   corpus.write(text.replace("\"schema\": 1", with: "\"schema\": 2"))?
-  expect_failure("wrong schema rejected", root, "corpus must have schema 1, 105 consumers and 9 gates")
+  expect_failure("wrong schema rejected", root, "corpus must have schema 1, 119 consumers and 9 gates")
 }
 
 proc wrong_counts() -> Result[Unit, Error] {
   let root = prepare("counts")?
   case_file("counts", "docs/xfx-xd-retirement-corpus.json").write("{\"schema\":1,\"gates\":[],\"consumers\":[]}\n")?
-  expect_failure("counts rejected", root, "105 consumers and 9 gates")
+  expect_failure("counts rejected", root, "119 consumers and 9 gates")
 }
 
 proc missing_row() -> Result[Unit, Error] {

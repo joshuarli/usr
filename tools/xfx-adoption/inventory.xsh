@@ -12,7 +12,7 @@ type Gate = {id: Str, name: Str, required: Bool, acceptance: Str}
 type Corpus = {schema: Int, gates: List[Gate], consumers: List[Consumer]}
 type Report = {consumers: Int, gates: Int, citations: Int}
 
-const CONSUMER_COUNT = 105
+const CONSUMER_COUNT = 119
 const GATE_COUNT = 9
 const CORPUS_PATH = "docs/xfx-xd-retirement-corpus.json"
 const DOC_PATH = "docs/verification/xfx-xd-inventory-2026-12-26.md"
@@ -169,7 +169,7 @@ proc check(root: Path, corpus_path: Path, doc_path: Path) -> Result[Report, Erro
     Ok(text) => text
     Err(failure) => { return Err(InventoryError.Invalid(f"cannot read inventory {doc_path.display()}: {failure.message}")) }
   }
-  let row_pattern = match regex.compile("^(FX|PI|CX|CG|OB|XD|SY)-[0-9]{2}$") {
+  let row_pattern = match regex.compile("^(FX|PI|CX|CG|OB|XD|SY|BR)-[0-9]{2}$") {
     Ok(compiled) => compiled
     Err(failure) => { return Err(InventoryError.Invalid(f"cannot compile row pattern: {failure.message}")) }
   }
