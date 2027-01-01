@@ -129,11 +129,11 @@
     },
     "xtty": {
       "repository": "laputa-systems/xtty",
-      "tag": "release-b7679207baa4727528dd422bf2f98fc1d01c8754",
+      "tag": "release-7ede7d3b01d932a56801f36c82738c917cdb9f71",
       "assets": {
         "aarch64-apple-darwin": {
-          "name": "XTTY-aarch64-apple-darwin.dmg",
-          "sha256": "073191fb79126d74ccc6f5be9693181737be03364c76ef2c6f692098960e5bfe"
+          "name": "XTTY-aarch64-apple-darwin.tar.xz",
+          "sha256": "e0ddb3b413dbd6a370e76874afb5449c2eaf00c7fb33baddb87b4d42d3854ab0"
         }
       }
     },

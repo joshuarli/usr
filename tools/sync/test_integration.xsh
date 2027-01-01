@@ -922,8 +922,8 @@ proc desktop_apply_attempts_every_default_tool_on_macos(c: xp.Case) -> Result[Un
     }
   }
   for tool in ["view", "xtty"] {
-    let reason = if tool == "xtty" { "no prerelease found" } else { "no release found" }
-    xp.same(f"tool:{tool}", found.get(f"tool:{tool}")?, f"RuntimeError: install {tool} skipped: {reason}")?
+    # Both come from the shared app-archive installer, which lists prerelease tags first.
+    xp.same(f"tool:{tool}", found.get(f"tool:{tool}")?, f"RuntimeError: install {tool} skipped: no prerelease found")?
   }
   xp.expect(!xp.has_entry(fp"{rig.home}/Applications"), "an application directory was created")
 }
