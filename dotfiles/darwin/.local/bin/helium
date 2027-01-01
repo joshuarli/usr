@@ -17,9 +17,11 @@
 #   ~/Library/Application Support/net.imput.helium-agent
 # Both browsers can run at once.
 #
-# Chromium keeps running without the port when another process holds it, and
-# hands off to a browser already running on the same profile. Either would leave
-# a caller attached to the wrong browser or to none, so both are refused here.
+# If the isolated browser is already on this port, a second launch hands its
+# arguments to it. Chromium would also start without the port when another
+# process holds it, and hand off to an isolated browser on a different port.
+# Those two would leave a caller attached to the wrong browser or to none, so
+# this refuses them.
 set -eu
 
 app=${HELIUM_APP:-/Applications/Helium.app}
