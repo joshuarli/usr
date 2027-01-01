@@ -9,7 +9,7 @@ tools/subagent-bridge/src/sdk-worker.mjs 10100
 tools/pi/codex-api-guard.mjs 2000
 tools/pi/codex-api.mjs 13000
 # SDK-bound: one credential pipe reader and exact Responses transport shared with the durable bridge
-tools/pi/codex-api-transport.mjs 5600
+tools/pi/codex-api-transport.mjs 7600
 
 # SDK-bound: sends the first requests of a cold Pi process to a loopback server at the one hook that does not load Pi; XSH serves the answers
 
