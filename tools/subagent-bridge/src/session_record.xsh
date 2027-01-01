@@ -66,9 +66,9 @@ export pure is_session_id(value: Str) -> Bool {
 }
 
 ## A value that must be text with something in it, at most limit UTF-16 units long.
-export pure required(value: Any, name: Str, limit: Int = 2000) -> Result[Str, Error] {
+export pure required(value: Any, name: Str, limit: Int? = 2000) -> Result[Str, Error] {
   let text = value.require(Str) ?? { |_| return Err(invalid(f"Invalid {name}")) }
-  return Err(invalid(f"Invalid {name}")) when text.trim() == "" or records.units(text) > limit
+  return Err(invalid(f"Invalid {name}")) when text.trim() == "" or (limit != null and records.units(text) > limit)
   Ok(text)
 }
 
@@ -414,7 +414,7 @@ pure pending_steer_of(record: Map[Any]) -> Result[Map[Any]?, Error] {
   return Err(invalid(REFUSAL)) when phase not in ["signaling", "relaunching"] or caller_pid <= 0 or "previous_output" not in pending
   let previous_output = pending["previous_output"].require(Str?) ?? { |_| return Err(invalid(REFUSAL)) }
   var steer: Map[Any] = {
-    note: required(records.field(pending, "note"), "steer note", limit: 32000)?,
+    note: required(records.field(pending, "note"), "steer note", limit: null)?,
     requested_at: required(records.field(pending, "requested_at"), "steer time")?, phase, caller_pid, previous_output,
   }
   if "request_id" in pending { steer["request_id"] = required(pending["request_id"], "steer request", limit: 128)? }
@@ -435,7 +435,7 @@ pure last_steer_of(record: Map[Any]) -> Result[Map[Any]?, Error] {
   let outcome = records.text(last, "outcome") ?? ""
   return Err(invalid("Invalid persisted steer outcome")) when outcome not in ["completed", "failed"]
   let steer: Map[Any] = {
-    note: required(records.field(last, "note"), "steer note", limit: 32000)?,
+    note: required(records.field(last, "note"), "steer note", limit: null)?,
     requested_at: required(records.field(last, "requested_at"), "steer time")?, outcome,
     at: required(records.field(last, "at"), "steer outcome time")?,
   }
@@ -487,7 +487,7 @@ export pure decode(value: Any, id: Str) -> Result[Session, Error] {
   }
   return Err(invalid("Execution leaves the admitted plan; manual reconciliation required")) when course.target not in destinations(plan)
   let title = required(records.field(record, "title"), "title", limit: 100)?
-  let _ = required(records.field(record, "task"), "task", limit: 32000)?
+  let _ = required(records.field(record, "task"), "task", limit: null)?
   let saved_scope = records.field(record, "scope")
   let scope = scope_of(if saved_scope is Map[Any] { saved_scope.remove("network") } else { saved_scope }, tier)?
   return Err(invalid("Invalid persisted attempts")) when "attempts" not in record

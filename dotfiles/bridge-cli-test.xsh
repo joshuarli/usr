@@ -11,7 +11,7 @@ type Bound = {tool: Str, field: Str, limit: Int}
 
 const CASES = [
   "every-command-reaches-the-lifecycle-once", "tool-calls-may-leave-out-the-directory", "a-scope-may-arrive-as-text", "malformed-arguments-are-refused",
-  "extensions-need-a-count-and-a-reason", "text-limits-agree-with-the-schemas", "descriptions-list-the-routes-in-order", "files-that-cannot-be-read-are-named",
+  "extensions-need-a-count-and-a-reason", "text-limits-agree-with-the-schemas", "written-texts-have-no-limit", "descriptions-list-the-routes-in-order", "files-that-cannot-be-read-are-named",
   "policy-is-printed-while-it-matches-the-switches",
 ]
 const SESSION = "usrw_01234567-89ab-cdef-0123-456789abcdef"
@@ -150,9 +150,8 @@ proc extensions_need_a_count_and_a_reason() -> Result[Unit, Error] {
 proc text_limits_agree_with_the_schemas() -> Result[Unit, Error] {
   let shown = tools()?
   for bound in [
-    Bound(tool: "worker_start", field: "cwd", limit: 32000), Bound(tool: "worker_start", field: "title", limit: 100), Bound(tool: "worker_start", field: "brief", limit: 32000),
-    Bound(tool: "worker_status", field: "session_id", limit: 64), Bound(tool: "worker_resume", field: "feedback", limit: 32000),
-    Bound(tool: "worker_steer", field: "note", limit: 32000), Bound(tool: "worker_reply", field: "question_id", limit: 128),
+    Bound(tool: "worker_start", field: "cwd", limit: 32000), Bound(tool: "worker_start", field: "title", limit: 100),
+    Bound(tool: "worker_status", field: "session_id", limit: 64), Bound(tool: "worker_reply", field: "question_id", limit: 128),
     Bound(tool: "worker_reply", field: "message", limit: 65536),
   ] {
     guard let tool = [entry for entry in shown if entry.name == bound.tool] |> first() else { return Err(xsh_test.TestError.Failed(bound.tool)) }
@@ -162,6 +161,17 @@ proc text_limits_agree_with_the_schemas() -> Result[Unit, Error] {
     let given = given_for(tool)?
     let _ = reached(label, call(bound.tool, with_member(given, bound.field, "x".repeat(bound.limit)?))?)?
     for text in ["", "x".repeat(bound.limit + 1)?] { refused(label, call(bound.tool, with_member(given, bound.field, text))?, f"Invalid {bound.field}")? }
+  }
+}
+
+proc written_texts_have_no_limit() -> Result[Unit, Error] {
+  let shown = tools()?
+  let texts: Map[Str] = {worker_start: "brief", worker_resume: "feedback", worker_steer: "note"}
+  for {key: name, value: field} in texts {
+    guard let tool = [entry for entry in shown if entry.name == name] |> first() else { return Err(xsh_test.TestError.Failed(name)) }
+    xsh_test.expect("maxLength" not in fields_of(tool)?[field].require(Map[Any])?, f"{name} limits {field}")?
+    let _ = reached(name, call(name, with_member(given_for(tool)?, field, "x".repeat(200000)?))?)?
+    refused(name, call(name, with_member(given_for(tool)?, field, " "))?, f"Invalid {field}")?
   }
 }
 
@@ -220,6 +230,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "malformed-arguments-are-refused" => malformed_arguments_are_refused()
     "extensions-need-a-count-and-a-reason" => extensions_need_a_count_and_a_reason()
     "text-limits-agree-with-the-schemas" => text_limits_agree_with_the_schemas()
+    "written-texts-have-no-limit" => written_texts_have_no_limit()
     "descriptions-list-the-routes-in-order" => descriptions_list_the_routes_in_order()
     "files-that-cannot-be-read-are-named" => files_that_cannot_be_read_are_named()
     "policy-is-printed-while-it-matches-the-switches" => policy_is_printed_while_it_matches_the_switches()
