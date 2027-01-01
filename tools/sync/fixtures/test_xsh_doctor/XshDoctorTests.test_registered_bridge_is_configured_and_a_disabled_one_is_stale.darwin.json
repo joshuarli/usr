@@ -82,7 +82,6 @@
    "sync: Claude worker bridge: disabled subagent-bridge MCP registration or ownership record is still present",
    "problem: agent-mail is unregistered or the old Intercom installation remains",
    "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
-   "ok: Pi bridge is disabled and unregistered",
    "ok: OpenCode bridge is not registered",
    "ok: canonical agent instructions are available or not declared",
    "ok: shared agent skills are available or not declared",

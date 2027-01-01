@@ -59,7 +59,7 @@ const GITHUB_LOGIN = "XshDoctorTests.test_a_broken_github_login_is_listed_as_sig
 
 type Seen = {stdout: List[Str], stderr: List[Str], passed: Bool, quiet_stderr: List[Str]?}
 
-proc darwin() -> Result[Bool, Error] {
+proc on_macos() -> Result[Bool, Error] {
   Ok(system.uname()?.sysname == "Darwin")
 }
 
@@ -107,7 +107,7 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   fp"{c.root}/sync".rename(to: fp"{c.root}/sync.real")?
   rig.script(c, "sync", FAKE_SYNC)?
   rig.script(c, "python-stub/python3", PYTHON_STUB)?
-  if !darwin()? { rig.script(c, "bin/ldd", MUSL_LDD)? }
+  if !on_macos()? { rig.script(c, "bin/ldd", MUSL_LDD)? }
   git(c, ["init", "-q", c.root.display()])?
   switch(c, {"subagent-bridge": false, grok: false, xfx: false})
 }
@@ -456,7 +456,7 @@ proc desktop_gluon_launchers_match_the_activated_commands(c: xp.Case) -> Result[
   let site = sync_locked.Site(home: fp"{c.root}/home", dest: fp"{c.root}/home/.local/bin", state: fp"{c.root}/home/.local/state/dl",
                               cache: fp"{c.root}/home/.local/share/buildlib/cache", data: fp"{c.root}/home/.local/share",
                               lock: fp"{c.root}/tools.lock.json", ownership: fp"{c.root}/home/.local/state/sync/dl-owned",
-                              triple: host_triple()?, platform: if darwin()? { "darwin" } else { "linux" }, verbose: false, color: false,
+                              triple: host_triple()?, platform: if on_macos()? { "darwin" } else { "linux" }, verbose: false, color: false,
                               progress_stderr: false)
   let activated = sync_locked.activation(site, "gluon")?
   let declared = sync_inventory.executables("gluon")
@@ -675,7 +675,7 @@ proc symlinked_configuration_skills_and_owned_directories_are_followed(c: xp.Cas
 proc homebrew_and_the_posix_shell_selection(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   healthy(c)?
-  let mac = darwin()?
+  let mac = on_macos()?
   rig.script(c, "bin/brew", "#!/bin/sh\necho \"bundle check: $*\"\necho 'missing: wget' >&2\nexit 1\n")?
   let ran = compare(c, true)?
   if mac {
@@ -775,7 +775,7 @@ proc docker_context_divergence_is_reported(c: xp.Case) -> Result[Unit, Error] {
   let divergent = doctor(c)?
   xp.has("divergent passed", divergent.out, "ok: doctor passed")?
   xp.same_int("divergent status", divergent.code, baseline.code)?
-  let endpoint = if darwin()? { f"{c.root}/home/.local/share/ctrs/run/docker.sock" } else { "/run/ctrs/docker.sock" }
+  let endpoint = if on_macos()? { f"{c.root}/home/.local/share/ctrs/run/docker.sock" } else { "/run/ctrs/docker.sock" }
   xp.has("context warning", divergent.out,
          "warn: ~/.docker/config.json sets currentContext \"colima\": the docker launcher targets ctrs for CLI calls while Docker SDK consumers resolve that context; export DOCKER_HOST=unix://")?
   xp.has("workaround endpoint", divergent.out, f"export DOCKER_HOST=unix://{endpoint} to pin both to ctrs")?
@@ -815,7 +815,7 @@ proc a_broken_github_login_is_listed_as_signed_out(c: xp.Case) -> Result[Unit, E
 proc cases() -> Result[List[Str], Error] {
   let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, GLUON, UNREADABLE, SWITCHES, REGISTERED,
                MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW, CORRUPT_CACHE, DOCKER_CONTEXT]
-  Ok(if darwin()? { found } else { found + [ALPINE] })
+  Ok(if on_macos()? { found } else { found + [ALPINE] })
 }
 
 const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK, RIVER]
