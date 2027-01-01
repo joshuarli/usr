@@ -136,7 +136,8 @@ proc routes_follow_switches() -> Result[Unit, Error] {
     for tier in data.TIERS {
       xsh_test.same(f"{item.name}, {tier}", [executor(route) for route in policy.routes[tier]].join(" "), item.expected[tier])?
       let expected = [name for name in item.expected[tier].split(" ") if name != ""]
-      let direct = if data.Pi in item.off or data.SubagentBridge in item.off { expected } else { ["openai", @expected] }
+      # The direct API route has its own switch and does not depend on the Pi harness switch.
+      let direct = if data.SubagentBridge in item.off { expected } else { ["openai", @expected] }
       same_names(f"{item.name}, {tier} with direct API", [executor(route) for route in opted.routes[tier]], direct)?
     }
   }
@@ -151,12 +152,11 @@ proc expert_xfx_routes() -> Result[Unit, Error] {
   let pi_openrouter = data.PiPin(providerID: .OpenRouterProvider, id: data.CHECKPOINT, variant: .Max)
   let pi_direct = data.PiPin(providerID: .DirectApiProvider, id: "gpt-6.3-astra", variant: .Medium)
   let pi_only = [data.PiRoute(pi_go), data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)]
-  xsh_test.expect(shipped.routes["expert"] == [data.PiRoute(pi_direct), data.PiRoute(pi_go), data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)], "the shipped expert routes changed")?
+  # The shipped switches retire the Pi, Codex, FX and XFX worker routes; the direct API route (its own pi-codex-api
+  # switch) is the one the expert tier admits on this branch.
+  xsh_test.expect(shipped.routes["expert"] == [data.PiRoute(pi_direct)], "the shipped expert routes changed")?
   same_json("committed expert routes", at(committed, ["rootRoutes", "expert"]), [
     {executor: "pi", providerID: "openai", model: "gpt-6.3-astra", effort: "medium"},
-    {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"},
-    {executor: "pi", providerID: "vercel-ai-gateway", model: data.CHECKPOINT, effort: "max"},
-    {executor: "pi", providerID: "openrouter", model: data.CHECKPOINT, effort: "max"},
   ])?
   let go = data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: .Max, runtimeVersion: "0.0.21")
   let gateway = data.XfxPin(provider: .XfxGateway, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
@@ -268,7 +268,8 @@ proc xfx_subscription_route() -> Result[Unit, Error] {
   for tier in data.TIERS {
     for route in shipped.routes[tier] { xsh_test.expect(!(route is data.XfxRoute(_)), f"{tier} has an XFX route in the shipped default")? }
     if tier in LOWER {
-      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "openai fx:opencode-go fx:gateway opencode-go vercel-ai-gateway openrouter")?
+      # Pi, Codex, FX and the XFX workers ship off on this branch; only the direct API route stays admitted.
+      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "openai")?
     }
   }
   let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?

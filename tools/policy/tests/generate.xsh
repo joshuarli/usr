@@ -971,7 +971,14 @@ proc disabled_harness(f: Fixture) -> Result[Unit, Error] {
     xsh_test.expect(text.pattern.matches(baseline), f"{text.id} has no enabled context")?
     let policy = fixture.without([text.id])
     let disabled = render(f, policy)?
-    xsh_test.expect(!text.pattern.matches(context(disabled)), f"{text.id} leaked into shared context")?
+    # The direct OpenAI API-credit route is a Pi SDK worker admitted by its own pi-codex-api switch, so it stays in
+    # the shared context when the native Pi harness switch is off.
+    if text.id == .Pi and data.on(policy.switches, data.DirectApi) {
+      let kept = context(disabled).replace("Pi `", with: "")
+      xsh_test.expect(!text.pattern.matches(kept), "Pi leaked into shared context beyond the direct API route")?
+    } else {
+      xsh_test.expect(!text.pattern.matches(context(disabled)), f"{text.id} leaked into shared context")?
+    }
     let _ = generate_core.write_outputs(f.root, disabled)?
     no_change(f"{text.id} disabled", f, policy)?
     let restored = render(f, fixture.enabled())?
