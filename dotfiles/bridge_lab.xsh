@@ -77,9 +77,6 @@ export proc routes(lab: Lab, enabled: List[Str]) -> Result[Unit, Error] {
   let location = lab.checkout / "harnesses.json"
   var switches = json.read(location)?.require(Map[Any])?
   for name in ROUTES { switches[name] = name in enabled }
-  # The lab installs a fake Pi, so its Pi harness switch follows the Pi provider routes it turns on; on this branch
-  # the shipped harnesses.json retires Pi and only the direct API route (pi-codex-api) admits a Pi worker.
-  switches["pi"] = "opencode-go" in enabled or "openrouter" in enabled or "vercel-token-pass" in enabled
   location.write(json.encode(switches)?)?
   bridge_pi.project(lab.source, lab.checkout, lab.root)
 }

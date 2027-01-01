@@ -152,12 +152,19 @@ proc expert_xfx_routes() -> Result[Unit, Error] {
   let pi_openrouter = data.PiPin(providerID: .OpenRouterProvider, id: data.CHECKPOINT, variant: .Max)
   let pi_direct = data.PiPin(providerID: .DirectApiProvider, id: "gpt-6.3-astra", variant: .Medium)
   let pi_only = [data.PiRoute(pi_go), data.PiRoute(pi_gateway), data.PiRoute(pi_openrouter)]
-  # The shipped switches retire the Pi, Codex, FX and XFX worker routes; the direct API route (its own pi-codex-api
-  # switch) is the one the expert tier admits on this branch.
-  xsh_test.expect(shipped.routes["expert"] == [data.PiRoute(pi_direct)], "the shipped expert routes changed")?
-  same_json("committed expert routes", at(committed, ["rootRoutes", "expert"]), [
-    {executor: "pi", providerID: "openai", model: "gpt-6.3-astra", effort: "medium"},
-  ])?
+  # The shipped switches retire the Pi, Codex and FX routes and admit the XFX worker routes; the direct API route
+  # (its own pi-codex-api switch) stays first.
+  xsh_test.expect(shipped.routes["expert"] == [data.PiRoute(pi_direct),
+    data.XfxRoute(data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: .Max, runtimeVersion: "0.0.21")),
+    data.XfxRoute(data.XfxPin(provider: .XfxGateway, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")),
+    data.XfxRoute(data.XfxPin(provider: .XfxOpenRouter, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21"))],
+    "the shipped expert routes changed")?
+  same_json("committed expert routes", at(committed, ["rootRoutes", "expert"]), json.decode(r"""
+[{"executor":"pi","providerID":"openai","model":"gpt-6.3-astra","effort":"medium"},
+ {"executor":"xfx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"max","runtimeVersion":"0.0.21"},
+ {"executor":"xfx","provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"},
+ {"executor":"xfx","provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max","runtimeVersion":"0.0.21"}]
+""")?)?
   let go = data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: .Max, runtimeVersion: "0.0.21")
   let gateway = data.XfxPin(provider: .XfxGateway, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
   let openrouter = data.XfxPin(provider: .XfxOpenRouter, model: data.CHECKPOINT, effort: .Max, runtimeVersion: "0.0.21")
@@ -264,12 +271,14 @@ proc routes_are_exact() -> Result[Unit, Error] {
 
 proc xfx_subscription_route() -> Result[Unit, Error] {
   let shipped = shipped_policy()?
-  xsh_test.expect(!data.on(shipped.switches, .XfxSubscription) and !data.on(shipped.switches, .XfxWorker) and data.on(shipped.switches, .Xfx), "the shipped XFX switches changed")?
+  xsh_test.expect(!data.on(shipped.switches, .XfxSubscription) and data.on(shipped.switches, .XfxWorker) and data.on(shipped.switches, .Xfx), "the shipped XFX switches changed")?
   for tier in data.TIERS {
-    for route in shipped.routes[tier] { xsh_test.expect(!(route is data.XfxRoute(_)), f"{tier} has an XFX route in the shipped default")? }
+    for route in shipped.routes[tier] {
+      if let .XfxRoute(pin) = route { xsh_test.expect(f"{pin.provider}" != "subscription", f"{tier} has an XFX subscription route in the shipped default")? }
+    }
     if tier in LOWER {
-      # Pi, Codex, FX and the XFX workers ship off on this branch; only the direct API route stays admitted.
-      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "openai")?
+      # Pi, Codex and FX ship off; the direct API route and the XFX worker routes are admitted.
+      xsh_test.same(f"shipped {tier}", [executor(route) for route in shipped.routes[tier]].join(" "), "openai xfx:opencode-go xfx:gateway xfx:openrouter")?
     }
   }
   let committed = json.decode(fp"{source}/tools/policy/policy.generated.json".read_text()?)?
