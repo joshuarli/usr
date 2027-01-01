@@ -104,18 +104,23 @@ proc lane_case(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
   let base = (source / ".work/tmp").resolve()?
   xsh_test.expect(at(summary, ["namespace"]).starts_with(base.display() + "/"), f"namespace {ns} is outside .work/tmp")?
 
-  for name in ["fx", "fx-worker", "pi", "codex", "codex-bridge-worker", "xfx-subscription", "xfx", "xfx-worker"] {
-    xsh_test.same(f"the branch harnesses.json {name}", at(summary, ["source_switches", name]), "false")?
+  for name in ["fx", "fx-worker", "pi", "codex", "codex-bridge-worker", "xfx-subscription"] {
+    xsh_test.same(f"the shipped harnesses.json keeps {name} off", at(summary, ["source_switches", name]), "false")?
   }
-  for name in ["xfx", "xfx-worker"] {
-    xsh_test.same(f"the isolated harnesses.json {name}", at(summary, ["isolated_switches", name]), "true")?
+  for name in ["xfx", "xfx-worker", "pi-codex-api"] {
+    xsh_test.same(f"the shipped harnesses.json enables {name}", at(summary, ["source_switches", name]), "true")?
   }
   for name in ["fx", "fx-worker", "pi", "codex", "codex-bridge-worker", "xfx-subscription"] {
     xsh_test.same(f"the isolated harnesses.json keeps {name} off", at(summary, ["isolated_switches", name]), "false")?
   }
+  for name in ["xfx", "xfx-worker", "pi-codex-api"] {
+    xsh_test.same(f"the isolated harnesses.json keeps the shipped {name} on", at(summary, ["isolated_switches", name]), "true")?
+  }
   xsh_test.same("the pinned runtime", at(summary, ["runtime"]), "0.0.21")?
   xsh_test.same("the plan kind", at(summary, ["plan_kind"]), "xfx-fallback")?
-  xsh_test.same("the primary backend", at(summary, ["primary_backend"]), "xfx")?
+  xsh_test.same("the primary backend", at(summary, ["primary_backend"]), "pi")?
+  xsh_test.same("the primary route availability", at(summary, ["primary_available"]), "false")?
+  xsh_test.same("the fallback backend", at(summary, ["fallback_backend"]), "xfx")?
   xsh_test.same("the turn 1 usage", at(summary, ["turn1_usage"]), "300/30")?
   xsh_test.same("the turn 2 usage", at(summary, ["turn2_usage"]), "100/14")?
   xsh_test.same("the turn 3 usage", at(summary, ["turn3_usage"]), "100/14")?
@@ -180,9 +185,12 @@ proc lane_case(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
   let isolated_switches = json.read(ns / "checkout/harnesses.json")?.require(Map[Any])?
   xsh_test.same("the isolated checkout xfx", at(isolated_switches, ["xfx"]), "true")?
   xsh_test.same("the isolated checkout xfx-worker", at(isolated_switches, ["xfx-worker"]), "true")?
+  xsh_test.same("the isolated checkout pi-codex-api", at(isolated_switches, ["pi-codex-api"]), "true")?
   xsh_test.same("the isolated checkout opencode-go", at(isolated_switches, ["opencode-go"]), "true")?
   xsh_test.same("the isolated checkout subagent-bridge", at(isolated_switches, ["subagent-bridge"]), "true")?
   xsh_test.same("the isolated checkout fx", at(isolated_switches, ["fx"]), "false")?
+  xsh_test.same("the isolated checkout pi", at(isolated_switches, ["pi"]), "false")?
+  xsh_test.same("the isolated checkout codex", at(isolated_switches, ["codex"]), "false")?
 
   xsh_test.same("the production bridge journal", fingerprint(production_state_dir(source)?)?.join("\n"), production_before.join("\n"))?
   xsh_test.same("the outer home", fingerprint(outer)?.join("\n"), outer_before.join("\n"))?

@@ -1,6 +1,7 @@
-##! Isolated qualification of the replacement configuration on the retirement branch: the isolated checkout
-##! enables only the XFX worker routes (xfx, xfx-worker, opencode-go, subagent-bridge) while FX, Pi and Codex
-##! stay off and their executables are denied by traps; the real pinned XFX archive runs under the usr bridge
+##! Isolated qualification of the replacement configuration on the retirement branch: the shipped harnesses.json
+##! enables the XFX worker routes (xfx, xfx-worker, opencode-go, subagent-bridge) and the direct API route while
+##! FX, Pi and Codex stay off and their executables are denied by traps; the copied checkout keeps those shipped
+##! switches unchanged, and the real pinned XFX archive runs under the usr bridge
 ##! through one worker lifecycle (a committed turn, an automatically compacted resumed turn, and a resumed turn
 ##! that seals the journal into a segment) plus the XD durable lane, and proves nothing outside the namespace or
 ##! the caller's production bridge state was touched.
@@ -22,7 +23,9 @@ const TOKEN = "opencode-go-token-canary-7f3a"
 const SESSION_ID = rx"^usrw_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
 const XD_SESSION = rx"^[0-9a-f]{32}$"
 const TRAP_NAMES = ["fx", "pi", "codex"]
-const SWITCH_STATES = ["fx", "fx-worker", "pi", "codex", "codex-bridge-worker", "xfx-subscription", "xfx", "xfx-worker"]
+const DISABLED_SWITCHES = ["fx", "fx-worker", "pi", "codex", "codex-bridge-worker", "xfx-subscription"]
+const ENABLED_SWITCHES = ["xfx", "xfx-worker", "pi-codex-api"]
+const SWITCH_STATES = ["fx", "fx-worker", "pi", "pi-codex-api", "codex", "codex-bridge-worker", "xfx-subscription", "xfx", "xfx-worker"]
 const WORKER_PATH_TAIL = ":/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/opt/rustup/bin"
 const DROP = ["OPENROUTER_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE",
   "USR_BRIDGE_OWNER_ID", "USR_BRIDGE_OWNER_GENERATION", "USR_NATIVE_PARENT", "USR_DELEGATION", "GIT_DIR", "GIT_WORK_TREE",
@@ -425,10 +428,13 @@ proc main() -> Result[Unit, Error] {
   let policy_before = (repo / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex()
   let harnesses_before = (repo / "harnesses.json").read_bytes()?.sha256().hex()
 
-  # A. The branch keeps FX, Pi and Codex off and ships no enabled worker route; only the isolated copy enables XFX.
+  # A. The branch ships the replacement configuration: XFX and its worker on, the direct API route on, FX/Pi/Codex off.
   let source_switches = json.read(repo / "harnesses.json")?.require(Map[Any])?
-  for name in SWITCH_STATES {
+  for name in DISABLED_SWITCHES {
     same(f"the branch harnesses.json {name}", switch_copy(source_switches, name), "false")?
+  }
+  for name in ENABLED_SWITCHES {
+    same(f"the branch harnesses.json {name}", switch_copy(source_switches, name), "true")?
   }
 
   let home = ns / "home"
@@ -539,17 +545,14 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
   expect(port > 0, "the upstream server did not start")?
   (home / ".config/agent-mail/host.json").write(json.encode({host: "host", token: "fixture-token", url: f"http://127.0.0.1:{port}"})? + "\n", mode: 0o600)?
 
-  # The isolated checkout: replacement configuration, loopback provider endpoint, forced compaction.
+  # The isolated checkout: the shipped replacement switches unchanged, loopback provider endpoint, forced compaction.
   bridge_checkout.install(repo, checkout)?
   let harnesses_path = checkout / "harnesses.json"
-  var isolated_switches = json.read(harnesses_path)?.require(Map[Any])?
-  for name in ["xfx", "xfx-worker", "opencode-go", "subagent-bridge"] { isolated_switches = isolated_switches.set(name, true) }
-  harnesses_path.write(json.encode(isolated_switches)?)?
   let isolated = json.read(harnesses_path)?.require(Map[Any])?
-  for name in ["fx", "fx-worker", "pi", "codex", "codex-bridge-worker", "xfx-subscription"] {
-    same(f"the isolated harnesses.json {name}", switch_copy(isolated, name), "false")?
+  for name in SWITCH_STATES {
+    same(f"the isolated harnesses.json keeps the shipped {name}", switch_copy(isolated, name), switch_copy(source_switches, name))?
   }
-  for name in ["xfx", "xfx-worker", "opencode-go", "subagent-bridge"] {
+  for name in ["opencode-go", "subagent-bridge"] {
     same(f"the isolated harnesses.json {name}", switch_copy(isolated, name), "true")?
   }
   let pins_dir = checkout / "tools/sync"
@@ -636,7 +639,12 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
   expect(json.get(checked, ["fx_gateway"], null) == null, f"the worker routes keep FX gateway: {json.encode(checked)?}")?
   expect(json.get(checked, ["codex"], null) == null, f"the worker routes keep Codex: {json.encode(checked)?}")?
   expect(json.get(checked, ["pi_fallback"], null) == null, f"the worker routes keep Pi: {json.encode(checked)?}")?
-  same("the primary route backend", at(checked, ["primary", "backend"]), "xfx")?
+  # The shipped route order ranks the retained direct OpenAI API-credit route first; without a direct key it is
+  # unavailable and the admitted worker falls through to the XFX opencode-go route.
+  same("the primary route backend", at(checked, ["primary", "backend"]), "pi")?
+  same("the primary route availability", at(checked, ["primary", "available"]), "false")?
+  same("the direct api route backend", at(checked, ["direct_api", "backend"]), "pi")?
+  same("the fallback route backend", at(checked, ["fallback", "backend"]), "xfx")?
   same("the xfx route backend", at(checked, ["xfx", "backend"]), "xfx")?
   same("the xfx route model", at(checked, ["xfx", "model"]), MODEL)?
   same("the xfx route availability", at(checked, ["xfx", "available"]), "true")?
@@ -896,6 +904,7 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
     archive_target: target, archive_size: xfx_size, archive_sha256: xfx_digest, runtime: RUNTIME,
     worker_session: id, xfx_session: xfx_session, fx_home: fx_home.display(),
     plan_kind: at(record1, ["plan", "kind"]), primary_backend: at(checked, ["primary", "backend"]),
+    fallback_backend: at(checked, ["fallback", "backend"]), primary_available: at(checked, ["primary", "available"]),
     turn1_usage: turn1_usage_text, turn2_usage: turn2_usage_text, turn3_usage: turn3_usage_text,
     usage_rows_primary: raw.primary, usage_rows_compaction: raw.compaction, usage_rows_auxiliary: raw.auxiliary,
     prompt_tokens_total: raw.prompt, output_tokens_total: raw.output,

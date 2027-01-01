@@ -4,6 +4,7 @@
 
 use config.identity as identity
 use mcp.children
+use permission.mode as pmode
 use permission.rules as permission
 use time
 use turn.step
@@ -40,7 +41,7 @@ proc ask_of(spec: Spec) -> Result[identity.Ask, Error] {
   Ok(identity.Ask(home: fp"{spec.home}", provider: spec.provider, route: route_for(spec.provider), url: spec.url, model: spec.model,
     effort: identity.effort_of(spec.effort)?, prompt: spec.prompt, mode: identity.Acp, resume: spec.session, save: false,
     steps: spec.steps, timeout: time.millis(spec.timeout_ms), timeout_ms: spec.timeout_ms, rules:, policy: spec.policy,
-    workspace: spec.workspace, mcp_limit: 8, system: "", tools: spec.tools))
+    permission_mode: pmode.Ask, workspace: spec.workspace, mcp_limit: 8, system: "", tools: spec.tools))
 }
 
 proc run_turn(store: Path, spec: Spec, knobs: Knobs) -> Result[Ran, Error] {
