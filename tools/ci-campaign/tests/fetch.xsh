@@ -249,7 +249,9 @@ proc test_shard_cost(suite: harness.Suite) {
   for rows in [
     [second, prior], [first, first.set("id", 22)], [first, second, first.set("id", 23)],
     [first, second.set("labels", ["arm64"])], [first, second.set("labels", [])],
-    [first, second.set("conclusion", "failure")], [first, second.set("completed_at", "2026-12-02T00:42:01Z")],
+    [first, second.set("conclusion", "failure")], [first, second.set("conclusion", "timed_out")],
+    [first, second.set("conclusion", "future_conclusion")], [first, second.set("status", "future_status")],
+    [first, second.set("completed_at", "2026-12-02T00:42:01Z")],
     [first, second.set("name", "Test shard native 2/3")], [first, second.set("name", "Test shard rust 2/2")]
   ] {
     harness.edit_json(receipts, {jobs: page.set("jobs", rows).set("total_count", rows.len())})
@@ -327,6 +329,79 @@ proc test_unassigned_cancellations(suite: harness.Suite) {
   harness.succeeded("old attempt", old)
   output.write(old.stdout)
   harness.eq_json("prior attempt cost", harness.at(harness.jread(output)?, ["attempt_cost"])?, {timed_jobs: 1, observed_job_seconds: 60.0, failed_job_seconds: 0.0, cancelled_job_seconds: 0.0, unassigned_cancellations: 0})
+  harness.finish(ctx)
+}
+
+proc test_inspect_provider_choices(suite: harness.Suite) {
+  let ctx = harness.context(suite, "inspect-provider-choices")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  let page = harness.at_map(bundle, ["jobs"])?
+  let seed = fetch_job(50, "choice")?
+  let rows = [
+    seed, seed.set("id", 51).set("conclusion", "failure"),
+    seed.set("id", 52).set("conclusion", "timed_out"),
+    seed.set("id", 53).set("conclusion", "cancelled"),
+    seed.set("id", 54).set("conclusion", "canceled"),
+    seed.set("id", 55).set("conclusion", "future_conclusion"),
+    seed.set("id", 56).set("conclusion", null),
+    seed.set("id", 57).set("conclusion", "skipped"),
+    seed.set("id", 58).set("status", "future_status"),
+    seed.set("id", 60).set("status", "in_progress").set("conclusion", null).set("started_at", "2026-12-02T00:45:00Z"),
+    seed.set("id", 61).set("status", "queued"),
+    seed.set("id", 62).set("status", "waiting"),
+    seed.set("id", 63).set("status", "pending"),
+    seed.set("id", 64).set("status", "requested"),
+  ]
+  harness.edit_json(receipts, {jobs: page.set("jobs", rows).set("total_count", rows.len()), fetched_at: "2026-12-02T00:50:00Z"})
+  let result = harness.invoke(ctx, ["inspect", "--receipts", receipts.display(), "--limit", "1", "--handoff", "55:60", "--handoff", "58:60", "--handoff", "55:58", "--handoff", "57:60"])?
+  harness.succeeded("inspect provider choices", result)
+  let output = fp"{ctx.tmp}/choices.json"
+  output.write(result.stdout)
+  let report = harness.jread(output)?
+  harness.eq_json("failure and cancellation buckets", harness.at(report, ["attempt_cost"])?, {timed_jobs: 7, observed_job_seconds: 420.0, failed_job_seconds: 120.0, cancelled_job_seconds: 120.0, unassigned_cancellations: 0})
+  let handoffs = harness.at_list(report, ["handoffs"])?
+  harness.eq_json("unknown conclusion retains handoff semantics", harness.at(handoffs[0], ["end_to_start_s"])?, 40.0)
+  for handoff in handoffs[1..] { harness.eq_json("unknown status and skipped handoffs", harness.at(handoff, ["end_to_start_s"])?, null) }
+  var checked_choices = 0
+  for job in harness.at_list(report, ["jobs"])? {
+    let id = harness.at_int(job, ["id"])?
+    if id == 55 or id == 56 or id == 58 or id >= 61 { checked_choices += 1 }
+    if id == 55 or id == 56 {
+      harness.eq_json("unknown conclusion timed", harness.at(job, ["duration_s"])?, 60.0)
+      harness.eq_json("raw conclusion preserved", harness.at(job, ["conclusion"])?, if id == 55 { "future_conclusion" } else { null })
+    }
+    if id == 58 {
+      harness.eq_json("unknown status not timed", harness.at(job, ["duration_s"])?, null)
+      harness.eq_json("unknown status not waiting", harness.at(job, ["waiting_as_of_receipt_s"])?, null)
+      harness.eq_json("unknown status retains start interval", harness.at(job, ["job_created_to_started_s"])?, 9.0)
+      harness.eq_json("raw status preserved", harness.at(job, ["status"])?, "future_status")
+    }
+    if id >= 61 {
+      harness.eq_json("waiting has no start interval", harness.at(job, ["job_created_to_started_s"])?, null)
+      harness.eq_json("waiting age", harness.at(job, ["waiting_as_of_receipt_s"])?, 409.0)
+    }
+  }
+  harness.eq_int("all unknown and waiting choices retained", checked_choices, 7)
+  harness.edit_json(receipts, {jobs: page.set("jobs", [seed.set("status", null)]).set("total_count", 1)})
+  harness.exited("null status is an invalid receipt", harness.invoke(ctx, ["inspect", "--receipts", receipts.display()])?, 2)
+  let backend = fetch_job(10, "Backend")?
+  let other_jobs = [fetch_job(11, "select tests")?, fetch_job(12, "backend test (1)")?]
+  for choice in [
+    {status: "future_status", conclusion: "success", verdict: "running"},
+    {status: "completed", conclusion: "future_conclusion", verdict: "running"},
+    {status: "completed", conclusion: "timed_out", verdict: "timed_out"},
+  ] {
+    let gate_job = backend.set("status", choice.status).set("conclusion", choice.conclusion)
+    harness.edit_json(receipts, {jobs: page.set("jobs", [gate_job, @other_jobs]).set("total_count", 3)})
+    harness.succeeded("collect raw provider choice", collect_receipts(ctx, receipts, [], harness.SHA_A)?)
+    let evidence = evidence_of(ctx)?
+    harness.eq_str("gate verdict unchanged", harness.at_str(evidence, ["gates", "Backend", "state"])?, choice.verdict)
+    let observations = harness.at_list(evidence, ["gates", "Backend", "observations"])?
+    harness.eq_int("one action observation", observations.len(), 1)
+    harness.eq_str("gate raw status", harness.at_str(observations[0], ["state"])?, choice.status)
+    harness.eq_str("gate raw conclusion", harness.at_str(observations[0], ["conclusion"])?, choice.conclusion)
+  }
   harness.finish(ctx)
 }
 
@@ -790,6 +865,7 @@ proc main_tests(suite: harness.Suite) -> Int {
   failures += harness.report("HTTP does not replay POST or follow redirects", test_direct_http_boundaries(suite))
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
   failures += harness.report("compare complete shards within the same attempt", test_shard_cost(suite))
+  failures += harness.report("inspect provider timing choices", test_inspect_provider_choices(suite))
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
   failures += harness.report("fetch and inspect a combined merge group", test_merge_group(suite))
   failures += harness.report("unassigned cancellations", test_unassigned_cancellations(suite))

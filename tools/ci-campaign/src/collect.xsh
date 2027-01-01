@@ -846,7 +846,7 @@ export proc collect(opts: cmdline.Opts) -> Result[Int, Error] {
   }
   var skipped_names: List[Str] = []
   for receipt in designated {
-    if receipt.conclusion == "skipped" and !(receipt.name in skipped_names) { skipped_names = skipped_names.push(receipt.name) }
+    if receipt.result == .JobSkipped and !(receipt.name in skipped_names) { skipped_names = skipped_names.push(receipt.name) }
   }
   var check_rows: List[Any] = []
   for row in inputs.checks { check_rows = check_rows.push(summarize_check(row)) }
@@ -939,25 +939,25 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     }
     if receipt.run_attempt != attempt { continue }
     selected += [receipt]
-    let successful = receipt.status == "completed" and receipt.conclusion == "success"
-    let cancelled = receipt.status == "completed" and (receipt.conclusion ?? "") in ["cancelled", "canceled"]
+    let successful = receipt.timing == .JobCompleted and receipt.result == .JobSuccess
+    let cancelled = receipt.timing == .JobCompleted and receipt.result == .JobCancelled
     let raw_wait = observe.step_duration(receipt.created_at, receipt.started_at)
     let runner_name = jv.member(job, "runner_name")
     let empty_steps = if let Ok(steps) = jv.member(job, "steps").require(List[Any]) { steps.is_empty() } else { false }
     let unassigned = cancelled and jv.strict_int(jv.member(job, "runner_id")) == 0 and "runner_name" in job and (runner_name == null or runner_name == "") and empty_steps and receipt.created_at != null and receipt.created_at == receipt.started_at and raw_wait == 0.0
     if unassigned { unassigned_ids += [receipt.id] }
     let raw_elapsed = observe.step_duration(receipt.started_at, receipt.completed_at)
-    let elapsed = if !unassigned and receipt.status == "completed" and receipt.conclusion != "skipped" and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
+    let elapsed = if !unassigned and receipt.timing == .JobCompleted and receipt.result != .JobSkipped and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
     # A queued provider row can carry a placeholder started_at equal to created_at.
     # Report only its observed waiting age, never a completed start interval.
-    let waiting = (receipt.status ?? "") in ["queued", "waiting", "pending", "requested"]
+    let waiting = receipt.timing == .JobWaiting
     let observed = jv.opt_str_field(bundle, "fetched_at")
     let observed_wait = observe.step_duration(receipt.created_at, observed)
     let observed_running = observe.step_duration(receipt.started_at, observed)
-    let wait_seconds = if !unassigned and !waiting and receipt.conclusion != "skipped" and raw_wait != null and raw_wait >= 0.0 { raw_wait } else { null }
+    let wait_seconds = if !unassigned and !waiting and receipt.result != .JobSkipped and raw_wait != null and raw_wait >= 0.0 { raw_wait } else { null }
     let cancellation_wait = if unassigned and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
     let waiting_age = if waiting and observed_wait != null and observed_wait >= 0.0 { observed_wait } else { null }
-    let running_age = if receipt.status == "in_progress" and wait_seconds != null and observed_running != null and observed_running >= 0.0 { observed_running } else { null }
+    let running_age = if receipt.timing == .JobRunning and wait_seconds != null and observed_running != null and observed_running >= 0.0 { observed_running } else { null }
     if let shard = observe.shard(receipt.name, jv.member(job, "labels"), if successful { elapsed } else { null }) {
       shards += [shard]
     }
@@ -965,7 +965,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     if let seconds = elapsed {
       timed_seconds += seconds
       timed_jobs += 1
-      if receipt.conclusion == "failure" { failed_seconds += seconds }
+      if receipt.result == .JobFailure or receipt.result == .JobTimedOut { failed_seconds += seconds }
       if cancelled { cancelled_seconds += seconds }
     }
     value = value.set("duration_s", elapsed).set("job_created_to_started_s", wait_seconds).set("job_created_to_cancelled_s", cancellation_wait).set("waiting_as_of_receipt_s", waiting_age).set("running_as_of_receipt_s", running_age)
@@ -1022,7 +1022,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
         let delta = observe.step_duration(producer.completed_at, consumer.started_at)
         let consumer_wait = observe.step_duration(consumer.created_at, consumer.started_at)
         let producer_run = observe.step_duration(producer.started_at, producer.completed_at)
-        let known = !(producer.id in unassigned_ids) and !(consumer.id in unassigned_ids) and producer.status == "completed" and producer.conclusion != "skipped" and (consumer.status ?? "") in ["completed", "in_progress"] and consumer.conclusion != "skipped" and delta != null and delta >= 0.0 and consumer_wait != null and consumer_wait >= 0.0 and producer_run != null and producer_run >= 0.0
+        let known = !(producer.id in unassigned_ids) and !(consumer.id in unassigned_ids) and producer.timing == .JobCompleted and producer.result != .JobSkipped and (consumer.timing == .JobCompleted or consumer.timing == .JobRunning) and consumer.result != .JobSkipped and delta != null and delta >= 0.0 and consumer_wait != null and consumer_wait >= 0.0 and producer_run != null and producer_run >= 0.0
         yield {
           producer_id: producer.id, producer_name: producer.name, consumer_id: consumer.id, consumer_name: consumer.name,
           producer_completed_at: producer.completed_at, consumer_started_at: consumer.started_at,

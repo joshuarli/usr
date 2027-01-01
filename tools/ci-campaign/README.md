@@ -41,9 +41,15 @@ this cost once per run and attempt, even if several PRs share it. A group
 check provides no evidence of individual PR integration or publication.
 
 For every event, `attempt_cost` totals completed jobs with valid execution
-intervals before `--limit`. It reports timed jobs, observed job seconds,
-and the portions spent in failed and cancelled jobs. A cancelled job with
-runner ID zero, an explicitly empty or null runner name, no steps and a start
+intervals before `--limit`, excluding skipped and proven unassigned jobs.
+`failed_job_seconds` counts failures and timeouts (`failure`, `timed_out`).
+`cancelled_job_seconds` counts both `cancelled` and `canceled`. A completed
+job with any other or missing conclusion contributes only to the total.
+An unfamiliar status leaves completion and waiting unknown. A missing or null
+status invalidates the receipt. Job output preserves the provider's raw
+status and conclusion.
+
+A cancelled job with runner ID zero, an empty or null runner name, no steps and a start
 identical to creation contributes only to `unassigned_cancellations`. Its
 `job_created_to_cancelled_s` measures waiting when both timestamps are valid.
 Missing runner evidence leaves the provider interval unattributed to a cause.
