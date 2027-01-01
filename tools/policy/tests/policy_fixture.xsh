@@ -24,19 +24,20 @@ export pure all_switches(value: Bool) -> List[data.SwitchState] {
 
 ## Every switch on.
 export pure enabled() -> data.Policy {
-  data.policy_for(all_switches(true))
+  data.policy_for(all_switches(true), data.ROUTE_IDS)
 }
 
 ## Every switch on except those named.
 export pure without(names: List[data.Switch]) -> data.Policy {
   var switches = all_switches(true)
   for name in names { switches = data.with_switch(switches, name, false) }
-  data.policy_for(switches)
+  data.policy_for(switches, data.ROUTE_IDS)
 }
 
-## The switches as harnesses.json text.
-export pure switches_json(switches: List[data.SwitchState]) -> Str {
-  "{\n" + [f"    \"{state.id}\": {state.on}" for state in switches].join(",\n") + "\n}\n"
+## The switches and route order of a policy as harnesses.json text.
+export pure switches_json(policy: data.Policy) -> Result[Str, Error] {
+  let order = f"    \"{data.ROUTE_ORDER}\": {json.encode([f"{id}" for id in policy.routeOrder])?}"
+  Ok("{\n" + [@[f"    \"{state.id}\": {state.on}" for state in policy.switches], order].join(",\n") + "\n}\n")
 }
 
 ## Writes a policy's projections and switches below root and returns the paths.
@@ -47,7 +48,9 @@ export proc populate(source: Path, root: Path, policy: data.Policy) -> Result[Li
     path.dirname().mkdir(parents: true)?
     path.write(output.content)?
   }
-  fp"{root}/harnesses.json".write(switches_json(policy.switches))?
+  let bootstrap = generate_core.BOOTSTRAP
+  fp"{root}/{bootstrap}".write(fp"{source}/{bootstrap}".read_text()?)?
+  fp"{root}/harnesses.json".write(switches_json(policy)?)?
   Ok([output.path for output in outputs])
 }
 
@@ -103,7 +106,8 @@ export proc document(policy: data.Policy) -> Result[Any, Error] {
 
 ## The policy an edited JSON export describes, under the given switches.
 export proc from_document(doc: Any, switches: List[data.SwitchState]) -> Result[data.Policy, Error] {
+  let order = json.get(doc, ["routeOrder"], null).require(List[data.RouteId])?
   let routes = json.get(doc, ["rootRoutes"], null).require(Map[List[RoutePin]])?
-  Ok(data.Policy(switches:, routes: {[tier]: [route_of(pin) for pin in routes[tier]] for tier in routes.keys()},
+  Ok(data.Policy(switches:, routeOrder: order, routes: {[tier]: [route_of(pin) for pin in routes[tier]] for tier in routes.keys()},
     devinSession: json.get(doc, ["devinSession"], null).require(data.DevinSession)?, pins: doc.require(data.Pins)?))
 }

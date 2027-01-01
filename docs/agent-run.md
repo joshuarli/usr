@@ -30,6 +30,23 @@ agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-n
 | Permissions | Uses `$CODEX_HOME/config.toml` when top-level `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; otherwise passes `--dangerously-bypass-approvals-and-sandbox` | Always passes `--dangerously-skip-permissions` | `--permission-mode bypassPermissions`, or with `--only-mcp` no tools but those of its servers |
 | Where it runs | locally, blocking, or over `--host` in tmux | locally, blocking, or over `--host` in tmux | always in tmux, on `--host` or on this machine; `run` returns at once |
 
+## Resource warnings
+
+Local Codex and agy launches and resumes report the running state, optional
+timeout in seconds, and final completion or timeout to Stats. Unbounded runs
+also report increases in the event file size every ten seconds. Timed launches
+keep the runtime's timeout handling and report only the initial and final byte
+counts. No event contents are sent. Quiet output and high CPU alone cannot
+establish a stall. Older collectors still receive the original registration.
+Remote Codex and agy lanes report the requested timeout as a deadline hint.
+The remote script does not enforce it. Each tmux turn reports its initial
+and final event byte counts. Claude reports completion before keeping the
+pane open for background work.
+
+Each lane registers with the [Stats](https://github.com/joshuarli/stats) collector of the host it runs on (`stats register`), so the memory that its processes use is attributed to the run. The launcher registers itself for a codex or agy lane on this machine; a lane in tmux registers its script and records that pid in `pid` beside its other files on the host. `agent-run wait` asks at most every 2 seconds for warnings that the waiting session was not told. For a lane on another host it runs `stats warnings` there over ssh and passes the answer to the local `usr-hook lane --from HOST`. When there is a warning, `wait` prints it on stderr and exits 5. The lane keeps running: act on the warning, then wait again. Each episode ends a wait once per session.
+
+Nothing changes on a host without the collector. While ssh to a host fails, `wait` reports that failure and no warnings.
+
 ## Remote runs (`--host`)
 
 With `--host HOST`, `agent-run run` copies the brief to `<cwd>/.work/tmp/agent-run/<run-name>` on the host, resolves absolute paths for `tmux` and the harness binary through `ssh ... sh -c`, and starts a detached `tmux` session named `agent-run-<run-name>`. Every ssh call is non-interactive (`BatchMode=yes`, `ConnectTimeout=10`) and bounded by a timeout. `agent-run status` and `agent-run wait` read the host's `events.jsonl`, `exit_code`, `tmux` liveness, and rollout/transcript evidence over `ssh` and refresh the local `run.json`. `localhost`, `127.0.0.1` and `::1` name this machine: the same scripts run through `sh -c` with no ssh. With a remote host `--cwd` must be an absolute path (a relative one would not name the same directory there), and a host that starts with `-` is refused (ssh also gets `--` before the host).
@@ -94,7 +111,13 @@ So **the waiting-phrase check is the primary signal** for a lane that ended whil
 4. The PR base is fetched when its commit is not local yet, then `git diff --check` over `baseRefOid...headRefOid` must be clean.
 5. The PR is open, not draft, and `MERGEABLE` (`UNKNOWN` is retryable with exit code 5). Every check on the head SHA must have concluded success, skipped or neutral. `--ignore-check NAME` ignores one check by exact, case-sensitive name (repeatable), for deferred jobs such as macOS builds. No checks reported is pending unless `--allow-no-checks` is given. Pending checks refuse with exit code 5 so a caller can wait. A rerun on a PR that has since merged at the checked head is not refused for state: it requires a valid merge commit and closes out from that merge without calling `gh pr merge` again.
 
-If every check passes, `accept` runs `gh pr merge --repo OWNER/REPO --merge --match-head-commit <checked head SHA>` (never squash or rebase), so a head that moved after the checks is refused by `gh`. It then re-reads the PR even when the merge call failed or timed out: a `MERGED` PR continues to closeout only if its `headRefOid` still equals the checked head SHA; an `OPEN` PR (for example auto-merge or a merge queue left pending), distinguished by its `autoMergeRequest`, exits 5 as retryable and nothing is retired. On a verified merge it records the merge commit, fetches `origin`, deletes the remote branch with a lease (`git push --force-with-lease=refs/heads/<branch>:<head_sha> origin --delete refs/heads/<branch>`) so a later push is not deleted, treats a remote ref already gone after a merge as already deleted, and retires the worktree with `worktree-retire <wt> --into <merge-sha> --discard-ignored`. If retirement is blocked by paths owned by another uid (container output), the paths and the exact remediation command from `worktree-retire` are reported and neither `sudo` nor `docker` is run. The outcome (`accept.merge_sha`, `accept.checks`, `accept.retire`, and `accept.claim`) is written to `run.json`; a check refusal or `--dry-run` mutates nothing. A failure after the merge still prints the human summary with the merge SHA.
+Before submitting an open PR, `accept` checks for scheduled auto-merge and
+reads queue membership through the same authenticated `gh` account. An
+existing queue entry or scheduled merge exits 5 without another submission.
+Unavailable membership, a changed head or a changed PR state prevents
+submission. A queue entry can stay pending while its group rebuilds.
+
+If every check passes, `accept` runs `gh pr merge --repo OWNER/REPO --merge --match-head-commit <checked head SHA>` (never squash or rebase), so a head that moved after the checks is refused by `gh`. It then re-reads the PR even when the merge call failed or timed out: a `MERGED` PR continues to closeout only if its `headRefOid` still equals the checked head SHA; an `OPEN` PR (for example auto-merge or a merge queue left pending), confirmed by `autoMergeRequest` or queue membership at the checked head, exits 5 as retryable and nothing is retired. On a verified merge it records the merge commit, fetches `origin`, deletes the remote branch with a lease (`git push --force-with-lease=refs/heads/<branch>:<head_sha> origin --delete refs/heads/<branch>`) so a later push is not deleted, treats a remote ref already gone after a merge as already deleted, and retires the worktree with `worktree-retire <wt> --into <merge-sha> --discard-ignored`. If retirement is blocked by paths owned by another uid (container output), the paths and the exact remediation command from `worktree-retire` are reported and neither `sudo` nor `docker` is run. The outcome (`accept.merge_sha`, `accept.checks`, `accept.retire`, and `accept.claim`) is written to `run.json`; a check refusal or `--dry-run` mutates nothing. A failure after the merge still prints the human summary with the merge SHA.
 
 For `--host` runs the worktree checks and retirement run on that host through the same bounded `ssh` helpers used by `status` and `wait`. If the run record has a `claim` object (`{"target": "...", "name": "..."}`), `accept` releases it with `fleet claim release TARGET --as NAME` when `fleet` is on `PATH`; otherwise it reports `claim not released` without failing.
 

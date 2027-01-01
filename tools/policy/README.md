@@ -1,7 +1,19 @@
 # Model policy projections
 
 [`harnesses.json`](../../harnesses.json) is the single on/off control for every
-harness, subscription provider and the shared bridge. Flip one boolean, then run `make generate`.
+harness, subscription provider and the shared bridge, and it sets the [order of the bridge routes](#route-order).
+Flip one boolean or move one route, then run `make generate`.
+
+Generation and `generate --check` reject a rendered Codex or Claude lean
+contract that reaches the startup byte limit including its bootstrap.
+The error identifies the projection and combined size before any writes.
+Adjust the shared rule or authored contract at its source.
+
+`sh tools/policy/policy.sh generate --contracts` prints the checkout-relative
+paths for normal and lean projections, bootstrap, entry links, Claude child
+and River contracts, plus the exclusive lean byte limit. This read-only
+inventory describes expected paths. Run the instruction tests to check
+the installed layout in the checkout.
 Disabled harnesses disappear from shared instructions, delegation tables and
 native reopen commands; their configured pins and authored definitions remain in
 source so enabling the same switch restores them. Read-only transcript locations
@@ -12,17 +24,27 @@ guards read the switches directly. `opencode-go` controls the headless provider
 independently of the native `opencode` harness, while `pi` disables all SDK lanes.
 No enabled route means a blocked tier; generation never invents a replacement.
 `fx-worker` is an independent feature switch for the FX worker runtime:
-with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX on OpenCode Go first on
-`scout`, `mechanic` and `worker`, followed by FX on the Vercel Token Pass gateway (while `vercel-token-pass` is on), Codex, Pi OpenCode Go, Pi Vercel Token Pass and the
-terminal OpenRouter route. It is on by
-default; with `fx-worker: false` (and `xfx-worker` off), generated routes match the Codex/Pi ladder.
+with `fx`, `opencode-go` and `fx-worker` enabled, `scout`, `mechanic` and `worker` admit FX on
+OpenCode Go and, while `vercel-token-pass` is on, FX on the Vercel Token Pass gateway. It is on by default.
 `xfx-worker` is an independent, off-by-default feature switch for the opt-in XFX worker runtime:
-with `xfx`, `opencode-go` and `xfx-worker` enabled, admission puts XFX routes first on
-`scout`, `mechanic`, `worker` and `expert`, ahead of the existing ladder, and the FX-first description above then applies only to the routes after them. The XFX routes are ordered OpenCode Go, then the dedicated-key `gateway` (while `vercel-token-pass` is on), then the dedicated-key `openrouter` ZDR route (while `openrouter` is on), then, on `scout`, `mechanic` and `worker` only, the opt-in `subscription` broker route (while the off-by-default `xfx-subscription` is on). `expert` never admits the subscription route, whose single pinned effort is High. With any of `xfx`, `opencode-go` or `xfx-worker` off, `expert` keeps its Pi-only routes unchanged: OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order; with them on, the XFX OpenCode Go Max, gateway Max and OpenRouter Max routes precede those Pi routes. The XFX worker path itself is carried by the xfx-worker bridge PR, which
+with `xfx`, `opencode-go` and `xfx-worker` enabled, `scout`, `mechanic`, `worker` and `expert` admit XFX on OpenCode Go, the dedicated-key `gateway` (while `vercel-token-pass` is on) and the dedicated-key `openrouter` ZDR route (while `openrouter` is on). `scout`, `mechanic` and `worker` also admit the `subscription` broker route while the off-by-default `xfx-subscription` is on; `expert` never does, because the single pinned effort of that route is High. The XFX worker path itself is carried by the xfx-worker bridge PR, which
 consumes these pins and switches. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
 The [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) adds independent `xfx`, `xfx-worker` and `xfx-subscription` switches, all off by default; the `xfx` capability row and resume command are generated now, and the opt-in XFX worker routes are projected from the same typed policy when `xfx`, `opencode-go` and `xfx-worker` are enabled. `xfx-subscription` gates the Sign in with ChatGPT subscription provider route (XFX X6), keeping usr policy as the authority over the single pinned model, single effort and local `XfxSubscriptionBudgets`; the generated subscription profile uses broker auth and a loopback placeholder, so trusted credentials never appear in config. The retired `pi` and `codex` switches stay in the typed switch set off as historical switches; `fx` and `fx-worker` keep their current defaults and enabling `xfx`, `xfx-worker` or the subscription route is opt-in only.
+
+## Route order
+
+`bridge-route-order` in `harnesses.json` ranks the bridge routes, first choice first, for all four tiers. To prefer
+another route, move its line and run `make generate`; no code changes. A route is named by its executor and provider:
+`pi:openai` is direct OpenAI API credit, `fx:gateway` is FX on the Vercel Token Pass.
+
+The list names every route once, including those that are switched off, so a switch never needs an edit of the order.
+Each tier uses only the routes that its switches and pins allow. `pi:openrouter` stays last, because its spend gates
+apply to a terminal route. Generation and the bridge refuse any other list. The bridge reads the order at each
+admission and fallback, so a running worker keeps its route and falls back in the new order.
+
+## Other switches
 
 `subagent-bridge` is an independent feature switch. When false, it
 removes bridge routes and managed MCP registrations, makes Claude sync remove

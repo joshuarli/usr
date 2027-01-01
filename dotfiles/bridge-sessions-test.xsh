@@ -12,6 +12,7 @@ const CASES = [
   "campaign-lists-sessions-of-every-root", "campaign-acknowledges-sessions", "campaign-keeps-every-acknowledgement-made-at-once", "campaign-honours-its-timeout",
   "campaign-refuses-wrong-arguments", "campaign-waits-for-the-next-end", "campaign-snapshots-mark-missing-evidence",
   "campaign-reports-scope-facts-and-partial-work", "the-bridge-switch-stops-only-campaign",
+  "watch-ends-early-with-a-resource-warning", "watch-outlasts-one-wait",
 ]
 const NONE = "usrw_01234567-89ab-cdef-0123-4567890000ff"
 const PI_ID = "ses_0123456789abcdef0123456789abcdef"
@@ -25,6 +26,7 @@ defer { scratch.close()? }
 let temp = scratch.host_path()?.resolve()?
 let checkout = fp"{temp}/checkout"
 let paced = fp"{temp}/paced"
+let quick = fp"{temp}/quick"
 let state_home = fp"{temp}/state"
 
 proc settings(extra: Map[Str]) -> Map[Str] {
@@ -266,8 +268,8 @@ proc wrong_arguments_print_usage() -> Result[Unit, Error] {
   Ok()
 }
 
-proc ask(question: Str, run_id: Str) -> Result[Unit, Error] {
-  let requests = fp"{temp}/supervisor/supervisor-channels/{run_id}-worker-0/requests"
+proc ask(question: Str, run_id: Str, root: Path = temp / "supervisor") -> Result[Unit, Error] {
+  let requests = root / f"supervisor-channels/{run_id}-worker-0/requests"
   requests.mkdir()?
   (requests / f"{QUESTION}.json").write(json.encode({
     type: "subagent.supervisor.request", id: QUESTION, createdAt: time.now(), expiresAt: time.now() + 60000, reason: "need_decision",
@@ -284,7 +286,12 @@ proc watch_reports_a_pending_question() -> Result[Unit, Error] {
   ask("  Choose the\n migration order. ", "run_q")?
   printed(["watch", lane.root.display(), id], 5, f"pending question {QUESTION} (need_decision): Choose the migration order.\n"
           + f"answer: subagent-bridge reply {json.encode(lane.cwd.display())?} {id} {QUESTION} REPLY_FILE\n")?
-  xsh_test.same("questions", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions", 0, "id"])?)?, f"\"{QUESTION}\"")
+  xsh_test.same("questions", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions", 0, "id"])?)?, f"\"{QUESTION}\"")?
+  let private = lane.directory / "pi-sessions/direct-runs"
+  fp"{lane.directory}/pi.admission.json".write(json.encode({runId: "run_d", asyncDir: f"{private}/async-subagent-runs/run_d"})?)?
+  xsh_test.same("another run's question", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions"])?)?, "[]")?
+  ask("Skip the push?", "run_d", private)?
+  xsh_test.same("a private channel", json.encode(json.get(snapshot(["inspect", lane.root.display(), id])?, ["pending_questions", 0, "id"])?)?, f"\"{QUESTION}\"")
 }
 
 proc watch_backs_off_until_the_session_changes() -> Result[Unit, Error] {
@@ -314,6 +321,29 @@ esac
   xsh_test.same_int("watch", outcome(ran)?, 0)?
   xsh_test.same("output", ran.out.read_text()?, "finished: succeeded\nlate proof\n")?
   xsh_test.same("waits", naps.read_text()?, "15s\n30s\n1m\n1m\n15s\n30s\n")
+}
+
+proc watch_outlasts_one_wait() -> Result[Unit, Error] {
+  let lane = new_lane("outlast")?
+  let worker = xsh_test.hold("600")?
+  let id = codex_lane(lane, 1, worker.pid, tool("Wait")?)?
+  let ran = background(quick, ["watch", lane.root.display(), id], fp"{temp}/outlast.out")?
+  time.sleep(3s)?
+  let _ = codex_lane(lane, 1, gone()?, succeeded("late proof")?)?
+  let code = outcome(ran)?
+  xsh_test.same_int(f"watch: {fp"{ran.out}.err".read_text()?}", code, 0)?
+  xsh_test.same("output", ran.out.read_text()?, "finished: succeeded\nlate proof\n")
+}
+
+proc watch_ends_early_with_a_resource_warning() -> Result[Unit, Error] {
+  let lane = new_lane("resource")?
+  let worker = xsh_test.hold("600")?
+  let id = codex_lane(lane, 1, worker.pid, tool("Wait")?)?
+  let home = fp"{temp}/resource-home"
+  let hook = fp"{home}/.local/bin/usr-hook"
+  hook.parent().mkdir()
+  xsh_test.write_exec(hook, f"#!/bin/sh\n[ \"$*\" = 'lane {worker.pid}' ] && echo 'memory is growing'\n")?
+  printed(["watch", lane.root.display(), id], 6, "memory is growing\nThe worker is still running. Watch it again after you act on this.\n", {HOME: home.display()})
 }
 
 proc watch_tells_about_a_running_tool_at_once() -> Result[Unit, Error] {
@@ -604,8 +634,8 @@ proc switched_off(root: Str, id: Str) -> Result[Unit, Error] {
   printed(["watch", "--state", root, id], 0, "succeeded\n")
 }
 
-proc change_pace(name: Str, old: Str, next: Str) -> Result[Unit, Error] {
-  let location = fp"{paced}/tools/subagent-bridge/src/{name}"
+proc change_pace(name: Str, old: Str, next: Str, tree: Path = paced) -> Result[Unit, Error] {
+  let location = fp"{tree}/tools/subagent-bridge/src/{name}"
   let text = location.read_text()?
   xsh_test.same_int(f"{old} in {name}", text.split(old).len(), 2)?
   location.write(text.replace(old, with: next))?
@@ -621,6 +651,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "wrong-arguments-print-usage" => wrong_arguments_print_usage()
     "watch-reports-a-pending-question" => watch_reports_a_pending_question()
     "watch-backs-off-until-the-session-changes" => watch_backs_off_until_the_session_changes()
+    "watch-ends-early-with-a-resource-warning" => watch_ends_early_with_a_resource_warning()
+    "watch-outlasts-one-wait" => watch_outlasts_one_wait()
     "watch-tells-about-a-running-tool-at-once" => watch_tells_about_a_running_tool_at_once()
     "ended-sessions-release-only-their-own-lease" => ended_sessions_release_only_their_own_lease()
     "removed-worktrees-are-still-reported" => removed_worktrees_are_still_reported()
@@ -641,7 +673,10 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 bridge_checkout.install(source, checkout)?
 bridge_checkout.install(source, paced)?
-change_pace("watch.xsh", "time.sleep(delay)?", "let _ = process.run(process.command_argv(\"nap\", [\"nap\", f\"{delay}\"]))?")?
+change_pace("watch.xsh", "let news = pause(observation.pid, delay)?", "let news = \"\"\n    let _ = process.run(process.command_argv(\"nap\", [\"nap\", f\"{delay}\"]))?")?
+bridge_checkout.install(source, quick)?
+change_pace("watch.xsh", "const POLL = 15s", "const POLL = 150ms", quick)?
+change_pace("watch.xsh", "const RESOURCE_POLL = 2s", "const RESOURCE_POLL = 100ms", quick)?
 change_pace("campaign.xsh", "const POLL_MS = 10000", "const POLL_MS = 50")?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0

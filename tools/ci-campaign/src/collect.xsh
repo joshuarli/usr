@@ -923,8 +923,13 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
   var rows: List[Map[Any]] = []
   for item in raw { rows = rows.push(jv.as_object(item, "receipts job")?) }
   reject_duplicates("jobs", rows)?
-  var selected: List[evidence.JobReceipt] = []
+  var timed_seconds = 0.0
+  var timed_jobs = 0
+  var failed_seconds = 0.0
+  var cancelled_seconds = 0.0
+  var unassigned_count = 0
   var ranked: List[InspectJob] = []
+  var shards: List[observe.Shard] = []
   for i in range(rows.len()) {
     let job = rows[i]
     let receipt = evidence.job_receipt(job, "receipts job " + f"{i}")?
@@ -932,23 +937,43 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
       return Err(invalid("receipt job does not match its repository, run, head or attempt"))
     }
     if receipt.run_attempt != attempt { continue }
-    selected += [receipt]
-    let successful = receipt.status == "completed" and receipt.conclusion == "success"
+    let timing = job_timing(receipt.status)
+    let conclusion = job_conclusion(receipt.conclusion)
+    let successful = timing == .JobCompleted and conclusion == .JobSuccess
+    let cancelled = timing == .JobCompleted and conclusion == .JobCancelled
+    let raw_wait = observe.step_duration(receipt.created_at, receipt.started_at)
+    let runner_name = jv.member(job, "runner_name")
+    let empty_steps = if let Ok(steps) = jv.member(job, "steps").require(List[Any]) { steps.is_empty() } else { false }
+    let unassigned = cancelled and jv.strict_int(jv.member(job, "runner_id")) == 0 and "runner_name" in job and (runner_name == null or runner_name == "") and empty_steps and receipt.created_at != null and receipt.created_at == receipt.started_at and raw_wait == 0.0
+    if unassigned { unassigned_count += 1 }
     let raw_elapsed = observe.step_duration(receipt.started_at, receipt.completed_at)
-    let elapsed = if receipt.status == "completed" and receipt.conclusion != "skipped" and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
+    let elapsed = if !unassigned and timing == .JobCompleted and conclusion != .JobSkipped and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
     # A queued provider row can carry a placeholder started_at equal to created_at.
     # Report only its observed waiting age, never a completed start interval.
-    let waiting = (receipt.status ?? "") in ["queued", "waiting", "pending", "requested"]
+    let waiting = timing == .JobWaiting
     let observed = jv.opt_str_field(bundle, "fetched_at")
-    let raw_wait = observe.step_duration(receipt.created_at, receipt.started_at)
     let observed_wait = observe.step_duration(receipt.created_at, observed)
     let observed_running = observe.step_duration(receipt.started_at, observed)
-    let wait_seconds = if !waiting and receipt.conclusion != "skipped" and raw_wait != null and raw_wait >= 0.0 { raw_wait } else { null }
+    let wait_seconds = if !unassigned and !waiting and conclusion != .JobSkipped and raw_wait != null and raw_wait >= 0.0 { raw_wait } else { null }
+    let cancellation_wait = if unassigned and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
     let waiting_age = if waiting and observed_wait != null and observed_wait >= 0.0 { observed_wait } else { null }
-    let running_age = if receipt.status == "in_progress" and wait_seconds != null and observed_running != null and observed_running >= 0.0 { observed_running } else { null }
+    let running_age = if timing == .JobRunning and wait_seconds != null and observed_running != null and observed_running >= 0.0 { observed_running } else { null }
+    if let shard = observe.shard(receipt.name, jv.member(job, "labels"), if successful { elapsed } else { null }) {
+      shards += [shard]
+    }
     var value = summarize_job(job, receipt)?
-    value = value.set("duration_s", elapsed).set("job_created_to_started_s", wait_seconds).set("waiting_as_of_receipt_s", waiting_age).set("running_as_of_receipt_s", running_age)
-    ranked = ranked.push(InspectJob(id: receipt.id, rank: (0.0 - ((elapsed ?? -1.0) * 1000.0)).floor()?, retain: !successful or elapsed == null, value: value))
+    if let seconds = elapsed {
+      timed_seconds += seconds
+      timed_jobs += 1
+      if conclusion == .JobFailure or conclusion == .JobTimedOut { failed_seconds += seconds }
+      if cancelled { cancelled_seconds += seconds }
+    }
+    value = value.set("duration_s", elapsed).set("job_created_to_started_s", wait_seconds).set("job_created_to_cancelled_s", cancellation_wait).set("waiting_as_of_receipt_s", waiting_age).set("running_as_of_receipt_s", running_age)
+    ranked += [InspectJob(
+      id: receipt.id, name: receipt.name, started_at: receipt.started_at, completed_at: receipt.completed_at,
+      started: wait_seconds != null and (timing == .JobCompleted or timing == .JobRunning), timed: elapsed != null,
+      rank: (0.0 - ((elapsed ?? -1.0) * 1000.0)).floor()?, retain: !successful or elapsed == null, value: value,
+    )]
   }
   if ranked.len() == 0 { return Err(invalid("receipt has no job observations for the selected attempt")) }
   var jobs: List[Map[Any]] = []
@@ -966,6 +991,13 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     event: jv.opt_str_field(run_doc, "event"), run_created_at: jv.opt_str_field(run_doc, "created_at"),
     fetched_at: jv.opt_str_field(bundle, "fetched_at"), observed_jobs: ranked.len(),
     omitted_successful_jobs: omitted, jobs: jobs,
+    shard_spreads: observe.shard_spreads(shards),
+    attempt_cost: {timed_jobs: timed_jobs, observed_job_seconds: timed_seconds, failed_job_seconds: failed_seconds, cancelled_job_seconds: cancelled_seconds, unassigned_cancellations: unassigned_count},
+  }
+  if run_scope(run_doc) == .MergeGroup {
+    report = report.set("merge_group", {
+      combined_sha: head, timed_jobs: timed_jobs, observed_job_seconds: timed_seconds,
+    })
   }
   let log_flags = cmdline.repeated(opts, "job_log") ?? []
   if !log_flags.is_empty() {
@@ -974,7 +1006,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     for flag in log_flags {
       let parts = flag.split("=", 1)
       return Err(invalid("--job-log expects ID=PATH")) when parts.len() != 2 or parts[1] == ""
-      let job = inspect_job(selected, parts[0])?
+      let job = inspect_job(ranked, parts[0])?
       return Err(invalid("duplicate --job-log job ID")) when job.id in seen
       seen += [job.id]
       let restores = cache_log.parse(fp"{parts[1]}".read_text()?)?
@@ -988,13 +1020,11 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
       for flag in handoff_flags {
         let parts = flag.split(":")
         return Err(invalid("--handoff expects PRODUCER_ID:CONSUMER_ID")) when parts.len() != 2
-        let producer = inspect_job(selected, parts[0])?
-        let consumer = inspect_job(selected, parts[1])?
+        let producer = inspect_job(ranked, parts[0])?
+        let consumer = inspect_job(ranked, parts[1])?
         return Err(invalid("--handoff requires distinct jobs")) when producer.id == consumer.id
         let delta = observe.step_duration(producer.completed_at, consumer.started_at)
-        let consumer_wait = observe.step_duration(consumer.created_at, consumer.started_at)
-        let producer_run = observe.step_duration(producer.started_at, producer.completed_at)
-        let known = producer.status == "completed" and producer.conclusion != "skipped" and (consumer.status ?? "") in ["completed", "in_progress"] and consumer.conclusion != "skipped" and delta != null and delta >= 0.0 and consumer_wait != null and consumer_wait >= 0.0 and producer_run != null and producer_run >= 0.0
+        let known = producer.timed and consumer.started and delta != null and delta >= 0.0
         yield {
           producer_id: producer.id, producer_name: producer.name, consumer_id: consumer.id, consumer_name: consumer.name,
           producer_completed_at: producer.completed_at, consumer_started_at: consumer.started_at,
@@ -1008,7 +1038,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
   Ok(0)
 }
 
-proc inspect_job(jobs: List[evidence.JobReceipt], id: Str) -> Result[evidence.JobReceipt, Error] {
+proc inspect_job(jobs: List[InspectJob], id: Str) -> Result[InspectJob, Error] {
   let number = id.parse_int() ?? 0
   for job in jobs {
     return Ok(job) when job.id == number
@@ -1016,7 +1046,46 @@ proc inspect_job(jobs: List[evidence.JobReceipt], id: Str) -> Result[evidence.Jo
   Err(invalid("job ID is not in the selected receipt attempt: " + id))
 }
 
-type InspectJob = {id: Int, rank: Int, retain: Bool, value: Map[Any]}
+type InspectJob = {
+  id: Int, name: Str, started_at: Str?, completed_at: Str?, started: Bool, timed: Bool,
+  rank: Int, retain: Bool, value: Map[Any],
+}
+
+enum JobTiming { JobCompleted, JobRunning, JobWaiting, JobTimingUnknown }
+enum JobConclusion { JobSuccess, JobSkipped, JobFailure, JobTimedOut, JobCancelled, JobConclusionUnknown }
+
+pure job_timing(status: Str?) -> JobTiming {
+  match status ?? "" {
+    "completed" => .JobCompleted
+    "in_progress" => .JobRunning
+    "queued" => .JobWaiting
+    "waiting" => .JobWaiting
+    "pending" => .JobWaiting
+    "requested" => .JobWaiting
+    else => .JobTimingUnknown
+  }
+}
+
+pure job_conclusion(conclusion: Str?) -> JobConclusion {
+  match conclusion ?? "" {
+    "success" => .JobSuccess
+    "skipped" => .JobSkipped
+    "failure" => .JobFailure
+    "timed_out" => .JobTimedOut
+    "cancelled" => .JobCancelled
+    "canceled" => .JobCancelled
+    else => .JobConclusionUnknown
+  }
+}
+
+enum RunScope { MergeGroup, Ordinary }
+
+proc run_scope(run_doc: Map[Any]) -> RunScope {
+  match jv.opt_str_field(run_doc, "event") ?? "" {
+    "merge_group" => MergeGroup
+    else => Ordinary
+  }
+}
 
 ## Fetch a run's provider data into a receipts bundle.
 export proc fetch(opts: cmdline.Opts) -> Result[Int, Error] {
@@ -1040,6 +1109,9 @@ export proc fetch(opts: cmdline.Opts) -> Result[Int, Error] {
 proc fetch_bundle(repo: Str, run_number: Int, branch_option: Str?) -> Result[Map[Any], Error] {
   let client = ghapi.default_client()?
   let run_doc = ghapi.workflow_run(client, repo, run_number)?
+  if run_scope(run_doc) == .MergeGroup and (branch_option ?? "").trim() == "" {
+    return Err(invalid("merge_group requires --branch with the queue target branch"))
+  }
   let run_key = jv.strict_int(jv.member(run_doc, "id")) ?? 0
   let head_sha = jv.opt_str_field(run_doc, "head_sha") ?? ""
   let jobs = ghapi.workflow_jobs(client, repo, run_key)?

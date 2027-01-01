@@ -10,7 +10,7 @@ export error ToggleError = Refused
 ## The value a switch ended at and the paths that were staged.
 export type Change = {enabled: Bool, paths: List[Str]}
 
-type Current = {config: Str, switches: List[data.SwitchState]}
+type Current = {config: Str, switches: List[data.SwitchState], order: List[data.RouteId]}
 
 const CONFIG = "harnesses.json"
 
@@ -31,9 +31,10 @@ proc current_switches(root: Path) -> Result[Current, Error] {
   for notice in gate.notices { eprint f"policy toggle: {notice}" }
   let config = fp"{root}/{CONFIG}".read_text()?
   let switches = data.parse_switches(config)?
-  let stale = [output.path for output in generate_core.changed(generate_core.render_outputs(root, data.policy_for(switches))?)]
+  let order = data.parse_route_order(config)?
+  let stale = [output.path for output in generate_core.changed(generate_core.render_outputs(root, data.policy_for(switches, order))?)]
   return Err(refused("Stale policy outputs; run make generate, review and stage the outputs before toggling:\n" + stale.join("\n"))) when stale != []
-  Ok(Current(config:, switches:))
+  Ok(Current(config:, switches:, order:))
 }
 
 # Adding a whole file stages every edit in it, so an affected file with unstaged or untracked work is refused.
@@ -61,6 +62,6 @@ export proc set_switch(root: Path, id: data.Switch, value: Bool?) -> Result[Chan
   return Ok(Change(enabled, [])) when enabled == data.on(current.switches, id)
   let content = with_boolean(current.config, f"{id}", enabled, CONFIG)?
   let config = generate_core.Output(path: CONFIG, content:, previous: current.config)
-  let projections = generate_core.render_outputs(root, data.policy_for(data.with_switch(current.switches, id, enabled)))?
+  let projections = generate_core.render_outputs(root, data.policy_for(data.with_switch(current.switches, id, enabled), current.order))?
   Ok(Change(enabled, stage(root, [config, @projections])?))
 }

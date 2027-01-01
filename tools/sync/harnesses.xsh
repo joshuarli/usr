@@ -3,11 +3,13 @@
 ## The harnesses harnesses.json switches, without the bridge and the Devin free tier.
 export const HARNESS_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "fx", "grok", "muse", "opencode",
                             "opencode-go", "pi", "xfx"]
+## The member of harnesses.json that ranks the bridge routes; the model policy reads and validates it.
+export const ROUTE_ORDER = "bridge-route-order"
 ## The shared Pi subagent bridge switch; it does not disable any native harness.
 export const BRIDGE_ID = "subagent-bridge"
 ## Every switch harnesses.json must name, and nothing else.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free", "fx", "fx-worker",
-                           "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass", "xfx", "xfx-subscription", "xfx-worker"]
+                           "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "pi-codex-api", "subagent-bridge", "vercel-token-pass", "xfx", "xfx-subscription", "xfx-worker"]
 ## The command names harness-enabled accepts beside the switch IDs, each with the switch it means.
 export const CLI_HARNESSES = [["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
                               ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
@@ -47,9 +49,10 @@ export proc read_switches(root: Path) -> Result[Map[Bool], Error] {
   let text = location.read_text()?
   let value = json.decode(text) ?? { |failure| fail f"{location}: {failure.message}" }
   let object = value.require(Map[Any]) ?? { |failure| fail f"{location}: expected exactly the supported harness and bridge switches" }
-  if object.keys() != SWITCH_IDS { fail f"{location}: expected exactly the supported harness and bridge switches" }
+  if [key for key in object.keys() if key != ROUTE_ORDER] != SWITCH_IDS { fail f"{location}: expected exactly the supported harness and bridge switches" }
   var switches: Map[Bool] = {}
   for {key, value: item} in object {
+    continue when key == ROUTE_ORDER
     let enabled = item.require(Bool) ?? { |failure| fail f"{location}: harness switches must be booleans" }
     switches[key] = enabled
   }

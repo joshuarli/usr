@@ -4,10 +4,9 @@ use errors
 use jv
 use ordered
 use pyjson
+use stdlib.github
 use stdlib.redact
 
-## The public GitHub API.
-export const API_URL = "https://api.github.com"
 ## The GitHub app ID of Actions.
 export const GITHUB_ACTIONS_APP_ID = 15368
 ## The app ID GitHub uses for a check any app may satisfy.
@@ -15,8 +14,6 @@ export const ANY_APP_ID = -1
 
 const PUBLIC_HOST = "github.com"
 const ENTERPRISE_REST = "/api/v3"
-const API_VERSION = "2022-11-28"
-const TIMEOUT_SECONDS = 30
 const ATTEMPTS = 3
 const MAX_RETRY_DELAY_SECONDS = 60.0
 const MAX_REST_PAGES = 100
@@ -39,15 +36,13 @@ export enum TransportKind: Str {
 ## A way to send requests to GitHub.
 export type Transport = {kind: TransportKind, executable: Str, host: Str, token: Str?, api_url: Str}
 ## A GitHub reply.
-export type Response = {status: Int, headers: Map[Str], body: Str}
+export type Response = github.Response
 ## A GitHub client.
 export type Client = {transport: Transport, attempts: Int}
 ## The data and errors of a GraphQL reply.
 export type GraphQlResult = {data: Map[Any], errors: List[Str]}
 ## A check a branch requires.
 export type RequiredCheck = {context: Str, app_id: Int?, source: Str}
-
-type UrlParts = {scheme: Str, netloc: Str, hostname: Str, route: Str, query: Str}
 
 proc api_error(message: Str) -> Error {
   GhError.Api(redact.text(message))
@@ -73,54 +68,6 @@ proc is_digits(text: Str) -> Bool {
   }
 }
 
-proc first_of(text: Str, marks: List[Str]) -> Int {
-  var best = text.byte_len()
-  for mark in marks {
-    let at = text.find(mark)
-    if at != null and at < best { best = at }
-  }
-  best
-}
-
-proc split_url(url: Str) -> UrlParts {
-  var rest = url
-  var scheme = ""
-  let marker = rest.find("://")
-  if marker != null {
-    scheme = rest.byte_slice(0, marker).lower()
-    rest = rest.byte_slice(marker + 3)
-  }
-  let fragment = rest.find("#")
-  if fragment != null { rest = rest.byte_slice(0, fragment) }
-  let authority_end = first_of(rest, ["/", "?"])
-  let netloc = rest.byte_slice(0, authority_end)
-  let remainder = rest.byte_slice(authority_end)
-  let query_at = remainder.find("?")
-  var route = remainder
-  var query = ""
-  if query_at != null {
-    route = remainder.byte_slice(0, query_at)
-    query = remainder.byte_slice(query_at + 1)
-  }
-  var host = netloc
-  let at_sign = netloc.split("@")
-  if at_sign.len() > 1 { host = at_sign[at_sign.len() - 1] }
-  var hostname = host
-  if host.starts_with("[") {
-    let close = host.find("]")
-    if close != null { hostname = host.byte_slice(1, close - 1) }
-  } else {
-    let colon = host.find(":")
-    if colon != null { hostname = host.byte_slice(0, colon) }
-  }
-  UrlParts(scheme: scheme, netloc: netloc, hostname: hostname.lower(), route: route, query: query)
-}
-
-proc carries_credentials(url: Str) -> Bool {
-  let parts = split_url(url)
-  parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in ["127.0.0.1", "::1", "localhost"])
-}
-
 ## The URL-quoted form of a route segment.
 export pure quote(text: Str) -> Str {
   var out = ""
@@ -136,52 +83,21 @@ export pure quote(text: Str) -> Str {
   out
 }
 
-proc trim_slashes(url: Str) -> Str {
-  var trimmed = url
-  while trimmed.ends_with("/") { trimmed = trimmed.byte_slice(0, trimmed.byte_len() - 1) }
-  trimmed
-}
-
 pure rest_base(gh_host: Str) -> Str {
-  if gh_host == PUBLIC_HOST { API_URL } else { "https://" + gh_host + ENTERPRISE_REST }
+  if gh_host == PUBLIC_HOST { github.API_URL } else { "https://" + gh_host + ENTERPRISE_REST }
 }
 
-proc configured_api() -> Result[Str, Error] {
-  let api_url = trim_slashes(env.get("GITHUB_API_URL") ?? "")
-  let gh_host = (env.get("GH_HOST") ?? "").lower()
-  if gh_host == "" { return Ok(if api_url == "" { API_URL } else { api_url }) }
-  let named = rest_base(gh_host)
-  if api_url != "" and api_url != named {
-    return Err(api_error(f"GITHUB_API_URL is {api_url} but GH_HOST selects {named}; unset one"))
-  }
-  Ok(named)
-}
-
-proc host_token(api_url: Str) -> Str? {
-  let names = if api_url == API_URL { ["GH_TOKEN", "GITHUB_TOKEN"] } else { ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"] }
-  for name in names {
-    let token = env.get(name) ?? ""
-    if token != "" { return token }
-  }
-  null
-}
-
-## The transport the environment selects: gh when it is installed and can address the API host,
-## else HTTP. As in gh, GH_TOKEN and GITHUB_TOKEN belong to github.com; any other host takes
-## GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN.
+## Only gh can read its stored account when no host token is configured.
 export proc default_transport() -> Result[Transport, Error] {
-  let api_url = configured_api()?
-  let host = if api_url == API_URL { PUBLIC_HOST } else { split_url(api_url).netloc }
-  if api_url == rest_base(host) {
+  let connection = github.default_client()?
+  let host = github.host(connection)?
+  let api_url = connection.api_url
+  if connection.token == null and api_url == rest_base(host) {
     if let Ok(found) = process.which("gh") {
-      return Ok(Transport(kind: .GhCli, executable: found.display(), host: host, token: null, api_url: api_url))
+      return Ok(Transport(kind: .GhCli, executable: found.display(), host:, token: null, api_url:))
     }
   }
-  let token = host_token(api_url)
-  if token != null and !carries_credentials(api_url) {
-    return Err(api_error("refusing to send a GitHub token to " + api_url + "; the API URL must use https"))
-  }
-  Ok(Transport(kind: .Http, executable: "", host: host, token: token, api_url: api_url))
+  Ok(Transport(kind: .Http, executable: "", host:, token: connection.token, api_url:))
 }
 
 ## A client with the default retry budget.
@@ -192,11 +108,6 @@ export pure client_for(transport: Transport) -> Client {
 ## A client for the transport the environment selects.
 export proc default_client() -> Result[Client, Error] {
   Ok(client_for(default_transport()?))
-}
-
-## Whether the reply is a 2xx.
-export pure response_ok(response: Response) -> Bool {
-  response.status >= 200 and response.status < 300
 }
 
 ## The reply body as JSON, or null when it is empty.
@@ -251,7 +162,7 @@ proc parse_http_response(output: Str) -> Result[Response, Error] {
       if key in headers { headers = headers.set(key, (headers.get(key) ?? "") + ", " + value) } else { headers = headers.set(key, value) }
     }
   }
-  Ok(Response(status: status, headers: headers, body: output.byte_slice(position)))
+  Ok(github.Response(status:, headers:, body: output.byte_slice(position)))
 }
 
 proc send_gh(transport: Transport, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
@@ -281,54 +192,13 @@ proc send_gh(transport: Transport, method: Str, route: Str, body: Str?) -> Resul
   }
 }
 
-# GitHub Enterprise serves GraphQL at /api/graphql, beside its /api/v3 REST base.
-pure graphql_url(api_url: Str) -> Str {
-  if api_url.ends_with(ENTERPRISE_REST) {
-    api_url.byte_slice(0, api_url.byte_len() - ENTERPRISE_REST.byte_len()) + "/api/graphql"
-  } else {
-    api_url + "/graphql"
-  }
+pure http_client(client: Client) -> github.Client {
+  github.Client(api_url: client.transport.api_url, token: client.transport.token, attempts: client.attempts)
 }
 
-proc send_http(transport: Transport, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
-  var headers = [
-    {name: "Accept", value: "application/vnd.github+json"},
-    {name: "User-Agent", value: "repomod-ghapi"},
-    {name: "X-GitHub-Api-Version", value: API_VERSION},
-  ]
-  let token = transport.token
-  if token != null { headers = headers.push({name: "Authorization", value: "Bearer " + token}) }
-  var trimmed = route
-  while trimmed.starts_with("/") { trimmed = trimmed.byte_slice(1) }
-  let url = if trimmed == "graphql" { graphql_url(transport.api_url) } else { transport.api_url + "/" + trimmed }
-  let reply = if body != null {
-    let sent = headers.push({name: "Content-Type", value: "application/json"})
-    net.request({method: method, url: url, headers: sent, body: bytes.from_text(body), timeout: 30s, fail_status: false, redirects: 10})
-  } else {
-    net.request({method: method, url: url, headers: headers, timeout: 30s, fail_status: false, redirects: 10})
-  }
-  match reply {
-    Ok(found) => {
-      var table: Map[Str] = {}
-      for header in found.headers {
-        let key = header.name.lower()
-        if key in table { table = table.set(key, (table.get(key) ?? "") + ", " + header.value) } else { table = table.set(key, header.value) }
-      }
-      match found.body.utf8() {
-        Ok(text) => Ok(Response(status: found.status, headers: table, body: text))
-        Err(_) => Err(transport_error(f"GitHub {method} {route}: the reply is not UTF-8", false))
-      }
-    }
-    Err(NetError.Certificate {..}) => Err(transport_error(f"GitHub {method} {route}: certificate verification failed", false))
-    Err(failure) => Err(transport_error(f"GitHub {method} {route}: {failure.message}", true))
-  }
-}
-
-proc send(transport: Transport, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
-  match transport.kind {
-    GhCli => send_gh(transport, method, route, body)
-    Http => send_http(transport, method, route, body)
-  }
+proc send_http(client: Client, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
+  let headers: List[github.Header] = if body == null { [] } else { [github.Header(name: "Content-Type", value: "application/json")] }
+  github.request(http_client(client), method, route, body, headers:)
 }
 
 proc retry_delay(response: Response, attempt: Int) -> Float? {
@@ -348,16 +218,17 @@ proc pause(seconds: Float) -> Result[Unit, Error] {
 
 ## Send a request, retrying transient failures; the final reply is returned whatever its status.
 export proc request(client: Client, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
+  return send_http(client, method, route, body) when client.transport.kind == .Http
   for attempt in range(client.attempts) {
-    let final = attempt == client.attempts - 1
-    match send(client.transport, method, route, body) {
+    let final = method != "GET" or attempt == client.attempts - 1
+    match send_gh(client.transport, method, route, body) {
       Ok(response) => {
         let delay = retry_delay(response, attempt)
         if delay == null or final { return Ok(response) }
         pause(delay)?
       }
-      Err(GhError.Transient {..}) => {
-        if final { return send(client.transport, method, route, body) }
+      Err(GhError.Transient {message}) => {
+        return Err(GhError.Transient(message)) when final
         var wait_for = 0.25
         for step in range(attempt) { wait_for = wait_for * 2.0 }
         pause(wait_for)?
@@ -371,7 +242,7 @@ export proc request(client: Client, method: Str, route: Str, body: Str?) -> Resu
 ## Send a request and fail unless the reply is a 2xx.
 export proc call(client: Client, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
   let response = request(client, method, route, body)?
-  if !response_ok(response) { return Err(status_error(method, route, response)) }
+  return Err(status_error(method, route, response)) unless github.response_ok(response)
   Ok(response)
 }
 
@@ -384,20 +255,19 @@ proc next_path(link: Str, api_url: Str) -> Result[Str?, Error] {
   let pattern = regex.compile(LINK_NEXT)?
   let found = pattern.captures(link)
   if found.len() < 2 { return Ok(null) }
-  let target = split_url(found[1])
-  let base = split_url(api_url)
-  var prefix = base.route
-  while prefix.ends_with("/") { prefix = prefix.byte_slice(0, prefix.byte_len() - 1) }
-  prefix = prefix + "/"
-  if target.scheme != base.scheme or target.netloc != base.netloc or !target.route.starts_with(prefix) {
+  let target = net.parse_url(found[1])?
+  let base = net.parse_url(api_url)?
+  let prefix = if base.path == "/" { "/" } else { base.path + "/" }
+  if target.origin != base.origin or !target.path.starts_with(prefix) or target.fragment != null or target.username != "" or target.password != "" {
     return Err(api_error("GitHub returned a pagination link outside the API host"))
   }
-  let rest = target.route.byte_slice(prefix.byte_len())
-  if target.query != "" { Ok(rest + "?" + target.query) } else { Ok(rest) }
+  let rest = target.path.byte_slice(prefix.byte_len())
+  if let query = target.query { Ok(rest + "?" + query) } else { Ok(rest) }
 }
 
 ## Every page of a GET listing, following next links within the API host.
 export proc pages(client: Client, route: Str) -> Result[List[Response], Error] {
+  return github.pages(http_client(client), route) when client.transport.kind == .Http
   let separator = if "?" in route { "&" } else { "?" }
   var current: Str? = if "per_page=" in route { route } else { route + separator + "per_page=100" }
   var responses: List[Response] = []

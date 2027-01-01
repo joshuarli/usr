@@ -66,11 +66,11 @@ export proc disk_reference() -> Str {
 ## Installed hook links recreated in every scratch home.
 export const LINKS: Map[Str] = {".local/bin/agent-disk-pressure": "dotfiles/base/.local/bin/agent-disk-pressure", ".local/bin/standards": "dotfiles/base/.local/bin/standards", ".local/bin/agent-mail": "dotfiles/base/.local/bin/agent-mail", ".config/devin/hooks/subagent-bridge-guard": "dotfiles/base/.config/devin/hooks/subagent-bridge-guard"}
 ## The reference hook command per component.
-export const REFERENCE_COMMANDS: Map[Str] = {disk: "\"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/subagent-bridge-guard\"", shellrule: "true"}
+export const REFERENCE_COMMANDS: Map[Str] = {disk: "\"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/subagent-bridge-guard\"", shellrule: "true", resource: "true"}
 ## Mail hook events.
 export const MAIL_EVENTS = ["PostToolUse", "UserPromptSubmit", "Stop"]
 ## Hook components in classification order.
-export const COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule"]
+export const COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule", "resource"]
 ## Session hook commands.
 export const SESSION_HOOKS = ["worktree-create", "worktree-remove", "\"$HOME/.local/bin/agent-instructions\" claude", "\"$HOME/.local/bin/agent-instructions\" codex", "\"$HOME/.local/bin/codex-campaign-closeout\" hook", "\"$HOME/.local/bin/claude-osc7577\""]
 ## Hooks that run once per subagent launch, with the event that runs them. They are listed, not replayed.
@@ -82,7 +82,7 @@ export const HOOK_CONFIGS: Map[Str] = {claude: "dotfiles/base/.claude/settings.j
 ## In-process extension sources per harness.
 export const IN_PROCESS: Map[List[Str]] = {pi: ["dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/base/.pi/agent/extensions/agent-mail.js"]}
 ## Harnesses with no hooks.
-export const NO_HOOKS = ["opencode", "opencode-go", "antigravity", "copilot", "fx", "fx-worker", "xfx", "xfx-worker", "xfx-subscription", "grok", "muse", "openrouter", "subagent-bridge", "vercel-token-pass"]
+export const NO_HOOKS = ["opencode", "opencode-go", "antigravity", "copilot", "fx", "fx-worker", "xfx", "xfx-worker", "pi-codex-api", "xfx-subscription", "grok", "muse", "openrouter", "subagent-bridge", "vercel-token-pass"]
 ## Codex config path relative to the repository root.
 export const CODEX_CONFIG = "dotfiles/base/.codex/config.toml"
 ## Standards directory relative to the repository root.
@@ -92,7 +92,7 @@ export const STANDARDS_MANIFEST = "tools/standards/hook-manifest.json"
 ## Files copied into a scratch standards checkout.
 export const MINI = ["bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/standards/standards.xsh", "tools/standards/help.xsh", "tools/standards/manifest.xsh", STANDARDS_MANIFEST, "dotfiles/base/.local/bin/standards"]
 ## Sorted names of all components including the shell slice.
-export const SLICE_COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule", "shell"]
+export const SLICE_COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule", "resource", "shell"]
 
 ## The repository root inferred from the running script location.
 export proc root_path() -> Path {
@@ -182,7 +182,7 @@ export proc snake(event: Str) -> Str {
     if upper and index > 0 {
       out = out + "_"
     }
-    out = out + if upper { char.lower() } else { char }
+    out = out + (if upper { char.lower() } else { char })
     index += 1
   }
   out
@@ -527,7 +527,7 @@ export type HarnessHooks = {harness: Str, kind: Str, registrations: List[Registr
 ## Inventory of every harness switch and its hooks.
 export proc inventory() -> Result[List[HarnessHooks], Error] {
   let table = read_table("harnesses.json")?
-  let names = table.keys() |> sort()
+  let names = [name for name in table.keys() if name != "bridge-route-order"] |> sort()
   var rows: List[HarnessHooks] = []
   for harness in names {
     let enabled = match table[harness].require(Bool) {

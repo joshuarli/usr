@@ -1,1 +1,0 @@
-../../../.pi/agent/extensions/shell-rule.js

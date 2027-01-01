@@ -6,20 +6,20 @@ export enum Switch: Str {
   Antigravity = "antigravity", Copilot = "copilot", Fx = "fx", Grok = "grok", Muse = "muse", DeepSeek = "deepseek", OpenRouter = "openrouter",
   Xfx = "xfx",
   SubagentBridge = "subagent-bridge", DevinFree = "devin-free", FxWorker = "fx-worker", XfxWorker = "xfx-worker",
-  CodexBridgeWorker = "codex-bridge-worker", VercelTokenPass = "vercel-token-pass", XfxSubscription = "xfx-subscription"
+  CodexBridgeWorker = "codex-bridge-worker", VercelTokenPass = "vercel-token-pass", XfxSubscription = "xfx-subscription", DirectApi = "pi-codex-api"
 }
 
 ## A reasoning effort any harness may be pinned to.
 export enum Effort: Str { Off = "off", Low = "low", Medium = "medium", High = "high", XHigh = "xhigh", Max = "max" }
 
 ## A model provider that Pi reaches.
-export enum PiProvider: Str { GoProvider = "opencode-go", OpenRouterProvider = "openrouter", GatewayProvider = "vercel-ai-gateway" }
+export enum PiProvider: Str { GoProvider = "opencode-go", OpenRouterProvider = "openrouter", GatewayProvider = "vercel-ai-gateway", DirectApiProvider = "openai" }
 
 ## A provider that FX reaches: the OpenCode Go connection, or its built-in Vercel AI Gateway provider.
 export enum FxProvider: Str { FxGo = "opencode-go", FxGateway = "gateway" }
 
-## The provider an XFX worker reaches: OpenCode Go, the dedicated-key gateway and OpenRouter routes, or the opt-in subscription broker.
-export enum XfxProvider: Str { XfxGo = "opencode-go", XfxGateway = "gateway", XfxOpenRouter = "openrouter", XfxSubscriptionProvider = "subscription" }
+## The provider an XFX worker reaches: OpenCode Go, the dedicated-key gateway and OpenRouter routes, the opt-in subscription broker, or the free Stencil broker.
+export enum XfxProvider: Str { XfxGo = "opencode-go", XfxGateway = "gateway", XfxOpenRouter = "openrouter", XfxSubscriptionProvider = "subscription", XfxStencilProvider = "stencil" }
 ## A wire protocol an XFX connection speaks.
 export enum XfxProtocol: Str { XfxGatewayProtocol = "vercel-ai-gateway", XfxChatProtocol = "openai-chat-completions", XfxResponsesProtocol = "openai-responses" }
 
@@ -53,24 +53,32 @@ export type XfxSubscriptionBudgets = {
 }
 ## The opt-in subscription pin: one exact model, one exact effort, its runtime and local budgets.
 export type XfxSubscriptionPin = {provider: XfxProvider, model: Str, effort: Effort, runtimeVersion: Str, budgets: XfxSubscriptionBudgets}
+## The free Stencil pin: one exact model, one exact effort and its runtime.
+export type XfxStencilPin = {provider: XfxProvider, model: Str, effort: Effort, runtimeVersion: Str}
 ## One dedicated-key XFX provider connection: its profile, protocol, pinned endpoint and key-file path.
 export type XfxFileConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str, keyPath: Str}
 ## The opt-in subscription broker connection: its profile, protocol and loopback placeholder endpoint.
 export type XfxBrokerConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str}
-## The XFX provider connections for the dedicated-key gateway, OpenRouter ZDR and subscription broker routes.
-export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, subscription: XfxBrokerConnection}
+## The XFX provider connections for the dedicated-key gateway, OpenRouter ZDR, subscription broker and Stencil broker routes.
+export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, subscription: XfxBrokerConnection, stencil: XfxBrokerConnection}
 
 ## One admitted route for bridge work.
 export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin), XfxRoute(XfxPin) }
+## A route as harnesses.json names it: its executor and, when that reaches several, its provider.
+export enum RouteId: Str {
+  PiDirect = "pi:openai", XfxGoRoute = "xfx:opencode-go", XfxGatewayRoute = "xfx:gateway", XfxSubscriptionRoute = "xfx:subscription",
+  FxGoRoute = "fx:opencode-go", FxGatewayRoute = "fx:gateway", CodexOnly = "codex", PiGo = "pi:opencode-go", PiGateway = "pi:vercel-ai-gateway",
+  XfxOpenRouterRoute = "xfx:openrouter", PiOpenRouter = "pi:openrouter"
+}
 
-## The ordered admission plan of a tier that may use every executor. Enabled XFX routes come first, then the FX routes, Codex and the Pi fallbacks; the terminal route is paid.
+## The routes of a tier that may use every executor.
 export type LadderPlan = {
   pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin,
-  xfxGateway: XfxPin, xfxOpenRouter: XfxPin, xfxSubscription: XfxPin, terminal: PiPin,
+  xfxGateway: XfxPin, xfxOpenRouter: XfxPin, xfxSubscription: XfxPin, directApi: PiPin, terminal: PiPin,
 }
-## The ordered admission plan of a tier whose opt-in XFX routes come before its Pi routes.
-export type PiOnlyPlan = {pi: List[PiPin], xfx: XfxPin, xfxGateway: XfxPin, xfxOpenRouter: XfxPin, terminal: PiPin}
-## The admission plan of one bridge tier. Its terminal route is paid and comes after every included route.
+## The routes of a tier that never uses Codex or FX.
+export type PiOnlyPlan = {pi: List[PiPin], xfx: XfxPin, xfxGateway: XfxPin, xfxOpenRouter: XfxPin, directApi: PiPin, terminal: PiPin}
+## The routes one bridge tier may take. The route order of harnesses.json ranks them, with the terminal OpenRouter route last.
 export enum AdmissionPlan { CodexLast(LadderPlan), PiOnly(PiOnlyPlan) }
 
 ## The price limit of an OpenRouter request, in dollars per million tokens.
@@ -109,7 +117,7 @@ export type FxTarget = {binarySha256: Str, shell: Str}
 export type FxWorkerPins = {runtimeVersion: Str, targets: Map[FxTarget], tiers: Map[FxPin], gatewayTiers: Map[FxPin]}
 ## The opt-in XFX worker runtime, its tier pins for each provider and its opt-in subscription pin.
 export type XfxWorkerPins = {
-  runtimeVersion: Str, tiers: Map[XfxPin], gatewayTiers: Map[XfxPin], openRouterTiers: Map[XfxPin], subscription: XfxSubscriptionPin,
+  runtimeVersion: Str, tiers: Map[XfxPin], gatewayTiers: Map[XfxPin], openRouterTiers: Map[XfxPin], subscription: XfxSubscriptionPin, stencil: XfxStencilPin,
 }
 ## One XFX native profile: its provider connection, tool scope and whether it is the interactive profile.
 export type XfxProfile = {tools: List[Str], interactive: Bool, provider: XfxProvider}
@@ -132,15 +140,22 @@ export type Pins = {
 ## The models of a top-level Devin session.
 export type DevinSession = {mode: DevinMode, model: Str, subagentModel: Str?}
 ## The policy that one set of switches selects.
-export type Policy = {switches: List[SwitchState], routes: Map[List[Route]], devinSession: DevinSession, pins: Pins}
+export type Policy = {switches: List[SwitchState], routeOrder: List[RouteId], routes: Map[List[Route]], devinSession: DevinSession, pins: Pins}
 
-## harnesses.json does not name exactly the known switches with boolean values.
+## harnesses.json does not name exactly the known switches with boolean values, or every bridge route once.
 export error SwitchError = Invalid
 
 ## The switches that are harnesses, in display order.
 export const HARNESSES: List[Switch] = [Claude, Codex, Pi, OpenCode, OpenCodeGo, Devin, Antigravity, Copilot, Fx, Grok, Muse, DeepSeek, OpenRouter, Xfx]
 ## Every switch.
-export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, XfxWorker, CodexBridgeWorker, VercelTokenPass, XfxSubscription]
+export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, XfxWorker, CodexBridgeWorker, VercelTokenPass, XfxSubscription, DirectApi]
+
+## The member of harnesses.json that ranks the bridge routes. Every other member is a switch.
+export const ROUTE_ORDER = "bridge-route-order"
+## Every bridge route.
+export const ROUTE_IDS: List[RouteId] = [
+  PiDirect, XfxGoRoute, XfxGatewayRoute, XfxSubscriptionRoute, FxGoRoute, FxGatewayRoute, CodexOnly, PiGo, PiGateway, XfxOpenRouterRoute, PiOpenRouter,
+]
 
 ## The bridge tiers, weakest first.
 export const TIERS = ["scout", "mechanic", "worker", "expert"]
@@ -219,9 +234,15 @@ export const CODEX_TIER_MODELS: Map[ModelPin] = {
   mechanic: ModelPin(model: CODEX_SMALL, effort: High),
   worker: ModelPin(model: CODEX_CODING, effort: High),
 }
-const CODEX_NATIVE: Map[ModelPin] = {
+## Direct Responses API bridge lanes mirror native Codex, except god remains native-only.
+export const DIRECT_API_TIER_MODELS: Map[ModelPin] = {
   ...CODEX_TIER_MODELS,
   expert: ModelPin(model: CODEX_FRONTIER, effort: Medium),
+}
+## What one direct API turn may send. OpenAI's own spend limits on the key, project and organization bound the cost.
+export const DIRECT_API_LIMITS = {maxRequests: 200, maxOutputTokens: 32768, maxRequestBytes: 786432}
+const CODEX_NATIVE: Map[ModelPin] = {
+  ...DIRECT_API_TIER_MODELS,
   god: ModelPin(model: CODEX_FRONTIER, effort: High),
 }
 
@@ -257,6 +278,16 @@ export const XFX_OPENROUTER_KEY_FILE = ".openrouter-key"
 export const XFX_TOKEN_PASS_KEY_PATH = "/xfx/trusted/.token-pass-key"
 ## The absolute placeholder key path in generated OpenRouter profiles; the launcher substitutes its private file.
 export const XFX_OPENROUTER_KEY_PATH = "/xfx/trusted/.openrouter-key"
+## The free Stencil worker profile name.
+export const XFX_STENCIL_PROFILE = "stencil"
+## The Stencil protocol; XFX speaks Chat Completions through the loopback broker.
+export const XFX_STENCIL_PROTOCOL = XfxChatProtocol
+## The loopback broker placeholder the worker launcher substitutes with its ephemeral port.
+export const XFX_STENCIL_URL = "http://127.0.0.1:0/v1"
+## The single free Stencil model id served by the broker.
+export const XFX_STENCIL_MODEL = "meta/muse-glimmer-1.5"
+## The single pinned Stencil effort.
+export const XFX_STENCIL_EFFORT = Low
 ## The single pinned subscription model id; pinned pending the parked G2 entitlement discovery.
 export const XFX_SUBSCRIPTION_MODEL = "gpt-5"
 ## The single pinned subscription effort; XFX refuses max on the Responses route.
@@ -386,6 +417,7 @@ export proc parse_switches(text: Str) -> Result[List[SwitchState], Error] {
   }
   let states: List[SwitchState] = collect {
     for name in json.declared_keys(text, [])? {
+      continue when name == ROUTE_ORDER
       let id = name.require(Switch) ?? { |_| return Err(SwitchError.Invalid(f"Unknown switch in harnesses.json: {name}")) }
       let value = values[name].require(Bool) ?? { |_| return Err(SwitchError.Invalid(f"harnesses.json: {name} must be a boolean")) }
       yield SwitchState(id:, on: value)
@@ -397,12 +429,33 @@ export proc parse_switches(text: Str) -> Result[List[SwitchState], Error] {
   Ok(states)
 }
 
-## Whether Pi may use a provider under these switches.
+## Reads the route order of harnesses.json text: every route once, on or off, with the terminal OpenRouter route last.
+export proc parse_route_order(text: Str) -> Result[List[RouteId], Error] {
+  let members = json.decode(text)?.require(Map[Any]) ?? {}
+  return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} is missing")) when ROUTE_ORDER not in members
+  let names = members[ROUTE_ORDER].require(List[Str]) ?? { |_| return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} must be a list of route names")) }
+  let order: List[RouteId] = collect {
+    for name in names {
+      yield name.require(RouteId) ?? { |_| return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} names an unknown route: {name}")) }
+    }
+  }
+  for id in ROUTE_IDS {
+    let count = [each for each in order if each == id].len()
+    return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} must name {id} once, not {count} times")) when count != 1
+  }
+  return Err(SwitchError.Invalid(f"harnesses.json: {ROUTE_ORDER} must end with {PiOpenRouter}, the terminal route")) when order[-1] != PiOpenRouter
+  Ok(order)
+}
+
+## Whether Pi may use a provider under these switches. The direct OpenAI API-credit route is the Pi SDK worker's own
+## switch (`pi-codex-api`) and stays available while the Pi harness switch retires native Pi sessions.
 export pure pi_provider_enabled(provider: PiProvider, switches: List[SwitchState]) -> Bool {
+  return on(switches, DirectApi) when provider == DirectApiProvider
   on(switches, Pi) and on(switches, match provider {
     GoProvider => OpenCodeGo
     OpenRouterProvider => OpenRouter
     GatewayProvider => VercelTokenPass
+    DirectApiProvider => DirectApi
   })
 }
 
@@ -422,6 +475,7 @@ pure xfx_provider_enabled(provider: XfxProvider, switches: List[SwitchState]) ->
     XfxGateway => on(switches, VercelTokenPass)
     XfxOpenRouter => on(switches, OpenRouter)
     XfxSubscriptionProvider => on(switches, XfxSubscription)
+    XfxStencilProvider => true
   }
 }
 
@@ -434,41 +488,57 @@ pure route_enabled(route: Route, switches: List[SwitchState]) -> Bool {
   }
 }
 
+## The private Pi provider pin for a bridge tier.
+export pure direct_api_pin(tier: Str) -> PiPin {
+  let pin = DIRECT_API_TIER_MODELS[tier]
+  PiPin(providerID: DirectApiProvider, id: pin.model, variant: pin.effort)
+}
+
 ## The admission plan of a bridge tier.
 export pure plan_of(tier: Str) -> AdmissionPlan {
   let pi = [GO_TIER_MODELS[tier], TOKEN_PASS_TIER_MODELS[tier]]
+  let directApi = direct_api_pin(tier)
   let terminal = OPENROUTER_TIER_MODELS[tier]
   if tier in CODEX_TIER_MODELS {
     CodexLast(LadderPlan(
       pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), xfx: xfx_pin(tier),
-      xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], xfxSubscription: xfx_subscription_pin(), terminal:,
+      xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], xfxSubscription: xfx_subscription_pin(), directApi:, terminal:,
     ))
   } else {
     PiOnly(PiOnlyPlan(
-      pi:, xfx: xfx_pin(tier), xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], terminal:,
+      pi:, xfx: xfx_pin(tier), xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], directApi:, terminal:,
     ))
   }
 }
 
-## The routes a plan admits under these switches, in order.
-export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState]) -> List[Route] {
+pure route_name(route: Route) -> Str {
+  match route {
+    CodexRoute(_) => "codex"
+    PiRoute(pin) => f"pi:{pin.providerID}"
+    FxRoute(pin) => f"fx:{pin.provider}"
+    XfxRoute(pin) => f"xfx:{pin.provider}"
+  }
+}
+
+## The routes a plan admits under these switches, in the given order.
+export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState], order: List[RouteId]) -> List[Route] {
   return [] when !on(switches, SubagentBridge)
-  let ordered = match plan {
-    PiOnly(only) => if xfx_worker_enabled(switches) {
-      [XfxRoute(only.xfx), XfxRoute(only.xfxGateway), XfxRoute(only.xfxOpenRouter), @[PiRoute(pin) for pin in [@only.pi, only.terminal]]]
-    } else {
-      [PiRoute(pin) for pin in [@only.pi, only.terminal]]
-    }
-    CodexLast(ladder) => if xfx_worker_enabled(switches) {
-      [XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
-       FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
-    } else if fx_worker_enabled(switches) {
-      [FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
-    } else {
-      [@[PiRoute(pin) for pin in ladder.pi], CodexRoute(ladder.codex), PiRoute(ladder.terminal)]
+  let planned = match plan {
+    PiOnly(only) => [
+      XfxRoute(only.xfx), XfxRoute(only.xfxGateway), XfxRoute(only.xfxOpenRouter),
+      @[PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]],
+    ]
+    CodexLast(ladder) => [
+      XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
+      FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex),
+      @[PiRoute(pin) for pin in [@ladder.pi, ladder.directApi, ladder.terminal]],
+    ]
+  }
+  collect {
+    for id in order {
+      for route in planned { yield route when route_name(route) == f"{id}" and route_enabled(route, switches) }
     }
   }
-  [route for route in ordered if route_enabled(route, switches)]
 }
 
 pure fx_pin(tier: Str) -> FxPin {
@@ -487,6 +557,10 @@ pure xfx_pin(tier: Str) -> XfxPin {
 
 pure xfx_subscription_pin() -> XfxPin {
   XfxPin(provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
+}
+
+pure xfx_stencil_pin() -> XfxStencilPin {
+  XfxStencilPin(provider: XfxStencilProvider, model: XFX_STENCIL_MODEL, effort: XFX_STENCIL_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
 }
 
 pure fx_tools(tier: Str) -> List[Str] {
@@ -546,6 +620,7 @@ export pure pins() -> Pins {
         provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT,
         runtimeVersion: XFX_WORKER_RUNTIME_VERSION, budgets: XFX_SUBSCRIPTION_BUDGETS,
       ),
+      stencil: xfx_stencil_pin(),
     ),
     xfx: XfxPins(
       endpoint: "http://127.0.0.1:4100/v1",
@@ -559,12 +634,14 @@ export pure pins() -> Pins {
         gateway: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGateway),
         openrouter: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxOpenRouter),
         subscription: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxSubscriptionProvider),
+        stencil: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxStencilProvider),
       },
       openRouter: FxOpenRouter(true, "XFX projects a dedicated OpenRouter ZDR route with the single approved checkpoint deepseek/deepseek-v4.1-flash-1214 at low, high or max effort behind a dedicated key file; the producer enforces zdr, data_collection deny, require_parameters, no allow_fallbacks and max_price spend caps. The generated OpenCode Go profiles stay separate."),
       connections: XfxConnections(
         gateway: XfxFileConnection(profileName: XFX_GATEWAY_PROFILE, protocol: XFX_GATEWAY_PROTOCOL, baseUrl: XFX_GATEWAY_URL, keyPath: XFX_TOKEN_PASS_KEY_PATH),
         openRouter: XfxFileConnection(profileName: XFX_OPENROUTER_PROFILE, protocol: XFX_OPENROUTER_PROTOCOL, baseUrl: XFX_OPENROUTER_URL, keyPath: XFX_OPENROUTER_KEY_PATH),
         subscription: XfxBrokerConnection(profileName: XFX_SUBSCRIPTION_PROFILE, protocol: XFX_SUBSCRIPTION_PROTOCOL, baseUrl: XFX_SUBSCRIPTION_URL),
+        stencil: XfxBrokerConnection(profileName: XFX_STENCIL_PROFILE, protocol: XFX_STENCIL_PROTOCOL, baseUrl: XFX_STENCIL_URL),
       ),
     ),
     devinNative: DEVIN_NATIVE, copilotNative: COPILOT_NATIVE, codexNative: CODEX_NATIVE,
@@ -578,14 +655,14 @@ export pure pins() -> Pins {
   )
 }
 
-## The policy these switches select.
-export pure policy_for(switches: List[SwitchState]) -> Policy {
+## The policy these switches and this route order select.
+export pure policy_for(switches: List[SwitchState], order: List[RouteId]) -> Policy {
   let devin = if on(switches, DevinFree) {
     DevinSession(mode: Free, model: DEVIN_FREE_MODEL, subagentModel: DEVIN_FREE_MODEL)
   } else {
     DevinSession(mode: Fusion, model: DEVIN_FUSION_MODEL, subagentModel: null)
   }
-  Policy(switches:, routes: {tier: routes_of(plan_of(tier), switches) for tier in TIERS}, devinSession: devin, pins: pins())
+  Policy(switches:, routeOrder: order, routes: {tier: routes_of(plan_of(tier), switches, order) for tier in TIERS}, devinSession: devin, pins: pins())
 }
 
 ## Whether a model, with or without a provider prefix, belongs to a prohibited family.

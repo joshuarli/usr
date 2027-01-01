@@ -91,7 +91,7 @@ proc switch(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
 }
 
 proc harness_names(c: xp.Case) -> Result[List[Str], Error] {
-  Ok(json.read(fp"{c.root}/harnesses.json")?.require(Map[Any])?.keys())
+  Ok([name for name in json.read(fp"{c.root}/harnesses.json")?.require(Map[Any])?.keys() if name != sync_capabilities.ROUTE_ORDER])
 }
 
 proc only(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
@@ -119,15 +119,7 @@ proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
 proc stub(c: xp.Case, names: List[Str]) -> Result[Unit, Error] {
   fp"{c.root}/home/.local/bin".mkdir(parents: true)?
   for name in names { rig.script(c, f"home/.local/bin/{name}", STUB)? }
-  if "omp" in names { record_omp(c)? }
   Ok()
-}
-
-## Records the omp stub as sync's own: the plan refuses to replace an omp launcher sync did not record.
-proc record_omp(c: xp.Case) -> Result[Unit, Error] {
-  let record = fp"{c.root}/home/.local/state/sync/dl-owned"
-  record.parent().mkdir(parents: true)?
-  sync_ownership.merge(record, [sync_locked.owned("F", fp"{c.root}/home/.local/bin/omp")], [])
 }
 
 proc words(text: Str) -> List[Str] {
@@ -162,11 +154,18 @@ proc install_claude_core(c: xp.Case) -> Result[Unit, Error] {
   xp.expect(ran.code == 0, f"claude install: {ran.out}{ran.err}")
 }
 
+proc installed_launchers(c: xp.Case, names: List[Str]) -> Result[Unit, Error] {
+  stub(c, names)?
+  let record = fp"{c.root}/home/.local/state/sync/dl-owned"
+  record.parent().mkdir(parents: true)?
+  sync_ownership.merge(record, [sync_locked.owned("F", fp"{c.root}/home/.local/bin/usr-hook")], [])
+}
+
 proc healthy(c: xp.Case) -> Result[Unit, Error] {
   switch(c, {"subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
   rig.script(c, "bin/brew", "#!/bin/sh\nexit 0\n")?
   rig.script(c, "bin/readlink", "#!/bin/sh\n[ \"$1\" != /private/var/select/sh ] || { echo /bin/dash; exit 0; }\nexec /usr/bin/readlink \"$@\"\n")?
-  stub(c, launchers(c)?)
+  installed_launchers(c, launchers(c)?)
 }
 
 proc policy(c: xp.Case, marks: Map[Str] = {}) -> Result[Unit, Error] {
@@ -257,7 +256,7 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   healthy(c)?
   let seen = recorded(observe(c, true)?)
-  let source = xp.reference(MODULE, HEALTHY, fp"{xp.fixtures()?}/{MODULE}", "", false)?
+  let source = xp.reference(MODULE, HEALTHY, fp"{xp.fixtures()?}/{MODULE}", env.get(xp.OVERLAY) ?? "", false)?
   let text = source.read_text()?
   let marker = "\"quiet_stderr\": []"
   let at = text.find(marker) ?? -1
@@ -447,7 +446,7 @@ proc default_tool_launchers_missing_partial_and_complete(c: xp.Case) -> Result[U
   says("missing", compare(c)?, f"~/.local/bin/{names[0]})")?
   stub(c, names[0..names.len() / 2])?
   let _ = compare(c)?
-  stub(c, names)?
+  installed_launchers(c, names)?
   says("complete", compare(c)?, "ok: default tool launchers exist")
 }
 
@@ -612,7 +611,7 @@ proc capability_warnings_and_unreadable_inventories(c: xp.Case) -> Result[Unit, 
   start(c)?
   healthy(c)?
   switch(c, {claude: true, codex: true})?
-  stub(c, launchers(c)?)?
+  installed_launchers(c, launchers(c)?)?
   policy(c)?
   says("verified", compare(c)?, "ok: enabled harness lifecycle capabilities are verified or documented")?
   policy(c, {claude: "unverified", codex: "unverified", pi: "unverified"})?
@@ -667,8 +666,7 @@ proc symlinked_configuration_skills_and_owned_directories_are_followed(c: xp.Cas
   fp"{c.root}/home/.agents/skills".symlink(to: fp"{c.root}/dotfiles/base/.agents/skills")?
   let linked = fp"{c.root}/home/linked-dir"
   linked.symlink(to: fp"{c.root}/dotfiles")?
-  let recorded = fp"{c.root}/home/.local/state/sync/dl-owned".read_text()?
-  let _ = put(c, "home/.local/state/sync/dl-owned", recorded + f"D\t{linked}\n")?
+  let _ = put(c, "home/.local/state/sync/dl-owned", f"D\t{linked}\n")?
   let ran = compare(c)?
   says("skills", ran, "ok: shared agent skills are available or not declared")?
   says("owned", ran, "ok: recorded files and installations exist")

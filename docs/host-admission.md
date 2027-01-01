@@ -43,7 +43,7 @@ own (`uname -n` up to the first dot).
 | --- | --- | --- |
 | `memory_reserved` | Memory that leaves may not use, so that ssh and the tailnet stay reachable. The tree may hold at most `MemTotal` less this. | boxes: 448M |
 | `cpu_lanes` | How many leaves the CPU sustains. Declared together with `memory_reserved`. | boxes: 1 |
-| `disk_free_min` | Free space below which no work starts. | threadripper: 100G |
+| `disk_free_min` | Free space below which no work starts. | threadripper: 32G |
 
 **Memory and lanes fail closed.** Such a host must have a tree whose `memory.max` is within
 its limit. Without one, `agent-admit` exits 78 and starts nothing. It also exits 78 when it
@@ -57,9 +57,11 @@ about 0.14 of a core after a burst.
 
 **The disk floor is checked when work starts.** `agent-admit` compares it with the space the user can
 use (the available column of `df`) on the filesystem of the working directory, with or without a
-tree. It reserves nothing: work that has started can still fill the disk. The 100G on
-Threadripper is a starting value, not a measured threshold. A Niceforge load gate failed there
-with 1–3% of the 1.8 TB free and passed with 14%; 100G is between the two, at about 5%.
+tree. Work that has started can still fill the disk. Threadripper admits new work
+with at least 32 GiB available. This threshold governs admission only. A Niceforge
+load gate previously failed with 1–3% of the 1.8 TB free and passed with 14%.
+The 32 GiB setting falls within that failure range. Check available space and
+expected growth separately before starting a disk-intensive workload.
 
 **A reserve sizes the tree.** On a host that declares one, the provisioner writes it to
 `/etc/conf.d/experimental-cgroup`, and the service sets the tree's `memory.max` to `MemTotal` less the
@@ -252,8 +254,10 @@ was 24G until 2026-12-22, when one session, Niceforge and one 10G build filled i
 the tree used about 7G.
 
 A background daemon started by a build keeps the build's leaf, and its commitment, alive
-after the build ends. A `kache-engine` daemon held a 10G leaf this way for seven minutes on
-2026-12-22. If a leaf outlives its command, read its `cgroup.procs`.
+until the daemon exits. From release `641def0c` (2026-12-31), a `kache-engine` daemon that
+Kache started itself exits after five minutes without a connection. Daemons from older
+releases never exit: on 2026-12-31 two of them held 6G. If a leaf outlives its command, read
+its `cgroup.procs`.
 
 ## What is not budgeted
 

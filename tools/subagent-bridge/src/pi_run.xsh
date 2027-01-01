@@ -13,7 +13,7 @@ export type Question = {id: Str, reason: Str, body: Str, created_at: Str?, expir
 ## The process fields of a Pi record that are usable on their own.
 export type Host = {pid: Int?, output: Str?, errors: Str?, started_at: Str?}
 ## What a Pi record says about its session.
-export type PiState = {state: Str, text: Str?, error: Any, usage: Map[Any]}
+export type PiState = {state: Str, safe_fallback: Bool, text: Str?, error: Any, usage: Map[Any]}
 
 ## A Pi record that belongs to a worktree.
 export type Owned = {lane: lane_git.Lane, record: Map[Any]}
@@ -24,6 +24,9 @@ export type Standing = {state: Str, result: Map[Any]?}
 export type Receipt = {request_id: Str, accepted: Bool, answer: Map[Any]}
 
 type Asked = {channel: Path, question: Question}
+
+# The run a host admitted. The directory is empty when the record lacks one.
+type Admitted = {id: Str, directory: Str}
 
 const PI_ID = rx"^ses_[a-zA-Z0-9_-]+$"
 const RECORD_ID = rx"^ses_[a-f0-9]{32}$"
@@ -72,7 +75,7 @@ proc alive(ran: Map[Any]) -> Bool {
 proc result_of(ran: Map[Any]) -> Result[Map[Any], Error] {
   let result = records.read(fp"{records.text(ran, "output") ?? ""}")?.require(Map[Any])?
   let state = records.text(result, "state") ?? ""
-  refuse(state not in ["succeeded", "failed", "cancelled", "timed_out"], "Invalid Pi result state")?
+  refuse(state not in ["succeeded", "failed", "cancelled", "timed_out", "unknown_or_interrupted"], "Invalid Pi result state")?
   let named = (records.text(result, "runId") ?? "").trim() != "" and (records.text(result, "sessionFile") ?? "").trim() != ""
   refuse(state == "succeeded" and !named, "Pi success has no owned native identity")?
   Ok(result)
@@ -98,6 +101,11 @@ export proc owned(cwd: Str, id: Str, target: session_record.Target) -> Result[Ow
   refuse(records.field(record, "id") != id or records.field(record, "cwd") != lane.worktree, "Pi worker session/worktree mismatch")?
   let model = records.field(record, "model").require(Map[Any])?
   let same = records.field(model, "id") == target.model and records.field(model, "providerID") == target.provider and records.field(model, "variant") == target.effort
+  if session_record.direct(target) {
+    refuse(records.field(model, "credentialClass") != session_record.DIRECT_CREDENTIAL, "Direct API credential class mismatch")?
+    let scout = session_record.pi_model(target) == session_record.direct_api_model("scout")
+    refuse(records.field(record, "readOnly") != scout, "Direct API scope mismatch")?
+  }
   refuse(!same, "Session ownership, worktree, or model mismatch; refusing to act")?
   Ok(Owned(lane:, record:))
 }
@@ -117,9 +125,10 @@ export proc status(cwd: Str, id: Str, target: session_record.Target, damaged: St
   let found = owned(cwd, id, target)?
   refuse(damaged != null, damaged ?? "")?
   let stands = standing(found.record)
-  guard let result = stands.result else { return Ok(PiState(state: stands.state, text: null, error: null, usage: costs_of(null))) }
+  guard let result = stands.result else { return Ok(PiState(state: stands.state, safe_fallback: false, text: null, error: null, usage: costs_of(null))) }
   let text = records.field(result, "text").require(Str?)?
-  Ok(PiState(state: stands.state, text: if (text ?? "") == "" { null } else { records.tail(text ?? "", TEXT_LIMIT) },
+  let safe_fallback = records.field(result, "dispatched") == false or records.field(result, "firstRequestRejected") == true
+  Ok(PiState(state: stands.state, safe_fallback:, text: if (text ?? "") == "" { null } else { records.tail(text ?? "", TEXT_LIMIT) },
              error: records.field(result, "error"), usage: costs_of(records.field(result, "usage"))))
 }
 
@@ -136,8 +145,10 @@ pure safe_name(name: Str) -> Str {
   if cleaned == "" { "unknown" } else { cleaned }
 }
 
-# pi-subagents resolves the same directory, so this must follow its rules.
-proc channels() -> Result[Path, Error] {
+# pi-subagents keeps the channels beside the runs. Without a recorded run directory this must follow its rules for finding them.
+proc channels(directory: Str) -> Result[Path, Error] {
+  let runs = fp"{directory}".parent()
+  return Ok(runs.parent() / "supervisor-channels") when directory.starts_with("/") and runs.basename() == "async-subagent-runs"
   let configured = (env.get_or("PI_SUBAGENTS_TEMP_ROOT", "")?).trim()
   let root = if configured != "" {
     path.absolute(fp"{configured}")?.normalize()
@@ -148,14 +159,14 @@ proc channels() -> Result[Path, Error] {
   Ok(root / "supervisor-channels")
 }
 
-proc run_id(host: Host) -> Str? {
+proc admitted_run(host: Host) -> Admitted? {
   let output = host.output ?? ""
   return null when output == ""
   let admission = if output.ends_with(".result.json") { f"{output[..-12]}.admission.json" } else { output }
   for name in [admission, output] {
     let record = records.object(records.read(fp"{name}") ?? null) ?? {}
     let id = records.text(record, "runId") ?? ""
-    return id when SEGMENT.matches(id)
+    return Admitted(id:, directory: records.text(record, "asyncDir") ?? "") when SEGMENT.matches(id)
   }
   null
 }
@@ -180,11 +191,11 @@ proc question(channel: Path, id: Str, now: Int) -> Result[Question?, Error] {
 }
 
 proc unanswered(host: Host, now: Int) -> Result[List[Asked], Error] {
-  let id = run_id(host)
-  return Ok([]) when id == null
-  let prefix = f"{safe_name(id)}-"
+  let ran = admitted_run(host)
+  return Ok([]) when ran == null
+  let prefix = f"{safe_name(ran.id)}-"
   var found: List[Asked] = []
-  for channel in fs.children(channels()?) ?? { |_| return Ok([]) } {
+  for channel in fs.children(channels(ran.directory)?) ?? { |_| return Ok([]) } {
     continue when channel.kind != "dir" or !channel.name.starts_with(prefix)
     for entry in fs.children(channel.path / "requests") ?? { |_| continue } {
       continue when !entry.name.ends_with(".json")

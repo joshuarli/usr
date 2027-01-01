@@ -5,14 +5,14 @@ use check_registry as reg
 use xsh_test
 
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
-const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-host", "xsh-fleet",
+const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
-                      "xsh-tools-release", "xsh-tools-xfx", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "shell-guard", "mail", "wol", "su-exec", "policy-claim",
-                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"]
+                      "xsh-tools-pi", "xsh-tools-release", "xsh-tools-xfx", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "shell-guard", "mail", "wol", "su-exec", "policy-claim",
+                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
-                      "xsh-links", "xsh-ownership", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
-                      "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-release", "xsh-uninstall"]
+                      "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
+                      "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release", "xsh-uninstall"]
 const HEADS: Map[Str] = {
   "dotfiles/base/.local/bin/pk": "#!/bin/sh\n",
   "dotfiles/base/.local/bin/pyshim": "#!/usr/bin/env python3\n",
@@ -204,9 +204,11 @@ proc instruction_text_selects_every_test_that_pins_it() -> Result[Unit, Error] {
     Pin(path: "dotfiles/base/.agents/instructions/AGENTS.md", ids: policy),
     Pin(path: "dotfiles/base/.agents/instructions/lean.claude.md", ids: policy),
     Pin(path: "dotfiles/base/.agents/instructions/normal.claude.md", ids: policy),
-    Pin(path: "dotfiles/base/.agents/instructions/bootstrap.md", ids: ["decide", "skills-campaign", "instructions"]),
+    Pin(path: "dotfiles/base/.agents/instructions/bootstrap.md", ids: ["decide", "skills-campaign", "instructions", "policy-generated"]),
+    Pin(path: "tools/policy/generate_core.xsh", ids: ["instructions", "policy-generated"]),
+    Pin(path: "tools/policy/policy_cli.xsh", ids: ["instructions", "policy-generated"]),
     Pin(path: "dotfiles/base/.agents/skills/do/SKILL.md", ids: ["decide", "skills"]),
-    Pin(path: "dotfiles/base/.agents/skills/orchestrate/SKILL.md", ids: ["decide", "orchestrate", "policy-generated"]),
+    Pin(path: "dotfiles/base/.agents/skills/orchestrate/SKILL.md", ids: ["decide", "orchestrate", "policy-generated", "pi-profile"]),
   ])
 }
 
@@ -237,7 +239,7 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
 }
 
 proc policy_source_changes_select_behavioral_policy_checks() -> Result[Unit, Error] {
-  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"])])
+  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge-pi-sdk", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "pi-profile", "pi-provider-switches-sdk"])])
 }
 
 proc rename_contributes_old_and_new_paths() -> Result[Unit, Error] {
@@ -280,7 +282,8 @@ proc python_sources_and_tests_select_their_behavior_suites() -> Result[Unit, Err
               Pair(path: "dotfiles/close-stale-prs-test.xsh", id: "close-stale-prs"), Pair(path: "dotfiles/base/.local/bin/close-stale-prs", id: "close-stale-prs"),
               Pair(path: "tools/checks/checks.xsh", id: "sync-checks"), Pair(path: "tools/checks/check_driver.xsh", id: "sync-checks"),
               Pair(path: "tools/checks/check_registry.xsh", id: "sync-checks"), Pair(path: "tools/checks/tests/test.xsh", id: "sync-checks"),
-              Pair(path: "tools/checks/tests/test.sh", id: "sync-checks"), Pair(path: "dotfiles/setup-kache-test.xsh", id: "setup-kache")] {
+              Pair(path: "tools/checks/tests/test.sh", id: "sync-checks"), Pair(path: "dotfiles/setup-kache-test.xsh", id: "setup-kache"),
+              Pair(path: "tools/pi/tests/test_runtime_profiles.xsh", id: "pi-runtime-profiles")] {
     let result = planned([pin.path], linux_host)?
     xsh_test.expect(pin.id in ids_of(result), f"{pin.path} did not select {pin.id}")?
     xsh_test.expect(result.unmapped.is_empty(), f"{pin.path} is unmapped")?
@@ -322,7 +325,12 @@ proc xsh_executor_and_runtime_changes_select_every_xsh_suite() -> Result[Unit, E
 }
 
 proc each_xsh_test_module_selects_its_own_check() -> Result[Unit, Error] {
-  for pair in [Pair(path: "test_json_text.xsh", id: "xsh-json-text"), Pair(path: "test_xsh_host.xsh", id: "xsh-host"),
+  for input in ["tools/sync/test_xsh_inventory_report.xsh", "tools/sync/tools.lock.json", "host/alpine/packages.txt",
+                "host/alpine/packages-portable.txt", "host/macos/Brewfile", "dotfiles/base/.local/bin/ecount",
+                "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/xshi/config.ish"] {
+    xsh_test.expect("xsh-inventory" in ids_of(planned([input], linux_host)?), f"{input} did not select inventory coverage")?
+  }
+  for pair in [Pair(path: "test_json_text.xsh", id: "xsh-json-text"), Pair(path: "test_xsh_host.xsh", id: "xsh-host"), Pair(path: "test_xsh_tools_pi.xsh", id: "xsh-tools-pi"),
                Pair(path: "test_links.xsh", id: "xsh-links"), Pair(path: "test_integration.xsh", id: "xsh-integration"), Pair(path: "test_xsh_acquire.xsh", id: "xsh-acquire"),
                Pair(path: "test_xsh_concurrency.xsh", id: "xsh-concurrency"), Pair(path: "test_xsh_bridges.xsh", id: "xsh-bridges")] {
     xsh_test.expect(pair.id in ids_of(planned([f"tools/sync/{pair.path}"], linux_host)?), f"{pair.path} did not select {pair.id}")?
@@ -532,12 +540,26 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.expect(!("if:" in step), "the step does not run on every shard and event")?
   xsh_test.expect("tools/checks/checks.xsh -- \"$MODE\" --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the changed files against HEAD^1")?
   xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
-  xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
+  xsh_test.expect(r"fetch-depth: ${{ matrix.shard == 1 && '0' || '2' }}" in ubuntu, "the pin shard needs full history and every other shard needs HEAD^1")?
+  let pin_step = ubuntu.split("Require the hook release to match the proposed merge")[1].split("\n\n")[0]
+  xsh_test.expect("if: matrix.shard == 1" in pin_step and "USR_HOOK_REQUIRE_PIN: \"1\"" in pin_step and
+    "tools/checks/checks.xsh -- --only usr-hook-release" in pin_step, "the shard with full history must reject hook drift")?
   xsh_test.expect(r"MODE: ${{ (needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '--full' || '--changed' }}" in step, "the suite is skipped without a successful path filter")?
   let shards = ubuntu.split("shard: ")[1].split("\n")[0]
   xsh_test.expect(shards.starts_with(r"${{ fromJSON((needs.changes.result != 'success' || fromJSON(needs.changes.outputs.groups).suite) && '["), "the shards do not follow the path filter")?
   let listed_shards = shards.split("'[")[1].split("]'")[0].split(", ")
   xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
+}
+
+proc the_pi_workflow_runs_every_shard_on_each_host() -> Result[Unit, Error] {
+  let workflow = fp"{source}/.github/workflows/pi-offline-verify.yml".read_text()?
+  xsh_test.expect("sh sync check --shard \"$SHARD\"" in workflow and r"SHARD: ${{ matrix.shard }}" in workflow, "the suite does not run the matrix shard")?
+  let rows = [line.trim() for line in workflow.lines() if line.trim().starts_with("- { os:")]
+  xsh_test.same("matrix", rows.join(separator: "\n"), [
+    "- { os: ubuntu-26.04, shard: 1/1 }",
+    "- { os: xcode-27, shard: 1/2 }",
+    "- { os: xcode-27, shard: 2/2 }",
+  ].join(separator: "\n"))
 }
 
 proc every_check_runs_in_exactly_one_shard() -> Result[Unit, Error] {
@@ -601,7 +623,7 @@ proc registry_ids_are_unique_and_suite_entries_exist() -> Result[Unit, Error] {
     xsh_in_suite = xsh_in_suite.push(id) when item.xsh
   }
   same_set("xsh checks in the suite", xsh_in_suite, PER_PUSH_XSH)?
-  same_set("slow checks", [item.id for item in registry if item.slow], SLOW_XSH)
+  same_set("slow checks", [item.id for item in registry if item.slow], ["bridge-fx", @SLOW_XSH])
 }
 
 proc suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest() -> Result[Unit, Error] {
@@ -1071,6 +1093,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "lint-script-runs-ruff-at-the-pinned-version" => lint_script_runs_ruff_at_the_pinned_version()
     "make-test-runs-the-suite-and-nothing-else" => make_test_runs_the_suite_and_nothing_else()
     "ci-runs-the-suite-and-the-checks-for-the-changed-files" => ci_runs_the_suite_and_the_checks_for_the_changed_files()
+    "the-pi-workflow-runs-every-shard-on-each-host" => the_pi_workflow_runs_every_shard_on_each_host()
     "every-check-runs-in-exactly-one-shard" => every_check_runs_in_exactly_one_shard()
     "shards-balance-recorded-costs-and-start-the-costliest-first" => shards_balance_recorded_costs_and_start_the_costliest_first()
     "a-shard-is-a-position-within-a-count" => a_shard_is_a_position_within_a_count()
@@ -1139,6 +1162,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "lint-script-runs-ruff-at-the-pinned-version",
          "make-test-runs-the-suite-and-nothing-else",
          "ci-runs-the-suite-and-the-checks-for-the-changed-files",
+         "the-pi-workflow-runs-every-shard-on-each-host",
          "every-check-runs-in-exactly-one-shard",
          "shards-balance-recorded-costs-and-start-the-costliest-first",
          "a-shard-is-a-position-within-a-count",

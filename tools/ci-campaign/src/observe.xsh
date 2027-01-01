@@ -222,3 +222,40 @@ export proc coverage_gap(expected: ExpectedJob, designated: List[evidence.JobRec
   if unsuccessful.len() > 0 { gap += " (" + unsuccessful.join(", ") + ")" }
   Ok(gap)
 }
+
+## A numbered shard and its runner labels in one workflow attempt.
+export type Shard = {family: Str, ordinal: Int, count: Int, labels: List[Str], seconds: Float?}
+
+## Accept explicit "Test shard native 2/3" families. Keep incomplete members
+## so that a failed or duplicate row cannot disappear from the comparison.
+export proc shard(name: Str, labels: Any, seconds: Float?) -> Shard? {
+  let parts = rx"(?i)^((?:.* )?shard(?: .+)?) ([0-9]+)/([0-9]+)$".captures(name)
+  return null unless parts.len() == 4
+  let runners = labels.require(List[Str]) ?? []
+  Shard(family: parts[1], ordinal: parts[2].parse_int() ?? 0, count: parts[3].parse_int() ?? 0, labels: runners |> sort(), seconds:)
+}
+
+## Execution spread for complete successful families on the same runner class.
+export type Spread = {family: Str, labels: List[Str], jobs: Int, shortest_s: Float, longest_s: Float, spread_s: Float}
+
+## Measure elapsed job durations. Setup and unavoidable serial work are included.
+export pure shard_spreads(shards: List[Shard]) -> List[Spread] {
+  var result: List[Spread] = []
+  for group in shards |> group-by .family {
+    let ordered = group.items |> sort-by .ordinal
+    let labels = ordered[0].labels
+    continue when ordered.len() < 2 or labels.is_empty() or "" in labels
+    let times = collect {
+      for i in range(ordered.len()) {
+        let part = ordered[i]
+        break when part.count != ordered.len() or part.ordinal != i + 1 or part.labels != labels
+        guard let elapsed = part.seconds else { break }
+        yield elapsed
+      }
+    }
+    continue when times.len() != ordered.len()
+    let sorted = times |> sort()
+    result += [Spread(family: group.key, labels:, jobs: sorted.len(), shortest_s: sorted[0], longest_s: sorted[-1], spread_s: sorted[-1] - sorted[0])]
+  }
+  result |> sort-by(desc: true) .spread_s
+}

@@ -774,11 +774,11 @@ pure commands() -> List[CommandSpec] {
       name: "fetch",
       description: "Read one workflow run's GitHub receipts into a bundle.",
       example: "--repo OWNER/REPO --run-id 123 --out receipts.json",
-      details: "Uses gh api when gh is on PATH and the API URL is one gh can address. GITHUB_API_URL or GH_HOST selects another host. With the HTTP transport, set GH_TOKEN or GITHUB_TOKEN for github.com, or GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for another host. The bundle is written after all requests succeed.",
+      details: "Uses direct HTTP with GH_TOKEN or GITHUB_TOKEN for github.com, or GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for another host. GITHUB_API_URL or GH_HOST selects the host. Without a matching token, uses gh for supported hosts when installed, otherwise anonymous HTTP. The bundle is written after all requests succeed.",
       options: [
         option("--repo", KindText, true, [], null, "owner/name"),
         option("--run-id", KindWhole, true, [], null, "workflow run ID"),
-        option("--branch", KindText, false, [], null, "branch whose required checks define the gates (default: the repository's default branch)"),
+        option("--branch", KindText, false, [], null, "branch whose required checks define the gates (required for merge_group, otherwise the default branch)"),
         option("--out", KindText, true, [], null, "receipts bundle to write"),
       ],
     ),

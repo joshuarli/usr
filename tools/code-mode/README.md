@@ -9,6 +9,11 @@ When the harness merges stderr into stdout, run a short UTF-8 query through
 uses the pinned XSH runtime. It passes arguments literally and runs the command
 once in the current directory. Use the same permissions as for the direct call.
 
+For noisy text, `capture --match 'FAIL' COMMAND ...` selects stdout lines
+containing the literal text before applying the limit. Matches are joined
+with newlines. No matches gives an empty string. The byte counts still cover
+the original streams. The filter leaves stderr and the child status alone.
+
 Parse the returned JSON record inside Code Mode. Check `exit_code` first, then
 parse `stdout` only for a successful JSON command. Keep `stderr` for diagnostics.
 Return just the decision and relevant evidence to the model. A child failure

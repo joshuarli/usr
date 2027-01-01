@@ -60,7 +60,8 @@ match records.text(params, "name") ?? "" {
   "absent" => fail("subagent-bridge: Error: Unknown tool\n")?
   else => ()
 }
-let exposed = [name for name in ["1", "2"] if fs.stat(fp"/dev/fd/{name}", follow_symlinks: true)?.mode.bit_and(0o077) != 0].len()
+# On macOS, stat of /dev/fd/N fails with EBADF while another process does the same.
+let exposed = [fd for fd in [1, 2] if unix.fd_stat(fd)?.mode.bit_and(0o077) != 0].len()
 print (json.encode({
   name: params["name"], given: json.encode(records.field(params, "arguments"))?, owner: env.get("USR_BRIDGE_OWNER_ID") ?? null,
   generation: env.get("USR_BRIDGE_OWNER_GENERATION") ?? null, exposed,

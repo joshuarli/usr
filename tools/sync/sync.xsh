@@ -18,6 +18,7 @@ use sync_report
 use sync_tools
 use sync_uninstall
 use sync_usr_hook
+use tool_cache
 
 error DispatchError = Usage | Failed
 
@@ -206,10 +207,88 @@ proc list() -> Result[Int, Error] {
   for location in [home()?, link_target()?] {
     return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
   }
-  return Err(DispatchError.Failed("sync list does not take arguments")) when arguments.len() > 0
+  if arguments == ["--inventory"] { return inventory_report() }
+  return Err(DispatchError.Failed("sync list accepts only --inventory")) when arguments.len() > 0
   for tool in tool_list()? {
     print $tool
   }
+  Ok(0)
+}
+
+pure provider_label(source: sync_inventory.ProviderSource) -> Str {
+  match source {
+    sync_inventory.LocalBin => "local_bin"
+    sync_inventory.Bundled => "bundled"
+    sync_inventory.Alternate => "alternate"
+  }
+}
+
+pure proof_label(proof: sync_inventory.LauncherProof) -> Str {
+  match proof {
+    sync_inventory.Unproven => "unproven"
+    sync_inventory.Drift => "drift"
+    sync_inventory.FileMatch => "file_match"
+    sync_inventory.LinkMatch => "link_match"
+  }
+}
+
+proc inventory_report() -> Result[Int, Error] {
+  let switches = sync_links.read_switches(root)?
+  let server_tools = fp"{root}/host/alpine/tools-server.txt"
+  var profiles: List[sync_inventory.ProfileInventory] = []
+  for pair in sync_inventory.DESKTOP_HOSTS {
+    for musl in (if pair[0] == "linux" { [false, true] } else { [false] }) {
+      for rustup in [false, true] {
+        let host = sync_inventory.Host(platform: pair[0], arch: pair[1], profile: "", rustup: rustup, musl: musl)
+        profiles = profiles.push(sync_inventory.profile_inventory(host, server_tools, switches)?)
+      }
+    }
+  }
+  let current = sync_inventory.host(platform, arch, home()?)?
+  let profile = if current.profile in ["", "server", "control-plane", "laputa"] { current.profile } else { "other" }
+  let report_host = sync_inventory.Host(platform: current.platform, arch: current.arch, profile: profile, rustup: current.rustup, musl: current.musl)
+  let selected = tool_list()?
+  let declared = sync_inventory.declared(selected)
+  var names: Set[Str] = ["fd", "rg", "gh", "jaq", "jq", "loc", "fz", "rawzip", "defuddle", "tree", "curl", "ast-grep", "less"].to_set()
+  for modeled in profiles {
+    for executable in modeled.executables {
+      for name in executable.names { names = names.add(name) }
+    }
+  }
+  for tool in declared {
+    for name in sync_inventory.executables(tool) { names = names.add(name) }
+  }
+  var launchers: List[sync_inventory.DotfileLauncher] = []
+  let platforms = [host[0] for host in sync_inventory.DESKTOP_HOSTS].to_set().to_list() |> sort
+  for system_name in platforms {
+    launchers += sync_inventory.dotfile_launchers(root, link_target()?, system_name)?
+  }
+  for launcher in launchers { names = names.add(launcher.name) }
+  let aliases = sync_inventory.ish_aliases(root)?
+  for item in aliases {
+    if let word = item.bare_word { names = names.add(word) }
+  }
+  let entries = tool_cache.validated_entries(tools_lock)?
+  let locked = collect {
+    for tool in (entries.keys() |> sort) {
+      let programs = tool_cache.program_names(tool)?
+      for program in programs { names = names.add(program) }
+      yield {tool: tool, programs: programs, release: entries.get(tool)?}
+    }
+  }
+  let observed = sync_inventory.observations(names.to_list() |> sort, home()?, env.get_or("PATH", "")?, ownership_file()?)?
+  let observations = [{name: row.name, local_bin: row.local_bin, alternate: row.alternate, bundled: row.bundled,
+                       providers: [{source: provider_label(item.source), bytes: item.bytes, sha256: item.sha256,
+                                    launcher_proof: proof_label(item.launcher_proof), elf_linkage: item.elf_linkage} for item in row.providers]} for row in observed]
+  print (json.encode({schema: 1, command: "list --inventory", profiles: profiles, current: report_host, selected: selected |> sort,
+                      observations: observations, dotfile_launchers: launchers, alpine_alternatives: sync_inventory.ALPINE_TOOLS,
+                      locked_tools: locked, lock_override: env.get_or("USR_BUILDLIB_LOCK", "")? != "",
+                      package_manifests: sync_inventory.package_manifests(root)?, ish_aliases: aliases,
+                      coverage: ["false means not observed, not absent", "profile selections assume a non-portable CPU",
+                                 "local_bin presence does not establish ownership", "launchers and prerequisites are sync declarations, not a complete runtime dependency closure",
+                                 "bundled observations cover only the active Codex rg", "PATH observations omit empty entries",
+                                 "ish bare words include builtins, shell resolution and nested commands are unverified",
+                                 "installed host packages, Laputa profiles, private workflows and other bundles are unverified"]})?)
   Ok(0)
 }
 

@@ -450,6 +450,89 @@ proc test_one_lane_per_run_directory(launcher: Path, scratch: Path) -> Result[Un
   assert_eq_str("no second agent", log.read_text()?, calls)
 }
 
+proc test_wait_ends_with_a_resource_warning(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let root = fp"{scratch}/resource"
+  let fake_bin = fp"{root}/bin"
+  let home_dir = fp"{root}/home"
+  let work_dir = fp"{root}/repo"
+  for directory in [fake_bin, fp"{home_dir}/.local/bin", work_dir] { mkdir_p(directory)? }
+  install_fake_codex(fake_bin)?
+  let registered = fp"{root}/registered"
+  write_exec(fp"{fake_bin}/stats", f"#!/bin/sh\nprintf '%s ' \"$@\" > {shell_quote(registered.display())}\nexit 2\n")?
+  let brief = fp"{root}/brief.md"
+  brief.write("grow")?
+  let run_dir = fp"{root}/run"
+  let variables = base_env(fake_bin, home_dir, {FAKE_CODEX_LOG: f"{root}/codex.log"})
+  let ran = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--out", run_dir.display(), "--brief", brief.display()], variables)?
+  assert_eq_int(f"a refused registration does not stop the lane: {ran.stderr}", ran.code, 0)?
+  let pid = fp"{run_dir}/launcher.pid".read_text()?.trim()
+  assert_eq_str("registration", registered.read_text()?.trim(), f"register --pid {pid} --agent codex --run run --worktree repo")?
+  write_exec(fp"{fake_bin}/stats", f"#!/bin/sh\nprintf '%s ' \"$@\" >> {shell_quote(registered.display())}\n")?
+  for limit in ["", "20"] {
+    let name = f"tracked{limit}"
+    let tracked = fp"{root}/{name}"
+    registered.write("")?
+    let extra = if limit == "" { [] } else { ["--timeout", limit] }
+    let launch = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", work_dir.display(), "--out", tracked.display(), "--brief", brief.display(), @extra], variables)?
+    assert_eq_int(f"tracked launch: {launch.stderr}", launch.code, 0)?
+    let launcher_pid = fp"{tracked}/launcher.pid".read_text()?.trim()
+    let deadline = if limit == "" { "" } else { " --timeout-seconds 20" }
+    let args = f"register --pid {launcher_pid} --agent codex --run {name} --worktree repo{deadline}"
+    let bytes = fs.stat(fp"{tracked}/events.jsonl")?.size
+    assert_eq_str("workload lifecycle", registered.read_text()?.trim(), f"{args} --state running --output-bytes 0 {args} --state completed --output-bytes {bytes}")?
+  }
+
+  # This test is the launcher that still runs the lane.
+  let record_path = fp"{run_dir}/run.json"
+  record_path.write(record_path.read_text()?.replace("\"state\": \"exited\"", with: "\"state\": \"running\""))?
+  let own = process.current_pid()?
+  fp"{run_dir}/launcher.pid".write(f"{own}")?
+  let hook = fp"{home_dir}/.local/bin/usr-hook"
+  write_exec(hook, f"#!/bin/sh\n[ \"$*\" = 'lane {own}' ] && echo 'memory is growing'\n")?
+  let warned = invoke(launcher, ["wait", run_dir.display(), "--timeout", "20"], variables)?
+  assert_eq_int(f"warning: {warned.stderr}", warned.code, 5)?
+  assert_true("the message says the lane runs and why", "still running" in warned.stderr and "memory is growing" in warned.stderr)?
+
+  write_exec(hook, "#!/bin/sh\necho usage\nexit 2\n")?
+  let older = invoke(launcher, ["wait", run_dir.display(), "--timeout", "1"], variables)?
+  assert_eq_int(f"an older usr-hook changes nothing: {older.stderr}", older.code, 124)
+}
+
+# A tmux lane registers its own script, and wait asks the host that runs it.
+proc test_wait_on_tmux_lanes_ends_with_a_resource_warning(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  for host in ["localhost", "buildbox"] {
+    let r = rig(scratch, f"claude_resource_{host}")?
+    let gate = fp"{r.root}/gate"
+    let variables: Map[Str] = {FAKE_CLAUDE_MODE: "success", FAKE_CLAUDE_GATE: gate.display()}
+    let calls = fp"{r.root}/stats.log"
+    write_exec(fp"{r.fake_bin}/stats", f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shell_quote(calls.display())}\n[ \"$1\" != warnings ] || printf '%s\\n' '[{{\"id\":\"g1\"}}]'\n")?
+    let hook = fp"{r.home_dir}/.local/bin/usr-hook"
+    mkdir_p(hook.dirname())?
+    let asked = fp"{r.root}/hook.log"
+    write_exec(hook, f"#!/bin/sh\n{{ printf '%s ' \"$*\"; cat; }} >> {shell_quote(asked.display())}\necho 'memory is growing'\n")?
+    let out = fp"{r.root}/run"
+    let ran = run_claude(launcher, r, ["--tier", "scout", "--host", host, "--out", out.display()], variables)?
+    assert_eq_int(f"{host}: run: {ran.stderr}", ran.code, 0)?
+    let pid_file = fp"{str_at(map_at(read_json_map(fp"{out}/run.json")?, "remote")?, "run_dir")?}/turn-1/pid"
+    wait_for_text(f"{host}: registration", calls, "register")?
+    let pid = pid_file.read_text()?.trim()
+    assert_true(f"{host}: the lane registers its script", f"register --pid {pid} --agent claude --run run --worktree repo" in calls.read_text()?)?
+    let warned = invoke(launcher, ["wait", out.display(), "--timeout", "20"], rig_env(r, variables))?
+    assert_eq_int(f"{host}: warning: {warned.stderr}", warned.code, 5)?
+    assert_true(f"{host}: the message says why", "memory is growing" in warned.stderr)?
+    let expected = if host == "localhost" { f"lane {pid} " } else { "lane --from buildbox [{\"id\":\"g1\"}]" }
+    assert_true(f"{host}: the hook was asked about the lane: {asked.read_text()?}", expected in asked.read_text()?)?
+    write_exec(hook, "#!/bin/sh\nexit 0\n")?
+    gate.write("")?
+    let done = wait_json(launcher, r, out, variables)?
+    assert_eq_str(f"{host}: the lane finishes", exec_status(done)?, "succeeded")?
+    let size = fs.stat(fp"{pid_file.parent()}/events.jsonl", follow_symlinks: false)?.size
+    assert_true("the turn emitted events", size > 0)?
+    assert_true("tmux reports completion", f"--state completed --output-bytes {size}" in calls.read_text()?)?
+  }
+  Ok()
+}
+
 proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let root = fp"{scratch}/agy"
   let fake_bin = fp"{root}/bin"
@@ -1090,6 +1173,7 @@ proc test_claude_failures_and_refusals(launcher: Path, scratch: Path) -> Result[
   let out_orphan = fp"{r.root}/orphan_lane"
   let gate_orphan = fp"{r.root}/gate-orphan"
   let env_orphan: Map[Str] = {FAKE_CLAUDE_GATE: gate_orphan.display()}
+  r.claude_log.write("")?
   let _ = run_claude(launcher, r, ["--tier", "scout", "--out", out_orphan.display()], env_orphan)?
   # The pane runs its script through a shell wrapper, so kill the script itself, as a dying pane would.
   let script_pids_file = fp"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/orphan_lane/lane/script.pids"
@@ -1274,10 +1358,16 @@ proc test_remote_exact_session(launcher: Path, scratch: Path) -> Result[Unit, Er
   let out = fp"{r.root}/pre"
   let remote_dir = fp"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/pre"
   let env_r = rig_env(r, {FAKE_AGY_LOG: fp"{r.root}/agy.log".display(), FAKE_AGY_MODE: "success", FAKE_AGY_CONV: "conv-remote-exact"})
-  let launched = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--out", out.display()], env_r)?
+  let calls = fp"{r.root}/stats.log"
+  write_exec(fp"{r.fake_bin}/stats", f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shell_quote(calls.display())}\n")?
+  let launched = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--timeout", "90", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--out", out.display()], env_r)?
   assert_eq_int("remote agy lane starts", launched.code, 0)?
   let waited = invoke(launcher, ["wait", out.display(), "--timeout", "60", "--json"], env_r)?
   assert_eq_int("remote agy lane finishes", waited.code, 0)?
+  let reports = calls.read_text()?
+  assert_true("remote launch reports the requested deadline", "--timeout-seconds 90 --state running --output-bytes 0" in reports)?
+  let size = fs.stat(fp"{remote_dir}/events.jsonl", follow_symlinks: false)?.size
+  assert_true("remote completion reports the final size", f"--timeout-seconds 90 --state completed --output-bytes {size}" in reports)?
   let lane = fp"{r.root}/tmux-state/agent-run-pre".read_text()?.trim().parse_int()?
   for _ in range(50) {
     if process.kill(lane, "0") is Err(_) { break }
@@ -1732,6 +1822,7 @@ proc accept_rig_env(r: AcceptRig, extra: Map[Str]) -> Map[Str] {
     FAKE_GH_LOG: r.gh_log.display(),
     FAKE_GH_BARE: r.origin.display(),
     FAKE_GH_BRANCH: r.branch,
+    FAKE_GH_HEAD: r.head_sha,
     FAKE_TMUX_DIR: fp"{r.root}/tmux-state".display(),
     FAKE_TMUX_LOG: fp"{r.root}/tmux.log".display(),
   }
@@ -1748,6 +1839,17 @@ log="${FAKE_GH_LOG:?}"
 printf 'ARGS=' >> "$log"
 for a in "$@"; do printf '[%s]' "$a" >> "$log"; done
 printf '\n' >> "$log"
+if [ "${1:-}" = "api" ] && [ "${2:-}" = "graphql" ]; then
+  queue=${FAKE_GH_QUEUE:-}
+  if [ -f "$FAKE_GH_DIR/enqueued" ]; then queue=queued; fi
+  case "$queue" in
+    unavailable) echo 'gh: HTTP 403 private-diagnostic' >&2; exit 1 ;;
+    queued) membership='true,"mergeQueueEntry":{"id":"q7","state":"AWAITING_CHECKS","position":1,"headCommit":null}' ;;
+    *) membership='false,"mergeQueueEntry":null' ;;
+  esac
+  printf '{"data":{"repository":{"pullRequest":{"number":7,"state":"OPEN","isDraft":false,"headRefOid":"%s","isInMergeQueue":%s}}}}\n' "$FAKE_GH_HEAD" "$membership"
+  exit 0
+fi
 if [ "${1:-}" = "repo" ] && [ "${2:-}" = "view" ]; then
   default="${FAKE_GH_DEFAULT_BRANCH:-main}"
   printf '{"defaultBranchRef":{"name":"%s"},"nameWithOwner":"%s"}\n' "$default" "${FAKE_GH_REPO_SLUG:-owner/repo}"
@@ -1785,6 +1887,10 @@ if [ "${1:-}" = "pr" ] && [ "${2:-}" = "merge" ]; then
     fi
   fi
   case "${FAKE_GH_MERGE_RESULT:-ok}" in
+    lost-reply)
+      : > "$FAKE_GH_DIR/enqueued"
+      exit 1
+      ;;
     fail-open)
       echo "auto-merge enabled; waiting for merge queue" >&2
       exit 1
@@ -2204,6 +2310,27 @@ proc test_accept_pending_merge_and_reruns(launcher: Path, scratch: Path) -> Resu
   assert_eq_int("a pending auto-merge exits 5", pending.code, 5)?
   assert_true("pending merge is named", "auto-merge pending" in pending.stderr)?
   assert_true("pending merge retires nothing", r_pending.lane.is_dir() ?? false)?
+  assert_true("scheduled auto-merge is not resubmitted", !("[pr][merge]" in r_pending.gh_log.read_text()?))?
+  let queued = accept_fixture(scratch, "accept_queued", usr_root)?
+  write_default_view(queued)?
+  write_succeeded_local_run(queued)?
+  let waiting = run_accept(launcher, queued, [], {FAKE_GH_QUEUE: "queued"})?
+  assert_eq_int("queued head waits", waiting.code, 5)?
+  assert_true("queue identity", "queue entry q7" in waiting.stderr)?
+  let missing = run_accept(launcher, queued, [], {FAKE_GH_QUEUE: "unavailable"})?
+  assert_eq_int("unknown membership refused", missing.code, 3)?
+  assert_true("queue error includes safe cause", "gh api graphql exit 1): access denied" in missing.stderr and "private-diagnostic" not in missing.stderr)?
+  let stale = run_accept(launcher, queued, [], {FAKE_GH_HEAD: queued.base_sha})?
+  assert_eq_int("changed head refused", stale.code, 3)?
+  assert_true("queue uncertainty never submits", !("[pr][merge]" in queued.gh_log.read_text()?))?
+  assert_true("queue uncertainty preserves lane", queued.lane.is_dir() ?? false)?
+  let submitted = run_accept(launcher, queued, [], {FAKE_GH_MERGE_RESULT: "lost-reply"})?
+  assert_eq_int("observed enqueue after missing response", submitted.code, 5)?
+  assert_true("observed entry after submission", "queue entry q7" in submitted.stderr)?
+  let resumed = run_accept(launcher, queued, [], {})?
+  assert_eq_int("recheck waits for integration", resumed.code, 5)?
+  assert_eq_int("only one submission", queued.gh_log.read_text()?.split("[pr][merge]").len(), 2)?
+  assert_true("pending entry never retires", queued.lane.is_dir() ?? false)?
 
   let r_merged = accept_fixture(scratch, "accept_already_merged", usr_root)?
   write_default_view(r_merged)?
@@ -2562,6 +2689,10 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: codex failure, provider refusal, unknown, and resume"
   test_one_lane_per_run_directory(launcher, scratch)?
   print "ok: a run directory keeps its one lane, and a running lane is not resumed"
+  test_wait_ends_with_a_resource_warning(launcher, scratch)?
+  print "ok: a local lane registers its launcher, and wait ends early with a resource warning"
+  test_wait_on_tmux_lanes_ends_with_a_resource_warning(launcher, scratch)?
+  print "ok: a tmux lane registers its script, and wait asks the host that runs it"
   test_agy_tier_profile_evidence_failure_and_resume(launcher, scratch)?
   print "ok: agy tier resolution, profile, evidence, failure, and resume"
   test_local_status_during_run(launcher, scratch)?

@@ -23,6 +23,7 @@ export proc admission(job: worker_record.Job) -> Result[Map[Any], Error] {
   answer["session_id"] = session.id
   answer["backend"] = session_record.backend(session)
   answer["status"] = "admitted"
+  if session_record.direct(session.target) { answer["model"] = session_record.pi_model(session.target) }
   answer["watch"] = f"subagent-bridge watch {json.encode(root.display())?} {session.id}"
   answer["fallback_reason"] = session.fallback_reason
   answer["fallback_notice"] = snapshots.inherited_notice(session, "running")

@@ -7,11 +7,16 @@ let normal = fp"{base}/.agents/instructions/AGENTS.md"
 let lean = fp"{base}/.agents/instructions/lean.md"
 let child = fp"{base}/.agents/instructions/child.claude.md"
 let bootstrap = fp"{base}/.agents/instructions/bootstrap.md"
-let lean_budget_bytes = 9350
 let child_budget_bytes = 2048
 type Broken = {harness: Str, model: Str, relative: Str}
 type Variant = {model: Str, profile: Str}
-type Adapter = {harness: Str, relative: Str}
+type Inventory = {normal: Map[Str], lean: Map[Str], entries: Map[Str], bootstrap: Str, child: Str, river: Str, lean_limit: Int}
+
+proc inventory() -> Result[Inventory, Error] {
+  let result = xsh_test.exec(["sh", "tools/policy/policy.sh", "generate", "--contracts"], source)?
+  xsh_test.same_int(result.err, result.code, 0)?
+  Ok(json.decode(result.out)?.require(Inventory)?)
+}
 type Rule = {owner: Str, text: Str}
 type Models = {claude: Str, codex: Str}
 let models = Models(claude: "claude-opus-5-6", codex: "gpt-6.3-astra")
@@ -187,13 +192,6 @@ proc claude_children_load_the_short_child_contract_whatever_model_is_reported() 
   Ok()
 }
 
-proc omp_loads_the_normal_contract_and_the_pi_shell_rule() -> Result[Unit, Error] {
-  let agent = fp"{base}/.omp/agent"
-  let rule = "extensions/shell-rule.js"
-  xsh_test.expect(fp"{agent}/AGENTS.md".resolve()? == normal.resolve()?, "OMP does not load the normal contract")?
-  xsh_test.expect(fp"{agent}/{rule}".resolve()? == fp"{base}/.pi/agent/{rule}".resolve()?, "OMP does not load the Pi shell rule")
-}
-
 proc prompt_submission_is_ignored_regardless_of_length() -> Result[Unit, Error] {
   let long = ["a" for _ in range(4096)].join("")
   for harness in harnesses() {
@@ -332,11 +330,17 @@ proc entry_resolves_to_bootstrap(entry: Path) -> Result[Unit, Error] {
 }
 
 proc lean_entry_points_exclude_the_normal_contract_and_stay_within_the_byte_budget() -> Result[Unit, Error] {
+  let contracts = inventory()?
+  let lean_budget_bytes = contracts.lean_limit
+  xsh_test.expect(fp"{source}/{contracts.bootstrap}" == bootstrap and fp"{source}/{contracts.child}" == child, "contract inventory disagrees with startup")?
+  xsh_test.expect(fp"{source}/{contracts.river}".is_file()?, "missing River contract")?
   let override = fp"{base}/.codex/AGENTS.override.md"
   let codex = if override.read_text()?.trim().is_empty() { normal } else { override }
   let normal_text = normal.read_text()?
   for harness in harnesses() {
     let entry = if harness == "claude" { fp"{base}/.claude/CLAUDE.md" } else { codex }
+    xsh_test.expect(fp"{source}/{contracts.entries[harness]}" == entry, f"{harness}: wrong startup adapter")?
+    xsh_test.expect(fp"{source}/{contracts.lean[harness]}" == contract_path(harness, "lean"), f"{harness}: wrong lean contract")?
     entry_resolves_to_bootstrap(entry)?
     let context = entry.read_text()? + contract_path(harness, "lean").read_text()?
     let size = bytes.from_text(context).len()
@@ -362,33 +366,17 @@ proc present(label: Str, text: Str, needle: Str, wanted: Bool) -> Result[Unit, E
 }
 
 proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rules() -> Result[Unit, Error] {
+  let adapters = inventory()?.normal
   let switches = json.decode(fp"{source}/harnesses.json".read_text()?)?
-  let codex_on = json.get(switches, ["codex"], false).require(Bool)?
-  var adapters = [Adapter(harness: "muse", relative: ".config/muse/AGENTS.md"),
-                  Adapter(harness: "opencode", relative: ".config/opencode/AGENTS.md"), Adapter(harness: "devin", relative: ".config/devin/AGENTS.md"),
-                  Adapter(harness: "deepseek", relative: ".dsh/AGENTS.md"), Adapter(harness: "fx", relative: ".fx/AGENTS.md"), Adapter(harness: "grok", relative: ".grok/AGENTS.md"),
-                  Adapter(harness: "pi", relative: ".pi/agent/AGENTS.md"), Adapter(harness: "antigravity", relative: ".gemini/config/AGENTS.md"),
-                  Adapter(harness: "copilot", relative: ".copilot/copilot-instructions.md"),
-                  Adapter(harness: "claude", relative: ".agents/instructions/normal.claude.md")]
-  # The shared normal contract is generated for Claude; a retired Codex switch leaves no codex adapter to check.
-  if codex_on { adapters += [Adapter(harness: "codex", relative: ".agents/instructions/AGENTS.md")] }
   let enabled = json.get(switches, ["subagent-bridge"], false).require(Bool)?
-  # A bridge route needs an enabled route switch; with fx, fx-worker, codex, codex-bridge-worker and the XFX switches off, none is admitted.
-  var routed = false
-  for pair in [["fx", "fx-worker"], ["xfx", "xfx-worker"], ["codex", "codex-bridge-worker"]] {
-    if json.get(switches, [pair[0]], false).require(Bool)? and json.get(switches, [pair[1]], false).require(Bool)? { routed = true }
-  }
-  routed = routed and enabled
-  let claude_rule = if enabled and routed { "Claude Code expert work" } else if enabled { "Bridge delegation is blocked; use only the Claude Code native lanes" } else { "Use the Claude Code native tier mappings" }
+  let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
   let rules = [Rule(owner: "opencode", text: "A top-level OpenCode session"), Rule(owner: "devin", text: "A top-level Devin session"),
                Rule(owner: "antigravity", text: "A top-level Antigravity CLI session"),
                Rule(owner: "copilot", text: "A top-level Copilot CLI session"), Rule(owner: "muse", text: "A top-level Muse session"),
                Rule(owner: "claude", text: claude_rule)]
   let reference = blocks_removed(normal.read_text()?)
-  for adapter in adapters {
-    let harness = adapter.harness
-    let relative = adapter.relative
-    let location = fp"{base}/{relative}"
+  for harness in adapters.keys() {
+    let location = fp"{source}/{adapters[harness]}"
     let linked = shell(f"test -L '{location.display()}'")?
     xsh_test.expect(linked.code != 0, f"{harness}: the adapter is a symlink")?
     let text = location.read_text()?
@@ -403,12 +391,8 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
       xsh_test.lacks(harness, text, "`subagent-bridge` by default")?
       xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
       xsh_test.expect(!rx"(?:^|\W)worker_(?:model_check|start|status|resume)(?:\W|$)".matches(text), f"{harness}: a bridge worker tool is named")?
-    } else if routed {
+    } else if harness not in ["opencode", "devin", "antigravity", "copilot", "muse"] {
       xsh_test.has(harness, text, "`subagent-bridge` by default")?
-    } else if harness == "claude" {
-      xsh_test.has(harness, text, "Bridge delegation is blocked; use only the Claude Code native lanes")?
-    } else if harness == "grok" {
-      xsh_test.has(harness, text, "Delegation is blocked: no harness lane is enabled")?
     }
     for each in rules {
       present(f"{harness} {each.owner}", text, each.text, each.owner == harness and active)?
@@ -416,18 +400,14 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     present(harness, text, "Antigravity main:", harness == "antigravity" and active)?
   }
   for harness in harnesses() {
-    if harness == "codex" and !codex_on { continue }
     let text = contract_path(harness, "lean").read_text()?
     xsh_test.expect(blocks_removed(text) == blocks_removed(lean.read_text()?), f"{harness}: the lean contract differs from lean.md outside policy blocks")?
     present(f"{harness} lean", text, claude_rule, harness == "claude" and json.get(switches, [harness], false).require(Bool)?)?
     if !json.get(switches, [harness], false).require(Bool)? {
       xsh_test.has(harness, text, "this harness is disabled in harnesses.json")?
-    } else if enabled and routed {
+    } else if enabled {
       xsh_test.has(harness, text, "`subagent-bridge` by default")?
       xsh_test.has(harness, text, "`USR_DELEGATION=native`")?
-    } else if enabled {
-      xsh_test.has(harness, text, "Bridge delegation is blocked; use only the Claude Code native lanes")?
-      xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
     } else {
       xsh_test.has(harness, text, "native subagents directly")?
       xsh_test.has(harness, text, "without bridge probes, fallback or lane registration")?
@@ -450,7 +430,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "context-rebuilds-reload-the-selected-contract-without-session-state" => context_rebuilds_reload_the_selected_contract_without_session_state()
     "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions" => prompt_and_model_switch_events_do_not_repeat_or_retire_instructions()
     "claude-children-load-the-short-child-contract-whatever-model-is-reported" => claude_children_load_the_short_child_contract_whatever_model_is_reported()
-    "omp-loads-the-normal-contract-and-the-pi-shell-rule" => omp_loads_the_normal_contract_and_the_pi_shell_rule()
     "prompt-submission-is-ignored-regardless-of-length" => prompt_submission_is_ignored_regardless_of_length()
     "child-selection-uses-its-own-reported-model-not-parent-or-tier" => child_selection_uses_its_own_reported_model_not_parent_or_tier()
     "payload-paths-and-text-cannot-select-or-modify-a-contract" => payload_paths_and_text_cannot_select_or_modify_a_contract()
@@ -473,7 +452,6 @@ let cases = if args.len() > 0 { args } else {[
   "context-rebuilds-reload-the-selected-contract-without-session-state",
   "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions",
   "claude-children-load-the-short-child-contract-whatever-model-is-reported",
-  "omp-loads-the-normal-contract-and-the-pi-shell-rule",
   "prompt-submission-is-ignored-regardless-of-length",
   "child-selection-uses-its-own-reported-model-not-parent-or-tier",
   "payload-paths-and-text-cannot-select-or-modify-a-contract",

@@ -156,6 +156,5 @@ proc provider_switches() -> Result[Unit, Error] {
 disk_pressure()?
 git_guard()?
 shell_rule(shipped("shell-rule.js"))?
-shell_rule(source / "dotfiles/base/.omp/agent/extensions/shell-rule.js")?
 provider_switches()?
 print "pi extensions: disk pressure, Git guard, shell rule and provider switches passed"

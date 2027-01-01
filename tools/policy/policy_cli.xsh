@@ -13,15 +13,18 @@ usage: sh tools/policy/policy.sh COMMAND
   generate            write every projection of the model policy that changed, and print its path
   generate --check    list stale projections and exit 1 if there are any; write nothing
   generate --json     print the policy as JSON
+  generate --contracts  list contract paths, startup adapters and the lean byte limit as JSON
   toggle SWITCH       flip subagent-bridge, devin-free or codex-bridge-worker
-  runtime fx          send new bridge admissions to the FX route first (fx-worker: true)
-  runtime pi          disable FX-first admissions (fx-worker: false); admitted FX sessions continue
+  runtime fx          admit new bridge work to the FX routes (fx-worker: true)
+  runtime pi          keep new bridge work off FX (fx-worker: false); admitted FX sessions continue
 
 toggle and runtime regenerate and stage the projections. Choosing the current runtime changes nothing.
+To change which route comes first, edit bridge-route-order in harnesses.json and run generate.
 """
 
 proc checkout_policy(root: Path) -> Result[data.Policy, Error] {
-  Ok(data.policy_for(data.parse_switches(fp"{root}/harnesses.json".read_text()?)?))
+  let config = fp"{root}/harnesses.json".read_text()?
+  Ok(data.policy_for(data.parse_switches(config)?, data.parse_route_order(config)?))
 }
 
 proc usage(code: Int) -> Result[Int, Error] {
@@ -77,6 +80,15 @@ export proc run_cli(argv: List[Str], root: Path) -> Result[Int, Error] {
     ["-h"] | ["--help"] => usage(0)
     ["generate"] => generate(root)
     ["generate", "--check"] => check(root)
+    ["generate", "--contracts"] => {
+      let normal = {[f"{c.parent}"]: c.path for c in generate_core.NORMAL_CONTRACTS}
+      let lean = {[f"{c.parent}"]: c.path for c in generate_core.LEAN_CONTRACTS}
+      let entries = {codex: "dotfiles/base/.codex/AGENTS.override.md", claude: "dotfiles/base/.claude/CLAUDE.md"}
+      print (json.encode({normal: normal, lean: lean, entries: entries, bootstrap: generate_core.BOOTSTRAP,
+                          child: generate_core.CHILD_CONTRACT, river: generate_core.RIVER_CONTRACT,
+                          lean_limit: generate_core.LEAN_LIMIT})?)
+      Ok(0)
+    }
     ["generate", "--json"] => {
       io.write_stdout(policy_json.policy_json(checkout_policy(root)?, caps.capabilities())?)?
       Ok(0)

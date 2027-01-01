@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 48,
+     "apply": 51,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -21,9 +21,9 @@
     "schema": 1,
     "tasks": [
      {
-      "detail": "links match",
+      "detail": "LINK: $ROOT/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
       "name": "links",
-      "state": "current"
+      "state": "apply"
      },
      {
       "detail": "Brewfile packages missing",
@@ -68,6 +68,11 @@
      {
       "detail": "missing claude",
       "name": "tool:claude",
+      "state": "apply"
+     },
+     {
+      "detail": "missing codex",
+      "name": "tool:codex",
       "state": "apply"
      },
      {
@@ -166,11 +171,6 @@
       "state": "apply"
      },
      {
-      "detail": "OMP 19.8.3 needs verified installation",
-      "name": "tool:omp",
-      "state": "apply"
-     },
-     {
       "detail": "missing opencode",
       "name": "tool:opencode",
       "state": "apply"
@@ -256,6 +256,11 @@
       "state": "current"
      },
      {
+      "detail": "bridge absent (disabled)",
+      "name": "pi-mcp",
+      "state": "current"
+     },
+     {
       "detail": "bridge absent",
       "name": "opencode-mcp",
       "state": "current"
@@ -273,6 +278,16 @@
      {
       "detail": "missing cf",
       "name": "tool:cf",
+      "state": "apply"
+     },
+     {
+      "detail": "missing pi",
+      "name": "tool:pi",
+      "state": "apply"
+     },
+     {
+      "detail": "Pi credential file missing the opencode-go provider",
+      "name": "pi-auth",
       "state": "apply"
      }
     ]

@@ -39,6 +39,7 @@ pure providers() -> List[Provider] {
     Provider(name: "opencode", title: "OpenCode Go", binary: "opencode"),
     Provider(name: "openrouter", title: "OpenRouter", binary: "curl"),
     Provider(name: "vercel", title: "Vercel AI Gateway", binary: "curl"),
+    Provider(name: "openai", title: "OpenAI API", binary: "curl"),
     Provider(name: "xfx", title: "XFX", binary: "xfx"),
     Provider(name: "xfx-subscription", title: "XFX subscription", binary: "xfx"),
   ]
@@ -46,10 +47,12 @@ pure providers() -> List[Provider] {
 
 pure provider_names() -> List[Str] { [item.name for item in providers()] }
 
+const OPENAI_ADMIN_KEYS = "https://platform.openai.com/settings/organization/admin-keys"
+
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|openai|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, the\nspend limits and month-to-date cost of the OpenAI key in vault CODEX_API_KEY, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\nOpenAI needs an Admin API key in vault OPENAI_ADMIN_KEY; create one at\n" + OPENAI_ADMIN_KEYS + "\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -817,8 +820,29 @@ proc gateway_vault(name: Str) -> Result[Str, Error] {
   Ok(result.out.trim())
 }
 
+# An Admin API key in the environment would reach every worker started from it, so only vault may hold one.
 pure gateway_names(provider: Str) -> List[Str] {
-  if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"] }
+  match provider {
+    "openrouter" => ["OPENROUTER_API_KEY"]
+    "openai" => []
+    else => ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"]
+  }
+}
+
+pure gateway_vault_names(provider: Str) -> List[Str] {
+  match provider {
+    "openrouter" => ["OPENROUTER_API_KEY"]
+    "openai" => ["OPENAI_ADMIN_KEY"]
+    else => ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY"]
+  }
+}
+
+pure gateway_missing(provider: Str) -> Str {
+  match provider {
+    "openrouter" => "set OPENROUTER_API_KEY or unlock its vault entry"
+    "openai" => f"an ordinary API key cannot read its own budget; create an Admin API key with the scopes api.usage.read and api.management.read at {OPENAI_ADMIN_KEYS} and store it with `vault set OPENAI_ADMIN_KEY`"
+    else => "set AI_GATEWAY_API_KEY (or VERCEL_TOKEN_PASS_API_KEY / VERCEL_OIDC_TOKEN) or unlock the gateway vault entry"
+  }
 }
 
 proc gateway_candidate(provider: Str) -> Bool {
@@ -834,20 +858,24 @@ proc gateway_key(provider: Str) -> Result[Str, Error] {
     let token = env.get(name) ?? ""
     if token != "" { return Ok(token) }
   }
-  let vault_names = if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY"] }
   if process.which("vault") is Ok(_) {
-    for name in vault_names {
+    for name in gateway_vault_names(provider) {
       match gateway_vault(name) {
         Ok(token) => { return Ok(token) }
         Err(_) => {}
       }
     }
   }
-  Err(Failure.Failed(if provider == "openrouter" { "set OPENROUTER_API_KEY or unlock its vault entry" } else { "set AI_GATEWAY_API_KEY (or VERCEL_TOKEN_PASS_API_KEY / VERCEL_OIDC_TOKEN) or unlock the gateway vault entry" }))
+  Err(Failure.Failed(gateway_missing(provider)))
 }
 
-proc gateway_json(service: Str, token: Str, url: Str) -> Result[Any, Error] {
-  let response = http_get(service, service + " API key", service + " usage request", token, [], url)?
+proc gateway_get(service: Str, token: Str, url: Str) -> Result[Response, Error] {
+  http_get(service, service + " API key", service + " usage request", token, [], url)
+}
+
+proc gateway_json(service: Str, token: Str, url: Str) -> Result[Any, Error] { gateway_object(service, gateway_get(service, token, url)?) }
+
+proc gateway_object(service: Str, response: Response) -> Result[Any, Error] {
   if response.code == 401 or response.code == 403 { return Err(Failure.Failed(f"{service} rejected the credential or denied usage access")) }
   if response.code == 429 { return Err(Failure.Failed(f"{service} rate-limited the usage request; try again later")) }
   if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"{service} usage endpoint returned HTTP {response.code}")) }
@@ -883,6 +911,111 @@ proc query_openrouter(token: Str) -> Result[RouterReport, Error] {
     Err(_) => null
   }
   Ok(RouterReport(key: key, credits: credits, separate_credential: management != "" and management != token))
+}
+
+const OPENAI_URL = "https://api.openai.com/v1/organization"
+const OPENAI_ID = rx"^[A-Za-z0-9_-]+$"
+const OPENAI_REDACTED = rx"^(sk-[A-Za-z0-9_-]*)[.*]+([A-Za-z0-9_-]+)$"
+
+type OpenAiKey = {project: Str, project_name: Str, id: Str, name: Str, redacted: Str, active: Bool, expires: Any, limit: Any}
+type OpenAiBudget = {scope: Str, spent: Float, limit: Any}
+type OpenAiReport = {key: OpenAiKey, budgets: List[OpenAiBudget], others: List[OpenAiBudget], admin: OpenAiKey?, month_end: Int}
+
+proc openai_id(value: Any) -> Result[Str, Error] {
+  let id = text_value(value)
+  if OPENAI_ID.matches(id) { Ok(id) } else { Err(Failure.Failed("OpenAI returned an invalid object ID")) }
+}
+
+# Every object of a list that is paged by the last object ID.
+proc openai_list(token: Str, path: Str) -> Result[List[Any], Error] {
+  var found: List[Any] = []
+  var after = ""
+  while true {
+    let page = gateway_json("OpenAI", token, f"{OPENAI_URL}/{path}?limit=100{after}")?
+    guard let entries = list_of(member(page, "data")) else { return Err(Failure.Failed("OpenAI returned an invalid list")) }
+    found += entries
+    if bool_of(member(page, "has_more")) != true { return Ok(found) }
+    let next = f"&after={openai_id(member(page, "last_id"))?}"
+    if next == after { return Err(Failure.Failed("OpenAI returned the same list page twice")) }
+    after = next
+  }
+  Ok(found)
+}
+
+proc openai_key(entry: Any, project: Str, project_name: Str) -> Result[OpenAiKey, Error] {
+  Ok(OpenAiKey(project:, project_name:, id: openai_id(member(entry, "id"))?, name: text_of(member(entry, "name")) ?? "unnamed",
+    redacted: text_value(member(entry, "redacted_value")), active: member(entry, "status") != "inactive", expires: member(entry, "expires_at"), limit: member(entry, "spend_limit")))
+}
+
+proc openai_keys(token: Str) -> Result[List[OpenAiKey], Error] {
+  var found: List[OpenAiKey] = []
+  for project in openai_list(token, "projects")? {
+    let id = openai_id(member(project, "id"))?
+    for entry in openai_list(token, f"projects/{id}/api_keys")? { found = found.push(openai_key(entry, id, text_of(member(project, "name")) ?? id)?) }
+  }
+  Ok(found)
+}
+
+# OpenAI names a key only by its redacted value.
+pure openai_fits(key: OpenAiKey, secret: Str) -> Bool {
+  let shown = OPENAI_REDACTED.captures(key.redacted)
+  shown.len() > 0 and secret.starts_with(shown[1]) and secret.ends_with(shown[2])
+}
+
+# The Admin API key's own record, which a restricted key may be refused.
+proc openai_admin(token: Str) -> OpenAiKey? {
+  let entries = openai_list(token, "admin_api_keys") ?? { |_| return null }
+  let keys = [openai_key(entry, "", "") ?? { |_| return null } for entry in entries]
+  let found = [key for key in keys if openai_fits(key, token)]
+  if found.len() == 1 { found[0] } else { null }
+}
+
+# A project or organization without a limit has no such object.
+proc openai_limit(token: Str, path: Str) -> Result[Any, Error] {
+  let response = gateway_get("OpenAI", token, f"{OPENAI_URL}/{path}")?
+  if response.code == 404 { return Ok(null) }
+  gateway_object("OpenAI", response)
+}
+
+proc query_openai(token: Str) -> Result[OpenAiReport, Error] {
+  let secret = gateway_vault("CODEX_API_KEY")?
+  let keys = openai_keys(token)?
+  let fitting = [key for key in keys if openai_fits(key, secret)]
+  if fitting.len() != 1 { return Err(Failure.Failed(f"{fitting.len()} keys that the Admin API key can see match vault CODEX_API_KEY; expected one")) }
+  let key = fitting[0]
+  let today = time.to_calendar_ms(time.now(), utc: true)?
+  let start = time.from_calendar(today.year, today.month, 1, 0, 0, 0, true)? / 1000000000
+  let month_end = time.from_calendar(today.year + today.month / 12, today.month % 12 + 1, 1, 0, 0, 0, true)? / 1000000000
+  var by_key: Map[Float] = {}
+  var by_project = 0.0
+  var total = 0.0
+  var after = ""
+  while true {
+    let page = gateway_json("OpenAI", token, f"{OPENAI_URL}/costs?start_time={start}&limit=31&group_by=project_id&group_by=api_key_id{after}")?
+    guard let days = list_of(member(page, "data")) else { return Err(Failure.Failed("OpenAI returned invalid costs")) }
+    for day in days {
+      guard let results = list_of(member(day, "results")) else { return Err(Failure.Failed("OpenAI returned invalid costs")) }
+      for result in results {
+        let amount = member(result, "amount")
+        let value = money_number(member(amount, "value"))
+        if value == null or text_value(member(amount, "currency")).lower() != "usd" { return Err(Failure.Failed("OpenAI returned a cost that is not in USD")) }
+        total += value
+        if text_value(member(result, "project_id")) == key.project { by_project += value }
+        let spender = text_value(member(result, "api_key_id"))
+        by_key[spender] = (by_key.get(spender) ?? 0.0) + value
+      }
+    }
+    if bool_of(member(page, "has_more")) != true { break }
+    let cursor = text_value(member(page, "next_page"))
+    if !rx"^[A-Za-z0-9_=-]+$".matches(cursor) or f"&page={cursor}" == after { return Err(Failure.Failed("OpenAI returned an invalid costs page")) }
+    after = f"&page={cursor}"
+  }
+  Ok(OpenAiReport(key:, budgets: [
+    OpenAiBudget(scope: "key", spent: by_key.get(key.id) ?? 0.0, limit: key.limit),
+    OpenAiBudget(scope: "project", spent: by_project, limit: openai_limit(token, f"projects/{key.project}/spend_limit")?),
+    OpenAiBudget(scope: "organization", spent: total, limit: openai_limit(token, "spend_limit")?),
+  ], others: [OpenAiBudget(scope: f"other key {quoted(other.name)} of project {quoted(other.project_name)}", spent: by_key.get(other.id) ?? 0.0, limit: other.limit) for other in keys if other.active and other.id != key.id],
+    admin: openai_admin(token), month_end:))
 }
 
 proc query_vercel(token: Str) -> Result[Any, Error] {
@@ -1115,6 +1248,60 @@ proc render_openrouter(report: RouterReport) -> List[Str] {
     lines = lines.push("  account credits: unavailable (may require OPENROUTER_MANAGEMENT_API_KEY)")
   }
   lines
+}
+
+pure quoted(text: Str) -> Str { json.encode(text) ?? "unnamed" }
+
+# A key that ends within two weeks stands out.
+proc openai_expiry(expires: Any) -> Str {
+  guard let end = number_of(expires) else { return "never expires" }
+  let left = end - now_seconds()
+  if left <= 0.0 { return color(f"expired {local_time(end)}", "31") }
+  let text = f"expires {local_time(end)} (in {reset_delay(expires, 1.0)})"
+  if left < 1209600.0 { color(text, "33") } else { text }
+}
+
+proc openai_left(budget: OpenAiBudget) -> Float? {
+  guard let cents = number_of(member(budget.limit, "threshold_amount")) else { return null }
+  let left = cents / 100.0 - budget.spent
+  if left > 0.0 { left } else { 0.0 }
+}
+
+proc openai_budget_line(budget: OpenAiBudget) -> Str {
+  let spent = f"  {budget.scope} this month (UTC): {usd(budget.spent)} recorded"
+  if budget.limit == null { return f"{spent}; no spend limit" }
+  guard let left = openai_left(budget) else { return f"{spent}; spend limit unknown" }
+  let blocked = if member(member(budget.limit, "enforcement"), "status") == "enforcing" { color("; blocking requests now", "31") } else { "" }
+  f"{spent} of {usd((number_of(member(budget.limit, "threshold_amount")) ?? 0.0) / 100.0)}; estimated remaining: {usd(left)}{blocked}"
+}
+
+proc render_openai(report: OpenAiReport) -> List[Str] {
+  let key = report.key
+  let state = if key.active { "" } else { color("inactive, ", "31") }
+  var lines = [heading("OpenAI API"), f"  vault CODEX_API_KEY is key {quoted(key.name)} of project {quoted(key.project_name)}: {state}{openai_expiry(key.expires)}"]
+  lines += [openai_budget_line(budget) for budget in report.budgets]
+  var tightest = ""
+  var least = 0.0
+  for budget in report.budgets {
+    guard let left = openai_left(budget) else { continue }
+    if tightest == "" or left < least {
+      tightest = budget.scope
+      least = left
+    }
+  }
+  if tightest == "" {
+    lines = lines.push("  " + color("no known hard cap: neither an OpenAI spend limit nor the bridge bounds what this key can spend", "31"))
+  } else {
+    lines += [
+      f"  this key can spend about {usd(least)} more before the {tightest} limit; the month ends in {reset_delay(report.month_end, 1.0)}",
+      "  at a limit OpenAI answers 429: a bridge turn stopped at its first request moves to the next route, a later one fails and keeps its edits",
+    ]
+  }
+  lines += [openai_budget_line(budget) for budget in report.others]
+  lines = lines.push(if report.admin == null { "  vault OPENAI_ADMIN_KEY: details unavailable" } else {
+    f"  vault OPENAI_ADMIN_KEY is key {quoted(report.admin.name)}: {openai_expiry(report.admin.expires)}"
+  })
+  lines.push("  not reported by OpenAI: prepaid credit balance, auto-recharge, and what the admin key may change; recorded cost can lag")
 }
 
 proc render_vercel(report: Any) -> List[Str] {
@@ -1667,6 +1854,10 @@ proc execute(name: Str, token: Str) -> Outcome {
       Ok(report) => rendered(render_vercel(report))
       Err(problem) => failed(problem)
     }
+    "openai" => match query_openai(token) {
+      Ok(report) => rendered(render_openai(report))
+      Err(problem) => failed(problem)
+    }
     "xfx" => match query_xfx() {
       Ok(report) => rendered(render_xfx(report))
       Err(problem) => failed(problem)
@@ -1687,7 +1878,7 @@ proc report_failure(item: Provider, message: Str) -> Unit {
 }
 
 pure is_gateway(item: Provider) -> Bool {
-  item.name == "openrouter" or item.name == "vercel"
+  item.name in ["openrouter", "vercel", "openai"]
 }
 
 proc run_single(item: Provider) -> Int {

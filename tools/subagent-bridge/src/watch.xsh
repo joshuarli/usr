@@ -7,19 +7,22 @@ use session_location
 use session_record
 use session_settle
 use session_snapshot as snapshots
+use worker_resources
 
 type Request = {root: Str, id: Str, idle_minutes: Int, state_only: Bool}
 type Glance = {state: Str, attention: Str, look: snapshots.Look?, reason: Str?}
 
-const USAGE = "usage: subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]\nexit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question"
+const USAGE = "usage: subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]\nexit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question, 6 resource warning while the worker runs"
 const STALLED = 2
 const GONE = 3
 const UNINSPECTABLE = 4
 const QUESTION = 5
+const RESOURCE_WARNING = 6
 const DEFAULT_IDLE_MINUTES = 45
 const LONGEST_IDLE_MINUTES = 100000000
 const POLL = 15s
 const LONGEST_POLL = 60s
+const RESOURCE_POLL = 2s
 const TEXT_LIMIT = 2000
 const DIGITS = rx"^\d+$"
 
@@ -55,6 +58,19 @@ proc uninspectable(request: Request, reason: Str) -> Int {
 
 pure first_text(evidence: Str, fallback: Str) -> Str {
   if evidence == "" { fallback } else { evidence }
+}
+
+# Waits for the next look at the session, or returns early with a resource warning.
+proc pause(pid: Int?, delay: Duration) -> Result[Str, Error] {
+  var left = delay
+  while left > 0ms {
+    let news = if pid == null { "" } else { worker_resources.news(pid) }
+    return Ok(news) when news != ""
+    let step = if left < RESOURCE_POLL { left } else { RESOURCE_POLL }
+    time.sleep(step)?
+    left = left - step
+  }
+  Ok("")
 }
 
 proc follow(request: Request) -> Result[Int, Error] {
@@ -106,7 +122,12 @@ proc follow(request: Request) -> Result[Int, Error] {
     let activity = f"{observation.last_activity ?? 0}\n{observation.last_event}"
     delay = if activity != last_activity { POLL } else if delay * 2 > LONGEST_POLL { LONGEST_POLL } else { delay * 2 }
     last_activity = activity
-    time.sleep(delay)?
+    let news = pause(observation.pid, delay)?
+    if news != "" {
+      print f"{news}"
+      print "The worker is still running. Watch it again after you act on this."
+      return RESOURCE_WARNING
+    }
   }
   0
 }

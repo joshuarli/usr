@@ -4,7 +4,10 @@ use sync_json_text
 
 const STATUSES = ["verified", "manual", "unverified", "unsupported"]
 ## The switches in harnesses.json that turn on a feature rather than a harness.
-export const FEATURE_SWITCHES = ["subagent-bridge", "devin-free", "fx-worker", "xfx-worker", "codex-bridge-worker", "vercel-token-pass", "xfx-subscription"]
+export const FEATURE_SWITCHES = ["subagent-bridge", "devin-free", "fx-worker", "xfx-worker", "codex-bridge-worker", "vercel-token-pass", "pi-codex-api", "xfx-subscription"]
+
+## The member of harnesses.json that ranks the bridge routes and is no switch.
+export const ROUTE_ORDER = "bridge-route-order"
 
 ## An inventory the doctor refuses to read.
 export error CapabilityError = Invalid
@@ -32,6 +35,7 @@ proc harness_order(switches: Path) -> Result[List[Str], Error] {
   return Err(invalid("harnesses.json must map every harness to a boolean")) when found[0].kind != "{"
   var names: List[Str] = []
   for member in sync_json_text.members(found, 0) {
+    continue when member.key == ROUTE_ORDER
     let value = found[member.value]
     return Err(invalid("harnesses.json must map every harness to a boolean")) when value.kind != "lit" or value.text == "null"
     if member.key not in FEATURE_SWITCHES { names = names.push(member.key) }
@@ -52,7 +56,8 @@ proc text_of(object: Map[Any], name: Str) -> Str? {
 ## One `HARNESS: unverified LABEL, ...` line per enabled harness, in switchboard order.
 export proc unverified(policy: Path, switches: Path) -> Result[List[Str], Error] {
   let order = harness_order(switches)?
-  let enabled = json.read(switches)?.require(Map[Bool])?
+  let states = json.read(switches)?.require(Map[Any])?
+  let enabled = {name: states[name] == true for name in order}
   let raw = match json.decode(document(policy)?) {
     Ok(value) => value
     Err(failure) => { return Err(invalid(f"invalid JSON in {policy}: {failure.message}")) }

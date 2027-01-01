@@ -99,6 +99,17 @@ proc command_outcomes(p: Privileged) -> Result[Unit, Error] {
   xsh_test.has("missing command message", missing.err, "/no/such/command: No such file or directory")
 }
 
+# A missing command is refused before anything changes, and exits 1 as su-exec 0.3 does.
+proc usage_exit(tool: Path) -> Result[Unit, Error] {
+  let bare = xsh_test.exec([tool.display()], source)?
+  xsh_test.same_int("missing command exit", bare.code, 1)?
+  xsh_test.has("missing command usage", bare.out, "Usage:")?
+  let spec_only = xsh_test.exec([tool.display(), "alice"], source)?
+  xsh_test.same_int("missing command exit with a user", spec_only.code, 1)?
+  xsh_test.has("missing command usage with a user", spec_only.out, "Usage:")?
+  Ok(())
+}
+
 # Refused before anything changes, so these need no root: the message shows that it was su-exec, not the kernel, that refused.
 proc refuses(tool: Path, spec: Str, message: Str) -> Result[Unit, Error] {
   let ran = xsh_test.exec([tool.display(), spec, "echo", "ran"], source)?
@@ -130,6 +141,7 @@ let tool = build(dir)?
 var failures = 0
 if !xsh_test.report("numbers-out-of-range", numbers_out_of_range(tool)) { failures += 1 }
 if !xsh_test.report("unknown-names", unknown_names(tool)) { failures += 1 }
+if !xsh_test.report("usage-exit", usage_exit(tool)) { failures += 1 }
 let enter = privileged()?
 if enter != null {
   let p = Privileged(enter: enter, dir: dir)

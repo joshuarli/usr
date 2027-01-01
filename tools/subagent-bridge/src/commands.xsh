@@ -16,7 +16,7 @@ const FIELDS: Map[Field] = {
              note: "For start (required): root of an EXISTING clean, separate git worktree under <repo>/.work/wt/<name>; for other commands: the repository primary checkout or the session's own worktree, by default the bridge process's cwd. Parent creates and owns it; relative paths resolve against the process cwd."),
   title: Field(label: "TITLE", limit: 100, help: "Short task title (required).", note: "Short scoped task name"),
   tier: Field(label: "TIER", limit: 8, note: null,
-              help: "Routing tier: scout, mechanic, worker or expert. Expert admits its pinned Max routes in order, with opt-in XFX routes first when enabled, and never substitutes another model (required)."),
+              help: "Routing tier: scout, mechanic, worker or expert. Expert admits only its pinned routes, in their configured order (required)."),
   scope: Field(label: "SCOPE_JSON_FILE", limit: 0, help: "Path to scope JSON file (required).", note: null),
   brief: Field(label: "BRIEF_FILE", limit: 32000, help: "Path to task brief text file (required).", note: "One bounded outcome and only the context needed"),
   session_id: Field(label: "SESSION_ID", limit: 64, help: "Worker session ID (required).", note: "usrw_ session ID returned by worker_start; never guess another session."),
@@ -32,7 +32,7 @@ const SCOPE_SCHEMA = r"""{"type":"object","properties":{"base_revision":{"type":
 const EXTENSION_SCHEMA = r""","extend_attempts":{"type":"integer","minimum":1,"maximum":2},"extension_reason":{"type":"string","minLength":1,"maxLength":2000,"pattern":"\\S"}"""
 const EXTENSION_RULE = r""","dependentRequired":{"extend_attempts":["extension_reason"],"extension_reason":["extend_attempts"]}"""
 
-# ROUTES in a description stands for the routes that the current switches admit.
+# ROUTES in a description stands for the routes that the current policy admits.
 ## Every worker command.
 export const COMMANDS: List[WorkerCommand] = [
   WorkerCommand(name: "model_check", cli: "model-check", fields: ["cwd", "tier"], example: "model-check /work/project scout",
@@ -101,16 +101,16 @@ pure executor(route: data.Route) -> Str {
   }
 }
 
-pure routes(switches: List[data.SwitchState]) -> Str {
+pure routes(policy: data.Policy) -> Str {
   [{
-    let names = [executor(route) for route in data.routes_of(data.plan_of(tier), switches)]
+    let names = [executor(route) for route in policy.routes[tier]]
     f"{tier}: {if names == [] { "disabled" } else { names.join(" then ") }}{if names.len() == 1 { ", no fallback" } else { "" }}"
   } for tier in data.TIERS].join("; ")
 }
 
-## What a command does, with the routes these switches admit.
-export pure described(command: WorkerCommand, switches: List[data.SwitchState]) -> Str {
-  command.description.replace("ROUTES", with: routes(switches))
+## What a command does, with the routes the policy admits.
+export pure described(command: WorkerCommand, policy: data.Policy) -> Str {
+  command.description.replace("ROUTES", with: routes(policy))
 }
 
 # A start names its lane's worktree; every other command may use the directory the bridge runs in.
@@ -133,10 +133,10 @@ pure input_schema(command: WorkerCommand) -> Result[Str, Error] {
 }
 
 ## The MCP tools as a JSON array. The members keep their order, because clients show it and cache the text.
-export pure tools(switches: List[data.SwitchState]) -> Result[Str, Error] {
+export pure tools(policy: data.Policy) -> Result[Str, Error] {
   var shown: List[Str] = []
   for command in COMMANDS {
-    shown += ["{" + f"\"name\":\"{tool_of(command)}\",\"description\":{json.encode(described(command, switches))?},\"inputSchema\":{input_schema(command)?}" + "}"]
+    shown += ["{" + f"\"name\":\"{tool_of(command)}\",\"description\":{json.encode(described(command, policy))?},\"inputSchema\":{input_schema(command)?}" + "}"]
   }
   Ok("[" + shown.join(",") + "]")
 }

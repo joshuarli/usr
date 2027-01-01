@@ -6,6 +6,7 @@
     "codex": false,
     "codex-bridge-worker": false,
     "pi": false,
+    "pi-codex-api": true,
     "opencode": true,
     "opencode-go": true,
     "devin": true,
@@ -20,7 +21,7 @@
     "deepseek": false,
     "openrouter": true,
     "vercel-token-pass": true,
-    "xfx": false,
+    "xfx": true,
     "xfx-subscription": false
   },
   "tiers": [
@@ -29,11 +30,74 @@
     "worker",
     "expert"
   ],
+  "routeOrder": [
+    "pi:openai",
+    "xfx:opencode-go",
+    "xfx:gateway",
+    "xfx:subscription",
+    "fx:opencode-go",
+    "fx:gateway",
+    "codex",
+    "pi:opencode-go",
+    "pi:vercel-ai-gateway",
+    "xfx:openrouter",
+    "pi:openrouter"
+  ],
   "rootRoutes": {
-    "scout": [],
-    "mechanic": [],
-    "worker": [],
-    "expert": []
+    "scout": [
+      {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6-luna",
+        "effort": "medium"
+      }
+    ],
+    "mechanic": [
+      {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      }
+    ],
+    "worker": [
+      {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6.1-terra",
+        "effort": "high"
+      }
+    ],
+    "expert": [
+      {
+        "executor": "pi",
+        "providerID": "openai",
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      }
+    ]
+  },
+  "directApi": {
+    "scout": {
+      "providerID": "openai",
+      "id": "gpt-6-luna",
+      "variant": "medium"
+    },
+    "mechanic": {
+      "providerID": "openai",
+      "id": "gpt-6-luna",
+      "variant": "high"
+    },
+    "worker": {
+      "providerID": "openai",
+      "id": "gpt-6.1-terra",
+      "variant": "high"
+    },
+    "expert": {
+      "providerID": "openai",
+      "id": "gpt-6.3-astra",
+      "variant": "medium"
+    }
   },
   "nativePi": {
     "goModels": {
@@ -524,6 +588,12 @@
         "maxAttempts": 2,
         "maxContinuations": 2
       }
+    },
+    "stencil": {
+      "provider": "stencil",
+      "model": "meta/muse-glimmer-1.5",
+      "effort": "low",
+      "runtimeVersion": "0.0.21"
     }
   },
   "xfx": {
@@ -587,6 +657,16 @@
         ],
         "provider": "subscription"
       },
+      "stencil": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ],
+        "provider": "stencil"
+      },
       "gateway": {
         "interactive": false,
         "tools": [
@@ -623,6 +703,11 @@
         "protocol": "openai-responses",
         "baseUrl": "http://127.0.0.1:0/v1",
         "profileName": "subscription"
+      },
+      "stencil": {
+        "protocol": "openai-chat-completions",
+        "baseUrl": "http://127.0.0.1:0/v1",
+        "profileName": "stencil"
       },
       "gateway": {
         "protocol": "vercel-ai-gateway",

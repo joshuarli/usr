@@ -1,6 +1,6 @@
 # todo
 
-`todo` works on the nearest backlog, in the current directory or an ancestor within the same Git checkout. Where that directory has `work/tickets/`, the backlog is its typed records; otherwise it is `TODO.md`. The nearer one always wins, so a worktree of a converted repository never reads the primary checkout's old `TODO.md`.
+`todo` works on the nearest backlog, in the current directory or an ancestor within the same Git checkout. Where that directory has `work/tickets/`, the backlog is its typed records; otherwise it is `TODO.md`. The nearer one always wins, so a worktree of a converted repository never reads the primary checkout's old `TODO.md`. A directory holding both `work/tickets/` and `TODO.md` has two backlog authorities and every command fails until the stray `TODO.md` is removed: a converted repository keeps one authority, and GitHub issues are never a mirror of typed tickets.
 
 ## Typed tickets
 

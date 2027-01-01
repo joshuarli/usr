@@ -1,4 +1,4 @@
-##! Prints the policy as JSON and as the data module the TypeScript bridge imports, both in reading order.
+##! Prints the generated policy JSON in reading order.
 
 use capabilities as caps
 use orchestration
@@ -22,12 +22,11 @@ const KEY_ORDER = [
   "openRouterThinkingLevelMap", "tokenPassModels", "tokenPassAgentNames", "tokenPassDelegation", "tools",
   "maxSubagentDepth", "modelAllowlist", "executor", "providerID", "id", "label", "detail", "status", "evidence",
   "variant", "provider", "model", "subagentModel", "effort", "selector", "runtimeVersion", "targets", "scout",
-  "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "openRouterTiers", "subscription", "budgets",
+  "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "openRouterTiers", "subscription", "stencil", "budgets",
   "maxAgentSteps", "wallMs", "maxToolCalls", "maxAttempts", "maxContinuations", "gateway", "xfxWorker", "manualCarbon",
   "claudeModels", "codexModels", "codexEfforts",
-  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription",
+  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription", "xfxStencil",
 ]
-const PLAN_ORDER = ["kind", "pi", "codex", "fx", "fxGateway", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription", "subscription", "terminal", "provider", "model", "effort", "runtimeVersion", "providerID", "id", "variant"]
 
 ## Prints a value as JSON indented by two spaces, with every object's keys in the given order.
 export pure ordered(value: Any, order: List[Str], indent: Str) -> Result[Str, Error] {
@@ -65,14 +64,6 @@ pure route_fields(route: data.Route) -> Result[Any, Error] {
     data.PiRoute(pin) => plain({executor: "pi", providerID: pin.providerID, model: pin.id, effort: pin.variant})
     data.FxRoute(pin) => plain({executor: "fx", provider: pin.provider, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion})
     data.XfxRoute(pin) => plain({executor: "xfx", provider: pin.provider, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion})
-  }
-}
-
-pure plan_fields(plan: data.AdmissionPlan) -> Result[Any, Error] {
-  match plan {
-    data.CodexLast(ladder) => plain({kind: "codex-last", pi: ladder.pi, codex: ladder.codex, fx: ladder.fx, fxGateway: ladder.fxGateway,
-      xfx: ladder.xfx, xfxGateway: ladder.xfxGateway, xfxOpenRouter: ladder.xfxOpenRouter, xfxSubscription: ladder.xfxSubscription, terminal: ladder.terminal})
-    data.PiOnly(only) => plain({kind: "pi-only", pi: only.pi, xfx: only.xfx, xfxGateway: only.xfxGateway, xfxOpenRouter: only.xfxOpenRouter, terminal: only.terminal})
   }
 }
 
@@ -122,7 +113,9 @@ export pure policy_json(policy: data.Policy, all: List[caps.Capability]) -> Resu
     constant("schema_version", 1)?,
     member("harnesses", switches, [f"{state.id}" for state in policy.switches])?,
     constant("tiers", pins.tiers)?,
+    constant("routeOrder", policy.routeOrder)?,
     constant("rootRoutes", routes)?,
+    constant("directApi", {[tier]: data.direct_api_pin(tier) for tier in data.TIERS})?,
     constant("nativePi", pins.nativePi)?,
     constant("opencode", pins.opencode)?,
     constant("fx", fx_fields(pins.fx)?)?,

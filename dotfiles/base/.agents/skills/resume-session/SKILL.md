@@ -40,9 +40,8 @@ If the user explicitly wants to reopen the original agent, provide the correct h
 | OpenCode | `opencode --session <ID>` |
 | Antigravity CLI | `agy --conversation <ID>` |
 | Devin | `devin --resume <ID>` |
+| XFX | `xfx ask --resume <ID> -- <PROMPT>` |
 <!-- policy:end resume-commands -->
-
-For independently enrolled OMP (`omp`), use `omp --resume <ID>` (or the verified absolute JSONL path) when installed. Prefer the verified absolute path when available. Native prefix and continuation resolution are not the exact-ID handoff contract.
 
 These commands require the relevant CLI, its own surviving session data/service, and often the original workspace. Do not try to run an interactive nested agent through a non-interactive shell tool.
 

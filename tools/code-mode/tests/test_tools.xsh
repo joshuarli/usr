@@ -102,6 +102,14 @@ exit "$1" """
   xsh_test.expect(large.out.byte_len() < 256 and record.stdout == null, "oversize stdout must be omitted")?
   xsh_test.same_int("original bytes", record.stdout_bytes, 10000)?
   xsh_test.expect(record.stderr == "ok", "other stream lost")?
+  let noisy = "printf '%10000s\\n[ci] failed\\n' x; printf 'see job 7' >&2; exit 7"
+  let filtered = xsh_test.exec([tool, "--match", "[ci]", "sh", "-c", noisy], base)?
+  xsh_test.same_int("filter preserves failure", filtered.code, 7)?
+  let evidence = json.decode(filtered.out)?.require(Captured)?
+  xsh_test.same_int("unfiltered bytes", evidence.stdout_bytes, 10013)?
+  xsh_test.expect(evidence.stdout == "[ci] failed" and evidence.stderr == "see job 7" and evidence.exit_code == 7, "missing evidence")?
+  let empty = xsh_test.exec([tool, "--match", "absent", "printf", "other"], base)?
+  xsh_test.expect(empty.code == 0 and json.decode(empty.out)?.require(Captured)?.stdout == "", "no match is empty success")?
   let literal = xsh_test.exec([tool, "printf", "%s", "a b * $(false)"], base)?
   let exact = json.decode(literal.out)?.require(Captured)?
   xsh_test.expect(exact.stdout == "a b * $(false)" and exact.stderr == "", "literal argv and empty stderr")?

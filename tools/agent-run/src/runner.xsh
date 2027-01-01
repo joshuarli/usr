@@ -5,9 +5,10 @@ use events
 use evidence
 use policy
 use record
+use resources
 
 ## Errors raised while launching, resuming, inspecting, or waiting on a lane.
-export error RunnerError = Failed | Refused | Timeout
+export error RunnerError = Failed | Refused | Timeout | ResourceWarning
 
 type ExecOutcome = {
   state: Str,
@@ -262,10 +263,17 @@ proc run_process(program: Str, argv: List[Str], work_dir: Path, stdin_path: Path
   } else {
     process.command_argv(program, argv, cwd: work_dir, stdin: stdin_path, stdout: stdout_path, stderr: stderr_path)
   }
-  let status = match process.run(plan) {
+  let args = resources.begin(program, stdout_path, work_dir, timeout_seconds)
+  let result = if timeout_seconds != null or args.len() == 0 {
+    process.run(plan)
+  } else {
+    resources.run_reporting(plan, args, stdout_path)
+  }
+  let status = match result {
     Ok(found) => found
     Err(failure) => {
       if failure is ProcessError.Timeout {
+        let _ = resources.report(args, stdout_path, "timed-out", 0)
         return Ok(ExecOutcome(state: "timed-out", exit_code: null))
       }
       return Err(RunnerError.Failed(f"failed to launch {program}: {failure.message}"))
@@ -278,6 +286,7 @@ proc run_process(program: Str, argv: List[Str], work_dir: Path, stdin_path: Path
   } else {
     return Err(RunnerError.Failed(f"failed to spawn {program}"))
   }
+  let _ = resources.report(args, stdout_path, "completed", 0)
   Ok(ExecOutcome(state: "exited", exit_code: code))
 }
 
@@ -332,6 +341,7 @@ proc build_remote_exec_script(
   exit_remote: Str,
   codex_bypass: Bool,
   resume_id: Str?,
+  timeout: Int?,
 ) -> Str {
   var cmd = ""
   if harness == "codex" {
@@ -369,8 +379,10 @@ proc build_remote_exec_script(
   "export PATH\n" +
   "cd " + sh_quote(cwd) + " || { printf '%s\\n' 127 > " + sh_quote(exit_remote) + "; exit 127; }\n" +
   "set +e\n" +
+  resources.register_script(sh_quote(remote_run_dir + "/pid"), sh_quote(harness), sh_quote(Path(remote_run_dir).basename()), sh_quote(Path(cwd).basename()), timeout) + "\n" +
   cmd + "\n" +
   r"""rc=$?""" + "\n" +
+  resources.complete_script(sh_quote(events_remote)) + "\n" +
   r"""printf '%s\n' "$rc" > """ + sh_quote(exit_remote + ".tmp") + " && mv -f " + sh_quote(exit_remote + ".tmp") + " " + sh_quote(exit_remote) + "\n" +
   r"""exit $rc""" + "\n"
 }
@@ -387,6 +399,7 @@ proc launch_remote(
   tmux_session: Str,
   turn: Int,
   resume_id: Str?,
+  timeout: Int?,
 ) -> Result[record.RunRecord, Error] {
   let probe_script = "PATH=" + REMOTE_PATH + "; export PATH; " +
     "mkdir -p " + sh_quote(remote_run_dir) + " || exit 1; " +
@@ -437,7 +450,7 @@ proc launch_remote(
   let exec_script = build_remote_exec_script(
     harness, binary_abs, resolved.model, resolved.effort, profile, cwd,
     remote_run_dir, brief_remote, events_remote, stderr_remote, last_remote, exit_remote,
-    codex_bypass, resume_id,
+    codex_bypass, resume_id, timeout,
   )
   let script_local = fp"{run_dir}/remote-exec-turn-{turn}.sh"
   script_local.write(exec_script)?
@@ -671,16 +684,16 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
   Ok(updated)
 }
 
+proc launcher_pid(run_dir: Path) -> Int? {
+  let text = fp"{run_dir}/launcher.pid".read_text() ?? ""
+  text.trim().parse_int() ?? null
+}
+
 proc launcher_alive(run_dir: Path) -> Bool {
-  let text = match fp"{run_dir}/launcher.pid".read_text() {
-    Ok(content) => content
-    Err(_) => ""
-  }
-  match text.trim().parse_int() {
-    Ok(pid) => match process.kill(pid, signal: "0") {
-      Ok(_) => true
-      Err(_) => false
-    }
+  let pid = launcher_pid(run_dir)
+  return false when pid == null
+  match process.kill(pid, signal: "0") {
+    Ok(_) => true
     Err(_) => false
   }
 }
@@ -726,7 +739,9 @@ proc save_running_local(
     accept: null,
   )
   fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
-  record.save(run_dir, rec)
+  record.save(run_dir, rec)?
+
+  Ok(())
 }
 
 # Record a new lane; a remote one is started too, and its record returned.
@@ -736,7 +751,7 @@ proc start_lane(opts: arguments.RunOptions, resolved: policy.ResolvedTarget, cwd
   if let host = opts.host {
     let run_name = run_dir.basename()
     let remote_run_dir = f"{cwd}/.work/tmp/agent-run/{run_name}"
-    return Ok(launch_remote(host, opts.harness, resolved, opts.profile, cwd, run_dir, brief_copy, remote_run_dir, sanitize_session(run_name), 1, null)?)
+    return Ok(launch_remote(host, opts.harness, resolved, opts.profile, cwd, run_dir, brief_copy, remote_run_dir, sanitize_session(run_name), 1, null, opts.timeout_seconds)?)
   }
   save_running_local(
     run_dir, opts.harness, resolved, opts.profile, cwd,
@@ -874,7 +889,7 @@ proc start_resume(root: Path, run_dir: Path, opts: arguments.ResumeOptions) -> R
     }
     let rec = launch_remote(
       host, existing.harness, resolved, existing.profile, existing.cwd,
-      run_dir, brief_copy, remote.run_dir, remote.tmux_session, next_turn, resume_id,
+      run_dir, brief_copy, remote.run_dir, remote.tmux_session, next_turn, resume_id, opts.timeout_seconds,
     )?
     return Ok(Resumed(existing: existing, resolved: resolved, resume_id: resume_id, brief_text: brief_text, turn: next_turn, rec: rec))
   }
@@ -990,10 +1005,34 @@ export proc status_lane(opts: arguments.StatusOptions) -> Result[LaneResult, Err
   Ok(LaneResult(run_dir: run_dir, rec: refreshed))
 }
 
-## Poll a local or remote lane run until it reaches a terminal state or times out.
+proc lane_news(host: Str?, pid_file: Str) -> Result[Str, Error] {
+  if host == null or arguments.is_local_host(host) {
+    let pid = (Path(pid_file).read_text() ?? "").trim().parse_int() ?? null
+    return Ok(if pid == null { "" } else { resources.news(pid) })
+  }
+  let asked = ssh_run(host, resources.warnings_script(REMOTE_PATH, sh_quote(pid_file)), p"/dev/null", 15)?
+  return Ok("") when asked.code != 0
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let printed = fp"{scratch.host_path()?}/warnings.json"
+  printed.write(asked.stdout)?
+  Ok(resources.news_from(host, printed))
+}
+
+## Fails with ResourceWarning when the collector of the lane's host has a warning that this session was
+## not told. `pid_file` holds the pid that the lane registered there.
+export proc check_resources(host: Str?, pid_file: Str) -> Result[Unit, Error] {
+  let news = lane_news(host, pid_file) ?? ""
+  return Ok() when news == ""
+  Err(RunnerError.ResourceWarning(f"the lane is still running, with a resource warning; wait again after you act on it\n{news}"))
+}
+
+## Poll a local or remote lane run until it reaches a terminal state or times out. It also ends the
+## wait with ResourceWarning (see check_resources).
 export proc wait_lane(opts: arguments.WaitOptions) -> Result[LaneResult, Error] {
   let run_dir = absolute_path(opts.run_dir)?
   let started = time.monotonic()?
+  var asked = started - resources.ASK_INTERVAL_NS
   while true {
     let rec = record.load(run_dir)?
     let refreshed = if rec.host != null {
@@ -1009,6 +1048,10 @@ export proc wait_lane(opts: arguments.WaitOptions) -> Result[LaneResult, Error] 
       if elapsed_ns >= limit * 1000000000 {
         return Err(RunnerError.Timeout(f"wait timed out after {limit}s"))
       }
+    }
+    if time.monotonic()? - asked >= resources.ASK_INTERVAL_NS {
+      asked = time.monotonic()?
+      check_resources(rec.host, if let remote = rec.remote { remote.run_dir + "/pid" } else { fp"{run_dir}/launcher.pid".display() })?
     }
     time.sleep(250ms)?
   }

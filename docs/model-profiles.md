@@ -11,7 +11,6 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 | Claude Code subagent, any model | [Child](../dotfiles/base/.agents/instructions/child.claude.md) |
 | Antigravity CLI, all models | [Lean, Antigravity projection](../dotfiles/base/.gemini/config/AGENTS.md) |
 | River Pilot, all models | [Lean, River projection](../dotfiles/darwin/.config/river-pilot/AGENTS.md) |
-| Oh My Pi | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md), linked as `~/.omp/agent/AGENTS.md` |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
 
 Edit only `lean.md`, `AGENTS.md` and `child.claude.md` in `dotfiles/base/.agents/instructions/`; the other contracts are projections of the first two. `make generate` copies each source and rewrites its `delegation`, `routing-advice` and `shared-rules` blocks, so no session carries another harness's routing exceptions. The `shared-rules` text comes from [`contract_rules.xsh`](../tools/policy/contract_rules.xsh), so both contracts state those rules once. The same file holds the commit types and length limit, which `make generate` also writes into the `commit-rule` blocks of `child.claude.md` and of the commit hook, `tools/owned-git-hook/hook.xsh`. `make check-generated` rejects a hand-edited projection.

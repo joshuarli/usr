@@ -21,7 +21,7 @@ const FX_SETTINGS = "tools/sync/fx-settings.json"
 const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
 const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
 const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "expert", "interactive"]
-const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "subscription"]
+const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "stencil", "subscription"]
 const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES]
 const XFX_HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
 const XFX_HOOK_COUNTS: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 2}
@@ -97,6 +97,7 @@ const CASES = [
   "native-parents-keep-direct-scope-checks",
   "devin-modes-stay-native",
   "contracts-render-the-shared-rules-from-one-source",
+  "lean-budget-includes-bootstrap-before-writing",
   "coordinator-lanes-follow-the-antigravity-and-codex-switches",
   "generated-destinations-stay-inside-the-checkout",
   "every-capability-covers-every-harness-with-an-existing-check",
@@ -157,23 +158,24 @@ proc no_change(label: Str, f: Fixture, policy: data.Policy) -> Result[Unit, Erro
   xsh_test.expect(paths == [], f"{label}: rewrote {paths.join(", ")}")
 }
 
-pure first_route_model(policy: data.Policy, tier: Str, model: Str) -> data.Policy {
-  let first = match policy.routes[tier][0] {
+pure first_included_model(policy: data.Policy, tier: Str, model: Str) -> data.Policy {
+  let index = if policy.routes[tier][0] == data.PiRoute(data.direct_api_pin(tier)) { 1 } else { 0 }
+  let changed = match policy.routes[tier][index] {
     data.FxRoute(pin) => data.FxRoute({...pin, model: model})
     data.XfxRoute(pin) => data.XfxRoute({...pin, model: model})
     data.CodexRoute(pin) => data.CodexRoute({...pin, model: model})
     data.PiRoute(pin) => data.PiRoute({...pin, id: model})
   }
-  {...policy, routes: {...policy.routes, [tier]: [first, @policy.routes[tier][1..]]}}
+  {...policy, routes: {...policy.routes, [tier]: [@policy.routes[tier][..index], changed, @policy.routes[tier][index + 1..]]}}
 }
 
 proc root_route_pin(f: Fixture) -> Result[Unit, Error] {
-  let policy = first_route_model(fixture.enabled(), "worker", "fixture-worker-model")
+  let policy = first_included_model(fixture.enabled(), "worker", "fixture-worker-model")
   let changed = generate_core.changed(render(f, policy)?)
   xsh_test.expect([output.path for output in changed] == [fixture.JSON_PATH, fixture.BRIDGE_README], "a route pin changed other outputs")?
-  xsh_test.has("table", fixture.content(changed, fixture.BRIDGE_README)?, "| worker | XFX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.21`) |")?
+  xsh_test.has("table", fixture.content(changed, fixture.BRIDGE_README)?, "| XFX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.21`);")?
   let exported = json.decode(fixture.content(changed, fixture.JSON_PATH)?)?
-  same_json("route", at(exported, ["rootRoutes", "worker", 0, "model"]), "fixture-worker-model")?
+  same_json("route", at(exported, ["rootRoutes", "worker", 1, "model"]), "fixture-worker-model")?
   same_json("nativePi", at(exported, ["nativePi"]), at(fixture.document(fixture.enabled())?, ["nativePi"]))?
   xsh_test.expect(write_all(f, policy)? == [output.path for output in changed], "write reported other paths")?
   let before = stamps(f)?
@@ -333,18 +335,18 @@ proc fx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
   for tier in LOWER {
     let order = [executor(route) for route in policy.routes[tier]]
-    xsh_test.expect(order == ["fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
-    same_json(tier, at(exported, ["rootRoutes", tier, 0]), {executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
+    xsh_test.expect(order == ["openai", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
+    same_json(tier, at(exported, ["rootRoutes", tier, 1]), {executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"FX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`)")?
-    same_json(tier, at(exported, ["rootRoutes", tier, 1]), {executor: "fx", provider: "gateway", model: "deepseek/deepseek-v4.1-flash-1214", effort: efforts[tier], runtimeVersion: "0.0.21"})?
+    same_json(tier, at(exported, ["rootRoutes", tier, 2]), {executor: "fx", provider: "gateway", model: "deepseek/deepseek-v4.1-flash-1214", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"FX `gateway/deepseek/deepseek-v4.1-flash-1214` (`{efforts[tier]}`, runtime `0.0.21`)")?
   }
-  xsh_test.has("readme", readme, "The FX worker runtime puts an FX route first on scout, mechanic and worker;")?
-  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
+  xsh_test.has("readme", readme, "The FX worker runtime adds FX routes to scout, mechanic and worker;")?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["openai", "opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
   xsh_test.expect(at(exported, ["fxWorker", "targets"]) != null, "the export has no FX targets")?
   let off = rendered(f, fixture.without([.FxWorker, .XfxWorker]), fixture.BRIDGE_README)?
   xsh_test.lacks("disabled", off, "FX `")?
-  xsh_test.lacks("disabled", off, "FX worker runtime puts")
+  xsh_test.lacks("disabled", off, "FX worker runtime adds")
 }
 
 proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
@@ -356,26 +358,26 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
   for tier in LOWER {
     let order = [executor(route) for route in policy.routes[tier]]
-    xsh_test.expect(order == ["xfx", "xfx", "xfx", "xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
-    same_json(tier, at(document, ["rootRoutes", tier, 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
-    xsh_test.has(tier, readme, f"| {tier} | XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`) |")?
+    xsh_test.expect(order == ["openai", "xfx", "xfx", "xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "xfx", "openrouter"], f"{tier}: {order.join(", ")}")?
+    same_json(tier, at(document, ["rootRoutes", tier, 1]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
+    xsh_test.has(tier, readme, f"| XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`);")?
   }
-  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts XFX routes first on scout, mechanic, worker and expert, ahead of the existing ladder; expert has no XFX subscription route and keeps its Pi routes after the XFX OpenCode Go, gateway and OpenRouter routes.")?
-  xsh_test.lacks("readme", readme, "The FX worker runtime puts an FX route first")?
+  xsh_test.has("readme", readme, "The opt-in XFX worker runtime adds XFX routes to scout, mechanic, worker and expert; expert has no XFX subscription route. ")?
+  xsh_test.lacks("readme", readme, "The FX worker runtime adds")?
   xsh_test.has("export", exported, "\"executor\": \"xfx\"")?
   same_json("runtime", at(document, ["xfxWorker", "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
-  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["xfx", "xfx", "xfx", "opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
-  xsh_test.has("readme", readme, "| expert | XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`) |")?
-  same_json("expert XFX OpenCode Go", at(document, ["rootRoutes", "expert", 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "max", runtimeVersion: "0.0.21"})?
-  same_json("expert XFX gateway", at(document, ["rootRoutes", "expert", 1]), {executor: "xfx", provider: "gateway", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
-  same_json("expert XFX OpenRouter", at(document, ["rootRoutes", "expert", 2]), {executor: "xfx", provider: "openrouter", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["openai", "xfx", "xfx", "opencode-go", "vercel-ai-gateway", "xfx", "openrouter"], "expert routes")?
+  xsh_test.has("readme", readme, "| XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`);")?
+  same_json("expert XFX OpenCode Go", at(document, ["rootRoutes", "expert", 1]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert XFX gateway", at(document, ["rootRoutes", "expert", 2]), {executor: "xfx", provider: "gateway", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
+  same_json("expert XFX OpenRouter", at(document, ["rootRoutes", "expert", 5]), {executor: "xfx", provider: "openrouter", model: data.CHECKPOINT, effort: "max", runtimeVersion: "0.0.21"})?
   same_json("expert Pi OpenCode Go", at(document, ["rootRoutes", "expert", 3]), {executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max"})?
   let offs: List[List[data.Switch]] = [[.XfxWorker], [.Xfx]]
   for off in offs {
     let disabled = render(f, fixture.without(off))?
     let disabled_readme = fixture.content(disabled, fixture.BRIDGE_README)?
     xsh_test.lacks(f"disabled {off[0]}", disabled_readme, "XFX `opencode-go/")?
-    xsh_test.lacks(f"disabled {off[0]}", disabled_readme, "The opt-in XFX worker runtime puts")?
+    xsh_test.lacks(f"disabled {off[0]}", disabled_readme, "The opt-in XFX worker runtime adds")?
     xsh_test.lacks(f"disabled {off[0]}", fixture.content(disabled, fixture.JSON_PATH)?, "\"executor\": \"xfx\"")?
   }
   Ok(())
@@ -602,6 +604,17 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
     xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer ".matches(text), f"{name} holds a credential")?
     xsh_test.expect(connection.baseUrl == (if gateway { "https://ai-gateway.vercel.sh/v1" } else { "https://openrouter.ai/api/v1" }), f"{name} endpoint: {connection.baseUrl}")?
   }
+  let stencil_path = "dotfiles/base/.fx/profiles/stencil/settings.json"
+  let stencil = json.decode(fixture.content(outputs, stencil_path)?)?
+  same_json("stencil golden", stencil, at(golden, ["profiles", "stencil"]))?
+  same_json("stencil checked in", json.decode(fp"{source}/{stencil_path}".read_text()?)?, stencil)?
+  let pin = policy.pins.xfxWorker.stencil
+  let expected_stencil: Map[Any] = {
+    schema: "xfx.settings.generate/v1", provider: "stencil", models: {stencil: pin.model},
+    providers: {stencil: {protocol: "openai-chat-completions", base_url: "http://127.0.0.1:0/v1", auth: {type: "broker"}}},
+    effort: f"{pin.effort}", tools: xfx.profiles["stencil"].tools, permission: xfx_writer_permission(), interactive: false,
+  }
+  xsh_test.same("stencil typed", json.encode(stencil)?, json.encode(xfx_mcp_extension(expected_stencil, "stencil")?)?)?
   let subscription_text = fixture.content(outputs, "dotfiles/base/.fx/profiles/subscription/settings.json")?
   let subscription = json.decode(subscription_text)?
   same_json("subscription golden", subscription, at(golden, ["profiles", "subscription"]))?
@@ -626,6 +639,7 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
   same_json("subscription budget", at(exported, ["xfxWorker", "subscription", "budgets"]), {
     maxAgentSteps: 1000, wallMs: 14400000, maxToolCalls: 256, maxOutputTokens: 128000, maxAttempts: 2, maxContinuations: 2,
   })?
+  same_json("stencil profile provider", at(exported, ["xfx", "profiles", "stencil", "provider"]), "stencil")?
   same_json("subscription profile provider", at(exported, ["xfx", "profiles", "subscription", "provider"]), "subscription")?
   let artifact = env.get_or("XFX_ARTIFACT", "") ?? ""
   if artifact != "" {
@@ -715,7 +729,7 @@ proc opencode_failover(f: Fixture) -> Result[Unit, Error] {
 proc markers_first(f: Fixture) -> Result[Unit, Error] {
   replaced(f, "docs/agent-setup.md", "policy:begin routing-summary", "policy:begin unknown")?
   let before = fixture.snapshot(f.root, f.paths)?
-  fixture.refused("unknown block", render(f, first_route_model(fixture.enabled(), "worker", "pending")), "Unknown generated policy block")?
+  fixture.refused("unknown block", render(f, first_included_model(fixture.enabled(), "worker", "pending")), "Unknown generated policy block")?
   xsh_test.expect(fixture.snapshot(f.root, f.paths)? == before, "a refused render wrote a file")
 }
 
@@ -751,7 +765,7 @@ proc concurrent_edit(f: Fixture) -> Result[Unit, Error] {
 }
 
 proc concurrent_template_edit(f: Fixture) -> Result[Unit, Error] {
-  let outputs = render(f, first_route_model(fixture.enabled(), "worker", "pending-route-update"))?
+  let outputs = render(f, first_included_model(fixture.enabled(), "worker", "pending-route-update"))?
   replaced(f, PI_TEMPLATE, "\"defaultModel\": \"deepseek-v4.1-flash\"", "\"defaultModel\": \"concurrent-owner-choice\"")?
   let before = fixture.snapshot(f.root, f.paths)?
   write_refused("template", generate_core.write_outputs(f.root, outputs), f"input changed while rendering: {PI_TEMPLATE}")?
@@ -830,8 +844,15 @@ pure preview(text: Str) -> Str {
 }
 
 proc prohibited_models(f: Fixture) -> Result[Unit, Error] {
+  let on = fixture.enabled()
+  fixture.refused("Astra outside direct API", render(f, first_included_model(fixture.enabled(), "expert", "gpt-6.3-astra")), "Unapproved Astra bridge route")?
+  for tier in ["expert", "worker"] {
+    let pin = data.PiPin(providerID: .DirectApiProvider, id: "gpt-6.3-astra", variant: if tier == "expert" { .High } else { .Medium })
+    let invalid = {...on, routes: {...on.routes, [tier]: [data.PiRoute(pin)]}}
+    fixture.refused("wrong Astra effort or tier", render(f, invalid), "Unapproved direct API route")?
+  }
   for model in ["gemini-4-carbon-high", "google/gemini-4-carbon-high", "antigravity/gemini-4-carbon-xhigh", "claude-fable-5-2", "anthropic/claude-fable-5-2"] {
-    fixture.refused(model, render(f, first_route_model(fixture.enabled(), "worker", model)), "Prohibited model in active policy")?
+    fixture.refused(model, render(f, first_included_model(fixture.enabled(), "worker", model)), "Prohibited model in active policy")?
   }
 }
 
@@ -855,7 +876,7 @@ proc codex_native(f: Fixture) -> Result[Unit, Error] {
     xsh_test.expect(("`USR_DELEGATION=native`" in native) == bridge, "delegation override")?
     if bridge { xsh_test.has("bridge", native, "`expert` and `god` assignments always use these native lanes")? }
     xsh_test.has("skill", fixture.content(outputs, fixture.SKILL_PATH)?, "`god` tier is native to Codex and Claude Code only and never a bridge tier")?
-    let off = rendered(f, data.policy_for(data.with_switch(policy.switches, .Codex, false)), fixture.PINS_PATH)?
+    let off = rendered(f, data.policy_for(data.with_switch(policy.switches, .Codex, false), data.ROUTE_IDS), fixture.PINS_PATH)?
     xsh_test.expect(!rx"Codex native subagents|gpt-6\.2-(astra|sol)|gpt-6\.1-terra".matches(off), "disabled Codex still has pins")?
   }
 }
@@ -961,7 +982,7 @@ proc disabled_harness(f: Fixture) -> Result[Unit, Error] {
 }
 
 proc recovery_sources(f: Fixture) -> Result[Unit, Error] {
-  let outputs = render(f, data.policy_for(fixture.all_switches(false)))?
+  let outputs = render(f, data.policy_for(fixture.all_switches(false), data.ROUTE_IDS))?
   let off = fixture.content(outputs, HISTORY)?
   let unrecorded: List[data.Switch] = [.Copilot, .Grok, .OpenCodeGo, .OpenRouter, .Xfx]
   for text in harness_text() {
@@ -972,7 +993,7 @@ proc recovery_sources(f: Fixture) -> Result[Unit, Error] {
 }
 
 proc everything_disabled(f: Fixture) -> Result[Unit, Error] {
-  let policy = data.policy_for(fixture.all_switches(false))
+  let policy = data.policy_for(fixture.all_switches(false), data.ROUTE_IDS)
   let outputs = render(f, policy)?
   let text = context(outputs)
   for harness in harness_text() { xsh_test.expect(!harness.pattern.matches(text), f"{harness.id} is still described")? }
@@ -1060,7 +1081,7 @@ proc devin_modes(f: Fixture) -> Result[Unit, Error] {
   let devin = "dotfiles/base/.config/devin"
   for bridge in [false, true] {
     for free in [false, true] {
-      let policy = data.policy_for(data.with_switch(bridge_state(bridge).switches, .DevinFree, free))
+      let policy = data.policy_for(data.with_switch(bridge_state(bridge).switches, .DevinFree, free), data.ROUTE_IDS)
       let outputs = render(f, policy)?
       let config = json.decode(fixture.content(outputs, f"{devin}/config.json")?)?
       same_json("model", at(config, ["agent", "model"]), if free { "swe-2-1-max" } else { "fusion" })?
@@ -1087,6 +1108,20 @@ proc devin_modes(f: Fixture) -> Result[Unit, Error] {
       }
     }
   }
+}
+
+proc lean_budget(f: Fixture) -> Result[Unit, Error] {
+  let bootstrap = fp"{f.root}/{generate_core.BOOTSTRAP}"
+  let original = bootstrap.read_text()?
+  let claude = "dotfiles/base/.agents/instructions/lean.claude.md"
+  let size = rendered(f, fixture.enabled(), claude)?.byte_len() + original.byte_len()
+  let padding = "x".repeat(9349 - size)?
+  bootstrap.write(original + padding)?
+  let _ = render(f, fixture.enabled())?
+  bootstrap.write(original + padding + "x")?
+  fixture.refused("exact limit", render(f, fixture.enabled()), f"{claude}: 9350 bytes")?
+  bootstrap.write(original + padding + "é")?
+  fixture.refused("UTF-8", render(f, fixture.enabled()), f"{claude}: 9351 bytes")
 }
 
 proc shared_contracts() -> Result[Unit, Error] {
@@ -1221,6 +1256,7 @@ proc dispatch(name: Str, f: Fixture) -> Result[Unit, Error] {
     "native-parents-keep-direct-scope-checks" => native_parent_scope()
     "devin-modes-stay-native" => devin_modes(f)
     "contracts-render-the-shared-rules-from-one-source" => shared_contracts()
+    "lean-budget-includes-bootstrap-before-writing" => lean_budget(f)
     "coordinator-lanes-follow-the-antigravity-and-codex-switches" => coordinator_lanes(f)
     "generated-destinations-stay-inside-the-checkout" => destinations(f)
     "every-capability-covers-every-harness-with-an-existing-check" => capability_coverage()

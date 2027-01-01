@@ -390,15 +390,16 @@ options:
                   branch whose
                   required checks
                   define the gates
-                  (default: the
-                  repository's default
-                  branch) (default:
-                  None)
+                  (required for
+                  merge_group,
+                  otherwise the
+                  default branch)
+                  (default: None)
   --out OUT       receipts bundle to
                   write
 
 Example: ci-campaign fetch --repo OWNER/REPO --run-id 123 --out receipts.json
-Uses gh api when gh is on PATH and the API URL is one gh can address. GITHUB_API_URL or GH_HOST selects another host. With the HTTP transport, set GH_TOKEN or GITHUB_TOKEN for github.com, or GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for another host. The bundle is written after all requests succeed.
+Uses direct HTTP with GH_TOKEN or GITHUB_TOKEN for github.com, or GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for another host. GITHUB_API_URL or GH_HOST selects the host. Without a matching token, uses gh for supported hosts when installed, otherwise anonymous HTTP. The bundle is written after all requests succeed.
 
 inspect
 usage: ci-campaign inspect

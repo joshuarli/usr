@@ -315,7 +315,7 @@ proc test_xfx_bench_four_arm(root: Str) -> Result[Unit, Error] {
 
 proc xfx_pins() -> Result[data.Pins, Error] {
   let switches = [data.SwitchState(id: id, on: true) for id in data.SWITCHES]
-  Ok(data.policy_for(switches).pins)
+  Ok(data.policy_for(switches, data.ROUTE_IDS).pins)
 }
 
 proc rendered_settings(pins: data.Pins, name: Str) -> Result[Map[Any], Error] {

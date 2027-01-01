@@ -43,7 +43,7 @@ proc save(at: Checkout, path: Str, text: Str) -> Result[Unit, Error] {
 proc checkout(root: Path, id: data.Switch, on: Bool) -> Result[Checkout, Error] {
   let switches = data.parse_switches(fp"{source}/{CONFIG}".read_text()?)?
   root.mkdir()?
-  let paths = [@fixture.populate(source, root, data.policy_for(data.with_switch(switches, id, on)))?, CONFIG]
+  let paths = [@fixture.populate(source, root, data.policy_for(data.with_switch(switches, id, on), data.ROUTE_IDS))?, CONFIG]
   let at = Checkout(root:, paths:)
   let files: Map[Str] = {
     ".gitignore": ".work/\n", "owner-staged.txt": "original staged file\n", "owner-unstaged.txt": "original unstaged file\n",

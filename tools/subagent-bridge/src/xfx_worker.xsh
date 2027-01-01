@@ -1,4 +1,4 @@
-##! Starts, continues and stops the bridge's opt-in XFX workers, which run the pinned `xfx acp` artifact under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy or subscription broker.
+##! Starts, continues and stops the bridge's opt-in XFX workers, which run the pinned `xfx acp` artifact under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy or a provider broker.
 
 use fx_supervision
 use host_admission as admission
@@ -31,6 +31,7 @@ const PROVIDER = "opencode-go"
 const GATEWAY = "gateway"
 const OPENROUTER = "openrouter"
 const SUBSCRIPTION = "subscription"
+const STENCIL = "stencil"
 const KEY_TOKEN = rx"^[A-Za-z0-9._~+/=-]{8,4096}$"
 
 const NATIVE_ID = rx"^[a-zA-Z0-9_-]{1,128}$"
@@ -183,6 +184,9 @@ proc checked(target: session_record.Target) -> Result[Bool, Error] {
   if provider == SUBSCRIPTION {
     if target.model != data.XFX_SUBSCRIPTION_MODEL or target.effort != f"{data.XFX_SUBSCRIPTION_EFFORT}" { return Ok(false) }
     if !(subscription_enabled() ?? { |_| return Ok(false) }) { return Ok(false) }
+  } else if provider == STENCIL {
+    if target.model != data.XFX_STENCIL_MODEL or target.effort != f"{data.XFX_STENCIL_EFFORT}" { return Ok(false) }
+    if !(stencil_configured() ?? { |_| return Ok(false) }) { return Ok(false) }
   } else if provider == GATEWAY or provider == OPENROUTER {
     if !pinned_any(provider, target) { return Ok(false) }
     if !(route_switch(provider) ?? { |_| return Ok(false) }) { return Ok(false) }
@@ -206,6 +210,7 @@ export proc available(target: session_record.Target) -> Bool {
       Err(_) => { return false }
     }
   }
+  if provider == STENCIL { return stencil_configured() ?? false }
   if provider == GATEWAY or provider == OPENROUTER { return key_ready(provider) }
   access.opencode_key() != null
 }
@@ -216,25 +221,31 @@ proc boolean_of(fields: Map[Any], name: Str) -> Bool? {
   null
 }
 
-proc subscription_status() -> Result[Map[Any], Error] {
+proc stencil_configured() -> Result[Bool, Error] {
+  let fields = broker_status(STENCIL)?
+  guard let configured = boolean_of(fields, "configured") else { return Err(refused("XFX stencil status has an invalid shape")) }
+  Ok(configured)
+}
+
+proc broker_status(provider: Str) -> Result[Map[Any], Error] {
   let location = launcher()?
   var variables: Map[Str] = {HOME: user_home()?.display(), PATH: "/usr/bin:/bin:/usr/sbin:/sbin"}
   let state_home = env.get_or("XFX_STATE_HOME", "") ?? ""
   if state_home != "" { variables["XFX_STATE_HOME"] = state_home }
-  let ran = process.capture(process.command_argv(location.display(), [location.display(), "subscription", "status", "--json"],
+  let ran = process.capture(process.command_argv(location.display(), [location.display(), provider, "status", "--json"],
                                                   env: encoded(variables), env_clear: true, stdin: b"", timeout: STATUS_TIMEOUT)) ??
-    { |_| return Err(refused("XFX subscription status is unavailable")) }
-  if !ran.status.ok { return Err(refused("XFX subscription status is unavailable")) }
+    { |_| return Err(refused(f"XFX {provider} status is unavailable")) }
+  if !ran.status.ok { return Err(refused(f"XFX {provider} status is unavailable")) }
   let decoded = match json.decode(ran.stdout.utf8() ?? "") {
     Ok(value) => value
-    Err(_) => { return Err(refused("XFX subscription status has an invalid shape")) }
+    Err(_) => { return Err(refused(f"XFX {provider} status has an invalid shape")) }
   }
-  guard let fields = records.object(decoded) else { return Err(refused("XFX subscription status has an invalid shape")) }
+  guard let fields = records.object(decoded) else { return Err(refused(f"XFX {provider} status has an invalid shape")) }
   Ok(fields)
 }
 
 proc subscription_recheck() -> Result[SubscriptionCheck, Error] {
-  let fields = subscription_status()?
+  let fields = broker_status(SUBSCRIPTION)?
   guard let configured = boolean_of(fields, "configured") else { return Err(refused("XFX subscription status has an invalid shape")) }
   guard let plan_usage = boolean_of(fields, "plan_usage") else { return Err(refused("XFX subscription status has an invalid shape")) }
   guard let entitlement = records.object(records.field(fields, "entitlement")) else { return Err(refused("XFX subscription status has an invalid shape")) }
@@ -332,23 +343,21 @@ proc generated_profile(tier: Str) -> Result[Map[Any], Error] {
   Ok(found)
 }
 
-proc subscription_settings(request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[Map[Any], Error] {
+proc broker_settings(provider: Str, request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[Map[Any], Error] {
   let target = request.target
-  if target.model != data.XFX_SUBSCRIPTION_MODEL or target.effort != f"{data.XFX_SUBSCRIPTION_EFFORT}" {
-    return Err(refused("Unsupported XFX subscription model or effort"))
+  let protocol = if provider == STENCIL { data.XFX_STENCIL_PROTOCOL } else { data.XFX_SUBSCRIPTION_PROTOCOL }
+  var found = generated_profile(provider)?
+  if (records.text(found, "provider") ?? "") != provider { return Err(refused(f"Generated XFX {provider} profile provider mismatch")) }
+  if (records.text(found, "effort") ?? "") != target.effort { return Err(refused(f"Generated XFX {provider} profile effort mismatch")) }
+  guard let models = records.object(records.field(found, "models")) else { return Err(refused(f"Generated XFX {provider} profile has no models")) }
+  if (records.text(models, provider) ?? "") != target.model { return Err(refused(f"Generated XFX {provider} profile model mismatch")) }
+  guard let providers = records.object(records.field(found, "providers")) else { return Err(refused(f"Generated XFX {provider} profile has no providers")) }
+  guard let connection = records.object(records.field(providers, provider)) else { return Err(refused(f"Generated XFX {provider} profile has no connection")) }
+  if (records.text(connection, "protocol") ?? "") != f"{protocol}" {
+    return Err(refused(f"Generated XFX {provider} profile protocol mismatch"))
   }
-  var found = generated_profile(SUBSCRIPTION)?
-  if (records.text(found, "provider") ?? "") != SUBSCRIPTION { return Err(refused("Generated XFX subscription profile provider mismatch")) }
-  if (records.text(found, "effort") ?? "") != target.effort { return Err(refused("Generated XFX subscription profile effort mismatch")) }
-  guard let models = records.object(records.field(found, "models")) else { return Err(refused("Generated XFX subscription profile has no models")) }
-  if (records.text(models, SUBSCRIPTION) ?? "") != target.model { return Err(refused("Generated XFX subscription profile model mismatch")) }
-  guard let providers = records.object(records.field(found, "providers")) else { return Err(refused("Generated XFX subscription profile has no providers")) }
-  guard let connection = records.object(records.field(providers, SUBSCRIPTION)) else { return Err(refused("Generated XFX subscription profile has no connection")) }
-  if (records.text(connection, "protocol") ?? "") != f"{data.XFX_SUBSCRIPTION_PROTOCOL}" {
-    return Err(refused("Generated XFX subscription profile protocol mismatch"))
-  }
-  guard let auth = records.object(records.field(connection, "auth")) else { return Err(refused("Generated XFX subscription profile has no broker auth")) }
-  if (records.text(auth, "type") ?? "") != "broker" { return Err(refused("Generated XFX subscription profile must use broker auth")) }
+  guard let auth = records.object(records.field(connection, "auth")) else { return Err(refused(f"Generated XFX {provider} profile has no broker auth")) }
+  if (records.text(auth, "type") ?? "") != "broker" { return Err(refused(f"Generated XFX {provider} profile must use broker auth")) }
   if request.read_only {
     let scout = generated_profile("scout")?
     let tools = records.field(scout, "tools")
@@ -360,7 +369,7 @@ proc subscription_settings(request: Request, cwd: Str, max_steps: Int, port: Int
   var updated = connection
   updated["base_url"] = f"http://127.0.0.1:{port}/v1"
   var updated_providers = providers
-  updated_providers[SUBSCRIPTION] = updated
+  updated_providers[provider] = updated
   found["providers"] = updated_providers
   found["auto_upgrade"] = false
   found["max_agent_steps"] = max_steps
@@ -403,7 +412,7 @@ proc file_settings(request: Request, cwd: Str, max_steps: Int, provider: Str) ->
 
 proc settings(request: Request, cwd: Str, max_steps: Int, port: Int) -> Result[Map[Any], Error] {
   let provider = request.target.provider ?? PROVIDER
-  if provider == SUBSCRIPTION { return subscription_settings(request, cwd, max_steps, port) }
+  if provider == SUBSCRIPTION or provider == STENCIL { return broker_settings(provider, request, cwd, max_steps, port) }
   if provider == GATEWAY or provider == OPENROUTER { return file_settings(request, cwd, max_steps, provider) }
   let tier = if request.read_only { "scout" } else { request.tier }
   var found = generated_profile(tier)?
@@ -454,7 +463,21 @@ proc admitted(request: Request, max_steps: Int, port: Int) -> Result[Grant, Erro
   }
   let provider = request.target.provider ?? ""
   var subscription: SubscriptionCheck? = null
-  if provider == SUBSCRIPTION {
+  if provider == STENCIL {
+    if request.target.model != data.XFX_STENCIL_MODEL or request.target.effort != f"{data.XFX_STENCIL_EFFORT}" {
+      return Err(refused("Unsupported XFX stencil model or effort"))
+    }
+    if (request.target.runtime ?? "") != data.XFX_WORKER_RUNTIME_VERSION { return Err(refused("Pinned XFX runtime/provider unavailable")) }
+    match installed_runtime() {
+      Ok(version) => {
+        if version != (request.target.runtime ?? "") { return Err(refused("Pinned XFX runtime/provider unavailable")) }
+      }
+      Err(_) => { return Err(refused("Pinned XFX runtime/provider unavailable")) }
+    }
+    if !(stencil_configured() ?? { |_| return Err(refused("XFX stencil status is unavailable")) }) {
+      return Err(refused("XFX stencil is not signed in"))
+    }
+  } else if provider == SUBSCRIPTION {
     match subscription_enabled() {
       Ok(enabled) => {
         if !enabled { return Err(refused("XFX subscription route is disabled in harnesses.json")) }
@@ -627,14 +650,14 @@ proc key_file_state(location: Str) -> Str {
   }
 }
 
-proc start_broker(request: Request, plan: admission.Planned, home: Path, target: session_record.Target) -> Result[Proxy, Error] {
+proc start_broker(request: Request, plan: admission.Planned, home: Path, target: session_record.Target, provider: Str) -> Result[Proxy, Error] {
   let directory = fp"{plan.output}.broker"
   directory.mkdir(parents: false)?
   directory.chmod(0o700)
   let key_file = f"{directory.display()}/key"
   let port = free_port()?
   let location = launcher()?
-  let argv: List[Str] = [location.display(), "subscription", "broker", "--key-file", key_file, "--port", f"{port}"]
+  let argv: List[Str] = [location.display(), provider, "broker", "--key-file", key_file, "--port", f"{port}"]
   var variables = environment("/bin/sh", step_limit(target))?
   let state_home = env.get_or("XFX_STATE_HOME", "") ?? ""
   if state_home != "" { variables["XFX_STATE_HOME"] = state_home }
@@ -663,9 +686,9 @@ proc start_broker(request: Request, plan: admission.Planned, home: Path, target:
       let _ = directory.remove()
       let _ = out.remove()
       let _ = err.remove()
-      return Err(refused("XFX subscription broker key file is not private"))
+      return Err(refused(f"XFX {provider} broker key file is not private"))
     }
-    let banner = ("xfx subscription broker listening on 127.0.0.1:" + f"{port}") in (out.read_text() ?? "")
+    let banner = (f"xfx {provider} broker listening on 127.0.0.1:" + f"{port}") in (out.read_text() ?? "")
     if state == "ready" and banner {
       return Ok(Proxy(pid:, proc_start: process_table.start_time(pid), port:, leaf:, key_file:))
     }
@@ -676,7 +699,7 @@ proc start_broker(request: Request, plan: admission.Planned, home: Path, target:
       let _ = directory.remove()
       let _ = out.remove()
       let _ = err.remove()
-      return Err(refused("XFX subscription broker did not start"))
+      return Err(refused(f"XFX {provider} broker did not start"))
     }
     time.sleep(time.millis(20))
   }
@@ -785,13 +808,13 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
   let target = request.target
   let provider = target.provider ?? ""
   let resumed = request.resume != null
-  let subscription_provider = provider == SUBSCRIPTION
+  let broker_provider = provider == SUBSCRIPTION or provider == STENCIL
   var home = fp"{request.logs}/{nonce}.xfx-home"
   if let token = request.resume {
     home = saved(request, token, 0)?.home
   } else {
     let _ = admitted(request, step_limit(target), 0)?
-    if !subscription_provider {
+    if !broker_provider {
       home.mkdir(parents: false)?
       home.chmod(0o700)
     }
@@ -806,8 +829,8 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
         return Err(failure)
       }
     }
-  } else if subscription_provider {
-    proxy = start_broker(request, plan, home, target)?
+  } else if broker_provider {
+    proxy = start_broker(request, plan, home, target, provider)?
   } else {
     proxy = start_proxy(request, plan, home, target.model)?
   }
@@ -816,7 +839,7 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
     if let path = key_file { remove_key_file(path) }
     if !resumed { let _ = home.remove() }
   }
-  if !resumed and subscription_provider {
+  if !resumed and broker_provider {
     home.mkdir(parents: false)?
     home.chmod(0o700)
   }

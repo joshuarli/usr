@@ -47,6 +47,21 @@ proc saved_key(name: Str, shape: Regex, limit: Duration) -> Str? {
   if shape.matches(stored) and stored.byte_len() < KEY_LIMIT { stored } else { null }
 }
 
+## Only vault may supply direct API credentials. An inherited Codex login or key has no authority here.
+export proc direct_key() -> Str? {
+  let ran = process.capture(process.command_argv("vault", ["vault", "get", "CODEX_API_KEY"],
+    env: direct_environment() ?? { |_| return null }, env_clear: true, stdin: b"", timeout: 5s)) ?? { |_| return null }
+  return null when !ran.status.ok
+  let key = (ran.stdout.utf8() ?? "").trim()
+  if key.byte_len() <= KEY_LIMIT and rx"^sk-[A-Za-z0-9_-]+$".matches(key) and key != "sk-pi-codex-api-placeholder" { key } else { null }
+}
+
+## Start the direct host without inherited credentials, provider configuration or preload hooks.
+export proc direct_environment() -> Result[Map[Bytes], Error] {
+  let allowed = ["HOME", "PATH", "TMPDIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "SYNC_XSH_CACHE", "USR_SCOPED_WORKER"]
+  Ok({name: value for {key: name, value} in worker_environment()? if name in allowed})
+}
+
 ## The OpenRouter key from the environment or the vault.
 export proc openrouter_key() -> Str? {
   saved_key("OPENROUTER_API_KEY", OPENROUTER_KEY, 15s)
