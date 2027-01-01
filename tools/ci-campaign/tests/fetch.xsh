@@ -287,6 +287,8 @@ proc test_repeated_steps(suite: harness.Suite) {
     repeat_step("Failed", 10, start, "2026-12-02T00:43:25Z").set("conclusion", "failure"),
     repeat_step("Incomplete", 11, start, "2026-12-02T00:43:25Z").set("status", "in_progress"),
     repeat_step("Malformed", 12, "bad", "2026-12-02T00:43:25Z"),
+    repeat_step("Unknown", 13, start, "2026-12-02T00:43:25Z").set("status", "unexpected"),
+    repeat_step("Unresolved", 14, start, "2026-12-02T00:43:25Z").set("conclusion", "unexpected"),
   ]
   let second_steps = [
     repeat_step("Compile", 1, start, "2026-12-02T00:43:32Z"),

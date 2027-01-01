@@ -912,7 +912,8 @@ proc timed_steps(job: Map[Any], receipt: evidence.JobReceipt) -> List[TimedStep]
   for group in steps |> group-by { |step| jv.opt_str_field(step, "name") ?? "" } {
     continue when group.key.trim() == "" or group.items.len() != 1
     let step = group.items[0]
-    continue unless jv.opt_str_field(step, "status") == "completed" and jv.opt_str_field(step, "conclusion") == "success"
+    continue unless job_timing(jv.opt_str_field(step, "status")) == .JobCompleted
+    continue unless job_conclusion(jv.opt_str_field(step, "conclusion")) == .JobSuccess
     guard let first = clock.parse_time(jv.opt_str_field(step, "started_at") ?? "") else { continue }
     guard let last = clock.parse_time(jv.opt_str_field(step, "completed_at") ?? "") else { continue }
     if start <= first and first < last and last <= end {
