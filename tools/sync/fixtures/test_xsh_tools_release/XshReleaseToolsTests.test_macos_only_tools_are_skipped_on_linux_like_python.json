@@ -20,7 +20,7 @@
      "state": "failed"
     },
     {
-     "detail": "RuntimeError: install view skipped: no linux musl release is published",
+     "detail": "RuntimeError: install view skipped: macOS only",
      "name": "tool:view",
      "state": "failed"
     }
@@ -28,7 +28,7 @@
   },
   "stderr": [
    "✗ Skipping bylaws: no linux musl release is published",
-   "✗ Skipping view: no linux musl release is published"
+   "✗ Skipping view: macOS only"
   ],
   "stdout": [],
   "tree": {

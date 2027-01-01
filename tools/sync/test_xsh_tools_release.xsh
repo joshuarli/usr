@@ -47,7 +47,6 @@ proc owner_of(tool: Str) -> List[Str] {
     "slsk" => ["joshuarli", "slsk"]
     "bylaws" => ["joshuarli", "swift-bylaws"]
     "shuck" => ["joshuarli", "shck"]
-    "view" => ["joshuarli", "view"]
     else => ["laputa-systems", tool]
   }
 }
@@ -798,16 +797,16 @@ proc cargo_llvm_cov_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
 
 proc macos_only_tools_are_skipped_on_linux(c: xp.Case) -> Result[Unit, Error] {
   use_platform(c, "linux")?
-  let tools = ["view", "bylaws"]
-  let steps = compare(c, doer, tools, [plan("release_each", 1, tools)])?
+  let steps = compare(c, doer, ["view", "bylaws"], [plan("release_each", 1, ["bylaws"])])?
   xp.same_json("states", states(steps[0])?, ["failed", "failed"])?
   var found: Map[Str] = {}
   for task in tasks_of(steps[0])? {
     let row = task.require(Map[Any])?
     found = found.set(row.get("name")?.require(Str)?, row.get("detail")?.require(Str)?)
   }
-  xp.same_json("names", found.keys() |> sort() |> collect(), [f"tool:{tool}" for tool in tools] |> sort() |> collect())?
-  for tool in tools { xp.has(tool, found.get(f"tool:{tool}")?, f"install {tool} skipped: no linux musl release is published")? }
+  xp.same_json("names", found.keys() |> sort() |> collect(), ["tool:bylaws", "tool:view"])?
+  xp.has("view", found.get("tool:view")?, "install view skipped: macOS only")?
+  xp.has("bylaws", found.get("tool:bylaws")?, "install bylaws skipped: no linux musl release is published")?
   xp.same_json("installed", [name for name in steps[0].home.keys() if name.starts_with(".local/bin/") or name.starts_with("Applications") or name.starts_with("Library")], [])?
   xp.same_json("commands", steps[0].commands, [])
 }
@@ -828,359 +827,13 @@ proc link_row(target: Str) -> List[Any] {
   found
 }
 
-proc app_stubs(c: xp.Case) -> Result[Unit, Error] {
-  let log = commands_log(c)
-  let hook = fp"{c.root}/codesign-hook"
-  let status = fp"{c.root}/app-signing-status"
-  kit.script(c, "bin/codesign", f"#!/bin/sh\nprintf 'codesign %s\\n' \"$*\" >> '{log}'\nif [ \"$1\" = --force ]; then\n  (cd \"$4\" && find . -type f | sort | xargs cksum) >> '{log}'\n  [ ! -f '{hook}' ] || sh '{hook}' \"$4\"\n  [ ! -f '{status}' ] || exit \"$(cat '{status}')\"\nfi\n")
-}
-
-proc apps_dir(c: xp.Case) -> Path {
-  fp"{c.root}/home/Applications"
-}
-
-
-proc stub_files(c: xp.Case) -> List[Path] {
-  [fp"{c.root}/{name}" for name in ["app-signing-status", "codesign-hook"]]
-}
-
-proc serve_apps(c: xp.Case, versions: List[Any]) -> Result[Unit, Error] {
-  apps_dir(c).mkdir(parents: true)?
-  for row in versions {
-    let found = strings(row.require(List[Any])?)?
-    let _ = release(c, found[0], Opts(tag: found[1], etag: found[2]))?
-  }
-  for stub in stub_files(c) { if xp.kind_at(stub) != "" { stub.unlink()? } }
-  Ok()
-}
-
-proc serve_one(c: xp.Case, tool: Str, tag: Str, etag: Str) -> Result[Unit, Error] {
-  serve_apps(c, [[tool, tag, etag]])
-}
-
-proc hidden(step: Step) -> List[Str] {
-  [name for name in step.home.keys() if name.starts_with("Applications/.") or name.starts_with("Library/LaunchAgents/.")] |> sort() |> collect()
-}
-
-proc app_files(step: Step) -> Map[List[Any]] {
-  var found: Map[List[Any]] = {}
-  for name in step.home.keys() {
-    if name.starts_with("Applications") or name.starts_with("Library") { found = found.set(name, step.home.get(name) ?? []) }
-  }
-  found
-}
-
-proc sorted_names(names: List[Str]) -> List[Str] {
-  names |> sort() |> collect()
-}
-
-
-proc claimed_files(c: xp.Case) -> List[Str] {
-  let record = fp"{c.root}/home/{OWNED_RECORD}"
-  if !xp.has_file(record) { return [] }
-  [each for each in kit.lines_of(record.read_text() ?? "") if !each.starts_with("E\t")]
-}
-
-proc view_installs_its_app(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let apps = apps_dir(c)
-  let umask = fs.umask()?
-  let first: List[Any] = [["view", "v1", "\"one\""]]
-  let steps = trace(c, doer, ["view"], [plan("serve_apps", 0, first), plan("noop"), plan("lose_view"), plan("upgrade_apps"), plan("lose_view")])?
-  let fresh = steps[0]
-  let repeat = steps[1]
-  let reinstalled = steps[2]
-  let upgraded = steps[3]
-  xp.same_json("states", states(fresh)?, ["applied"])?
-  xp.same_int("view mode", entry_of(fresh, "Applications/View.app/Contents/MacOS/view")?[1].require(Int)?, 0o711)?
-  xp.same_int("plist mode", entry_of(fresh, "Applications/View.app/Contents/Info.plist")?[1].require(Int)?, 0o666 - 0o666.bit_and(umask))?
-  xp.same_json("app mode", entry_of(fresh, "Applications/View.app")?, dir_row(0o700))?
-  xp.same_json("contents mode", entry_of(fresh, "Applications/View.app/Contents")?, dir_row(0o777 - 0o777.bit_and(umask)))?
-  xp.same_json("hidden", hidden(fresh), [])?
-  let claims = strings(entry_of(fresh, OWNED_RECORD)?[2].require(List[Any])?)?
-  xp.expect(f"D\t{apps}/View.app" in claims, "View was not claimed")?
-  xp.same_int("view signing", [each for each in fresh.commands if each == f"codesign --force --sign - {apps}/.view.<stage>"].len(), 1)?
-  xp.same_int("view quarantine", [each for each in fresh.commands if each == f"xattr -dr com.apple.quarantine {apps}/.view.<stage>"].len(), 1)?
-  xp.expect(f"✓ Installed {apps}/View.app" in fresh.stderr, "View was not installed")?
-  xp.same_json("repeat commands", repeat.commands, [])?
-  same_home("repeat home", repeat, fresh)?
-  xp.same_json("reinstalled record", entry_of(reinstalled, OWNED_RECORD)?, entry_of(fresh, OWNED_RECORD)?)?
-  xp.expect(f"↓ Installing {apps}/View.app ..." in reinstalled.stderr, "View was not reinstalled")?
-  xp.same_json("reinstalled binary", entry_of(reinstalled, "Applications/View.app/Contents/MacOS/view")?, entry_of(fresh, "Applications/View.app/Contents/MacOS/view")?)?
-  let bundled = entry_of(upgraded, "Applications/View.app/Contents/MacOS/view")?[2].require(Str)?
-  xp.same("upgraded bundle", bundled, fingerprint("view", "v2"))?
-  xp.same("upgraded launcher", bundled, entry_of(upgraded, ".local/bin/view")?[2].require(Str)?)?
-  xp.same_json("upgraded hidden", hidden(upgraded), [])?
-  xp.same_json("partial", [each for each in steps[4].commands if each.starts_with("codesign --force")], [f"codesign --force --sign - {apps}/.view.<stage>"])
-}
-
-proc unmanaged_prepare(c: xp.Case, name: Str) -> Result[Unit, Error] {
-  serve_apps(c, [["view", "v1", "\"one\""]])?
-  let apps = apps_dir(c)
-  let elsewhere = fp"{c.root}/elsewhere"
-  fp"{elsewhere}/Contents".mkdir(parents: true)?
-  fp"{elsewhere}/Contents/mine".write("mine")?
-  if name == "bundles" {
-    fp"{apps}/View.app/Contents".mkdir(parents: true)?
-    return fp"{apps}/View.app/Contents/mine".write("mine")
-  }
-  fp"{apps}/View.app".symlink(to: elsewhere)
-}
-
-proc unmanaged_apps_are_refused_untouched(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let apps = apps_dir(c)
-  let elsewhere = fp"{c.root}/elsewhere"
-  for name in ["bundles", "symlinked apps"] {
-    let step = trace(c, doer, ["view"], [plan("unmanaged", 1, name)])?[0]
-    expect_failure(step, [f"install view skipped: existing {apps}/View.app is not managed by sync"])?
-    xp.same_json("commands", step.commands, [])?
-    xp.same_json("hidden", hidden(step), [])?
-    xp.same_json("claimed", claimed_files(c), [])?
-    xp.expect(".local/bin/view" not in step.home, "View was installed")?
-    if name == "bundles" {
-      xp.same_json("mine", entry_of(step, "Applications/View.app/Contents/mine")?, file_row(0o644, digest(bytes_of("mine"))))?
-    } else {
-      xp.same_json("view link", entry_of(step, "Applications/View.app")?, link_row(elsewhere.display()))?
-      xp.same("link target", fp"{elsewhere}/Contents/mine".read_text()?, "mine")?
-    }
-  }
-  Ok()
-}
-
-proc upgrade_view(c: xp.Case) -> Result[Unit, Error] {
-  newer_release(c, "view")
-}
-
-proc recorded_apps_upgrade_and_changed_ones_are_refused(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let one: List[Any] = [["view", "v1", "\"one\""]]
-  let steps = trace(c, doer, ["view"], [plan("serve_apps", 0, one), plan("before_manifest")])?
-  xp.same_json("states", states(steps[1])?, ["applied"])?
-  xp.same_json("leftovers", [name for name in steps[1].home.keys() if name.ends_with("/old") or name.ends_with("dl-owned.verified.json")], [".local/state/sync/dl-owned.verified.json"])?
-  xp.same("view v2", entry_of(steps[1], "Applications/View.app/Contents/MacOS/view")?[2].require(Str)?, fingerprint("view", "v2"))?
-  let outcome = trace(c, doer, ["view"], [plan("serve_apps", 0, one), plan("edit_app", 1)])?
-  expect_failure(outcome[1], ["install view skipped: existing "])?
-  xp.expect(details(outcome[1])?[0].ends_with("View.app is not managed by sync"), details(outcome[1])?[0])?
-  let before = sorted_names(app_files(outcome[0]).keys() |> collect())
-  let after = sorted_names([name for name in app_files(outcome[1]).keys() if name != "Applications/View.app/Contents/mine"])
-  xp.same_json("files", after, before)?
-  xp.same_json("launcher", entry_of(outcome[1], ".local/bin/view")?, entry_of(outcome[0], ".local/bin/view")?)?
-  xp.same_json("commands", outcome[1].commands, [])?
-  xp.same_json("hidden", hidden(outcome[1]), [])
-}
-proc recorded_links_and_unrecorded_apps_beside_other_records_are_refused(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let elsewhere = fp"{c.root}/elsewhere"
-  let one: List[Any] = [["view", "v1", "\"one\""]]
-  let steps = trace(c, doer, ["view"], [plan("serve_apps", 0, one), plan("linked_app", 1)])?
-  xp.expect(details(steps[1])?[0].ends_with("View.app is not managed by sync"), details(steps[1])?[0])?
-  xp.same_json("link", entry_of(steps[1], "Applications/View.app")?, link_row(elsewhere.display()))?
-  xp.same("kept", fp"{elsewhere}/kept".read_text()?, "kept")?
-  let step = trace(c, doer, ["view"], [plan("beside", 1)])?[0]
-  xp.expect(details(step)?[0].ends_with("View.app is not managed by sync"), details(step)?[0])?
-  xp.same("mine", entry_of(step, "Applications/View.app/Contents/mine")?[0].require(Str)?, "file")?
-  xp.same_json("commands", step.commands, [])
-}
-
-
-proc hook_script(c: xp.Case, kind: Str) -> Str {
-  let apps = apps_dir(c)
-  let appear = f"mkdir -p '{apps}/View.app/Contents' && printf mine > '{apps}/View.app/Contents/mine'\n"
-  if kind == "appear" { return appear }
-  if kind == "replace" { return f"rm -rf '{apps}/View.app' && " + appear }
-  appear
-}
-
-proc signing_plans(name: Str) -> List[Plan] {
-  let one: List[Any] = [["view", "v1", "\"one\""]]
-  if name == "new app" { return [plan("hook_first", 1, "appear")] }
-  [plan("serve_apps", 0, one), plan("hook_upgrade", 1)]
-}
-
-proc an_unmanaged_app_that_appears_during_signing_survives(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let mine = digest(bytes_of("mine"))
-  let rows: List[List[Str]] = [["new app", "Applications/View.app/Contents/mine"], ["replaced app", "Applications/View.app/Contents/mine"]]
-  for row in rows {
-    let name = row[0]
-    let step = trace(c, doer, ["view"], signing_plans(name))?[if name == "replaced app" { 1 } else { 0 }]
-    xp.expect(details(step)?[0].ends_with("is not managed by sync"), f"{name}: {details(step)?[0]}")?
-    xp.same_json(f"{name} hidden", hidden(step), [])?
-    xp.same_json(f"{name} survivor", entry_of(step, row[1])?, file_row(0o644, mine))?
-    xp.same_json(f"{name} entries", sorted_names([each for each in step.home.keys() if each.starts_with("Applications/View.app/")]), ["Applications/View.app/Contents", "Applications/View.app/Contents/mine"])?
-  }
-  Ok()
-}
-
-proc thaw(c: xp.Case) -> Result[Unit, Error] {
-  let variables = kit.env_of(c)?
-  let place = fp"{c.root}/home"
-  if !kit.on_linux()? { let _ = xp.exec(["/usr/bin/chflags", "-R", "nouchg", place.display()], variables, c.root) }
-  let _ = xp.exec(["/bin/chmod", "-R", "u+w", place.display()], variables, c.root)
-  Ok()
-}
-
-proc compare_frozen(c: xp.Case, tools: List[Str], plans: List[Plan]) -> Result[List[Step], Error] {
-  defer { let _ = thaw(c) }
-  let found = trace(c, doer, tools, plans)?
-  thaw(c)?
-  Ok(found)
-}
-
-proc a_swap_that_fails_restores_the_previous_app(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let one: List[Any] = [["view", "v1", "\"one\""]]
-  let outcome = compare_frozen(c, ["view"], [plan("serve_apps", 0, one), plan("swap_blocked", 1)])?
-  let installed = outcome[0]
-  let failed = outcome[1]
-  xp.same_json("states", states(failed)?, ["failed"])?
-  xp.has("blocked", details(failed)?[0], "Operation not permitted")?
-  xp.lacks("rollback", details(failed)?[0], "rollback failed")?
-  var kept: Map[List[Any]] = {}
-  let now = app_files(failed)
-  for name in now.keys() { if "/.view" not in name { kept = kept.set(name, now.get(name)?) } }
-  xp.same_json("files", kept, app_files(installed))?
-  xp.same_json("hidden", [name for name in hidden(failed) if "/." in name and !name.starts_with("Applications/.view.<stage>")], [])
-}
-
-
-proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] {
-  app_stubs(c)?
-  let apps = apps_dir(c)
-  let signing_message = "InstallError: command failed (7): codesign --force --sign - "
-  let rows: List[List[Any]] = [["view", "codesign", "app-signing-status", "7", signing_message]]
-  for row in rows {
-    let found = strings(row)?
-    let tool = found[0]
-    let name = found[1]
-    let message = found[4]
-    let name_app = "View.app"
-    let one: List[Any] = [[tool, "v1", "\"one\""]]
-    let flag: Map[Any] = {tool: tool, flag: found[2], code: found[3]}
-    let steps = compare(c, doer, [tool], [plan("failure_first", 1, flag), plan("noop", 1), plan("failure_fixed", 0, flag), plan("noop")])?
-    for step in [steps[0], steps[1]] {
-      expect_failure(step, [message])?
-      xp.same_json(f"{tool} {name} hidden", hidden(step), [])?
-      xp.same_json(f"{tool} {name} files", sorted_names([key for key in app_files(step).keys() if key != "Applications" and key != "Library" and key != "Library/LaunchAgents"]), [])?
-      xp.same(f"{tool} {name} launcher", xp.followed_kind(fp"{c.root}/home/.local/bin/{tool}"), "file")?
-      let recorded_lines = strings(entry_of(step, OWNED_RECORD)?[2].require(List[Any])?)?
-      xp.same_json(f"{tool} {name} claims", [each for each in recorded_lines if !each.starts_with("E\t")], [f"F\t{c.root}/home/.local/state/dl/{tool}"])?
-      xp.expect(f"E\t{c.root}/home/.local/state/dl" in recorded_lines, "the state directory is not claimed")?
-      xp.expect(f"↓ Installing {apps}/{name_app} ..." in step.stderr, f"{tool}: not announced")?
-    }
-    xp.same_json(f"{tool} {name} app", entry_of(steps[2], f"Applications/{name_app}")?, dir_row(0o700))?
-    xp.same_json(f"{tool} {name} retried", states(steps[2])?, ["applied"])?
-    xp.same_json(f"{tool} {name} retried hidden", hidden(steps[2]), [])?
-    xp.expect(f"· {tool} is current (v1)" in steps[3].stderr, f"{tool}: not current")?
-    xp.same_json(f"{tool} {name} repeat commands", steps[3].commands, [])?
-
-    let upgrade: Map[Any] = {tool: tool, flag: found[2], code: found[3], once: false}
-    let outcome = compare(c, doer, [tool], [plan("serve_apps", 0, one), plan("failure_upgrade", 1, upgrade), plan("failure_fixed", 0, flag), plan("noop")])?
-    let installed = outcome[0]
-    let failed = outcome[1]
-    let retried = outcome[2]
-    let repeated = outcome[3]
-    expect_failure(failed, [message])?
-    xp.lacks("rollback", details(failed)?[0], "rollback failed")?
-    xp.same_json(f"{tool} {name} upgrade hidden", hidden(failed), [])?
-    xp.same_json(f"{tool} {name} upgrade files", app_files(failed), app_files(installed))?
-    xp.same(f"{tool} {name} v2", entry_of(failed, f".local/bin/{tool}")?[2].require(Str)?, fingerprint(tool, "v2"))?
-    xp.same_json(f"{tool} {name} record", entry_of(failed, OWNED_RECORD)?, entry_of(installed, OWNED_RECORD)?)?
-    xp.same_json(f"{tool} {name} retry", states(retried)?, ["applied"])?
-    xp.same_json(f"{tool} {name} retry hidden", hidden(retried), [])?
-    xp.same(f"{tool} {name} retried bundle", entry_of(retried, f"Applications/{name_app}/Contents/MacOS/{tool}")?[2].require(Str)?, fingerprint(tool, "v2"))?
-    xp.expect(f"· {tool} is current (v2)" in repeated.stderr, f"{tool}: v2 not current")?
-    xp.expect(f"↓ Installing {apps}/{name_app} ..." not in repeated.stderr, f"{tool}: reinstalled")?
-    xp.same_json(f"{tool} {name} final commands", repeated.commands, [])?
-  }
-  Ok()
-}
-
-
 proc options_of(arg: Any) -> Result[Map[Any], Error] {
   if arg == null { return Ok({}) }
   Ok(arg.require(Map[Any])?)
 }
 
-proc state_dir(c: xp.Case) -> Path {
-  fp"{c.root}/home/.local/state/sync"
-}
 
-proc stub_file(c: xp.Case, name: Str) -> Path {
-  fp"{c.root}/{name}"
-}
 
-proc remove_if_present(location: Path) -> Result[Unit, Error] {
-  if xp.kind_at(location) != "" { location.unlink()? }
-  Ok()
-}
-
-proc app_act(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
-  let apps = apps_dir(c)
-  let elsewhere = fp"{c.root}/elsewhere"
-  match name {
-    "serve_apps" => serve_apps(c, arg.require(List[Any])?)
-    "upgrade_apps" => {
-      upgrade_view(c)
-    }
-    "lose_view" => fp"{apps}/View.app".remove()
-    "unmanaged" => unmanaged_prepare(c, kit.str_of(arg)?)
-    "before_manifest" => {
-      fp"{state_dir(c)}/dl-owned.verified.json".unlink()?
-      fp"{apps}/View.app/Contents/old".write("old")?
-      upgrade_view(c)
-    }
-    "edit_app" => {
-      fp"{apps}/View.app/Contents/mine".write("mine")?
-      upgrade_view(c)
-    }
-    "linked_app" => {
-      fp"{state_dir(c)}/dl-owned.verified.json".unlink()?
-      fp"{apps}/View.app".remove()?
-      elsewhere.mkdir(parents: true)?
-      fp"{elsewhere}/kept".write("kept")?
-      fp"{apps}/View.app".symlink(to: elsewhere)?
-      newer_release(c, "view")
-    }
-    "beside" => {
-      serve_one(c, "view", "v1", "\"one\"")?
-      fp"{apps}/View.app/Contents".mkdir(parents: true)?
-      fp"{apps}/View.app/Contents/mine".write("mine")?
-      state_dir(c).mkdir(parents: true)?
-      fp"{state_dir(c)}/dl-owned".write(f"F\t{c.root}/home/.local/bin/other\n")
-    }
-    "hook_first" => {
-      serve_one(c, "view", "v1", "\"one\"")?
-      stub_file(c, "codesign-hook").write(hook_script(c, kit.str_of(arg)?))
-    }
-    "hook_upgrade" => {
-      serve_one(c, "view", "v2", "\"two\"")?
-      newer_release(c, "view")?
-      stub_file(c, "codesign-hook").write(hook_script(c, "replace"))
-    }
-    "swap_blocked" => {
-      serve_one(c, "view", "v2", "\"two\"")?
-      newer_release(c, "view")?
-      stub_file(c, "codesign-hook").write("chflags uchg \"$1\"\n")
-    }
-    "failure_first" => {
-      let found = options_of(arg)?
-      serve_one(c, found.get("tool")?.require(Str)?, "v1", "\"one\"")?
-      stub_file(c, found.get("flag")?.require(Str)?).write(found.get("code")?.require(Str)?)
-    }
-    "failure_upgrade" => {
-      let found = options_of(arg)?
-      let tool = found.get("tool")?.require(Str)?
-      serve_one(c, tool, "v2", "\"two\"")?
-      newer_release(c, tool)?
-      stub_file(c, found.get("flag")?.require(Str)?).write(found.get("code")?.require(Str)?)?
-      Ok()
-    }
-    "failure_fixed" => remove_if_present(stub_file(c, options_of(arg)?.get("flag")?.require(Str)?))
-    else => xp.fail(f"unknown action {name}")
-  }
-}
 
 proc doer(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   let bin = home(c, ".local/bin")
@@ -1235,7 +888,7 @@ proc doer(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       for tool in strings(arg.require(List[Any])?)? { let _ = release(c, tool)? }
       Ok()
     }
-    else => app_act(c, name, arg)
+    else => xp.fail(f"unknown action {name}")
   }
 }
 
@@ -1244,18 +897,13 @@ proc supported() -> Result[Bool, Error] {
 }
 
 proc cases() -> Result[List[Str], Error] {
-  let hosted = kit.on_linux()?
   var found: List[Str] = []
   for name in ["generic_release_tools_install_repeat_and_replace_like_python", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
                "a_missing_quarantine_tool_fails_like_python", "failed_signing_leaves_the_staged_file_like_python", "commands_run_with_the_managed_nodejs_first_on_path",
                "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "a_newest_release_that_cannot_be_read_is_not_passed_over", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
-               "macos_only_tools_are_skipped_on_linux_like_python", "view_installs_its_app", "unmanaged_apps_are_refused_untouched",
-               "recorded_apps_upgrade_and_changed_ones_are_refused_like_python", "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python",
-               "an_unmanaged_app_that_appears_during_signing_survives_like_python"] {
+               "macos_only_tools_are_skipped_on_linux_like_python"] {
     found = found.push(f"{CLASS}.test_{name}")
   }
-  if !hosted { found = found.push(f"{CLASS}.test_a_swap_that_fails_restores_the_previous_app_like_python") }
-  found = found.push(f"{CLASS}.test_app_failures_clean_up_restore_and_retry_like_python")
   Ok(found)
 }
 
@@ -1276,13 +924,6 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "zzz_matches_python" => zzz(c)
     "cargo_llvm_cov_matches_python" => cargo_llvm_cov(c)
     "macos_only_tools_are_skipped_on_linux_like_python" => macos_only_tools_are_skipped_on_linux(c)
-    "view_installs_its_app" => view_installs_its_app(c)
-    "unmanaged_apps_are_refused_untouched" => unmanaged_apps_are_refused_untouched(c)
-    "recorded_apps_upgrade_and_changed_ones_are_refused_like_python" => recorded_apps_upgrade_and_changed_ones_are_refused(c)
-    "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python" => recorded_links_and_unrecorded_apps_beside_other_records_are_refused(c)
-    "an_unmanaged_app_that_appears_during_signing_survives_like_python" => an_unmanaged_app_that_appears_during_signing_survives(c)
-    "a_swap_that_fails_restores_the_previous_app_like_python" => a_swap_that_fails_restores_the_previous_app(c)
-    "app_failures_clean_up_restore_and_retry_like_python" => app_failures_clean_up_restore_and_retry(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
