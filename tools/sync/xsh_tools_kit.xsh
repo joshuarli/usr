@@ -361,9 +361,8 @@ export proc setup(c: xp.Case) -> Result[Unit, Error] {
   fp"{root}/harnesses.json".write(switches.replace(": false", with: ": true"))?
   fp"{repository}/sync".copy(to: fp"{root}/sync")?
   put(fp"{root}/bootstrap/buildlib-run", "#!/bin/sh\necho python-attempted >&2\nexit 99\n", 0o755)?
-  for name in ["usr-hook.pin.json", "omp.pin.json", "omp-release-key.pem", "omp-config.yml", "omp-launch.sh"] {
-    if xp.has_file(fp"{source}/{name}") { fp"{source}/{name}".copy(to: fp"{root}/tools/sync/{name}")? }
-  }
+  let hook_pin = fp"{source}/usr-hook.pin.json"
+  if xp.has_file(hook_pin) { hook_pin.copy(to: fp"{root}/tools/sync/usr-hook.pin.json")? }
   for item in fs.children(source)? {
     if item.kind == "file" and item.name.ends_with(".xsh") { item.path.copy(to: fp"{root}/tools/sync/{item.name}")? }
   }

@@ -250,9 +250,13 @@ proc routes_are_exact() -> Result[Unit, Error] {
 {"provider":"subscription","model":"gpt-5","effort":"high","runtimeVersion":"0.0.21",
  "budgets":{"maxAgentSteps":1000,"wallMs":14400000,"maxToolCalls":256,"maxOutputTokens":128000,"maxAttempts":2,"maxContinuations":2}}
 """)?
+  exact("XFX Stencil pin", policy, ["xfxWorker", "stencil"], r"""
+{"provider":"stencil","model":"meta/muse-glimmer-1.5","effort":"low","runtimeVersion":"0.0.21"}
+""")?
   exact("XFX connections", policy, ["xfx", "connections"], r"""
 {"gateway":{"profileName":"gateway","protocol":"vercel-ai-gateway","baseUrl":"https://ai-gateway.vercel.sh/v1","keyPath":"/xfx/trusted/.token-pass-key"},
  "openRouter":{"profileName":"openrouter","protocol":"openai-chat-completions","baseUrl":"https://openrouter.ai/api/v1","keyPath":"/xfx/trusted/.openrouter-key"},
+ "stencil":{"profileName":"stencil","protocol":"openai-chat-completions","baseUrl":"http://127.0.0.1:0/v1"},
  "subscription":{"profileName":"subscription","protocol":"openai-responses","baseUrl":"http://127.0.0.1:0/v1"}}
 """)?
   xsh_test.same("XFX runtime", policy.pins.xfxWorker.runtimeVersion, data.XFX_WORKER_RUNTIME_VERSION)
