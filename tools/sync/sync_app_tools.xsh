@@ -572,7 +572,7 @@ proc extract_application(site: sync_locked.Site, archive_path: Path, staged: Pat
     }
   }
   let staged_app = fp"{staged}/{spec.bundle}"
-  if !(staged_app.is_dir() ?? false) or (staged_app.is_symlink() ?? false) or !sync_locked.followed_file(fp"{staged_app}/Contents/MacOS/{spec.binary}") {
+  if !sync_locked.followed_dir(staged_app) or (staged_app.is_symlink() ?? false) or !sync_locked.followed_file(fp"{staged_app}/Contents/MacOS/{spec.binary}") {
     return Ok("release archive is invalid")
   }
   Ok("")
