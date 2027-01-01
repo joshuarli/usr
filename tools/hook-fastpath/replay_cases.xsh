@@ -310,7 +310,7 @@ export proc check_output_rule(rule: Rule, stdout: Bytes) -> Result[Unit, Error] 
     }
     "shellrule_denied" => {
       let edit_tool = "your edit tool (Edit, apply_patch or edit_file)"
-      let replacements: Map[Str] = {egrep: "rg", fgrep: "rg", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool, yes: "printf 'y\\n'"}
+      let replacements: Map[Str] = {egrep: "rg", fgrep: "rg", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool, yes: "printf 'y\\n'", "Google Chrome": "the running Helium over CDP at http://127.0.0.1:9222"}
       let instead = replacements[rule.deny]
       let data = hook_json(stdout)?
       if !map_keys_exact(data, ["hookSpecificOutput"]) {
@@ -1008,6 +1008,8 @@ proc shellrule_cases() -> List[Case] {
   out = out.push(bash_case("pkill-exact", "pkill -x server", allow))
   out = out.push(bash_case("yes-background", "for i in 1 2 3; do yes > /dev/null & done", shellrule_rule("yes")))
   out = out.push(bash_case("yes-word", "echo yes", allow))
+  out = out.push(bash_case("google-chrome-path", "BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' make test", shellrule_rule("Google Chrome")))
+  out = out.push(bash_case("google-chrome-word", "rg 'Google Chrome' docs", allow))
   out = out.push(bash_case("sed-in-place", "sed -i.bak 's/a/b/' file", shellrule_rule("sed -i")))
   out = out.push(bash_case("perl-in-place", "cd x && perl -pi -e 's/a/b/' file", shellrule_rule("perl -i")))
   out = out.push(bash_case("sed-print", "sed -n '10,20p' file", allow))
