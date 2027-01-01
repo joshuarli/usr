@@ -255,7 +255,7 @@ proc direct_worker(name: Str, tier: Str) -> Result[Unit, Error] {
   let setup = {
     version: 1, cwd: home.display(), sessionDir: f"{home}/sessions", provider: "openai", model: pin.id, thinking: pin.variant,
     directApi: {agentDir: private.display(), socketDir: sockets.display(), wireEffort: pin.variant,
-                limits: {maxRequests: 1, maxOutputTokens: 256, maxRequestBytes: 262144}},
+                limits: {maxRequests: 1, maxOutputTokens: 256}},
     childExtensions: [{id: "guard", path: f"{programs}/child-guard.mjs"}],
   }
   let rpc = {id: 1, method: "spawn", params: {
