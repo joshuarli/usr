@@ -15,7 +15,6 @@ const DENIED_FIELDS = [
 const CONTROL_ACTIONS = ["list", "get", "status", "children.list", "lane.status", "guide", "interrupt", "stop", "steer", "resume"]
 const CONTROL_FIELDS = ["action", "id", "index", "message", "mode", "view", "lines"]
 const START_FIELDS = ["agent", "task", "async", "options"]
-const TASK_LIMIT = 32000
 
 let root = (module.path() ?? p"pi_child_guard.xsh").parent().parent().parent().parent()
 
@@ -40,8 +39,7 @@ pure start_refusal(request: Map[Any], agent: Str, tier: Str, switches: List[data
   if options.keys() != ["agentScope"] or options["agentScope"] != "user" {
     return "Nested delegation requires options.agentScope=user with no other options"
   }
-  let task = records.text(request, "task") ?? ""
-  return "Nested delegation requires a nonempty bounded task" when task.trim() == "" or records.units(task) > TASK_LIMIT
+  return "Nested delegation requires a nonempty task" when (records.text(request, "task") ?? "").trim() == ""
   let child = records.text(request, "agent") ?? ""
   return f"Tier {tier} cannot delegate to {if child == "" { "an unnamed agent" } else { child }}" when child not in pi_profile.children_of(pi_profile.provider_of_agent(agent), tier)
   if data.pi_provider_enabled(pi_profile.provider_of_agent(child), switches) { null } else { "The requested Pi provider is disabled in harnesses.json" }

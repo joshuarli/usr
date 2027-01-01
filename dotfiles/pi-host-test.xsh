@@ -341,8 +341,8 @@ proc lattice() -> Result[Unit, Error] {
   let refusals: List[List[Any]] = [
     [start("expert"), "Tier worker cannot delegate to expert"], [start("god"), "cannot delegate to god"], [start("openrouter-worker"), "cannot delegate"],
     [{agent: "worker", task: "x"}, "options.agentScope=user"], [start("worker", {options: {agentScope: "project"}}), "options.agentScope=user"],
-    [start("worker", {options: {agentScope: "user", model: "other"}}), "options.agentScope=user"], [start("worker", {task: ""}), "nonempty bounded task"],
-    [start("worker", {task: "x".repeat(32001)?}), "nonempty bounded task"], [start("worker", {other: 1}), "accepts only"],
+    [start("worker", {options: {agentScope: "user", model: "other"}}), "options.agentScope=user"], [start("worker", {task: ""}), "nonempty task"],
+    [start("worker", {other: 1}), "accepts only"],
     [{action: "create"}, "only read/control actions"], [{action: "status", id: "a", task: "x"}, "only read/control actions"], [{action: null}, "only read/control actions"],
     ["text", "Malformed"], [null, "Malformed"], [[], "Malformed"],
   ]

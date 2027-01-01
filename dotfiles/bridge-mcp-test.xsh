@@ -326,7 +326,7 @@ proc the_server_answers_the_mcp_handshake() -> Result[Unit, Error] {
 }
 
 proc bad_lines_do_not_stop_the_server() -> Result[Unit, Error] {
-  let oversized = "x".repeat(200000)?
+  let oversized = "x".repeat(4200000)?
   let lines = ["not json", "[]", "{\"id\":7,\"method\":\"ping\"}", oversized, "{\"jsonrpc\":\"2.0\",\"id\":\"a\u{2028}b\",\"method\":\"ping\"}", "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\"}"]
   let control = fresh("bad")
   control.mkdir()?

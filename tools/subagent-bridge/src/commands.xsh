@@ -9,7 +9,7 @@ error CommandError = Invalid
 ## A worker command, which is an MCP tool and a command of the launcher.
 export type WorkerCommand = {name: Str, cli: Str, fields: List[Str], example: Str, description: Str}
 # A label that ends in _FILE is a path on the command line and the content of that file in a tool call.
-type Field = {label: Str, limit: Int, note: Str?, help: Str}
+type Field = {label: Str, limit: Int?, note: Str?, help: Str}
 
 const FIELDS: Map[Field] = {
   cwd: Field(label: "CWD", limit: 32000, help: "For start: existing clean, separate worktree root; for session commands: repository primary checkout or the session's own worktree (required).",
@@ -18,10 +18,10 @@ const FIELDS: Map[Field] = {
   tier: Field(label: "TIER", limit: 8, note: null,
               help: "Routing tier: scout, mechanic, worker or expert. Expert admits only its pinned routes, in their configured order (required)."),
   scope: Field(label: "SCOPE_JSON_FILE", limit: 0, help: "Path to scope JSON file (required).", note: null),
-  brief: Field(label: "BRIEF_FILE", limit: 32000, help: "Path to task brief text file (required).", note: "One bounded outcome and only the context needed"),
+  brief: Field(label: "BRIEF_FILE", limit: null, help: "Path to task brief text file (required).", note: "One bounded outcome and only the context needed"),
   session_id: Field(label: "SESSION_ID", limit: 64, help: "Worker session ID (required).", note: "usrw_ session ID returned by worker_start; never guess another session."),
-  feedback: Field(label: "FEEDBACK_FILE", limit: 32000, help: "Path to feedback text file (required).", note: null),
-  note: Field(label: "NOTE_FILE", limit: 32000, help: "Path to steering note text file (required).", note: null),
+  feedback: Field(label: "FEEDBACK_FILE", limit: null, help: "Path to feedback text file (required).", note: null),
+  note: Field(label: "NOTE_FILE", limit: null, help: "Path to steering note text file (required).", note: null),
   question_id: Field(label: "QUESTION_ID", limit: 128, help: "Pending question ID from worker_status.pending_questions (required).",
                      note: "Pending question ID from worker_status.pending_questions; never guess."),
   message: Field(label: "REPLY_FILE", limit: 65536, help: "Path to the explicit reply text file (required).", note: "Explicit answer to the worker's pending question"),
@@ -122,7 +122,8 @@ pure field_schema(name: Str) -> Result[Str, Error] {
   return Ok(SCOPE_SCHEMA) when name == "scope"
   let field = FIELDS[name]
   let more = if name == "tier" { f",\"enum\":{json.encode(data.TIERS)?}" } else if field.note == null { "" } else { f",\"description\":{json.encode(field.note)?}" }
-  Ok("{" + f"\"type\":\"string\",\"minLength\":1,\"maxLength\":{field.limit}{more}" + "}")
+  let longest = if field.limit == null { "" } else { f",\"maxLength\":{field.limit}" }
+  Ok("{" + f"\"type\":\"string\",\"minLength\":1{longest}{more}" + "}")
 }
 
 pure input_schema(command: WorkerCommand) -> Result[Str, Error] {
