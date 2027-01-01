@@ -100,6 +100,17 @@ proc file_settings(pins: data.Pins, profile: data.XfxProfile, name: Str, connect
   encoded(profile, provider, pin.model, pin.effort, wire, tier, null)
 }
 
+proc stencil_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
+  let connection = pins.xfx.connections.stencil
+  return Err(invalid(f"XFX stencil profile disagrees with its provider: {name}")) when profile.provider != .XfxStencilProvider
+  return Err(invalid(f"XFX stencil profile disagrees with its connection: {name}")) when connection.profileName != name
+  let pin = pins.xfxWorker.stencil
+  return Err(invalid(f"Unsupported XFX provider: {pin.provider}")) when pin.provider != .XfxStencilProvider
+  let provider = f"{pin.provider}"
+  let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "broker"}}
+  encoded(profile, provider, pin.model, pin.effort, wire, "worker", null)
+}
+
 proc subscription_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
   let connection = pins.xfx.connections.subscription
   return Err(invalid(f"XFX subscription profile disagrees with its provider: {name}")) when profile.provider != .XfxSubscriptionProvider
@@ -119,6 +130,7 @@ export proc settings(pins: data.Pins, name: Str) -> Result[Str, Error] {
     data.XfxGateway => file_settings(pins, profile, name, pins.xfx.connections.gateway, pins.xfxWorker.gatewayTiers, .XfxGateway, "gateway")
     data.XfxOpenRouter => file_settings(pins, profile, name, pins.xfx.connections.openRouter, pins.xfxWorker.openRouterTiers, .XfxOpenRouter, "openrouter")
     data.XfxSubscriptionProvider => subscription_settings(pins, profile, name)
+    data.XfxStencilProvider => stencil_settings(pins, profile, name)
   }
 }
 

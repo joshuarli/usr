@@ -208,6 +208,21 @@ proc xfx_subscription(home: Path) -> Answer {
   answer(false, "not signed in — xfx subscription login")
 }
 
+proc xfx_stencil(home: Path) -> Answer {
+  let result = if let found = launch(home, fp"{home}/.local/bin/xfx", ["stencil", "status", "--json"], 6s) { found } else {
+    return answer(false, "could not check — xfx stencil status --json")
+  }
+  return answer(false, "could not check — xfx stencil status --json") when result.code != 0
+  let data = if let found = object_of(result.stdout) { found } else {
+    return answer(false, "could not check — xfx stencil status --json")
+  }
+  let configured = if let found = bool_field(data, "configured") { found } else {
+    return answer(false, "could not check — xfx stencil status --json")
+  }
+  return answer(true, "signed in — stencil configured") when configured
+  answer(false, "not signed in — xfx stencil login")
+}
+
 proc xfx(home: Path) -> Answer {
   let result = if let found = launch(home, fp"{home}/.local/bin/xfx", ["status", "--json"], 6s) { found } else {
     return answer(false, "could not check — xfx status --json")
@@ -232,6 +247,7 @@ proc xfx(home: Path) -> Answer {
   return answer(false, "configuration invalid — xfx status reports connection_ok false; run xfx doctor") when !valid and !connection
   return answer(false, "configuration invalid — run xfx doctor") when !valid
   return xfx_subscription(home) when provider == "subscription"
+  return xfx_stencil(home) when provider == "stencil"
   answer(true, "configured — valid XFX profile")
 }
 

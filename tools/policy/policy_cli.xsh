@@ -88,8 +88,7 @@ export proc run_cli(argv: List[Str], root: Path) -> Result[Int, Error] {
     ["generate", "--contracts"] => {
       let normal = {[f"{c.parent}"]: c.path for c in generate_core.NORMAL_CONTRACTS}
       let lean = {[f"{c.parent}"]: c.path for c in generate_core.LEAN_CONTRACTS}
-      let entries = {codex: "dotfiles/base/.codex/AGENTS.override.md", claude: "dotfiles/base/.claude/CLAUDE.md",
-                     omp: "dotfiles/base/.omp/agent/AGENTS.md"}
+      let entries = {codex: "dotfiles/base/.codex/AGENTS.override.md", claude: "dotfiles/base/.claude/CLAUDE.md"}
       print (json.encode({normal: normal, lean: lean, entries: entries, bootstrap: generate_core.BOOTSTRAP,
                           child: generate_core.CHILD_CONTRACT, river: generate_core.RIVER_CONTRACT,
                           lean_limit: generate_core.LEAN_LIMIT})?)

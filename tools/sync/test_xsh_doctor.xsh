@@ -123,15 +123,7 @@ proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
 proc stub(c: xp.Case, names: List[Str]) -> Result[Unit, Error] {
   fp"{c.root}/home/.local/bin".mkdir(parents: true)?
   for name in names { rig.script(c, f"home/.local/bin/{name}", STUB)? }
-  if "omp" in names { record_omp(c)? }
   Ok()
-}
-
-## Records the omp stub as sync's own: the plan refuses to replace an omp launcher sync did not record.
-proc record_omp(c: xp.Case) -> Result[Unit, Error] {
-  let record = fp"{c.root}/home/.local/state/sync/dl-owned"
-  record.parent().mkdir(parents: true)?
-  sync_ownership.merge(record, [sync_locked.owned("F", fp"{c.root}/home/.local/bin/omp")], [])
 }
 
 proc words(text: Str) -> List[Str] {
@@ -744,8 +736,7 @@ proc symlinked_configuration_skills_and_owned_directories_are_followed(c: xp.Cas
   fp"{c.root}/home/.codex/config.toml".symlink(to: put(c, "codex-config.toml", MAIL_TABLE)?)?
   let linked = fp"{c.root}/home/linked-dir"
   linked.symlink(to: fp"{c.root}/dotfiles")?
-  let recorded = fp"{c.root}/home/.local/state/sync/dl-owned".read_text()?
-  let _ = put(c, "home/.local/state/sync/dl-owned", recorded + f"D\t{linked}\n")?
+  let _ = put(c, "home/.local/state/sync/dl-owned", f"D\t{linked}\n")?
   let ran = compare(c)?
   says("skills", ran, "ok: shared agent skills are available or not declared")?
   says("codex", ran, "ok: Codex agent-mail MCP server is configured")?

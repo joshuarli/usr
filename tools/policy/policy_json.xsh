@@ -22,10 +22,10 @@ const KEY_ORDER = [
   "openRouterThinkingLevelMap", "tokenPassModels", "tokenPassAgentNames", "tokenPassDelegation", "tools",
   "maxSubagentDepth", "modelAllowlist", "executor", "providerID", "id", "label", "detail", "status", "evidence",
   "variant", "provider", "model", "subagentModel", "effort", "selector", "runtimeVersion", "targets", "scout",
-  "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "openRouterTiers", "subscription", "budgets",
+  "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "openRouterTiers", "subscription", "stencil", "budgets",
   "maxAgentSteps", "wallMs", "maxToolCalls", "maxAttempts", "maxContinuations", "gateway", "xfxWorker", "manualCarbon",
   "claudeModels", "codexModels", "codexEfforts",
-  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription",
+  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription", "xfxStencil",
 ]
 
 ## Prints a value as JSON indented by two spaces, with every object's keys in the given order.

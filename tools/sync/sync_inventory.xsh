@@ -154,8 +154,6 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   } else if host.platform == "linux" and host.arch == "aarch64" {
     tools = tools.push("mold")
   }
-  # OMP publishes standalone binaries for macOS ARM64 and Linux musl.
-  if (host.platform == "darwin" and host.arch == "aarch64") or (host.platform == "linux" and host.musl and host.arch in ["x86_64", "aarch64"]) { tools = tools.push("omp") }
   if host.profile == "server" {
     if !(server_tools.is_file() ?? false) {
       return Err(InventoryError.Invalid(f"server tool profile is missing: {server_tools}"))

@@ -12,7 +12,6 @@ use sync_links
 use sync_locked
 use sync_net
 use sync_node
-use sync_omp
 use sync_ownership
 use sync_pi
 use sync_release
@@ -36,7 +35,6 @@ export pure claims_lease(ownership: Path, pid: Int) -> Path {
 
 ## Observe one tool as Python sync's `installed` probe does.
 export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check_graph.Probe, Error] {
-  if tool == "omp" { return sync_omp.probe(site, root) }
   if tool == "grok" { return sync_grok.probe(site, root) }
   if tool == "usr-hook" {
     let observed = sync_usr_hook.observe(site, root)?
@@ -101,9 +99,7 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
   let before = footprint(site, tool)?
-  let installed = if tool == "omp" {
-    sync_omp.install(site, root)
-  } else if tool == "usr-hook" {
+  let installed = if tool == "usr-hook" {
     sync_usr_hook.install(site, root, ownership, fetch_release)
   } else if tool == "xfx" {
     sync_xfx.install(site, root, ownership, fetch_release)
@@ -190,7 +186,7 @@ proc soft_names(order: List[Str], needs: Map[List[Str]], outcomes: Map[check_gra
 
 ## Whether the XSH executor can install a tool on a platform.
 export proc supported(platform: Str, tool: Str) -> Bool {
-  return true when tool in ["usr-hook", "omp", "xfx"]
+  return true when tool in ["usr-hook", "xfx"]
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
   return true when tool == "pi"

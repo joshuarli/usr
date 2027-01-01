@@ -134,7 +134,10 @@ pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
   let broker = xfx.connections.subscription
   identifier(broker.profileName)
   need(broker.protocol == data.XFX_SUBSCRIPTION_PROTOCOL and broker.baseUrl == data.XFX_SUBSCRIPTION_URL, f"Invalid XFX subscription connection: {broker.baseUrl}")
-  let extra = [xfx.connections.gateway.profileName, xfx.connections.openRouter.profileName, broker.profileName]
+  let stencil = xfx.connections.stencil
+  identifier(stencil.profileName)
+  need(stencil.protocol == data.XFX_STENCIL_PROTOCOL and stencil.baseUrl == data.XFX_STENCIL_URL, f"Invalid XFX stencil connection: {stencil.baseUrl}")
+  let extra = [xfx.connections.gateway.profileName, xfx.connections.openRouter.profileName, broker.profileName, stencil.profileName]
   for name in extra {
     need(name in xfx.profiles and name not in pins.xfxWorker.tiers, f"Missing XFX profile: {name}")
   }
@@ -150,7 +153,7 @@ pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
     for tool in profile.tools { need(tool in data.XFX_TOOL_NAMES, f"Unknown XFX tool: {tool}") }
     need(("toolbox" in profile.tools) == profile.interactive, f"XFX profile toolbox scope disagrees for {name}")
     need(name != "scout" or [tool for tool in profile.tools if tool in FX_WRITE_TOOLS or tool == "toolbox"] == [], "XFX scout profile must stay read-only")
-    let expected: data.XfxProvider = if name == xfx.connections.gateway.profileName { .XfxGateway } else if name == xfx.connections.openRouter.profileName { .XfxOpenRouter } else if name == broker.profileName { .XfxSubscriptionProvider } else { .XfxGo }
+    let expected: data.XfxProvider = if name == xfx.connections.gateway.profileName { .XfxGateway } else if name == xfx.connections.openRouter.profileName { .XfxOpenRouter } else if name == broker.profileName { .XfxSubscriptionProvider } else if name == stencil.profileName { .XfxStencilProvider } else { .XfxGo }
     need(profile.provider == expected, f"XFX profile {name} provider disagrees with its connection")
     let tier = if name in pins.xfxWorker.tiers { name } else { "worker" }
     need(tier in pins.xfxWorker.tiers, f"Missing XFX pin: {tier}")
@@ -177,6 +180,10 @@ pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
   need(budgets.maxOutputTokens >= 1, "Invalid XFX subscription maxOutputTokens budget")
   need(budgets.maxAttempts >= 1 and budgets.maxAttempts <= 2, "Invalid XFX subscription maxAttempts budget")
   need(budgets.maxContinuations >= 1, "Invalid XFX subscription maxContinuations budget")
+  let stencil_pin = worker.stencil
+  need(stencil_pin.provider == .XfxStencilProvider, "XFX stencil provider must be stencil")
+  need(stencil_pin.model == data.XFX_STENCIL_MODEL and stencil_pin.effort == data.XFX_STENCIL_EFFORT, "XFX stencil pin must be the free Glimmer route at low effort")
+  need(stencil_pin.runtimeVersion == worker.runtimeVersion, "XFX stencil runtime must match the XFX worker runtime")
   Ok()
 }
 

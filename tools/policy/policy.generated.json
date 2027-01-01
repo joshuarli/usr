@@ -702,6 +702,12 @@
         "maxAttempts": 2,
         "maxContinuations": 2
       }
+    },
+    "stencil": {
+      "provider": "stencil",
+      "model": "meta/muse-glimmer-1.5",
+      "effort": "low",
+      "runtimeVersion": "0.0.21"
     }
   },
   "xfx": {
@@ -765,6 +771,16 @@
         ],
         "provider": "subscription"
       },
+      "stencil": {
+        "interactive": false,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell"
+        ],
+        "provider": "stencil"
+      },
       "gateway": {
         "interactive": false,
         "tools": [
@@ -801,6 +817,11 @@
         "protocol": "openai-responses",
         "baseUrl": "http://127.0.0.1:0/v1",
         "profileName": "subscription"
+      },
+      "stencil": {
+        "protocol": "openai-chat-completions",
+        "baseUrl": "http://127.0.0.1:0/v1",
+        "profileName": "stencil"
       },
       "gateway": {
         "protocol": "vercel-ai-gateway",

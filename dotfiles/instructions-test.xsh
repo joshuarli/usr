@@ -192,13 +192,6 @@ proc claude_children_load_the_short_child_contract_whatever_model_is_reported() 
   Ok()
 }
 
-proc omp_loads_the_normal_contract_and_the_pi_shell_rule() -> Result[Unit, Error] {
-  let agent = fp"{base}/.omp/agent"
-  let rule = "extensions/shell-rule.js"
-  xsh_test.expect(fp"{agent}/AGENTS.md".resolve()? == normal.resolve()?, "OMP does not load the normal contract")?
-  xsh_test.expect(fp"{agent}/{rule}".resolve()? == fp"{base}/.pi/agent/{rule}".resolve()?, "OMP does not load the Pi shell rule")
-}
-
 proc prompt_submission_is_ignored_regardless_of_length() -> Result[Unit, Error] {
   let long = ["a" for _ in range(4096)].join("")
   for harness in harnesses() {
@@ -340,7 +333,6 @@ proc lean_entry_points_exclude_the_normal_contract_and_stay_within_the_byte_budg
   let contracts = inventory()?
   let lean_budget_bytes = contracts.lean_limit
   xsh_test.expect(fp"{source}/{contracts.bootstrap}" == bootstrap and fp"{source}/{contracts.child}" == child, "contract inventory disagrees with startup")?
-  xsh_test.expect(fp"{source}/{contracts.entries["omp"]}".resolve()? == normal.resolve()?, "OMP inventory misses the normal contract")?
   xsh_test.expect(fp"{source}/{contracts.river}".is_file()?, "missing River contract")?
   let override = fp"{base}/.codex/AGENTS.override.md"
   let codex = if override.read_text()?.trim().is_empty() { normal } else { override }
@@ -438,7 +430,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "context-rebuilds-reload-the-selected-contract-without-session-state" => context_rebuilds_reload_the_selected_contract_without_session_state()
     "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions" => prompt_and_model_switch_events_do_not_repeat_or_retire_instructions()
     "claude-children-load-the-short-child-contract-whatever-model-is-reported" => claude_children_load_the_short_child_contract_whatever_model_is_reported()
-    "omp-loads-the-normal-contract-and-the-pi-shell-rule" => omp_loads_the_normal_contract_and_the_pi_shell_rule()
     "prompt-submission-is-ignored-regardless-of-length" => prompt_submission_is_ignored_regardless_of_length()
     "child-selection-uses-its-own-reported-model-not-parent-or-tier" => child_selection_uses_its_own_reported_model_not_parent_or_tier()
     "payload-paths-and-text-cannot-select-or-modify-a-contract" => payload_paths_and_text_cannot_select_or_modify_a_contract()
@@ -461,7 +452,6 @@ let cases = if args.len() > 0 { args } else {[
   "context-rebuilds-reload-the-selected-contract-without-session-state",
   "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions",
   "claude-children-load-the-short-child-contract-whatever-model-is-reported",
-  "omp-loads-the-normal-contract-and-the-pi-shell-rule",
   "prompt-submission-is-ignored-regardless-of-length",
   "child-selection-uses-its-own-reported-model-not-parent-or-tier",
   "payload-paths-and-text-cannot-select-or-modify-a-contract",

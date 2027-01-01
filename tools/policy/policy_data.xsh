@@ -18,8 +18,8 @@ export enum PiProvider: Str { GoProvider = "opencode-go", OpenRouterProvider = "
 ## A provider that FX reaches: the OpenCode Go connection, or its built-in Vercel AI Gateway provider.
 export enum FxProvider: Str { FxGo = "opencode-go", FxGateway = "gateway" }
 
-## The provider an XFX worker reaches: OpenCode Go, the dedicated-key gateway and OpenRouter routes, or the opt-in subscription broker.
-export enum XfxProvider: Str { XfxGo = "opencode-go", XfxGateway = "gateway", XfxOpenRouter = "openrouter", XfxSubscriptionProvider = "subscription" }
+## The provider an XFX worker reaches: OpenCode Go, the dedicated-key gateway and OpenRouter routes, the opt-in subscription broker, or the free Stencil broker.
+export enum XfxProvider: Str { XfxGo = "opencode-go", XfxGateway = "gateway", XfxOpenRouter = "openrouter", XfxSubscriptionProvider = "subscription", XfxStencilProvider = "stencil" }
 ## A wire protocol an XFX connection speaks.
 export enum XfxProtocol: Str { XfxGatewayProtocol = "vercel-ai-gateway", XfxChatProtocol = "openai-chat-completions", XfxResponsesProtocol = "openai-responses" }
 
@@ -53,12 +53,14 @@ export type XfxSubscriptionBudgets = {
 }
 ## The opt-in subscription pin: one exact model, one exact effort, its runtime and local budgets.
 export type XfxSubscriptionPin = {provider: XfxProvider, model: Str, effort: Effort, runtimeVersion: Str, budgets: XfxSubscriptionBudgets}
+## The free Stencil pin: one exact model, one exact effort and its runtime.
+export type XfxStencilPin = {provider: XfxProvider, model: Str, effort: Effort, runtimeVersion: Str}
 ## One dedicated-key XFX provider connection: its profile, protocol, pinned endpoint and key-file path.
 export type XfxFileConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str, keyPath: Str}
 ## The opt-in subscription broker connection: its profile, protocol and loopback placeholder endpoint.
 export type XfxBrokerConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str}
-## The XFX provider connections for the dedicated-key gateway, OpenRouter ZDR and subscription broker routes.
-export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, subscription: XfxBrokerConnection}
+## The XFX provider connections for the dedicated-key gateway, OpenRouter ZDR, subscription broker and Stencil broker routes.
+export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, subscription: XfxBrokerConnection, stencil: XfxBrokerConnection}
 
 ## One admitted route for bridge work.
 export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin), XfxRoute(XfxPin) }
@@ -115,7 +117,7 @@ export type FxTarget = {binarySha256: Str, shell: Str}
 export type FxWorkerPins = {runtimeVersion: Str, targets: Map[FxTarget], tiers: Map[FxPin], gatewayTiers: Map[FxPin]}
 ## The opt-in XFX worker runtime, its tier pins for each provider and its opt-in subscription pin.
 export type XfxWorkerPins = {
-  runtimeVersion: Str, tiers: Map[XfxPin], gatewayTiers: Map[XfxPin], openRouterTiers: Map[XfxPin], subscription: XfxSubscriptionPin,
+  runtimeVersion: Str, tiers: Map[XfxPin], gatewayTiers: Map[XfxPin], openRouterTiers: Map[XfxPin], subscription: XfxSubscriptionPin, stencil: XfxStencilPin,
 }
 ## One XFX native profile: its provider connection, tool scope and whether it is the interactive profile.
 export type XfxProfile = {tools: List[Str], interactive: Bool, provider: XfxProvider}
@@ -276,6 +278,16 @@ export const XFX_OPENROUTER_KEY_FILE = ".openrouter-key"
 export const XFX_TOKEN_PASS_KEY_PATH = "/xfx/trusted/.token-pass-key"
 ## The absolute placeholder key path in generated OpenRouter profiles; the launcher substitutes its private file.
 export const XFX_OPENROUTER_KEY_PATH = "/xfx/trusted/.openrouter-key"
+## The free Stencil worker profile name.
+export const XFX_STENCIL_PROFILE = "stencil"
+## The Stencil protocol; XFX speaks Chat Completions through the loopback broker.
+export const XFX_STENCIL_PROTOCOL = XfxChatProtocol
+## The loopback broker placeholder the worker launcher substitutes with its ephemeral port.
+export const XFX_STENCIL_URL = "http://127.0.0.1:0/v1"
+## The single free Stencil model id served by the broker.
+export const XFX_STENCIL_MODEL = "meta/muse-glimmer-1.5"
+## The single pinned Stencil effort.
+export const XFX_STENCIL_EFFORT = Low
 ## The single pinned subscription model id; pinned pending the parked G2 entitlement discovery.
 export const XFX_SUBSCRIPTION_MODEL = "gpt-5"
 ## The single pinned subscription effort; XFX refuses max on the Responses route.
@@ -461,6 +473,7 @@ pure xfx_provider_enabled(provider: XfxProvider, switches: List[SwitchState]) ->
     XfxGateway => on(switches, VercelTokenPass)
     XfxOpenRouter => on(switches, OpenRouter)
     XfxSubscriptionProvider => on(switches, XfxSubscription)
+    XfxStencilProvider => true
   }
 }
 
@@ -544,6 +557,10 @@ pure xfx_subscription_pin() -> XfxPin {
   XfxPin(provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
 }
 
+pure xfx_stencil_pin() -> XfxStencilPin {
+  XfxStencilPin(provider: XfxStencilProvider, model: XFX_STENCIL_MODEL, effort: XFX_STENCIL_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
+}
+
 pure fx_tools(tier: Str) -> List[Str] {
   var tools = ["toolbox"]
   for tool in TIER_TOOLS[tier] {
@@ -601,6 +618,7 @@ export pure pins() -> Pins {
         provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT,
         runtimeVersion: XFX_WORKER_RUNTIME_VERSION, budgets: XFX_SUBSCRIPTION_BUDGETS,
       ),
+      stencil: xfx_stencil_pin(),
     ),
     xfx: XfxPins(
       endpoint: "http://127.0.0.1:4100/v1",
@@ -614,12 +632,14 @@ export pure pins() -> Pins {
         gateway: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGateway),
         openrouter: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxOpenRouter),
         subscription: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxSubscriptionProvider),
+        stencil: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxStencilProvider),
       },
       openRouter: FxOpenRouter(true, "XFX projects a dedicated OpenRouter ZDR route with the single approved checkpoint deepseek/deepseek-v4.1-flash-1214 at low, high or max effort behind a dedicated key file; the producer enforces zdr, data_collection deny, require_parameters, no allow_fallbacks and max_price spend caps. The generated OpenCode Go profiles stay separate."),
       connections: XfxConnections(
         gateway: XfxFileConnection(profileName: XFX_GATEWAY_PROFILE, protocol: XFX_GATEWAY_PROTOCOL, baseUrl: XFX_GATEWAY_URL, keyPath: XFX_TOKEN_PASS_KEY_PATH),
         openRouter: XfxFileConnection(profileName: XFX_OPENROUTER_PROFILE, protocol: XFX_OPENROUTER_PROTOCOL, baseUrl: XFX_OPENROUTER_URL, keyPath: XFX_OPENROUTER_KEY_PATH),
         subscription: XfxBrokerConnection(profileName: XFX_SUBSCRIPTION_PROFILE, protocol: XFX_SUBSCRIPTION_PROTOCOL, baseUrl: XFX_SUBSCRIPTION_URL),
+        stencil: XfxBrokerConnection(profileName: XFX_STENCIL_PROFILE, protocol: XFX_STENCIL_PROTOCOL, baseUrl: XFX_STENCIL_URL),
       ),
     ),
     devinNative: DEVIN_NATIVE, copilotNative: COPILOT_NATIVE, codexNative: CODEX_NATIVE,

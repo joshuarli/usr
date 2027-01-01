@@ -21,9 +21,6 @@ dotfiles/base/.pi/agent/extensions/git-execution-guard.js 1000
 dotfiles/base/.pi/agent/extensions/provider-switches.js 2900
 dotfiles/base/.pi/agent/extensions/shell-rule.js 1000
 
-# host: extension that omp loads
-dotfiles/base/.omp/agent/extensions/shell-rule.js 1000
-
 # host: loads one Pi extension for the XSH tests, which hold every expectation
 tools/pi/extension-host.mjs 2200
 
