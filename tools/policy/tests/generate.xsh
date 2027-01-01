@@ -21,7 +21,7 @@ const FX_SETTINGS = "tools/sync/fx-settings.json"
 const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
 const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
 const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "expert", "interactive"]
-const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "subscription"]
+const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "stencil", "subscription"]
 const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES]
 const XFX_HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
 const XFX_HOOK_COUNTS: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 2}
@@ -604,6 +604,17 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
     xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer ".matches(text), f"{name} holds a credential")?
     xsh_test.expect(connection.baseUrl == (if gateway { "https://ai-gateway.vercel.sh/v1" } else { "https://openrouter.ai/api/v1" }), f"{name} endpoint: {connection.baseUrl}")?
   }
+  let stencil_path = "dotfiles/base/.fx/profiles/stencil/settings.json"
+  let stencil = json.decode(fixture.content(outputs, stencil_path)?)?
+  same_json("stencil golden", stencil, at(golden, ["profiles", "stencil"]))?
+  same_json("stencil checked in", json.decode(fp"{source}/{stencil_path}".read_text()?)?, stencil)?
+  let pin = policy.pins.xfxWorker.stencil
+  let expected_stencil: Map[Any] = {
+    schema: "xfx.settings.generate/v1", provider: "stencil", models: {stencil: pin.model},
+    providers: {stencil: {protocol: "openai-chat-completions", base_url: "http://127.0.0.1:0/v1", auth: {type: "broker"}}},
+    effort: f"{pin.effort}", tools: xfx.profiles["stencil"].tools, permission: xfx_writer_permission(), interactive: false,
+  }
+  xsh_test.same("stencil typed", json.encode(stencil)?, json.encode(xfx_mcp_extension(expected_stencil, "stencil")?)?)?
   let subscription_text = fixture.content(outputs, "dotfiles/base/.fx/profiles/subscription/settings.json")?
   let subscription = json.decode(subscription_text)?
   same_json("subscription golden", subscription, at(golden, ["profiles", "subscription"]))?
@@ -628,6 +639,7 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
   same_json("subscription budget", at(exported, ["xfxWorker", "subscription", "budgets"]), {
     maxAgentSteps: 1000, wallMs: 14400000, maxToolCalls: 256, maxOutputTokens: 128000, maxAttempts: 2, maxContinuations: 2,
   })?
+  same_json("stencil profile provider", at(exported, ["xfx", "profiles", "stencil", "provider"]), "stencil")?
   same_json("subscription profile provider", at(exported, ["xfx", "profiles", "subscription", "provider"]), "subscription")?
   let artifact = env.get_or("XFX_ARTIFACT", "") ?? ""
   if artifact != "" {
