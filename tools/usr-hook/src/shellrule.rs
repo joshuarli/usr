@@ -5,8 +5,9 @@
 //! which the harness's edit tool replaces. `grep` and `find` are allowed because the PATH shims
 //! translate them to rg and fd. `yes` is denied outright: it spins a core until killed and
 //! outlives the shell that started it. Google Chrome and Chrome for Testing are denied in favor of the
-//! running Helium. Pipe filters (`... | grep -c x`), words inside quotes and
-//! arguments of other tools are allowed.
+//! running Helium, and so is any command text that holds the path of a Google Chrome executable.
+//! Otherwise pipe filters (`... | grep -c x`), words inside quotes and arguments of other tools are
+//! allowed.
 //! FX runs commands in /bin/zsh without the darwin shim, so an allowed FX `run` comes back with its
 //! command wrapped to execute under zsh's sh emulation. FX shows the model the wrapped command, and the
 //! model copies it into later calls, so a wrapped command is unwrapped before it is judged and wrapped.
@@ -105,26 +106,19 @@ fn edits_in_place(arguments: &[String], value_options: &str) -> bool {
     false
 }
 
-fn installs_chrome(words: &[&str]) -> bool {
-    let Some(tool) = words.iter().position(|word| matches!(basename(word), "playwright" | "agent-browser")) else {
-        return false;
-    };
-    let rest = &words[tool + 1..];
-    rest.first() == Some(&"install") && !rest.iter().any(|word| matches!(*word, "firefox" | "webkit"))
+fn installs_chrome(base: &str, arguments: &[String]) -> bool {
+    let downloads = |word: &str| matches!(basename(word).split('@').next(), Some("playwright" | "agent-browser"));
+    let installs = downloads(base) && arguments.first().is_some_and(|word| word == "install")
+        || arguments.windows(2).any(|pair| downloads(&pair[0]) && pair[1] == "install");
+    installs && !arguments.iter().any(|word| matches!(word.as_str(), "firefox" | "webkit"))
 }
 
 fn runs_google_chrome(base: &str, arguments: &[String]) -> bool {
-    if base.starts_with("google-chrome") || base.starts_with("Google Chrome") || base == "chrome-headless-shell" {
-        return true;
-    }
-    if base == "open" {
-        return arguments.iter().any(|argument| argument.contains("Google Chrome"));
-    }
-    let words: Vec<&str> = std::iter::once(base).chain(arguments.iter().map(String::as_str)).collect();
     match base {
-        "playwright" | "agent-browser" | "npx" | "bunx" => installs_chrome(&words),
-        "pnpm" | "yarn" | "bun" | "npm" => matches!(words.get(1), Some(&("exec" | "dlx" | "x"))) && installs_chrome(&words),
-        _ => false,
+        "chrome-headless-shell" => true,
+        "open" => arguments.iter().any(|argument| argument.contains("Google Chrome")),
+        "playwright" | "agent-browser" | "npx" | "npm" | "pnpm" | "yarn" | "bun" | "bunx" => installs_chrome(base, arguments),
+        _ => base.starts_with("google-chrome") || base.starts_with("Google Chrome"),
     }
 }
 
@@ -429,6 +423,9 @@ mod tests {
             "npx playwright install chromium",
             "npx -y playwright install --with-deps",
             "pnpm exec playwright install chrome",
+            "npx playwright@latest install",
+            "npx -p playwright playwright install",
+            "yarn playwright install",
             "agent-browser install",
         ];
         for command in rejected {
