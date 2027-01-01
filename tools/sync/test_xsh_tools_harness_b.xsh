@@ -1593,6 +1593,7 @@ proc antigravity_musl_refusals(c: xp.Case) -> Result[Unit, Error] {
 const UNRECORDED = [
   "test_app_bundles_install_from_tar_xz_archives",
   "test_app_bundle_pin_requires_the_app_archive_asset",
+  "test_app_bundle_installs_through_symlinked_tmpdir",
   "test_antigravity_musl_refusals",
   "test_agent_desktop_retains_two_releases",
   "test_pins_ignore_newer_releases",
@@ -1784,6 +1785,23 @@ proc app_bundle_pin_requires_the_app_archive_asset(c: xp.Case) -> Result[Unit, E
   Ok(())
 }
 
+# A symlinked TMPDIR (macOS sets /tmp -> private/tmp) must still install: the
+# sync launcher resolves TMPDIR before exec'ing XSH, whose tempdir identity
+# check rejects a parent reached through a symlink.
+proc app_bundle_installs_through_symlinked_tmpdir(c: xp.Case) -> Result[Unit, Error> {
+  start(c)?
+  app_bundle_setup(c)?
+  rig.setenv(c, "SYNC_APPLICATIONS_DIR", f"{c.root}/home/Applications")?
+  fp"{c.root}/real-tmp".mkdir(parents: true)?
+  fp"{c.root}/tmp-link".symlink(to: fp"{c.root}/real-tmp")?
+  rig.setenv(c, "TMPDIR", f"{c.root}/tmp-link")?
+  begin(c)?
+  app_bundle_release(c, "view", "joshuarli/view", "View.app", "view", "View.app.tar.xz", "release-1", "\"one\"", "com.view", "v1")?
+  let installed = step_unchecked(c, ["view"], 0)?
+  same("states", rig.states(installed)?, ["applied"])?
+  xp.same("launcher", installed.home.get(".local/bin/view")?, f"link {c.root}/home/Applications/View.app/Contents/MacOS/view")?
+  Ok(())
+}
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name[OWNER.byte_len()..c.name.byte_len()] {
     "test_antigravity_musl_refusals" => antigravity_musl_refusals(c)
@@ -1817,6 +1835,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_the_pinned_mirror_digests_match_python" => the_pinned_mirror_digests_match(c)
     "test_app_bundles_install_from_tar_xz_archives" => app_bundle_installs_repeats_upgrades_and_refuses(c)
     "test_app_bundle_pin_requires_the_app_archive_asset" => app_bundle_pin_requires_the_app_archive_asset(c)
+    "test_app_bundle_installs_through_symlinked_tmpdir" => app_bundle_installs_through_symlinked_tmpdir(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

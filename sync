@@ -203,6 +203,15 @@ case $runner in
     ;;
 esac
 
+# XSH's fs.tempdir checks the directory identity through the path it was opened
+# with, so a TMPDIR reached through a symlink (macOS sets /tmp -> private/tmp)
+# fails every tempdir with "temporary directory changed while it was opened".
+# Resolve it once here so all installers see a real path.
+if [ -n "${TMPDIR:-}" ]; then
+  resolved=$(CDPATH='' cd -- "$TMPDIR" 2>/dev/null && pwd -P) || resolved=
+  [ -n "$resolved" ] && TMPDIR=$resolved && export TMPDIR
+fi
+
 refuse_account_paths
 for _arg in "$@"; do
   if [ "$_arg" = "--json" ]; then
