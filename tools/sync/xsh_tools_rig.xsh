@@ -6,7 +6,6 @@ use xsh_prepared as xp
 
 ## The path in a home that holds the seeded tool cache, which fixtures do not record.
 export const SKIPPED = [".local/share/buildlib/cache"]
-const COPIED_FILES = ["usr-hook.pin.json", "omp.pin.json", "omp-release-key.pem", "omp-config.yml", "omp-launch.sh"]
 const PROGRAM_TEXT = "#!/bin/sh\nexit 0\n"
 
 ## The host identity the launcher reads from uname.
@@ -304,9 +303,8 @@ export proc setup(c: xp.Case, home_files: Bool = false) -> Result[Unit, Error] {
       copy_into(entry.path, fp"{root}/tools/sync/{entry.name}")?
     }
   }
-  for name in COPIED_FILES {
-    if xp.has_file(fp"{repository}/tools/sync/{name}") { copy_into(fp"{repository}/tools/sync/{name}", fp"{root}/tools/sync/{name}")? }
-  }
+  let hook_pin = fp"{repository}/tools/sync/usr-hook.pin.json"
+  if xp.has_file(hook_pin) { copy_into(hook_pin, fp"{root}/tools/sync/usr-hook.pin.json")? }
   let triple = host_triple()?
   var lock: Map[Any] = {}
   lock = lock.set("schema", 1)

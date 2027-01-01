@@ -158,11 +158,18 @@ proc install_claude_core(c: xp.Case) -> Result[Unit, Error] {
   xp.expect(ran.code == 0, f"claude install --core: {ran.out}{ran.err}")
 }
 
+proc installed_launchers(c: xp.Case, names: List[Str]) -> Result[Unit, Error] {
+  stub(c, names)?
+  let record = fp"{c.root}/home/.local/state/sync/dl-owned"
+  record.parent().mkdir(parents: true)?
+  sync_ownership.merge(record, [sync_locked.owned("F", fp"{c.root}/home/.local/bin/usr-hook")], [])
+}
+
 proc healthy(c: xp.Case) -> Result[Unit, Error] {
   switch(c, {"subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
   rig.script(c, "bin/brew", "#!/bin/sh\nexit 0\n")?
   rig.script(c, "bin/readlink", "#!/bin/sh\n[ \"$1\" != /private/var/select/sh ] || { echo /bin/dash; exit 0; }\nexec /usr/bin/readlink \"$@\"\n")?
-  stub(c, launchers(c)?)
+  installed_launchers(c, launchers(c)?)
 }
 
 proc policy(c: xp.Case, marks: Map[Str] = {}) -> Result[Unit, Error] {
@@ -444,7 +451,7 @@ proc default_tool_launchers_missing_partial_and_complete(c: xp.Case) -> Result[U
   says("missing", compare(c)?, f"~/.local/bin/{names[0]})")?
   stub(c, names[0..names.len() / 2])?
   let _ = compare(c)?
-  stub(c, names)?
+  installed_launchers(c, names)?
   says("complete", compare(c)?, "ok: default tool launchers exist")
 }
 
@@ -678,7 +685,7 @@ proc capability_warnings_and_unreadable_inventories(c: xp.Case) -> Result[Unit, 
   start(c)?
   healthy(c)?
   switch(c, {claude: true, codex: true})?
-  stub(c, launchers(c)?)?
+  installed_launchers(c, launchers(c)?)?
   policy(c)?
   says("verified", compare(c)?, "ok: enabled harness lifecycle capabilities are verified or documented")?
   policy(c, {claude: "unverified", codex: "unverified", pi: "unverified"})?

@@ -302,7 +302,7 @@ Headless server profiles skip normal MCP registration but can invoke `sh sync br
   - `antigravity` (`agy`), `muse`, `fx`, `agent-desktop`, `xtty` and `ghostty-custom` (`sync_app_tools.xsh`). `ghostty-custom` installs into `GHOSTTY_APPLICATIONS_DIR`, default `/Applications`;
   - the pinned Pi release (`sync_pi.xsh`), with pin, provenance and `SHA256SUMS` checks, layout-checked extraction, the receipt, the launcher and the generation selection.
   
-  Downloads go through `sync_fetch.xsh` and stream to a temporary file. Requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN`, as Python's do. With `GH_HOST` naming a private forge (a host or host:port other than `github.com`, always over HTTPS), the releases of owned repositories (owners `joshuarli` and `laputa-systems`) come from it instead: `https://github.com/OWNER/REPO/...` becomes `https://HOST/OWNER/REPO/...` (`releases.atom`, `releases/download/TAG/ASSET`) and `https://api.github.com/repos/OWNER/REPO/...` becomes `https://HOST/api/v3/repos/OWNER/REPO/...`, in `sync_fetch` so every caller follows. Requests to that origin carry `GH_ENTERPRISE_TOKEN`, else `GITHUB_ENTERPRISE_TOKEN`, never `GITHUB_TOKEN` or `GH_TOKEN`, and no other origin receives it, including after a redirect. A forge that answers 401 fails the fetch naming the host and whether a credential was missing or refused, and `release_tags` reports it instead of an empty feed. The same forge routing and token rules apply to the otherwise credential-free HTTPS lock consumers (`sync_fetch.download_https`, `sync_library`, `sync_xsh_lock`, and `bootstrap/xsh-run`, while lock files keep their host-neutral `github.com` URLs), `setup-kache`'s own resolver, `usr_hook_release`, and `agent-run accept`'s origin check (accepting the configured forge host only when the origin names the PR's repository). Third-party repositories (pnpm, uv, codex, opencode, vercel-labs) always stay on GitHub, and with `GH_HOST` unset or `github.com` nothing changes. Pinned digests are checked exactly as before. Not routed: OMP's Stencil build service (`build.stencil.so`) and the PyPI buildlib wheel; `host/alpine/build/{ghostty,helium}.sh` keep their direct GitHub fetches outside these tools.
+  Downloads go through `sync_fetch.xsh` and stream to a temporary file. Requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN`, as Python's do. With `GH_HOST` naming a private forge (a host or host:port other than `github.com`, always over HTTPS), the releases of owned repositories (owners `joshuarli` and `laputa-systems`) come from it instead: `https://github.com/OWNER/REPO/...` becomes `https://HOST/OWNER/REPO/...` (`releases.atom`, `releases/download/TAG/ASSET`) and `https://api.github.com/repos/OWNER/REPO/...` becomes `https://HOST/api/v3/repos/OWNER/REPO/...`, in `sync_fetch` so every caller follows. Requests to that origin carry `GH_ENTERPRISE_TOKEN`, else `GITHUB_ENTERPRISE_TOKEN`, never `GITHUB_TOKEN` or `GH_TOKEN`, and no other origin receives it, including after a redirect. A forge that answers 401 fails the fetch naming the host and whether a credential was missing or refused, and `release_tags` reports it instead of an empty feed. The same forge routing and token rules apply to the otherwise credential-free HTTPS lock consumers (`sync_fetch.download_https`, `sync_library`, `sync_xsh_lock`, and `bootstrap/xsh-run`, while lock files keep their host-neutral `github.com` URLs), `setup-kache`'s own resolver, `usr_hook_release`, and `agent-run accept`'s origin check (accepting the configured forge host only when the origin names the PR's repository). Third-party repositories (pnpm, uv, codex, opencode, vercel-labs) always stay on GitHub, and with `GH_HOST` unset or `github.com` nothing changes. Pinned digests are checked exactly as before. The PyPI buildlib wheel and the direct GitHub fetches in `host/alpine/build/{ghostty,helium}.sh` bypass this routing.
 - **`plan`, `doctor`, `apply` and `bridge`** (`sync_home.xsh`) declare the home graph and select the requested goals. Pi auth and extensions come from `sync_pi_tasks.xsh`, host packages, Alpine setup and kache from `sync_host.xsh`, the Claude, Pi, OpenCode and agent-mail registrations from `sync_bridges.xsh`, and the login and agent-desktop permission lines from `sync_auth.xsh`. `doctor` runs `sync_doctor.xsh` in process and invokes `sh sync plan`, `list`, `launchers`, and the platform probes.
 - **`uninstall`** (`sync_uninstall.xsh`) applies Python's path, kache and fingerprint refusals to every record before it removes the four bridge registrations, then removes the verified directories, files and kache, with Python's messages.
 - **`hosts` and `--all`** (`sync_fleet.xsh`) read the policy `hosts` map in key order and detect this machine from `tailscale ip`. They run the local host with `sh -c SCRIPT` in the checkout and every other host in parallel with `ssh -o BatchMode=yes -o ConnectTimeout=8`. They use Python's scripts, limits (120 s for the repository step and `pull`, 300 s for `plan` and `doctor`, 1800 s for `apply`), error classes and apply gating, and print Python's table through `sync_report.xsh`. Each `done in Ns` line prints as its host finishes.
@@ -488,46 +488,3 @@ Both executors take the same lease, so any mix of Python and XSH runs serializes
 ### Kache ownership
 
 A freshly installed kache binary under `CARGO_HOME/bin/kache` is now recorded as a managed `K` object with a content fingerprint. A pre-existing foreign kache is left in place and never adopted or uninstalled. The installer and ownership claim run under the shared sync writer lease; uninstall validates the live kache fingerprint before invoking the dedicated `setup-kache uninstall --purge` cleanup. An old path-only kache record remains untrusted until sync actually performs a verified install. The kache task is current only when `CARGO_HOME/bin/.kache-release` names a `release-<sha>` and lists sha256 digests that match the installed `kache` and `kache-engine`, and that tag is the release `setup-kache` would install (or `KACHE_VERSION` when set; an unreachable or empty feed does not make it stale): the newest `release-*` tag in joshuarli/kache's `releases.atom`, unless that release lacks this platform's archives in its `SHA256SUMS` (kache publishes the Linux archives first and the macOS ones in a later job, which may be cancelled or fail), in which case `setup-kache` installs the newest of the latest ten releases that has both archives, logs the releases it skipped, and sync asks `setup-kache --print-release` to name it; otherwise sync reruns `setup-kache` for a kache it installed. After it installs another release, `setup-kache` restarts the kache daemon, which otherwise keeps the program it started with. It first waits until nothing has used the daemon for three seconds, because a restart breaks off compiles that need more than 30 seconds. When builds do not pause within a minute the old daemon stays, and the kache task is not current until a later sync restarts it. A step that fails (`setup-kache`, Homebrew or Alpine setup) reports its status followed by the last two lines it wrote to stderr, at most 400 characters, so a failure names its cause, as in `kache setup failed with status 1: setup-kache: kache-aarch64-apple-darwin is not available in release-...`. A kache sync did not install is reported as unmanaged and left alone.
-
-## Oh My Pi (OMP)
-
-OMP is installed by default by `sh sync` (including the Alpine server
-profile) on macOS ARM64 and Linux musl ARM64/x86-64. `sh sync tools omp`
-reconciles it explicitly; no shared harness switch, bridge registration,
-worker route or coordinator admission is added. The pin in
-`tools/sync/omp.pin.json` selects the exact upstream version and source
-revision. Sync authenticates its stable Stencil manifest with the checked-in
-release public key, verifies the target binary's signed byte count and SHA-256,
-and checks the staged binary with `--version` before switching the launcher.
-The versioned payload, signature, and receipt are managed by sync. Current
-installs require no download. Old verified generations are retained for
-rollback; native authentication and session data are not managed by sync.
-Do not use `omp update` or the vendor installer.
-
-OMP runs with an OMP-only native config overlay: stock OMP with a curated
-operating policy. Glimmer 1.5 through Stencil is the only enabled model, at a
-role-rationalized effort (xhigh for default, slow and plan; high for task and
-advisor; medium for smol, vision and judge; low for commit, tiny, memory and
-widget). Model fallback is disabled with empty fallback chains, advisor and
-automatic learning are off, memory is off, compaction stays on, and
-cross-instance task sharing is off. The interface is quiet: quiet startup
-with hidden changelog, compact status line, reduced motion, concise tool
-activity, collapsed pinned agents, no subagent live preview and no model
-step summaries. Computer control, speech and dictation are off; foreign
-harness discovery and automatic updates are off. Native tools, compaction,
-subagents, session trees and plan mode stay upstream; advisor and autonomous
-workflows remain opt-in via their flags. `/login stencil` is the separate
-one-time login; no OMP pass is required. Project AGENTS.md remains readable.
-The links layer adds two files that OMP loads despite the overlay:
-`~/.omp/agent/AGENTS.md` is the normal Working Contract, and
-`~/.omp/agent/extensions/shell-rule.js` is the Pi extension that passes each
-`bash` command to `usr-hook shellrule` and blocks what it denies.
-This is a native configuration boundary, not a sandbox against explicit user
-overrides or arbitrary shell commands.
-
-The initial pin is v19.8.3, whose upstream catalog explicitly includes
-Glimmer 1.5. Supported initial targets are macOS ARM64 and Linux musl
-ARM64/x86-64 (musl requires libstdc++ and libgcc). OpenSSL is required for
-manifest verification. Other libc/platform combinations are not qualified.
-Default installation is owner-approved; live platform and authenticated
-qualification remain tracked in [usr#238](https://github.com/joshuarli/usr/issues/238).
