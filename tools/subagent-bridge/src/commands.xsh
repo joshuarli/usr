@@ -97,7 +97,6 @@ pure executor(route: data.Route) -> Str {
     data.CodexRoute(_) => "codex"
     data.PiRoute(_) => "pi"
     data.FxRoute(_) => "fx"
-    data.XfxRoute(_) => "xfx"
   }
 }
 

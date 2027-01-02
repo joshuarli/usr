@@ -3,7 +3,6 @@
 use codex_worker
 use fx_run
 use fx_worker
-use xfx_worker
 use host_admission as admission
 use json_record as records
 use lane_git
@@ -121,7 +120,7 @@ proc steer_pi(job: worker_record.Job, pi_id: Str, note: Str, effect: worker_sess
 
 proc ask_to_end(job: worker_record.Job, ran: process_table.Run) -> Bool {
   let directory = fp"{job.session.cwd}"
-  if job.session.target.executor == .Fx { fx_worker.cancel(ran, directory) } else if job.session.target.executor == .Xfx { xfx_worker.cancel(ran, directory) } else { codex_worker.cancel(ran, directory) }
+  if job.session.target.executor == .Fx or job.session.target.executor == .Xfx { fx_worker.cancel(ran, directory) } else { codex_worker.cancel(ran, directory) }
 }
 
 proc ended(job: worker_record.Job, ran: process_table.Run) -> Result[Unit, Error] {
@@ -141,7 +140,7 @@ proc ended(job: worker_record.Job, ran: process_table.Run) -> Result[Unit, Error
 # The plan is stored before the launch, so that a crash between them leaves a run that the next command finds.
 proc relaunched(job: worker_record.Job, token: Str, note: Str) -> Result[worker_record.Job, Error] {
   let target = job.session.target
-  let output = f"{job.directory}/{records.uuid()?}{if target.executor == .Fx { ".fx.json" } else if target.executor == .Xfx { ".xfx.json" } else { ".ndjson" }}"
+  let output = f"{job.directory}/{records.uuid()?}{if target.executor == .Fx { ".fx.json" } else { ".ndjson" }}"
   let planned = admission.Planned(output:, errors: f"{output}.stderr", started_at: records.iso(time.now())?)
   let pending = (job.session.pending_steer ?? {}).set("phase", "relaunching").set("planned_run", {output, errors: planned.errors, started_at: planned.started_at})
   let ready = worker_record.save(worker_record.changed(job, {pending_steer: pending})?)?

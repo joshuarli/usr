@@ -184,10 +184,11 @@ proc descriptions_list_the_routes_in_order() -> Result[Unit, Error] {
   switches["vercel-token-pass"] = false
   switches["xfx-worker"] = false
   config.write(json.encode(switches)?)?
-  xsh_test.has("every route", bridge(["--bridge-schemas"])?.out, "(scout: pi then fx then codex then pi then pi; mechanic: pi then fx then codex then pi then pi; worker: pi then fx then codex then pi then pi; expert: pi then pi then pi)")?
+  let without_xfx = "(scout: pi then fx then codex then pi then pi; mechanic: pi then fx then codex then pi then pi; worker: pi then fx then codex then pi then pi; expert: pi then pi then pi)"
+  xsh_test.has("every route", bridge(["--bridge-schemas"])?.out, without_xfx)?
   switches["xfx-worker"] = true
   config.write(json.encode(switches)?)?
-  xsh_test.has("opt-in XFX", bridge(["--bridge-schemas"])?.out, "(scout: pi then xfx then xfx then fx then codex then pi then xfx then pi; mechanic: pi then xfx then xfx then fx then codex then pi then xfx then pi; worker: pi then xfx then xfx then fx then codex then pi then xfx then pi; expert: pi then xfx then pi then xfx then pi)")?
+  xsh_test.has("xfx-worker adds no bridge route", bridge(["--bridge-schemas"])?.out, without_xfx)?
   switches["xfx-worker"] = false
   switches["opencode-go"] = false
   config.write(json.encode(switches)?)?

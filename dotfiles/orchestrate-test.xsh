@@ -18,7 +18,7 @@ let harness = json.get(policy, ["harnesses"], {}).require(Map[Bool])?
 let banned = json.get(policy, ["bannedModels"], []).require(List[Str])?
 let bridge = harness["subagent-bridge"]
 # A bridge route needs an enabled route switch; with fx, fx-worker, codex, codex-bridge-worker, pi and the XFX switches off, none is admitted.
-let routed = bridge and ((harness["fx"] and harness["fx-worker"]) or (harness["xfx"] and harness["xfx-worker"]) or (harness["codex"] and harness["codex-bridge-worker"]) or (harness["pi"] and harness["opencode-go"]))
+let routed = bridge and ((harness["fx"] and harness["fx-worker"]) or (harness["codex"] and harness["codex-bridge-worker"]) or (harness["pi"] and harness["opencode-go"]))
 let contract_paths = ["dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md",
                       "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
 let global_paths = ["dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
@@ -308,7 +308,7 @@ proc any_routes() -> Result[Bool, Error] {
 }
 
 pure segment_of(route: Route) -> Segment {
-  Segment(label: route.executor, model: if route.executor in ["pi", "fx", "xfx"] { route.provider + "/" + route.model } else { route.model }, effort: route.effort)
+  Segment(label: route.executor, model: if route.executor in ["pi", "fx"] { route.provider + "/" + route.model } else { route.model }, effort: route.effort)
 }
 
 proc pins_at(keys: List[Any]) -> Result[Map[Pin], Error] {
@@ -384,10 +384,8 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
   } else {
     var expected = tiers + ["expert", "god"]
     let expert = routes_for("expert")?
-    let xfx_runtime = json.get(policy, ["xfxWorker", "runtimeVersion"], "").require(Str)?
     for route in expert {
       expected = expected + [segment_of(route).model, route.effort]
-      if route.executor == "xfx" and xfx_runtime != "" { expected = expected + [xfx_runtime] }
     }
     if "openai" in [route.provider for route in expert] { expected = expected + ["pi-codex-api"] }
     if harness["pi"] and harness["openrouter"] {
@@ -574,11 +572,8 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
       if route.executor == "pi" and route.provider == "openai" {
         # The direct OpenAI API-credit route is a Pi SDK worker on its own switch; the Pi harness switch is off.
         xsh_test.expect(harness["pi-codex-api"], "pi-codex-api is disabled")?
-      } else if route.executor == "xfx" {
-        xsh_test.expect(harness["xfx"] and harness["xfx-worker"], "XFX workers are disabled")?
-        let provider_switch = if route.provider == "gateway" { "vercel-token-pass" } else if route.provider == "openrouter" { "openrouter" } else if route.provider == "subscription" { "xfx-subscription" } else { "" }
-        if provider_switch != "" { xsh_test.expect(harness[provider_switch], f"{route.provider} is disabled")? }
       } else {
+        xsh_test.expect(route.executor != "xfx", "an XFX route is admitted by the bridge")?
         xsh_test.expect(harness[route.executor], f"{route.executor} is disabled")?
         if route.executor == "pi" {
           xsh_test.expect(route.provider != "devin", "Devin is native-only")?
@@ -597,14 +592,11 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
   let expert_routes = routes_for("expert")?
   let expert_providers = [route.provider for route in expert_routes if route.executor == "pi"]
   let non_pi = [route for route in expert_routes if route.executor != "pi"]
-  xsh_test.expect([route.executor for route in non_pi] == ["xfx" for _ in non_pi], "an expert route is neither Pi nor XFX")?
+  xsh_test.expect(non_pi == [], "an expert route is neither Pi nor FX")?
   if !bridge {
     xsh_test.expect(executors == [], "root routes exist while the bridge is disabled")?
-  } else if harness["xfx"] and harness["xfx-worker"] {
-    let expected_xfx = [name for name in ["opencode-go", "gateway", "openrouter"] if (name != "gateway" or harness["vercel-token-pass"]) and (name != "openrouter" or harness["openrouter"])]
-    xsh_test.expect([route.provider for route in non_pi] == expected_xfx, f"unexpected expert XFX providers {json.encode([route.provider for route in non_pi])?}")?
   } else {
-    xsh_test.expect(non_pi == [], "XFX routes exist while the XFX worker switches are off")?
+    xsh_test.expect(non_pi == [], "an expert route is outside Pi")?
   }
   let expected_providers = [name for name in ["openai", "opencode-go", "vercel-ai-gateway", "openrouter"] if name in expert_providers]
   xsh_test.expect(expert_providers == expected_providers, f"unexpected expert providers {json.encode(expert_providers)?}")?

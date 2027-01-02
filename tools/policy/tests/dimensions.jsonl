@@ -16,12 +16,6 @@
 {"name":"expert Token Pass route effort","changes":[["other-effort","rootRoutes.expert.vercel-ai-gateway.effort"]]}
 {"name":"expert OpenRouter route model","changes":[["set","rootRoutes.expert.openrouter.model","fixture-model"]]}
 {"name":"expert OpenRouter route effort","changes":[["other-effort","rootRoutes.expert.openrouter.effort"]]}
-{"name":"expert XFX OpenCode Go route model","changes":[["set","rootRoutes.expert.xfx.model","fixture-model"]]}
-{"name":"expert XFX OpenCode Go route effort","changes":[["other-effort","rootRoutes.expert.xfx.effort"]]}
-{"name":"expert XFX OpenCode Go route provider","changes":[["set","rootRoutes.expert.xfx.provider","gateway"]]}
-{"name":"expert XFX OpenCode Go route runtime","changes":[["set","rootRoutes.expert.xfx.runtimeVersion","9.9.9"]]}
-{"name":"expert XFX gateway route model","changes":[["set","rootRoutes.expert.1.model","fixture-model"]]}
-{"name":"expert XFX openrouter route model","changes":[["set","rootRoutes.expert.2.model","fixture-model"]]}
 {"name":"terminal scout model","changes":[["set","rootRoutes.scout.openrouter.model","fixture-model"]]}
 {"name":"terminal scout effort","changes":[["other-effort","rootRoutes.scout.openrouter.effort"]]}
 {"name":"terminal mechanic model","changes":[["set","rootRoutes.mechanic.openrouter.model","fixture-model"]]}

@@ -58,7 +58,6 @@ pure route_label(route: data.Route) -> Str {
     data.CodexRoute(pin) => f"Codex `{pin.model}` (`{pin.effort}`)"
     data.PiRoute(pin) => f"Pi `{data.pi_model(pin)}` (`{pin.variant}`)"
     data.FxRoute(pin) => f"FX `{pin.provider}/{pin.model}` (`{pin.effort}`, runtime `{pin.runtimeVersion}`)"
-    data.XfxRoute(pin) => f"XFX `{pin.provider}/{pin.model}` (`{pin.effort}`, runtime `{pin.runtimeVersion}`)"
   }
 }
 
@@ -71,17 +70,6 @@ pure through_fx(route: data.Route) -> Bool {
     data.FxRoute(_) => true
     else => false
   }
-}
-
-pure through_xfx(route: data.Route) -> Bool {
-  match route {
-    data.XfxRoute(_) => true
-    else => false
-  }
-}
-
-pure through_xfx_provider(route: data.Route, provider: data.XfxProvider) -> Bool {
-  if let .XfxRoute(pin) = route { pin.provider == provider } else { false }
 }
 
 ## How a River Pilot thread delegates, makes worktrees and reads code.
@@ -167,12 +155,7 @@ export pure summary(policy: data.Policy) -> Str {
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "
   }
-  if [route for route in scouts if through_xfx(route)] != [] {
-    text += "The opt-in XFX worker runtime adds XFX routes to scout, mechanic, worker and expert; expert has no XFX subscription route. "
-    if [route for route in scouts if through_xfx_provider(route, .XfxGateway)] != [] {
-      text += "The XFX gateway and OpenRouter ZDR routes use dedicated key files and require the vercel-token-pass and openrouter switches; the opt-in xfx-subscription route uses the loopback broker and requires the xfx-subscription switch with its single pinned model, effort and local budgets. "
-    }
-  } else if [route for route in scouts if through_fx(route)] != [] {
+  if [route for route in scouts if through_fx(route)] != [] {
     text += "The FX worker runtime adds FX routes to scout, mechanic and worker; they fail closed when the pinned binary is unavailable or mismatched, and expert has no FX route. "
   }
   if enabled(policy, .Claude) { text += f"Claude Code expert assignments use native subagents pinned to {claude_expert(pins)}. " }

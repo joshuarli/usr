@@ -190,17 +190,17 @@ while take; do :; done""", turn: 1)?
 proc direct_fallback() -> Result[Unit, Error] {
   let rejected = "printf '%s\\n' '{\"type\":\"directApiRejected\",\"status\":429}'\nfail '429 usage limit'"
   let revoked = "printf '%s\\n' '{\"type\":\"directApiRejected\",\"status\":401}'\nfail '401 invalid_api_key'"
-  # The direct route is first. When it is refused, the next admitted route is the XFX lane, never a Pi provider lane:
-  # on this branch Pi's non-direct lanes are retired and the XFX routes follow the direct route in bridge-route-order.
+  # The direct route is first. When it is refused, no route follows: Pi's non-direct lanes are retired and
+  # the bridge no longer admits an XFX worker lane, so the session blocks without starting another worker.
   let lab = direct_lab("direct-limit")?
   bridge_lab.routes(lab, ["opencode-go", "vercel-token-pass", "openrouter", "pi-codex-api", "xfx", "xfx-worker"])?
   bridge_lab.step(lab, "pi", rejected, turn: 1)?
   let id = bridge_lab.start(lab, changes: TOKEN_PASS)?
   let ended = bridge_lab.ended(lab, id, changes: TOKEN_PASS)?
-  bridge_lab.shows("the end", ended, {state: "failed"})?
+  bridge_lab.shows("the end", ended, {state: "failed", fallback_reason: ""})?
+  xsh_test.has("the fallback notice", bridge_lab.at(ended, ["fallback_notice"]), "Fallback blocked: no approved route remains")?
   let record = json.read(lab.state / f"{id}.json")?
-  let reason = bridge_lab.at(ended, ["error"])
-  xsh_test.expect(reason == "" or (!("pi:" in reason) and !("opencode-go" in reason and !("xfx" in reason))), f"the fallback named a Pi lane: {reason}")?
+  xsh_test.has("the fallback block", bridge_lab.at(record, ["fallback_blocked"]), "Fallback blocked: no approved route remains")?
   xsh_test.same_int("the turns", bridge_lab.turns(lab, "pi"), 1)?
   let edited = direct_lab("direct-edit")?
   bridge_lab.step(edited, "pi", f"echo partial >'{edited.work}/partial'\n{rejected}")?

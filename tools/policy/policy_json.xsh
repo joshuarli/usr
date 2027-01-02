@@ -63,7 +63,6 @@ pure route_fields(route: data.Route) -> Result[Any, Error] {
     data.CodexRoute(pin) => plain({executor: "codex", model: pin.model, effort: pin.effort})
     data.PiRoute(pin) => plain({executor: "pi", providerID: pin.providerID, model: pin.id, effort: pin.variant})
     data.FxRoute(pin) => plain({executor: "fx", provider: pin.provider, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion})
-    data.XfxRoute(pin) => plain({executor: "xfx", provider: pin.provider, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion})
   }
 }
 

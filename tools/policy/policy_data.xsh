@@ -63,7 +63,7 @@ export type XfxBrokerConnection = {profileName: Str, protocol: XfxProtocol, base
 export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, subscription: XfxBrokerConnection, stencil: XfxBrokerConnection}
 
 ## One admitted route for bridge work.
-export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin), XfxRoute(XfxPin) }
+export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin) }
 ## A route as harnesses.json names it: its executor and, when that reaches several, its provider.
 export enum RouteId: Str {
   PiDirect = "pi:openai", XfxGoRoute = "xfx:opencode-go", XfxGatewayRoute = "xfx:gateway", XfxSubscriptionRoute = "xfx:subscription",
@@ -73,11 +73,10 @@ export enum RouteId: Str {
 
 ## The routes of a tier that may use every executor.
 export type LadderPlan = {
-  pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin,
-  xfxGateway: XfxPin, xfxOpenRouter: XfxPin, xfxSubscription: XfxPin, directApi: PiPin, terminal: PiPin,
+  pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, directApi: PiPin, terminal: PiPin,
 }
 ## The routes of a tier that never uses Codex or FX.
-export type PiOnlyPlan = {pi: List[PiPin], xfx: XfxPin, xfxGateway: XfxPin, xfxOpenRouter: XfxPin, directApi: PiPin, terminal: PiPin}
+export type PiOnlyPlan = {pi: List[PiPin], directApi: PiPin, terminal: PiPin}
 ## The routes one bridge tier may take. The route order of harnesses.json ranks them, with the terminal OpenRouter route last.
 export enum AdmissionPlan { CodexLast(LadderPlan), PiOnly(PiOnlyPlan) }
 
@@ -480,22 +479,11 @@ export pure xfx_worker_enabled(switches: List[SwitchState]) -> Bool {
   on(switches, Xfx) and on(switches, OpenCodeGo) and on(switches, XfxWorker)
 }
 
-pure xfx_provider_enabled(provider: XfxProvider, switches: List[SwitchState]) -> Bool {
-  match provider {
-    XfxGo => true
-    XfxGateway => on(switches, VercelTokenPass)
-    XfxOpenRouter => on(switches, OpenRouter)
-    XfxSubscriptionProvider => on(switches, XfxSubscription)
-    XfxStencilProvider => true
-  }
-}
-
 pure route_enabled(route: Route, switches: List[SwitchState]) -> Bool {
   match route {
     CodexRoute(_) => on(switches, Codex) and on(switches, CodexBridgeWorker)
     PiRoute(pin) => pi_provider_enabled(pin.providerID, switches)
     FxRoute(pin) => fx_worker_enabled(switches) and (pin.provider != .FxGateway or on(switches, VercelTokenPass))
-    XfxRoute(pin) => xfx_worker_enabled(switches) and xfx_provider_enabled(pin.provider, switches)
   }
 }
 
@@ -511,14 +499,9 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
   let directApi = direct_api_pin(tier)
   let terminal = OPENROUTER_TIER_MODELS[tier]
   if tier in CODEX_TIER_MODELS {
-    CodexLast(LadderPlan(
-      pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), xfx: xfx_pin(tier),
-      xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], xfxSubscription: xfx_subscription_pin(), directApi:, terminal:,
-    ))
+    CodexLast(LadderPlan(pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), directApi:, terminal:))
   } else {
-    PiOnly(PiOnlyPlan(
-      pi:, xfx: xfx_pin(tier), xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], directApi:, terminal:,
-    ))
+    PiOnly(PiOnlyPlan(pi:, directApi:, terminal:))
   }
 }
 
@@ -527,7 +510,6 @@ pure route_name(route: Route) -> Str {
     CodexRoute(_) => "codex"
     PiRoute(pin) => f"pi:{pin.providerID}"
     FxRoute(pin) => f"fx:{pin.provider}"
-    XfxRoute(pin) => f"xfx:{pin.provider}"
   }
 }
 
@@ -535,12 +517,8 @@ pure route_name(route: Route) -> Str {
 export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState], order: List[RouteId]) -> List[Route] {
   return [] when !on(switches, SubagentBridge)
   let planned = match plan {
-    PiOnly(only) => [
-      XfxRoute(only.xfx), XfxRoute(only.xfxGateway), XfxRoute(only.xfxOpenRouter),
-      @[PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]],
-    ]
+    PiOnly(only) => [PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]],
     CodexLast(ladder) => [
-      XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
       FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex),
       @[PiRoute(pin) for pin in [@ladder.pi, ladder.directApi, ladder.terminal]],
     ]
@@ -564,10 +542,6 @@ pure fx_gateway_pin(tier: Str) -> FxPin {
 pure xfx_pin(tier: Str) -> XfxPin {
   let pin = GO_TIER_MODELS[tier]
   XfxPin(provider: XfxGo, model: pin.id, effort: pin.variant, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
-}
-
-pure xfx_subscription_pin() -> XfxPin {
-  XfxPin(provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
 }
 
 pure xfx_stencil_pin() -> XfxStencilPin {

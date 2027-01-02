@@ -15,7 +15,6 @@ use session_snapshot as snapshots
 use session_lock
 use worker_control
 use worker_record
-use worker_routes
 use worker_session
 use worker_start
 use worker_status
@@ -144,13 +143,27 @@ proc require_switches() -> Result[List[data.SwitchState], Error] {
   Ok(switches)
 }
 
-proc target_of(tier: Str, switches: List[data.SwitchState]) -> Result[session_record.Target, Error] {
+proc target_of(tier: Str) -> Result[session_record.Target, Error] {
   return Err(refused("Unknown bridge tier")) when tier not in data.TIERS
-  let routes = worker_start.routes_of(tier, switches, worker_routes.order()?)?
-  for target in routes {
-    if target.executor == session_record.Xfx and target.provider == PROVIDER { return Ok(target) }
+  guard let pin = data.pins().xfxWorker.tiers.get(tier) else {
+    return Err(refused(f"No pinned opencode-go XFX route for tier {tier}"))
   }
-  Err(refused(f"No enabled opencode-go XFX route for tier {tier} in harnesses.json"))
+  Ok(session_record.Target(executor: session_record.Xfx, provider: PROVIDER, model: pin.model, effort: f"{pin.effort}", runtime: pin.runtimeVersion))
+}
+
+pure pi_pin(pin: data.PiPin) -> Map[Any] {
+  {providerID: f"{pin.providerID}", id: pin.id, variant: f"{pin.variant}"}
+}
+
+# The XD lane records the XFX target it runs and the Pi pins of its tier in an `xfx-fallback` plan.
+proc plan_of(tier: Str, switches: List[data.SwitchState], target: session_record.Target) -> Result[Map[Any], Error] {
+  let pins = match data.plan_of(tier) {
+    data.PiOnly(only) => [@only.pi, only.terminal]
+    data.CodexLast(ladder) => [@ladder.pi, ladder.terminal]
+  }
+  var plan: Map[Any] = {kind: "xfx-fallback", xfx: worker_record.selection(target), pi: [pi_pin(pin) for pin in pins]}
+  if data.pi_provider_enabled(.DirectApiProvider, switches) { plan["directApi"] = session_record.direct_api_model(tier) }
+  Ok(plan)
 }
 
 proc profile_of(tier: Str, target: session_record.Target) -> Result[Profile, Error] {
@@ -670,7 +683,7 @@ proc drive_once_delegated(job: worker_record.Job, active: Active, verb: Str, cla
 
 proc start_delegated(request: Start) -> Result[Map[Any], Error] {
   let switches = require_switches()?
-  let target = target_of(request.tier, switches)?
+  let target = target_of(request.tier)?
   let sources = resolve_sources(request.xfx_src, request.xd_src)?
   let modules = xd_modules(sources.xfx)?
   let profile = profile_of(request.tier, target)?
@@ -696,7 +709,7 @@ proc start_delegated(request: Start) -> Result[Map[Any], Error] {
     Ok(found) => found
     Err(_) => { return Err(refused("scope writable_paths must be an array of strings")) }
   }
-  let plan = worker_routes.plan(request.tier, switches)?
+  let plan = plan_of(request.tier, switches, target)?
   let active = Active(target: target, sources: sources, modules: modules, profile: profile, store: store, home: home)
   let directory = lane.state_directory
   let id = f"usrw_{records.uuid()?}"
@@ -754,7 +767,7 @@ proc start_delegated(request: Start) -> Result[Map[Any], Error] {
 export proc start(request: Start) -> Result[Map[Any], Error] {
   if xd_delegation.enabled() { return start_delegated(request) }
   let switches = require_switches()?
-  let target = target_of(request.tier, switches)?
+  let target = target_of(request.tier)?
   let sources = resolve_sources(request.xfx_src, request.xd_src)?
   let modules = xd_modules(sources.xfx)?
   let profile = profile_of(request.tier, target)?
@@ -767,7 +780,7 @@ export proc start(request: Start) -> Result[Map[Any], Error] {
   let head = lane_git.head_of(cwd)?
   let base = records.text(request.scope, "base_revision") ?? ""
   return Err(refused(f"base_revision {base} differs from HEAD {head}")) when base != head
-  let plan = worker_routes.plan(request.tier, switches)?
+  let plan = plan_of(request.tier, switches, target)?
   let directory = lane.state_directory
   let id = f"usrw_{records.uuid()?}"
   let xd_session = random.secure_bytes(16)?.hex()

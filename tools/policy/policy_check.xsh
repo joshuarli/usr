@@ -211,10 +211,6 @@ pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
           bridge_model(pin.model, policy.pins)
           identifier(pin.runtimeVersion)
         }
-        data.XfxRoute(pin) => {
-          bridge_model(pin.model, policy.pins)
-          identifier(pin.runtimeVersion)
-        }
       }
     }
   }
