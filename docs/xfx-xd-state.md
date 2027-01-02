@@ -474,3 +474,63 @@ while both are live, a second parent session recovers ownership through
 through the adapter's compensating stop, and the resulting records are read
 back through `records-mcp.sh` (`worker_list`, `worker_status`,
 `worker_receipts`) and compared with `xfx observe --json` and the XD store.
+
+## Bridge retirement: what subagent-bridge still owns (BR-09 residual surface)
+
+The bridge-free witness proves scoped execution, durable leases and supervision,
+receipts and read-only MCP inspection on packaged XFX + XD records without the
+bridge. `tools/subagent-bridge` is still the shipped execution engine: the
+`subagent-bridge: true` switch in `harnesses.json`, the orchestrate skill and
+the harness MCP configs dispatch to it. Its remaining surface, by area
+(USR-334, the retirement sequence):
+
+- **Harness dispatch.** `dotfiles/base/.agents/skills/orchestrate/SKILL.md` and
+  the instructions route every scout, mechanic, worker and expert coding
+  subagent through the bridge MCP tools (`worker_model_check`, `worker_start`,
+  `worker_status`, `worker_resume`, `worker_rollback`, `worker_steer`,
+  `worker_reply`, `worker_handoff`, `worker_cancel`) and the
+  `inspect`/`watch`/`campaign` commands. XFX's native `subagent`
+  start/status/wait/steer/answer/cancel/resume with admission and
+  `subagent.routes`, plus the XD store, carry the same flow; the rewrite moves
+  the skill, instructions and harness MCP registrations there.
+- **MCP client registration and the owner JSON-RPC endpoint.** `mcp.xsh`,
+  `owner_endpoint.xsh`, `owner*.xsh` and `mcp_repair.xsh` serve harness MCP
+  clients and the per-repository unix-socket owner protocol (`hello`, `jobs`,
+  `status`, `steer`, `interrupt`, `resume`, generations, command receipts).
+  The read-only `tools/session/records_mcp.xsh` covers inspection; a write-side
+  (steer/interrupt/resume) control plane over XFX/XD exists only if an external
+  consumer such as boss or opencode still needs one.
+- **Native worker lane.** `xfx_worker.xsh`, `fx_acp_supervisor.xsh`,
+  `xfx_provider_proxy.xsh`, `xd_lane.xsh`, `xd_owner.xsh`, `xd_delegation*.xsh`
+  and the session/worker record engine (`session_record.xsh`, `worker_record.xsh`,
+  `worker_control.xsh`, `worker_status.xsh`, `worker_launch.xsh`,
+  `worker_start.xsh`, `worker_routes.xsh`, `exhaustion.xsh`, `session_lock.xsh`,
+  `session_run.xsh`, `session_settle.xsh`, `process_supervisor.xsh`,
+  `process_table.xsh`, `process_tree.xsh`, `worktree_lease.xsh`,
+  `host_admission.xsh`) start and drive XFX workers today. It is deleted after the
+  `subagent-bridge: false` candidate ships and harness-native paths are proven.
+- **Worker contract helpers.** `worker_prompt.xsh`, `scope_check.xsh`,
+  `lane_git.xsh`, `shell_guard.xsh`, `worker_usage.xsh`, `worker_report.xsh`
+  hold prompt/handoff recipes, scope registration for harness-native subagents
+  and usage normalization. Host admission (`host_admission.xsh`, BR-14) stays in
+  usr.
+- **Legacy engines.** `pi_host.xsh`, `sdk-worker.mjs`, `pi_worker.xsh`,
+  `pi_run.xsh`, `pi_result.xsh`, `pi_profile.xsh`, `pi_access.xsh`,
+  `pi_child_guard.xsh`, `child-guard.mjs`, `node_program.xsh`;
+  `codex_worker.xsh`, `codex_run.xsh`, `codex_scout.xsh`; `fx_worker.xsh`,
+  `fx_run.xsh`, `fx_supervision.xsh`, `process_supervisor.xsh`. They go with
+  the G6/G7 legacy-runtime retirement.
+
+Already carried outside the bridge: leases and supervision (XD `xd.lease` and
+`xd.worker`, BR-02..BR-04), the witness execution and ownership handoff (BR-01,
+BR-05, BR-06), provider route fallback (BR-07), the direct OpenAI API-credit
+route (BR-08), receipts and the read-only MCP adapter (BR-11, BR-09 read side),
+watch and campaign over the records (BR-10), the Claude hook guard adapter
+(BR-12), historical session readers (BR-13) and host admission (BR-14).
+
+Sequence (USR-334): (1) flip the shipped candidate to `subagent-bridge: false`;
+(2) rewrite orchestrate, instructions and harness MCP registrations to
+XFX-native `subagent` + XD, and add the write-side control plane only if an
+external consumer needs it; (3) delete the native worker lane; (4) delete the
+legacy engines with G6/G7; (5) retire the `subagent-bridge` command, binary and
+MCP registrations last, closing BR-09, BR-10 and BR-12 on evidence.
