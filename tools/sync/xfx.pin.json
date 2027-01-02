@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "repository": "laputa-systems/xfx",
-  "tag": "release-7bb5f19b5cabe8ab608e028c5bcf724257a14d08",
+  "tag": "release-41c429e3654dea999a0dd7c88a223bd7b2a81dbc",
   "assets": {
     "darwin-arm64": {
       "name": "xfx-darwin-arm64.tar.xz",
-      "size": 8107564,
-      "sha256": "bc8dbf83d7815b52881d2e07e42c743d612da1e97250219d73a5e1210f69d671"
+      "size": 8174448,
+      "sha256": "00aa05895e6c2d75965a4aebf4c82f703e5df03aa058fc0beea28c62807684d8"
     },
     "linux-arm64": {
       "name": "xfx-linux-arm64.tar.xz",
-      "size": 8828416,
-      "sha256": "11874f2c6925f6fe826b1055a65540c167aebd1920b06f4fe12699146b38e709"
+      "size": 8895708,
+      "sha256": "2720405c6c2938da4d12517b8619afac61f135a1b07d38e92980cbf67081f86f"
     },
     "linux-x64": {
       "name": "xfx-linux-x64.tar.xz",
-      "size": 10394956,
-      "sha256": "7f12309c1425a02d8f6573d7bf201890f4b05594fae74804c977ad2e04fe7c93"
+      "size": 10462364,
+      "sha256": "cd671385bcd4ec8a0e164a0d57cc537f7e66adbfcfc8b69bc1edfd7b2235e8fb"
     }
   }
 }
