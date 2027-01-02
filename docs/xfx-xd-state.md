@@ -479,14 +479,14 @@ back through `records-mcp.sh` (`worker_list`, `worker_status`,
 
 The bridge-free witness proves scoped execution, durable leases and supervision,
 receipts and read-only MCP inspection on packaged XFX + XD records without the
-bridge. `tools/subagent-bridge` is still the shipped execution engine: the
-`subagent-bridge: true` switch in `harnesses.json`, the orchestrate skill and
-the harness MCP configs dispatch to it. Its remaining surface, by area
-(USR-334, the retirement sequence):
+bridge. The shipped candidate flips the `subagent-bridge` switch in
+`harnesses.json` to false, so no bridge route, MCP registration or worker lane
+is enabled while `tools/subagent-bridge` and its opt-in tests remain in the
+tree. Its remaining surface, by area (USR-334, the retirement sequence):
 
-- **Harness dispatch.** `dotfiles/base/.agents/skills/orchestrate/SKILL.md` and
-  the instructions route every scout, mechanic, worker and expert coding
-  subagent through the bridge MCP tools (`worker_model_check`, `worker_start`,
+- **Harness dispatch.** With the switch enabled,
+  `dotfiles/base/.agents/skills/orchestrate/SKILL.md` and the instructions route
+  every scout, mechanic, worker and expert coding subagent through the bridge MCP tools (`worker_model_check`, `worker_start`,
   `worker_status`, `worker_resume`, `worker_rollback`, `worker_steer`,
   `worker_reply`, `worker_handoff`, `worker_cancel`) and the
   `inspect`/`watch`/`campaign` commands. XFX's native `subagent`
