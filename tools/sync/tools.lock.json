@@ -96,25 +96,25 @@
     "git": {
       "assets": {
         "aarch64-apple-darwin": {
-          "name": "git-2.56.0-aarch64-apple-darwin.tar.xz",
-          "sha256": "05f072a83d87bc36f92b874c7c0c715ce3f60c9f9a6f52e9f74ffb2e8762c20c",
-          "size": 3192276
+          "name": "git-2.98.0-aarch64-apple-darwin.tar.xz",
+          "sha256": "c54400f8d04abc847c70400c1f8f8aee1da385e87368fd3a70d1c3345a7160fa",
+          "size": 3212604
         },
         "aarch64-unknown-linux-musl": {
-          "name": "git-2.56.0-aarch64-unknown-linux-musl.tar.xz",
-          "sha256": "637d15cf3383ceabcf141755b91f1da1806157e5880d29bc13fa3665d51fae6a",
-          "size": 3899376
+          "name": "git-2.98.0-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "872d0065d241937cf7c0e27fe8111620d1d95f902d8a1d33d268dfb007ab9a93",
+          "size": 3933048
         },
         "x86_64-unknown-linux-musl": {
-          "name": "git-2.56.0-x86_64-unknown-linux-musl.tar.xz",
-          "sha256": "6030e17c66f54c8a28076234dcb461c1ea939b6fa07c4a3f85cecebf22d4d66e",
-          "size": 4470184
+          "name": "git-2.98.0-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "116bded40bb65d8cec8ea7fd8480b44a2529155824e1b5205c7a306996359458",
+          "size": 4502056
         }
       },
       "product": "git",
       "repository": "laputa-systems/git-build",
-      "tag": "release-ce37e7876c0f365862c09b57805363e41acd6560",
-      "version": "2.56.0"
+      "tag": "release-1b8bfcc292d62f7238572bd54a50c4ae178d6b14",
+      "version": "2.98.0"
     },
     "gluon": {
       "assets": {

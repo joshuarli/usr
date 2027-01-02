@@ -16,7 +16,7 @@ This is the single plan for this repository: all current and future work, and th
 
 - **G7 retirement prepared and parked (2026-12-30).** Draft PR [#479](https://github.com/joshuarli/usr/pull/479) (`retire/pi-codex-fx` at `b3310f14`) holds the Pi/Codex/FX retirement and turns `pi`, `codex`, `fx` and `fx-worker` off; its ledger is 81 `pass` / 7 `verified` / 4 `pending` / 13 `blocked` (950 citations). It waits for the principal's G6/G7 answer. The [handoff](#handoff-2026-12-30-the-g7-retirement-is-parked-for-the-principals-g6g7-answer) has the resume steps.
 
-- **Grok Build 2.x qualification (2026-12-24):** the opt-in harness is implemented and off by default: a pinned 2.0.25 installer, configuration that ignores other harnesses, doctor checks, a bounded headless runner, a 12-task lab and one `qualify` command. No model has run. Outstanding: the owner's login, the live gates and the FX/Pi comparison, all described in [tools/grok-pilot](../tools/grok-pilot/README.md). See the [campaign](#queued-campaign-grok-build-qualification).
+- **Grok Build 2.x qualification (2027-01-02):** the optional harness has a 2.0.31 pin, configuration that ignores other harnesses, doctor checks, a bounded headless runner, a 12-task lab and one `qualify` command. The tracked switch is on; production routing remains disabled. The original binary and offline qualification evidence is for 2.0.25; 2.0.31 needs a fresh smoke and live qualification. Outstanding: the owner's login, the live gates and the FX/Pi comparison, all described in [tools/grok-pilot](../tools/grok-pilot/README.md). See the [campaign](#queued-campaign-grok-build-qualification).
 
 - **ThinkPad X200 ready for a hardware trial.** The [workstation campaign](#campaign-alpine-workstation-on-the-x200) now covers a blank disk, the public installer, Tinyland, sandboxed Chromium and two-way clipboard on emulated Penryn.
 
@@ -1088,3 +1088,5 @@ GB-0 precedes all implementation. GB-1 and GB-4 may run in disjoint worktrees af
 - **GB-3, prepared:** `pilot.sh qualify` runs the live gates and the lab after the owner logs in. Model IDs and entitlement are unattested, and Grok's headless events report no effort, so effort needs other evidence before any route.
 - **GB-4, done for x86_64:** the vendor's static build starts on Alpine 3.21, so no source port is needed. The aarch64 build is pinned but has not been run.
 - **GB-5, waiting** on GB-3 evidence and the owner's decision.
+
+2027-01-02 pin refresh: 2.0.31 is the unified stable release. The four hashes come from the [pinned cask](https://github.com/Homebrew/homebrew-cask/blob/9e304d165ce0e0d4ab9a2ebe0613af4b6527a6fc/Casks/g/grok-build.rb) for the same raw xAI assets; direct vendor sidecar comparison and native smoke are outstanding. The tracked switch is now on; no routing or qualification gate is promoted.
