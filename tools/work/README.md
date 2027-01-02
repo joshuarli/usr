@@ -74,38 +74,137 @@ authoritative.
 
 ## Owner decision inspection
 
-`tools/work/work decisions DIR --source OWNER/REPO REVISION` reads one version-1
-record per JSON file. [The inert fixture](decisions/fixture.json) defines the
-fields. Decision IDs have the form `WRK-1/name`; blocked references identify
-exact tickets and may point to another repository. Several decisions may block
-the same ticket. Source revisions are 40 lowercase hexadecimal characters.
-Evidence status is `ready`, `pending`, `stale`, or `unavailable`. A missing
-prerequisite, cycle, malformed record, duplicate ID, or nonempty answer history
-invalidates the export. Prerequisites remain unresolved in this reader.
+`tools/work/work decisions DIR --source OWNER/REPO REVISION [--authority FILE]`
+reads one version-1 record per JSON file. [The inert fixture](decisions/fixture.json)
+defines the fields. Decision IDs have the form `WRK-1/name`; blocked references
+identify exact tickets and may point to another repository. Several decisions
+may block the same ticket. Source revisions are 40 lowercase hexadecimal
+characters. Evidence status is `ready`, `pending`, `stale`, or `unavailable`.
+A missing prerequisite, cycle, malformed record, duplicate ID, or invalid answer
+history invalidates the export. Prerequisites remain unresolved in this reader.
 
 The `work-decisions/1` output sorts rows by ID. Each row contains the record,
 `status`, and a SHA-256 `fingerprint` over the compact, sorted-key JSON encoding
 of the proposal fields excluding `answers` and `fulfillment`. Status is
-`standing-hold`, `waiting-on-evidence`, `owner-action`, or `answerable-now`.
-These are inspection results: the supplied source revision and evidence statuses
-are declarations, not authenticated or freshness-checked facts. The caller must
-independently bind them to trusted input. Empty or inaccessible directories fail.
+`standing-hold`, `waiting-on-evidence`, `owner-action`, `answerable-now`, or
+`resolved`. These are inspection results: the supplied source revision and
+evidence statuses are declarations, not authenticated or freshness-checked
+facts. The caller must independently bind them to trusted input. Empty or
+inaccessible directories fail.
 
 `tools/work/work decision answer DIR ID OPTION --source OWNER/REPO REVISION`
 prints a `work-answer-proposal/1` with the source revision, option, proposal
 fingerprint and `authority: "none"`. It writes nothing and does not answer a
-decision, release a blocker, or execute an action. An authenticated answer
-writer and verification, history, and fulfillment transitions are not implemented.
+decision, release a blocker, or execute an action. `fulfillment` is separate and
+untouched by answers.
+
+### Authenticated owner answers
+
+Without `--authority`, any non-empty `answers` invalidates the decision
+directory, as does a plain-string or otherwise malformed answer entry. Legacy
+plain-string answers are never silently dropped: a record carrying one stays
+invalid until the owner re-records its answers as signed entries.
+
+`--authority FILE` names a strict JSON authority record kept beside the reader
+pin:
+
+```json
+{"version":1,"schema":"work-authority/1","key":"p256","public_key":"<130 lowercase hex>","fingerprint":"<64 lowercase hex>","provenance":"<owner direction>"}
+```
+
+`public_key` is the 65-byte X9.62 uncompressed P-256 point (`04` plus 128 hex
+digits). `fingerprint` is the SHA-256 hex of the compact, sorted-key JSON of
+`{version, schema, key, public_key, provenance}`. Unknown fields, schemas, key
+types, or a fingerprint mismatch invalidate the whole command. The fingerprint
+detects edits to the other record fields; it is not a signature over the record.
+
+Each entry in `answers` has this strict shape:
+
+```json
+{"option":"small","text":"approved","at":"2027-01-01T00:00:00Z","revision":"<40 lowercase hex>","fingerprint":"<64 lowercase hex>","previous":"","signature":"<lowercase hex DER>"}
+```
+
+`at` is an RFC 3339 timestamp. `revision` is the source revision the owner
+reviewed and is part of the signed payload; it need not equal the `--source`
+revision supplied when reading, because the answer is signed before the commit
+that contains it. Content staleness is detected by `fingerprint`, not by the
+revision field. The signature is an ASN.1 DER ECDSA P-256 signature over the
+SHA-256 of the canonical payload, hex encoded; verification accepts any valid
+DER signature and requires no canonical low-S form. The canonical payload joins
+these lines verbatim with `\n`:
+
+```
+work-answer/1
+<repo>
+<decision id>
+<revision>
+<fingerprint>
+<option>
+<text>
+<at>
+<previous>
+```
+
+Fields are substituted literally: the first answer's empty `previous` leaves the
+payload ending with the newline after `<at>`. Each later answer sets `previous`
+to the SHA-256 hex of the compact, sorted-key JSON encoding of the previous
+answer entry exactly as printed by the answer writer
+(`{"at":...,"fingerprint":...,"option":...,"previous":...,"revision":...,"signature":...,"text":...}`).
+Every answer in the record must chain from the first and verify under the
+authority key with an option in the record's options; any malformed, unsigned,
+badly signed, out-of-chain, or unknown-option entry invalidates the directory.
+
+A decision has status `resolved` only when its last answer is valid and binds
+the current proposal `fingerprint`. A validly signed stale answer whose
+`fingerprint` differs from the current proposal fingerprint (the record was
+edited after the answer) does not resolve: the decision falls back to its
+normal computed status, such as `answerable-now`, so the owner is re-asked and
+the ticket stays blocked. The older answers remain in the row's `answers`.
+
+To sign an answer, run:
+
+```sh
+tools/work/work answer sign DIR ID OPTION --source OWNER/REPO REVISION \
+  --text TEXT --at RFC3339 --key FILE [--previous HEX] [--authority FILE]
+```
+
+The command validates that the decision is answerable and the option exists,
+reads a 32-byte P-256 secret scalar as one 64-digit lowercase hex line from
+`FILE` (never store it in the repository or CI), signs the canonical payload,
+and prints the answer entry JSON for the owner to paste into the record's
+`answers` array and commit. It writes nothing. Re-answering a record that already
+contains answers needs `--authority FILE` so the existing chain validates.
+`--previous` carries the previous entry digest. `--authority FILE` may also be
+supplied to `decisions` and `decision answer`.
+
+The owner generates a key pair outside the repository; for example, derive the
+public point and authority fingerprint from a 32-byte secret with the verified
+XSH runtime:
+
+```sh
+cat >owner-key.xsh <<'EOF'
+let secret = random.secure_bytes(32)?
+print f"secret={secret.hex()}"
+let public = crypto.p256_public(secret)?.hex()
+let fields: Map[Str, Any] = {version: 1, schema: "work-authority/1", key: "p256",
+  public_key: public, provenance: "<owner direction>"}
+print f"public_key={public}"
+print f"fingerprint={hash.sha256(bytes.from_text(json.encode(fields)?)).hex()}"
+EOF
+"$WORK_XSH" owner-key.xsh
+```
 
 Compact tickets may declare `decision_ids`. Each declared ID blocks the ticket
 even when no decision directory is supplied. With `snapshot-v2 --source REPO
-REVISION DIR --decisions DECISION-DIR`, the `work-snapshot/3` projection expands
-each gate to a reason with `decision_id` and the proposal `fingerprint`. The
-codes distinguish `owner-decision`, `owner-action`, `owner-evidence`, and
-`owner-hold`, plus a missing decision or a decision whose blocked references do
-not include the ticket. Ordinary reasons have null
-decision fields. No decision is resolved by this reader. Ungated v1 and v2
-snapshots keep their existing bytes.
+REVISION DIR --decisions DECISION-DIR [--authority FILE]`, the
+`work-snapshot/3` projection expands each gate to a reason with `decision_id`
+and the proposal `fingerprint`. The codes distinguish `owner-decision`,
+`owner-action`, `owner-evidence`, and `owner-hold`, plus a missing decision or a
+decision whose blocked references do not include the ticket. A decision with
+status `resolved` produces no gate reason, so a ticket whose only blocker was
+that decision becomes `ready`; any other blocker or dependency still blocks.
+Ordinary reasons have null decision fields. Ungated v1 and v2 snapshots keep
+their existing bytes.
 
 When tracked work gains or changes an owner decision, owner-only action, or
 standing hold, reference its canonical blocker record from the affected work.

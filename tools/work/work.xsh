@@ -100,9 +100,26 @@ type Prerequisite = {ref: Ref, ticket: Row?, accepted: Bool?}
 
 enum DecisionKind: Str { Decision = "decision", OwnerAction = "action", StandingHold = "hold" }
 enum DecisionEvidenceStatus: Str { Ready = "ready", Pending = "pending", Stale = "stale", Unavailable = "unavailable" }
-enum DecisionStatus: Str { Answerable = "answerable-now", Waiting = "waiting-on-evidence", Hold = "standing-hold", Action = "owner-action" }
+enum DecisionStatus: Str { Answerable = "answerable-now", Waiting = "waiting-on-evidence", Hold = "standing-hold", Action = "owner-action", Resolved = "resolved" }
 type DecisionOption = {id: Str, label: Str}
 type DecisionEvidence = {ref: Str, revision: Str, status: DecisionEvidenceStatus}
+type Answer = {
+  option: Str,
+  text: Str,
+  at: Str,
+  revision: Str,
+  fingerprint: Str,
+  previous: Str,
+  signature: Str,
+}
+type Authority = {
+  version: Int,
+  schema: Str,
+  key: Str,
+  public_key: Str,
+  fingerprint: Str,
+  provenance: Str,
+}
 type DecisionRecord = {
   version: Int,
   id: Str,
@@ -116,7 +133,7 @@ type DecisionRecord = {
   blocked: List[Ref],
   evidence: List[DecisionEvidence],
   prerequisites: List[Str],
-  answers: List[Str],
+  answers: List[Answer],
   fulfillment: List[DecisionEvidence],
 }
 
@@ -124,7 +141,7 @@ type DecisionRow = {
   version: Int, id: Str, repo: Str, question: Str, kind: DecisionKind,
   options: List[DecisionOption], reason: Str, risk: Str, recommendation: Str?,
   blocked: List[Ref], evidence: List[DecisionEvidence], prerequisites: List[Str],
-  answers: List[Str], fulfillment: List[DecisionEvidence], fingerprint: Str, status: DecisionStatus,
+  answers: List[Answer], fulfillment: List[DecisionEvidence], fingerprint: Str, status: DecisionStatus,
 }
 type DecisionReason = {code: Str, ref: Ref, decision_id: Str?, fingerprint: Str?}
 type DecisionReadiness = {status: Str, reasons: List[DecisionReason]}
@@ -137,6 +154,10 @@ const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot) DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work (snapshot-v2|ready) [--source REPO REVISION] DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work show ID [--source REPO REVISION] DIR [DEP-DIR...]
+         WORK_XSH=/absolute/verified/xsh tools/work/work decisions DIR --source REPO REVISION [--authority FILE]
+         WORK_XSH=/absolute/verified/xsh tools/work/work decision answer DIR ID OPTION --source REPO REVISION [--authority FILE]
+         WORK_XSH=/absolute/verified/xsh tools/work/work snapshot-v2 --source REPO REVISION DIR [DEP-DIR...] --decisions DIR [--authority FILE]
+         WORK_XSH=/absolute/verified/xsh tools/work/work answer sign DIR ID OPTION --source REPO REVISION --text TEXT --at RFC3339 --key FILE [--previous HEX] [--authority FILE]
   """
 
 pure reference_key(ref: Ref) -> Str {
@@ -179,6 +200,55 @@ proc is_revision(value: Str) -> Bool {
 
 proc is_digest(value: Str) -> Bool {
   matches(value, "^[0-9a-f]{64}$")
+}
+
+proc is_hex(value: Str) -> Bool {
+  matches(value, "^([0-9a-f]{2})+$")
+}
+
+proc is_rfc3339(value: Str) -> Bool {
+  matches(value, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$")
+}
+
+proc hex_bytes(value: Str) -> Result[Bytes, Error] {
+  return Err(WorkError.Invalid("invalid hexadecimal encoding")) unless is_hex(value)
+  let items = collect {
+    for index in range(value.byte_len() / 2) {
+      let high = value.byte_at(index * 2) ?? 48
+      let low = value.byte_at(index * 2 + 1) ?? 48
+      let high_value = if high >= 97 { high - 87 } else { high - 48 }
+      let low_value = if low >= 97 { low - 87 } else { low - 48 }
+      yield high_value * 16 + low_value
+    }
+  }
+  bytes.from_ints(items)
+}
+
+proc read_authority(path: Path) -> Result[Authority, Error] {
+  let kind = path.kind(follow_symlinks: false)?
+  return Err(WorkError.Invalid("authority record must be a regular JSON file")) unless kind == "file"
+  let contents = path.read_bytes()?
+  return Err(WorkError.Invalid("authority record exceeds 64 KiB")) when contents.len() > 65536
+  let authority = decode_record(contents)?.require_exact(Authority)?
+  if authority.version != 1 or authority.schema != "work-authority/1" or authority.key != "p256"
+    or ! matches(authority.public_key, "^04[0-9a-f]{128}$")
+    or ! is_digest(authority.fingerprint) or ! is_text(authority.provenance) {
+    return Err(WorkError.Invalid("invalid authority record"))
+  }
+  let fields: Map[Str, Any] = {
+    version: authority.version,
+    schema: authority.schema,
+    key: authority.key,
+    public_key: authority.public_key,
+    provenance: authority.provenance,
+  }
+  let expected = hash.sha256(bytes.from_text(json.encode(fields)?)).hex()
+  return Err(WorkError.Invalid("authority record fingerprint mismatch")) unless authority.fingerprint == expected
+  Ok(authority)
+}
+
+pure answer_payload(repo: Str, id: Str, answer: Answer) -> Str {
+  f"work-answer/1\n{repo}\n{id}\n{answer.revision}\n{answer.fingerprint}\n{answer.option}\n{answer.text}\n{answer.at}\n{answer.previous}"
 }
 
 pure unique(items: List[Str]) -> Bool {
@@ -638,7 +708,7 @@ proc compact_details(fields: Map[Any]) -> Result[Details, Error] {
   let details = Details(
     problem: if let Ok(value) = fields.get("problem") { value.require(Str)? } else { null },
     recommendation: if let Ok(value) = fields.get("recommendation") { value.require(Str)? } else { null },
-    done_when: if let Ok(value) = fields.get("done_when") { value.require(List[Str])? } else { [] },
+    done_when: if let Ok(value) = fields.get("done_when") { value.require()? } else { [] },
     completion: if let Ok(value) = fields.get("completion") { value.require_exact(Completion)? } else { null },
   )
   let notes = [note for note in [details.problem, details.recommendation] if note != null]
@@ -774,7 +844,35 @@ proc decision_id(value: Str) -> Bool {
   matches(value, "^[A-Z]{3,4}-[1-9][0-9]*/[a-z0-9][a-z0-9._-]*$")
 }
 
-proc decision_rows(directory: Path, repo: Str, revision: Str) -> Result[List[DecisionRow], Error] {
+proc validate_answers(record: DecisionRecord, option_ids: List[Str], authority: Authority?) {
+  return when record.answers.is_empty()
+  let given = if let present = authority {
+    present
+  } else {
+    return Err(WorkError.Invalid(f"decision {record.id} has answers without an authority record"))
+  }
+  let public_key = hex_bytes(given.public_key)?
+  var previous = ""
+  for answer in record.answers {
+    if answer.option not in option_ids or ! is_text(answer.text) or ! is_rfc3339(answer.at)
+      or ! is_revision(answer.revision) or ! is_digest(answer.fingerprint)
+      or ! (answer.previous == "" or is_digest(answer.previous)) or ! is_hex(answer.signature) {
+      return Err(WorkError.Invalid(f"invalid answer for decision {record.id}"))
+    }
+    return Err(WorkError.Invalid(f"invalid answer chain for decision {record.id}")) unless answer.previous == previous
+    let signature = hex_bytes(answer.signature)?
+    let message = bytes.from_text(answer_payload(record.repo, record.id, answer))
+    let verified = if let Ok(value) = crypto.p256_ecdsa_verify(public_key, message, signature) {
+      value
+    } else {
+      return Err(WorkError.Invalid(f"invalid answer authority for decision {record.id}"))
+    }
+    return Err(WorkError.Invalid(f"invalid answer signature for decision {record.id}")) unless verified
+    previous = hash.sha256(bytes.from_text(json.encode(answer)?)).hex()
+  }
+}
+
+proc decision_rows(directory: Path, repo: Str, revision: Str, authority: Authority?) -> Result[List[DecisionRow], Error] {
   return Err(WorkError.Invalid("invalid source")) when ! is_repo(repo) or ! is_revision(revision)
   let root = fs.open_root(directory)?
   let listed = root.children(p".", max_entries: 1024)?
@@ -785,17 +883,19 @@ proc decision_rows(directory: Path, repo: Str, revision: Str) -> Result[List[Dec
   for location in listed.children {
     return Err(WorkError.Invalid("unexpected decision entry")) unless location.name().ends_with(".json")
     let raw = decode_record(read_bytes(root, location)?)?
-    let record = raw.require_exact(DecisionRecord)?
+    let record = raw.require_exact(DecisionRecord) ?? {
+      return Err(WorkError.Invalid(f"invalid decision record: {.message}"))
+    }
     let option_ids = [option.id for option in record.options]
     if record.version != 1 or record.repo != repo or ! decision_id(record.id)
       or ! is_text(record.question)
       or ! is_text(record.reason) or ! is_text(record.risk) or ! names(option_ids)
       or ! [option for option in record.options if ! is_text(option.label)].is_empty()
       or ! valid_refs(record.blocked) or record.blocked.is_empty()
-      or ! unique(record.prerequisites) or ! [id for id in record.prerequisites if ! decision_id(id)].is_empty()
-      or ! record.answers.is_empty() {
+      or ! unique(record.prerequisites) or ! [id for id in record.prerequisites if ! decision_id(id)].is_empty() {
       return Err(WorkError.Invalid(f"invalid decision {record.id}"))
     }
+    validate_answers(record, option_ids, authority)
     if let recommended = record.recommendation {
       return Err(WorkError.Invalid("unknown recommendation")) when recommended not in option_ids
     }
@@ -812,7 +912,7 @@ proc decision_rows(directory: Path, repo: Str, revision: Str) -> Result[List[Dec
   }
   return Err(WorkError.Invalid("decision directory is empty")) when records.is_empty()
   var pending = records
-  var checked: List[Str] = []
+  var checked = []
   while ! pending.is_empty() {
     var next: Map[DecisionRecord] = {}
     for entry in pending {
@@ -834,7 +934,13 @@ proc decision_rows(directory: Path, repo: Str, revision: Str) -> Result[List[Dec
         recommendation: record.recommendation, blocked: record.blocked, evidence: record.evidence,
         prerequisites: record.prerequisites}
       let fingerprint = hash.sha256(bytes.from_text(json.encode(proposal)?)).hex()
-      let status = if record.kind == .StandingHold { Hold } else if record.evidence.is_empty()
+      let last_answer = if record.answers.is_empty() { null } else { record.answers[-1] }
+      let resolved = if let answer = last_answer { answer.fingerprint == fingerprint } else { false }
+      let status = if resolved {
+        Resolved
+      } else if record.kind == .StandingHold {
+        Hold
+      } else if record.evidence.is_empty()
         or ! [item for item in record.evidence if item.status != .Ready].is_empty()
         or ! record.prerequisites.is_empty() { Waiting } else if record.kind == .OwnerAction {
         Action
@@ -846,17 +952,27 @@ proc decision_rows(directory: Path, repo: Str, revision: Str) -> Result[List[Dec
 }
 
 proc decisions() {
-  if args.len() != 5 or args[2] != "--source" { return Err(WorkError.Usage("usage: work decisions DIR --source REPO REVISION")) }
-  let rows = decision_rows(fp"{args[1]}", args[3], args[4])?
+  let shape = if args.len() == 5 { args[2] == "--source" } else if args.len() == 7 {
+    args[2] == "--source" and args[5] == "--authority"
+  } else {
+    false
+  }
+  if ! shape { return Err(WorkError.Usage("usage: work decisions DIR --source REPO REVISION [--authority FILE]")) }
+  var authority: Authority? = null
+  if args.len() == 7 { authority = read_authority(fp"{args[6]}")? }
+  let rows = decision_rows(fp"{args[1]}", args[3], args[4], authority)?
   print ${json.encode({schema: "work-decisions/1", repo: args[3], revision: args[4], decisions: rows})?}
   Ok()
 }
 
 proc decision_proposal() {
-  if args.len() != 8 or args[1] != "answer" or args[5] != "--source" {
-    return Err(WorkError.Usage("usage: work decision answer DIR ID OPTION --source REPO REVISION"))
+  let shape = if args.len() == 8 { true } else if args.len() == 10 { args[8] == "--authority" } else { false }
+  if ! shape or args[1] != "answer" or args[5] != "--source" {
+    return Err(WorkError.Usage("usage: work decision answer DIR ID OPTION --source REPO REVISION [--authority FILE]"))
   }
-  let rows = decision_rows(fp"{args[2]}", args[6], args[7])?
+  var authority: Authority? = null
+  if args.len() == 10 { authority = read_authority(fp"{args[9]}")? }
+  let rows = decision_rows(fp"{args[2]}", args[6], args[7], authority)?
   let selected = [row for row in rows if row.id == args[3]]
   return Err(WorkError.Invalid("unknown decision")) when selected.len() != 1
   let row = selected[0]
@@ -868,20 +984,115 @@ proc decision_proposal() {
   Ok()
 }
 
+proc answer_sign() {
+  let usage = "usage: work answer sign DIR ID OPTION --source REPO REVISION --text TEXT --at RFC3339 --key FILE [--previous HEX] [--authority FILE]"
+  return Err(WorkError.Usage(usage)) when args.len() < 6 or args[1] != "sign"
+  let directory = fp"{args[2]}"
+  let id = args[3]
+  let option = args[4]
+  var repo = null
+  var revision = null
+  var text = null
+  var at = null
+  var key_file = null
+  var authority_file = null
+  var previous = ""
+  var previous_given = false
+  var index = 5
+  while index < args.len() {
+    let flag = args[index]
+    if flag == "--source" {
+      return Err(WorkError.Usage(usage)) when repo != null or index + 2 >= args.len()
+      repo = args[index + 1]
+      revision = args[index + 2]
+      index += 3
+    } else if flag == "--text" {
+      return Err(WorkError.Usage(usage)) when text != null or index + 1 >= args.len()
+      text = args[index + 1]
+      index += 2
+    } else if flag == "--at" {
+      return Err(WorkError.Usage(usage)) when at != null or index + 1 >= args.len()
+      at = args[index + 1]
+      index += 2
+    } else if flag == "--key" {
+      return Err(WorkError.Usage(usage)) when key_file != null or index + 1 >= args.len()
+      key_file = fp"{args[index + 1]}"
+      index += 2
+    } else if flag == "--previous" {
+      return Err(WorkError.Usage(usage)) when previous_given or index + 1 >= args.len()
+      previous = args[index + 1]
+      previous_given = true
+      index += 2
+    } else if flag == "--authority" {
+      return Err(WorkError.Usage(usage)) when authority_file != null or index + 1 >= args.len()
+      authority_file = fp"{args[index + 1]}"
+      index += 2
+    } else {
+      return Err(WorkError.Usage(usage))
+    }
+  }
+  if repo == null or revision == null or text == null or at == null or key_file == null {
+    return Err(WorkError.Usage(usage))
+  }
+  let source_repo = repo
+  let source_revision = revision
+  let answer_text_value = text
+  let answer_at = at
+  let key_path = key_file
+  let authority_record = if let path = authority_file { read_authority(path)? } else { null }
+  let rows = decision_rows(directory, source_repo, source_revision, authority_record)?
+  let selected = [row for row in rows if row.id == id]
+  return Err(WorkError.Invalid("unknown decision")) when selected.len() != 1
+  let row = selected[0]
+  if row.status != .Answerable or option not in [candidate.id for candidate in row.options] {
+    return Err(WorkError.Invalid("decision is not answerable or option is unknown"))
+  }
+  if ! is_text(answer_text_value) or ! is_rfc3339(answer_at) or ! (previous == "" or is_digest(previous)) {
+    return Err(WorkError.Invalid("invalid answer text, timestamp or previous digest"))
+  }
+  let key_kind = key_path.kind(follow_symlinks: false)?
+  return Err(WorkError.Invalid("signing key must be a regular file")) unless key_kind == "file"
+  let key_stat = key_path.metadata()?
+  return Err(WorkError.Invalid("signing key file is too large")) when key_stat.size > 4096
+  let key_text = key_path.read_bytes()?.utf8()?.trim()
+  return Err(WorkError.Invalid("signing key must be one 64-digit lowercase hex P-256 scalar")) unless matches(key_text, "^[0-9a-f]{64}$")
+  let secret = hex_bytes(key_text)?
+  let draft = Answer(option:, text: answer_text_value, at: answer_at, revision: source_revision,
+    fingerprint: row.fingerprint, previous:, signature: "")
+  let signature = crypto.p256_ecdsa_sign(secret, bytes.from_text(answer_payload(row.repo, row.id, draft)))?
+  let signed = Answer(option:, text: answer_text_value, at: answer_at, revision: source_revision,
+    fingerprint: row.fingerprint, previous:, signature: signature.hex())
+  print ${json.encode(signed)?}
+  Ok()
+}
+
 proc main() {
   let command = if ! args.is_empty() { args[0] } else { "" }
-  if command == "decisions" { return decisions() }
-  if command == "decision" { return decision_proposal() }
+  return decisions() when command == "decisions"
+  return decision_proposal() when command == "decision"
+  return answer_sign() when command == "answer"
   let showing = command == "show"
   let source_at = if showing { 2 } else { 1 }
   let supplied = command in ["snapshot-v2", "ready", "show"] and args.len() > source_at and args[source_at] == "--source"
   let compact = command == "snapshot-v2" or supplied
   let primary = if supplied { source_at + 3 } else { source_at }
-  let with_decisions = args.len() >= primary + 3 and args[args.len() - 2] == "--decisions"
+  var raw_end = args.len()
+  var authority_path = null
+  if command == "snapshot-v2" and raw_end >= 2 and args[raw_end - 2] == "--authority" {
+    authority_path = fp"{args[raw_end - 1]}"
+    raw_end -= 2
+  }
+  if command != "snapshot-v2" and ! [argument for argument in args if argument == "--authority"].is_empty() {
+    return Err(WorkError.Usage("--authority requires snapshot-v2 with --decisions"))
+  }
+  let with_decisions = raw_end >= primary + 3 and args[raw_end - 2] == "--decisions"
   if with_decisions and (command != "snapshot-v2" or ! supplied) {
     return Err(WorkError.Usage("--decisions requires snapshot-v2 and --source"))
   }
-  if command not in ["validate", "snapshot", "snapshot-v2", "ready", "show"] or args.len() <= primary
+  if authority_path != null and ! with_decisions {
+    return Err(WorkError.Usage("--authority requires --decisions"))
+  }
+  if command not in ["validate", "snapshot", "snapshot-v2", "ready", "show"] or raw_end <= primary
     or (showing and ! is_ticket(args[1])) {
     return Err(WorkError.Usage(USAGE))
   }
@@ -889,7 +1100,7 @@ proc main() {
   let source = if supplied { SourcePin(repo: args[source_at + 1], revision: args[source_at + 2]) } else { null }
   var catalogs: Map[Records] = {}
   var root = ""
-  let end = if with_decisions { args.len() - 2 } else { args.len() }
+  let end = if with_decisions { raw_end - 2 } else { raw_end }
   for argument in args[primary..end] {
     let records = load(fp"{argument}", compact, if root == "" { source } else { null }) ?? {
       return Err(WorkError.Invalid(f"{argument}: {.message}"))
@@ -906,35 +1117,40 @@ proc main() {
   let tickets = [entry.row for entry in done.values() if entry.row.ref.repo == local.project.repo]
   let {project: {repo, revision, ..}, ..} = local
   if with_decisions {
-    let decisions = decision_rows(fp"{args[args.len() - 1]}", repo, revision)?
+    let authority = if let path = authority_path { read_authority(path)? } else { null }
+    let listed_decisions = decision_rows(fp"{args[raw_end - 1]}", repo, revision, authority)?
     let rows: List[DecisionTicketRow] = collect {
       for row in tickets {
         let ids = local.decision_ids.get(reference_key(row.ref)) ?? []
         let reasons: List[DecisionReason] = collect {
           for id in ids {
-            let found = [decision for decision in decisions if decision.id == id]
+            let found = [decision for decision in listed_decisions if decision.id == id]
             let code = if found.is_empty() { "owner-decision-missing" } else if row.ref not in found[0].blocked {
               "owner-decision-scope"
+            } else if found[0].status == .Waiting {
+              "owner-evidence"
+            } else if found[0].status == .Action {
+              "owner-action"
+            } else if found[0].status == .Hold {
+              "owner-hold"
+            } else if found[0].status == .Answerable {
+              "owner-decision"
             } else {
-              match found[0].status {
-                Waiting => "owner-evidence"
-                Action => "owner-action"
-                Hold => "owner-hold"
-                Answerable => "owner-decision"
-              }
+              ""
             }
             let fingerprint = if found.is_empty() { null } else { found[0].fingerprint }
-            yield DecisionReason(code:, ref: row.ref, decision_id: id, fingerprint:)
+            yield DecisionReason(code:, ref: row.ref, decision_id: id, fingerprint:) when code != ""
           }
           for item in row.readiness.reasons {
             if item.code != "owner-decision" {
-              yield DecisionReason(code: item.code, ref: item.ref, decision_id: null, fingerprint: null)
+              yield DecisionReason(...item, decision_id: null, fingerprint: null)
             }
           }
         }
+        let status = if row.readiness.status == "blocked" and reasons.is_empty() { "ready" } else { row.readiness.status }
         yield DecisionTicketRow(ref: row.ref, campaign: row.campaign, title: row.title, priority: row.priority,
           state: row.state, scope: row.scope, gate_ids: row.gate_ids, depends_on: row.depends_on,
-          readiness: DecisionReadiness(status: row.readiness.status, reasons:))
+          readiness: DecisionReadiness(status:, reasons:))
       }
     }
     print ${json.encode({schema: "work-snapshot/3", repo: repo, revision: revision, tickets: rows})?}
