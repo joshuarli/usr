@@ -3,7 +3,22 @@
   "update": "auto",
   "model": "opencode-go/deepseek-v4.1-flash",
   "providers": {
-    "vercel": {}
+    "vercel": {},
+    "nexus": {
+      "name": "Fireworks Nexus",
+      "env": [
+        "NEXUS_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.fireworks.ai/inference/v1"
+      },
+      "models": {
+        "auto": {
+          "name": "Nexus Auto"
+        }
+      }
+    }
   },
   "shell": "/bin/bash",
   "compaction": {
