@@ -75,7 +75,7 @@ When the user grants run-until-done authority ("don't stop until it's done", "I'
 - Shell state does not persist between tool calls: pass values in each command or write them under `.work/tmp`.
 - Never `pkill -f` (blocked); use `spkill`.
 - Never run `yes` (blocked; pipe `printf 'y\n'`) or generate artificial CPU load on a shared host.
-- Never use Google Chrome or Chrome for Testing (blocked), even Playwright's: use isolated `helium` CDP `127.0.0.1:9222`, own tabs.
+- Never use Google Chrome or Chrome for Testing (blocked), even Playwright's: use `agent-helium` CDP `127.0.0.1:9222`, own tabs.
 - Unix socket paths: use a short path under `$HOME/.s/`; deep repo paths exceed the 104-byte macOS limit.
 - Non-login `ssh`: set `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin` in the remote command; minimal remote PATHs hide `apk` and `sysctl`.
 - Use the current repository's declared dependency sources, toolchain and build entry points. Local defaults do not override project pins. Before adding a dependency or working around an owned tool, read ~/.agents/instructions/owned-tools.md and the project's policy.
