@@ -16,6 +16,8 @@ const REPOSITORY = "laputa-systems/xfx"
 export const VERSION = "0.0.21"
 const TARGETS = ["darwin-arm64", "linux-arm64", "linux-x64"]
 const PAYLOAD_NAMES = ["bin", "modules", "src", "xfx", "xsht-config.ini"]
+# Optional top-level trees a release may ship beside the payload: the packaged XD module (xd/) and its XD delegation adapter (integrations/).
+const ALLOWED_PAYLOAD_NAMES = ["bin", "integrations", "modules", "src", "xd", "xfx", "xsht-config.ini"]
 
 ## One pinned release archive.
 export type Asset = {name: Str, size: Int, sha256: Str}
@@ -170,7 +172,8 @@ proc payload_valid(site: sync_locked.Site, record: Str) -> Bool {
   let directory = payload(site, record)
   if (directory.is_symlink() ?? false) or !sync_locked.followed_dir(directory) { return false }
   let names = [entry.name for entry in fs.children(directory)? |> collect()] |> sort
-  if names != (PAYLOAD_NAMES |> sort) { return false }
+  if [name for name in names if name not in ALLOWED_PAYLOAD_NAMES] != [] { return false }
+  for name in PAYLOAD_NAMES { if name not in names { return false } }
   for name in ["bin", "modules", "src"] {
     let child = fp"{directory}/{name}"
     if (child.is_symlink() ?? false) or !sync_locked.followed_dir(child) { return false }
@@ -272,7 +275,7 @@ proc stage(site: sync_locked.Site, pin: Pin, asset: Asset, fetch: tool_install.F
   }
   for name in names {
     let parts = name.split("/")
-    if name.starts_with("/") or ".." in parts or parts[0] not in PAYLOAD_NAMES {
+    if name.starts_with("/") or ".." in parts or parts[0] not in ALLOWED_PAYLOAD_NAMES {
       return Err(refused(f"{asset.name} contains an unexpected entry {name}"))
     }
   }
@@ -306,8 +309,11 @@ proc stage(site: sync_locked.Site, pin: Pin, asset: Asset, fetch: tool_install.F
       if parts[0] == "modules" { module_files += 1 }
     }
   }
-  if (found_top |> sort) != (PAYLOAD_NAMES |> sort) {
-    return Err(refused(f"{asset.name} must hold exactly bin, modules, src, xfx and xsht-config.ini at its root"))
+  if [name for name in found_top if name not in ALLOWED_PAYLOAD_NAMES] != [] or [name for name in PAYLOAD_NAMES if name not in found_top] != [] {
+    return Err(refused(f"{asset.name} must hold bin, modules, src, xfx and xsht-config.ini at its root, with only xd and integrations beside them"))
+  }
+  if "xd" in found_top and "xd/xd.xsh" not in names {
+    return Err(refused(f"{asset.name} ships xd without xd/xd.xsh"))
   }
   for file in ["xfx", "bin/xsh", "xsht-config.ini", "src/main.xsh"] {
     if !regular(fp"{tree}/{file}") {
@@ -340,7 +346,8 @@ proc stage(site: sync_locked.Site, pin: Pin, asset: Asset, fetch: tool_install.F
 proc retirable(location: Path) -> Result[Bool, Error] {
   if (location.is_symlink() ?? false) or !sync_locked.followed_dir(location) { return Ok(false) }
   let names = [entry.name for entry in fs.children(location)? |> collect()] |> sort
-  if names != (PAYLOAD_NAMES |> sort) { return Ok(false) }
+  if [name for name in names if name not in ALLOWED_PAYLOAD_NAMES] != [] { return Ok(false) }
+  for name in PAYLOAD_NAMES { if name not in names { return Ok(false) } }
   for name in ["bin", "modules", "src"] {
     match fs.stat(fp"{location}/{name}", follow_symlinks: false) {
       Ok(stat) => if stat.kind != "dir" { return Ok(false) }
