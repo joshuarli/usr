@@ -188,7 +188,7 @@ proc ignored_names(keep: List[Str]) -> Result[List[Str], Error] {
     match entry.name.utf8() {
       Ok(name) => {
         let prefixed = name.starts_with("OPENAI_") or name.starts_with("CODEX_") or name.starts_with("PI_") or
-          name.starts_with("AZURE_OPENAI_") or name.starts_with("ANTHROPIC_") or name.starts_with("FX_") or name.starts_with("XFX_")
+          name.starts_with("AZURE_") or name.starts_with("ANTHROPIC_") or name.starts_with("FX_") or name.starts_with("XFX_")
         if (prefixed or name in ["NODE_OPTIONS", "NODE_PATH", "OSC7577_TOKEN"]) and name not in keep { names = names + [name] }
       }
       Err(_) => {}
