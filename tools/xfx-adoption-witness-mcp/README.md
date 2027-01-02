@@ -10,14 +10,14 @@ tools and result schemas are in the
 [worker records MCP adapter](../../tools/session/README.md#worker-records-mcp-adapter)
 section of the session README.
 
-`test.sh` runs `test.xsh` under the repository's pinned XSH runtime. It needs
+`test.sh` is the narrow XSH bootstrap; `test.xsh` is the test and `witness_inputs.xsh` resolves its inputs (a skip prints a diagnostic and exits 0). It needs
 the XD checkout (`XD_SRC`, default `~/repos/laputa-systems/xd`) for
 `make_store.xsh`, which opens a real scratch XD store with `xd.lease` and
 `xd.worker` records and launches two real `/bin/sh` workers through
 `delegate.drive`, and an XFX executable for the adapter's `xfx observe --json`
 path: `XFX_EXEC`, or an extracted `XFX_REAL_ARTIFACT` archive, or `xfx` on
-`PATH`. When the XD checkout or XFX executable is absent, `test.sh` prints a
-skip diagnostic and exits 0, like `xfx-adoption-xd`.
+`PATH`. When the XD checkout or XFX executable is absent, `witness_inputs.discover`
+reports the skip, `test.xsh` prints the diagnostic and exits 0, like `xfx-adoption-xd`.
 
 The test writes scratch `FX_HOME`, `XFX_STATE_HOME` and `XD_STATE_HOME` data
 (with `sessions/v2/<child>/child.json` records and XFX session logs carrying

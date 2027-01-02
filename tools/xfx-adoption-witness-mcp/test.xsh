@@ -2,6 +2,7 @@
 ##! scratch FX_HOME and a real XD store with xd.lease and xd.worker records and real worker exits.
 
 use view
+use witness_inputs
 use xsh_test
 
 error WitnessError = Failed(message: Str)
@@ -59,11 +60,16 @@ proc encoded(overlay: Map[Str]) -> Map[Bytes] {
   {key: bytes.from_text(value) for {key, value} in overlay}
 }
 
+let discovery = witness_inputs.discover()?
+if !discovery.ready {
+  io.write_stderr(f"skip xfx-adoption-witness-mcp: {discovery.reason}\n")?
+  exit 0
+}
 let source = fp"{args[0]}".resolve()?
 let scratch = fs.tempdir()?
 defer { scratch.close()? }
 let temp = scratch.host_path()?.resolve()?
-let xd_src = fp"{env_text("XD_SRC") ?? ""}".resolve()?
+let xd_src = fp"{discovery.inputs.xd_src}".resolve()?
 let home = temp / "home"
 let workspace = temp / "workspace"
 let other = temp / "other-workspace"
