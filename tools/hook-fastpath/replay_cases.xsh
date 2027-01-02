@@ -310,7 +310,7 @@ export proc check_output_rule(rule: Rule, stdout: Bytes) -> Result[Unit, Error] 
     }
     "shellrule_denied" => {
       let edit_tool = "your edit tool (Edit, apply_patch or edit_file)"
-      let replacements: Map[Str] = {egrep: "rg", fgrep: "rg", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool, yes: "printf 'y\\n'", "Google Chrome": "the isolated Helium over CDP at http://127.0.0.1:9222"}
+      let replacements: Map[Str] = {egrep: "rg", fgrep: "rg", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool, yes: "printf 'y\\n'", "Google Chrome": "the agent Helium over CDP at http://127.0.0.1:9222"}
       let instead = replacements[rule.deny]
       let data = hook_json(stdout)?
       if !map_keys_exact(data, ["hookSpecificOutput"]) {

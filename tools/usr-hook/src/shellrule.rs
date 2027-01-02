@@ -5,7 +5,7 @@
 //! which the harness's edit tool replaces. `grep` and `find` are allowed because the PATH shims
 //! translate them to rg and fd. `yes` is denied outright: it spins a core until killed and
 //! outlives the shell that started it. Google Chrome and Chrome for Testing are denied in favor of the
-//! running Helium, and so is any command text that holds the path of a Google Chrome executable.
+//! Helium that `agent-helium` runs, and so is any command text that holds the path of a Google Chrome executable.
 //! Otherwise pipe filters (`... | grep -c x`), words inside quotes and arguments of other tools are
 //! allowed.
 //! FX runs commands in /bin/zsh without the darwin shim, so an allowed FX `run` comes back with its
@@ -157,11 +157,11 @@ fn reason(denial: Denial) -> String {
              and a backgrounded or orphaned yes keeps running after the command that started it. Pipe a fixed answer such as \
              `printf 'y\\n' | cmd` or use the tool's non-interactive flag. Do not generate artificial CPU load on shared hosts."
             .to_string(),
-        Denial::GoogleChrome => "Use the isolated Helium over CDP at http://127.0.0.1:9222 instead of Google Chrome: installing, \
+        Denial::GoogleChrome => "Use the agent Helium over CDP at http://127.0.0.1:9222 instead of Google Chrome: installing, \
              launching or targeting Google Chrome or Chrome for Testing (Playwright's cached browsers included) is banned. \
-             If nothing answers there, run `helium` in the background: on macOS it starts Helium on that port with its own \
-             profile, and refuses when another browser holds the port. Never attach to the user's everyday browser. Other \
-             agents share the isolated one: open your own tabs and leave the others alone."
+             If nothing answers there, run `agent-helium` in the background: on macOS it starts a headless Helium on that port \
+             with its own profile. Never start or attach to the user's everyday browser (`helium`), and never launch a visible \
+             one: it takes the user's focus. Other agents share the agent Helium: open your own tabs and leave the others alone."
             .to_string(),
         Denial::FullCommandLineKill => "Use spkill PATTERN instead of pkill -f: pkill -f signals every process whose command line \
              contains the pattern, including the shell running it and other sessions' processes. spkill matches the same way but \
@@ -432,13 +432,13 @@ mod tests {
         ];
         for command in rejected {
             let found = verdict(command).unwrap_or_else(|| panic!("{command:?} was allowed"));
-            assert!(found.starts_with("Use the isolated Helium over CDP at http://127.0.0.1:9222"), "{command:?}: {found}");
+            assert!(found.starts_with("Use the agent Helium over CDP at http://127.0.0.1:9222"), "{command:?}: {found}");
         }
         let allowed = [
             "curl -s http://127.0.0.1:9222/json/version",
             "agent-browser --cdp 9222 open https://example.com",
             "open -a Helium",
-            "helium --headless=new",
+            "agent-helium",
             "rg 'Google Chrome' docs",
             "git commit -m 'ban Google Chrome'",
             "npx playwright test",

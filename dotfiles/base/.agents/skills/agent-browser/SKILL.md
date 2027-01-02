@@ -16,12 +16,13 @@ For native macOS controls, OS dialogs, and system surfaces, use the
 
 On this `usr` installation, install or update the verified native release
 with `sh sync tools agent-browser` (after normal approval to change the host).
-It requires no Node.js runtime. Attach to the isolated Helium
+It requires no Node.js runtime. Attach to the agent Helium
 with `agent-browser --cdp 9222 --pin-tab tab new URL`: a plain `open` would
 navigate a tab another agent may be using. If nothing answers on 9222, run
-`helium` in the background. On macOS it starts Helium with its own profile, apart
-from the user's everyday browser, and refuses when another browser holds the
-port; never attach to that one. Never run `agent-browser install`: it downloads
+`agent-helium` in the background. On macOS it starts a headless Helium with its
+own profile, and refuses when another browser holds the port; never attach to
+that one. Do not start a visible browser: on macOS it takes the user's focus.
+Never run `agent-browser install`: it downloads
 Chrome for Testing, which is banned.
 
 Confirm `agent-browser --version` reports **0.43.0 or newer**. The managed
