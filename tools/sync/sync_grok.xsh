@@ -1,6 +1,6 @@
 ##! Install the pinned unified Grok Build release from xAI's feed without running its installer.
-##! The pin is grok.pin.json: exact version and per-target SHA-256 digests recorded from the
-##! vendor sidecars on 2026-12-24. Downloads are verified against the pin, never against a
+##! The pin is grok.pin.json: exact version and per-target SHA-256 digests. See the pilot
+##! README for pin provenance. Downloads are verified against the pin, never against a
 ##! sidecar fetched at install time, and installs never auto-update: grok.pin.json is the only
 ##! update path. The vendor Developer ID signature is verified on macOS and preserved, not
 ##! replaced with an ad-hoc signature. Opt-in only: reachable solely through an explicit
