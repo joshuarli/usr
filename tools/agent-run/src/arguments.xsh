@@ -211,6 +211,10 @@ const ACCEPT_HELP = """
     5. the PR is open, not draft, mergeable (UNKNOWN is retryable), and its checks concluded
        success, skipped or neutral; no checks is pending unless --allow-no-checks is given.
 
+  When every hard check passes but checks are still pending, accept arms GitHub auto-merge at the
+  checked head (squash, else merge, else rebase from the repository's allowed methods) and exits 5
+  without retiring anything, so the merge needs no second invocation; the report carries `armed`.
+
   Options:
     --pr OWNER/REPO#N     Pull request to merge (required)
     --ignore-check NAME   Ignore one check by exact, case-sensitive name (repeatable)

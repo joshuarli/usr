@@ -1796,6 +1796,12 @@ proc accept_env(fake_bin: Path, home_dir: Path, extra: Map[Str]) -> Map[Str] {
   var merged: Map[Str] = {
     PATH: f"{fake_bin.display()}:/usr/bin:/bin:/usr/sbin:/sbin",
     HOME: home_dir.display(),
+    GH_HOST: "",
+    GH_TOKEN: "",
+    GITHUB_TOKEN: "",
+    GH_ENTERPRISE_TOKEN: "",
+    GITHUB_ENTERPRISE_TOKEN: "",
+    GITHUB_API_URL: "http://127.0.0.1:1/api/v3",
     GIT_TERMINAL_PROMPT: "0",
     GIT_AUTHOR_NAME: "Test",
     GIT_AUTHOR_EMAIL: "test@example.com",
@@ -2105,6 +2111,64 @@ proc run_accept(launcher: Path, r: AcceptRig, extra_args: List[Str], variables: 
   invoke(launcher, ["accept", r.run_dir.display(), "--pr", "owner/repo#7"] + extra_args, accept_rig_env(r, variables))
 }
 
+
+type ApiRig = {child: ProcessHandle, dir: Path, url: Str}
+
+proc enc(value: Any) -> Str {
+  match json.encode(value) {
+    Ok(text) => text
+    Err(_) => ""
+  }
+}
+
+proc api_pull(head: Str, extra: Map[Any]) -> Map[Any] {
+  var base: Map[Any] = {id: "PR_7", number: 7, state: "OPEN", isDraft: false, headRefOid: head, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", url: "https://github.com/owner/repo/pull/7", autoMergeRequest: null}
+  for {key, value} in extra { base = base.set(key, value) }
+  base
+}
+
+proc api_repo(extra: Map[Any]) -> Map[Any] {
+  var base: Map[Any] = {autoMergeAllowed: true, squashMergeAllowed: true, mergeCommitAllowed: true, rebaseMergeAllowed: true}
+  for {key, value} in extra { base = base.set(key, value) }
+  base
+}
+
+proc start_api(dir: Path, usr_root: Path) -> Result[ApiRig, Error] {
+  dir.mkdir(parents: true)?
+  let script = fp"{usr_root}/tools/agent-run/tests/fake_github_api.xsh"
+  let exe = applet.current_exe()?
+  let out = dir / "server.out"
+  let err = dir / "server.err"
+  let child = spawn process.command_argv(exe.display(), [exe.display(), script.display(), dir.display()], stdin: p"/dev/null", stdout: out, stderr: err)?
+  let deadline = time.now()? + 15000
+  while !((dir / "port").exists()?) {
+    if let _ = process.wait_timeout([child], 1ms)? {
+      let _ = child.cancel(kill_after: 100ms)
+      return Err(TestError.Failed(f"fake API exited early: {err.read_text() ?? "?"}"))
+    }
+    if time.now()? > deadline {
+      let _ = child.cancel(kill_after: 100ms)
+      return Err(TestError.Failed("fake API never wrote its port"))
+    }
+    time.sleep(10ms)?
+  }
+  let port = (dir / "port").read_text()?.trim()
+  Ok(ApiRig(child: child, dir: dir, url: f"http://127.0.0.1:{port}/api/v3"))
+}
+
+proc write_api_query(dir: Path, n: Int, head: Str, pull_extra: Map[Any], repo_extra: Map[Any]) -> Result[Unit, Error] {
+  let repository = api_repo(repo_extra).set("pullRequest", api_pull(head, pull_extra))
+  let name = if n == 0 { "query.json" } else { f"query-{n}.json" }
+  (dir / name).write(enc({data: {repository: repository}}) + "\n")?
+  Ok()
+}
+
+proc write_api_mutation(dir: Path) -> Result[Unit, Error] {
+  let body = {data: {enablePullRequestAutoMerge: {pullRequest: {url: "https://github.com/owner/repo/pull/7", autoMergeRequest: {enabledAt: "2027-01-02T00:00:00Z"}}}}}
+  (dir / "mutation.json").write(enc(body) + "\n")?
+  Ok()
+}
+
 proc test_accept_run_state_refusals(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = accept_fixture(scratch, "accept_state", launcher.parent().parent().parent().parent().parent())?
   write_default_view(r)?
@@ -2229,15 +2293,22 @@ proc test_accept_pr_and_check_refusals(launcher: Path, scratch: Path) -> Result[
   assert_eq_int("accept refuses a failed check", failed.code, 3)?
   assert_true("failed check is named", "checks failed: build" in failed.stderr)?
 
+  let usr_root = launcher.parent().parent().parent().parent().parent()
+  let api_dir = fp"{r.root}/api"
+  let api = start_api(api_dir, usr_root)?
+  defer { let _ = api.child.cancel(kill_after: 100ms) }
+  write_api_query(api_dir, 0, r.head_sha, {}, {autoMergeAllowed: false})?
+  let api_env: Map[Str] = {GITHUB_API_URL: api.url, GITHUB_ENTERPRISE_TOKEN: "test"}
+
   let pending_checks = """[{"__typename":"CheckRun","name":"build","status":"IN_PROGRESS","conclusion":""}]"""
   write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", pending_checks)?
-  let pending = run_accept(launcher, r, [], {})?
+  let pending = run_accept(launcher, r, [], api_env)?
   assert_eq_int("pending checks have a distinct exit code", pending.code, 5)?
   assert_true("pending check is named", "checks pending: build" in pending.stderr)?
 
   let pending_context = """[{"__typename":"StatusContext","context":"ci/lint","state":"PENDING"}]"""
   write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", pending_context)?
-  let context = run_accept(launcher, r, [], {})?
+  let context = run_accept(launcher, r, [], api_env)?
   assert_eq_int("a pending status context is waitable", context.code, 5)?
   assert_true("pending context is named", "ci/lint" in context.stderr)?
 
@@ -2663,6 +2734,74 @@ proc test_accept_merge_race_and_failure_paths(launcher: Path, scratch: Path) -> 
   Ok()
 }
 
+
+proc test_accept_pending_checks_arm(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let usr_root = launcher.parent().parent().parent().parent().parent()
+  let pending_checks = """[{"__typename":"CheckRun","name":"build","status":"IN_PROGRESS","conclusion":""}]"""
+
+  let r = accept_fixture(scratch, "accept_arm", usr_root)?
+  write_succeeded_local_run(r)?
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", pending_checks)?
+  let api_dir = fp"{r.root}/api"
+  let api = start_api(api_dir, usr_root)?
+  defer { let _ = api.child.cancel(kill_after: 100ms) }
+  write_api_query(api_dir, 0, r.head_sha, {}, {})?
+  write_api_mutation(api_dir)?
+  let api_env: Map[Str] = {GITHUB_API_URL: api.url, GITHUB_ENTERPRISE_TOKEN: "test"}
+  let armed = invoke(launcher, ["accept", r.run_dir.display(), "--pr", "owner/repo#7", "--json"], accept_rig_env(r, api_env))?
+  assert_eq_int(f"pending checks arm exits 5: {armed.stderr}", armed.code, 5)?
+  let report = json.decode(armed.stdout)?.require(Map[Any])?
+  assert_eq_str("report armed", opt_str_at(report, "armed")? ?? "", "armed")?
+  assert_true("pending checks named", "checks pending: build" in armed.stderr)?
+  assert_true("armed note names the checked head", "auto-merge armed at " + r.head_sha in armed.stderr)?
+  assert_true("nothing retired while pending", r.lane.is_dir() ?? false)?
+  assert_true("gh pr merge was not called", !("[pr][merge]" in r.gh_log.read_text()?))?
+  let log = (api_dir / "requests.log").read_text()?
+  assert_true("mutation pinned the checked head", "\"head\":\"" + r.head_sha + "\"" in log)?
+  assert_true("mutation used squash", "SQUASH" in log)?
+
+  let r_already = accept_fixture(scratch, "accept_arm_already", usr_root)?
+  write_succeeded_local_run(r_already)?
+  write_gh_files(r_already, r_already.head_sha, "OPEN", false, "MERGEABLE", pending_checks)?
+  let api_already_dir = fp"{r_already.root}/api"
+  let api_already = start_api(api_already_dir, usr_root)?
+  defer { let _ = api_already.child.cancel(kill_after: 100ms) }
+  write_api_query(api_already_dir, 0, r_already.head_sha, {autoMergeRequest: {enabledAt: "2027-01-01T00:00:00Z", mergeMethod: "SQUASH"}}, {})?
+  let already = invoke(launcher, ["accept", r_already.run_dir.display(), "--pr", "owner/repo#7", "--json"], accept_rig_env(r_already, {GITHUB_API_URL: api_already.url, GITHUB_ENTERPRISE_TOKEN: "test"}))?
+  assert_eq_int(f"already armed exits 5: {already.stderr}", already.code, 5)?
+  let already_report = json.decode(already.stdout)?.require(Map[Any])?
+  assert_eq_str("already armed report", opt_str_at(already_report, "armed")? ?? "", "already-armed")?
+  assert_true("already armed note", "auto-merge already armed at " + r_already.head_sha in already.stderr)?
+  assert_true("already armed never mutates", !("enablePullRequestAutoMerge" in (api_already_dir / "requests.log").read_text()?))?
+
+  let r_disabled = accept_fixture(scratch, "accept_arm_disabled", usr_root)?
+  write_succeeded_local_run(r_disabled)?
+  write_gh_files(r_disabled, r_disabled.head_sha, "OPEN", false, "MERGEABLE", pending_checks)?
+  let api_disabled_dir = fp"{r_disabled.root}/api"
+  let api_disabled = start_api(api_disabled_dir, usr_root)?
+  defer { let _ = api_disabled.child.cancel(kill_after: 100ms) }
+  write_api_query(api_disabled_dir, 0, r_disabled.head_sha, {}, {autoMergeAllowed: false})?
+  let disabled = invoke(launcher, ["accept", r_disabled.run_dir.display(), "--pr", "owner/repo#7", "--json"], accept_rig_env(r_disabled, {GITHUB_API_URL: api_disabled.url, GITHUB_ENTERPRISE_TOKEN: "test"}))?
+  assert_eq_int(f"disabled arm exits 5: {disabled.stderr}", disabled.code, 5)?
+  let disabled_report = json.decode(disabled.stdout)?.require(Map[Any])?
+  assert_eq_str("disabled arm report", opt_str_at(disabled_report, "armed")? ?? "", "refused")?
+  assert_true("disabled reason named", "auto-merge refused: auto_merge_disabled" in disabled.stderr)?
+
+  let r_fail = accept_fixture(scratch, "accept_arm_failed_checks", usr_root)?
+  write_succeeded_local_run(r_fail)?
+  let failed_checks = """[{"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"FAILURE"}]"""
+  write_gh_files(r_fail, r_fail.head_sha, "OPEN", false, "MERGEABLE", failed_checks)?
+  let api_fail_dir = fp"{r_fail.root}/api"
+  let api_fail = start_api(api_fail_dir, usr_root)?
+  defer { let _ = api_fail.child.cancel(kill_after: 100ms) }
+  write_api_query(api_fail_dir, 0, r_fail.head_sha, {}, {})?
+  write_api_mutation(api_fail_dir)?
+  let failed = invoke(launcher, ["accept", r_fail.run_dir.display(), "--pr", "owner/repo#7", "--json"], accept_rig_env(r_fail, {GITHUB_API_URL: api_fail.url, GITHUB_ENTERPRISE_TOKEN: "test"}))?
+  assert_eq_int("failed checks refuse without arming", failed.code, 3)?
+  assert_true("no API request on a failed check", !((api_fail_dir / "requests.log").exists()?))?
+  Ok()
+}
+
 proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   if argv.len() < 2 { return fail("expected ROOT LAUNCHER") }
   let launcher = Path(argv[1])
@@ -2751,6 +2890,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: accept treats empty checks and UNKNOWN as retryable and matches ignore-check names exactly"
   test_accept_merge_race_and_failure_paths(launcher, scratch)?
   print "ok: accept guards head races, re-reads after failed merges, leases branch deletes, fetches moved bases, and substitutes placeholders once"
+  test_accept_pending_checks_arm(launcher, scratch)?
+  print "ok: accept arms auto-merge at the checked head when checks are pending and never arms on failure"
   Ok()
 }
 

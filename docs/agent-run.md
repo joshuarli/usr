@@ -111,6 +111,15 @@ So **the waiting-phrase check is the primary signal** for a lane that ended whil
 4. The PR base is fetched when its commit is not local yet, then `git diff --check` over `baseRefOid...headRefOid` must be clean.
 5. The PR is open, not draft, and `MERGEABLE` (`UNKNOWN` is retryable with exit code 5). Every check on the head SHA must have concluded success, skipped or neutral. `--ignore-check NAME` ignores one check by exact, case-sensitive name (repeatable), for deferred jobs such as macOS builds. No checks reported is pending unless `--allow-no-checks` is given. Pending checks refuse with exit code 5 so a caller can wait. A rerun on a PR that has since merged at the checked head is not refused for state: it requires a valid merge commit and closes out from that merge without calling `gh pr merge` again.
 
+When every hard check passes and only pending checks remain, `accept` arms
+GitHub auto-merge at the checked head through the shared XSH GitHub client
+(squash, else merge, else rebase, from the repository's allowed methods) and
+exits 5 with the report's `armed` field set to `armed`, `already-armed` or
+`refused`; a refusal names its reason (`auto_merge_disabled`, `conflicting`,
+`mergeability_unknown`, `mutation_refused`, and so on) and nothing is retired.
+Failed checks, a draft, a conflict, a changed head or a mismatched repository
+refuse with exit 3 and never arm.
+
 Before submitting an open PR, `accept` checks for scheduled auto-merge and
 reads queue membership through the same authenticated `gh` account. An
 existing queue entry or scheduled merge exits 5 without another submission.
@@ -121,7 +130,7 @@ If every check passes, `accept` runs `gh pr merge --repo OWNER/REPO --merge --ma
 
 For `--host` runs the worktree checks and retirement run on that host through the same bounded `ssh` helpers used by `status` and `wait`. If the run record has a `claim` object (`{"target": "...", "name": "..."}`), `accept` releases it with `fleet claim release TARGET --as NAME` when `fleet` is on `PATH`; otherwise it reports `claim not released` without failing.
 
-`--dry-run` performs every check and prints the plan without mutating the PR, worktree or `run.json`. `--json` prints one result object. Exit codes: 0 accepted (or dry run passed), 2 usage, 3 refused by a check, 5 retryable (pending checks, mergeable `UNKNOWN`, no checks, or an auto-merge/merge queue still pending), 1 a command or post-merge step failed.
+`--dry-run` performs every check and prints the plan without mutating the PR, worktree or `run.json`. `--json` prints one result object, including `armed` (`armed`, `already-armed`, `refused` or `null`) when auto-merge was attempted. Exit codes: 0 accepted (or dry run passed), 2 usage, 3 refused by a check, 5 retryable (auto-merge armed at the checked head while pending checks finish, mergeable `UNKNOWN`, no checks, or an auto-merge/merge queue still pending), 1 a command or post-merge step failed.
 
 ## Run record (`run.json`)
 
