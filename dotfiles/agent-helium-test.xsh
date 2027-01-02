@@ -91,15 +91,34 @@ proc help_and_bad_settings_start_nothing(world: World) -> Result[Unit, Error] {
 
 proc a_port_held_by_another_browser_is_refused(world: World) -> Result[Unit, Error] {
   let everyday = f"{world.app}/Contents/MacOS/Helium --remote-debugging-port=9222"
-  for owner in [everyday, f"{everyday} --user-data-dir={profile(world)} --no-first-run"] {
-    let refused = launch(world, [], held: "9222", owner: owner)?
-    xsh_test.same_int(refused.err, refused.code, 1)?
-    xsh_test.same("stdout", refused.out, "")?
-    xsh_test.has("stderr", refused.err, "port 9222 belongs to PID 4242")?
-  }
+  let refused = launch(world, [], held: "9222", owner: everyday)?
+  xsh_test.same_int(refused.err, refused.code, 1)?
+  xsh_test.same("stdout", refused.out, "")?
+  xsh_test.has("stderr", refused.err, "port 9222 belongs to PID 4242")?
   let moved = launch(world, [], port: "9333", held: "9222", owner: everyday)?
   xsh_test.same_int(moved.err, moved.code, 0)?
   xsh_test.has("arguments", moved.out, "arg:--remote-debugging-port=9333\n")
+}
+
+proc open_is_headed_on_the_agent_profile(world: World) -> Result[Unit, Error] {
+  let result = launch(world, ["open"])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("arguments", result.out, f"arg:--remote-debugging-port=9222\narg:--user-data-dir={profile(world)}\narg:--no-first-run\narg:--no-default-browser-check\narg:https://x.com\n")?
+  xsh_test.has("program", result.err, f"ran:{copy(world)}/Contents/MacOS/Helium\n")?
+}
+
+proc open_passes_through_a_url(world: World) -> Result[Unit, Error] {
+  let result = launch(world, ["open", "https://example.com"])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("arguments", result.out, f"arg:--remote-debugging-port=9222\narg:--user-data-dir={profile(world)}\narg:--no-first-run\narg:--no-default-browser-check\narg:https://example.com\n")?
+}
+
+proc open_is_refused_while_the_headless_browser_holds_the_port(world: World) -> Result[Unit, Error] {
+  let owner = f"{world.app}/Contents/MacOS/Helium --remote-debugging-port=9222 --headless=new --user-data-dir={profile(world)} --no-first-run"
+  let result = launch(world, ["open"], held: "9222", owner: owner, profile_running: true)?
+  xsh_test.same_int(result.err, result.code, 1)?
+  xsh_test.same("stdout", result.out, "")?
+  xsh_test.has("stderr", result.err, "already running on 127.0.0.1:9222 (PID 4242)")?
 }
 
 proc a_running_agent_browser_is_left_alone(world: World) -> Result[Unit, Error] {
@@ -135,6 +154,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "agent-helium-is-headless-on-its-own-profile" => agent_helium_is_headless_on_its_own_profile(world)
     "a-port-held-by-another-browser-is-refused" => a_port_held_by_another_browser_is_refused(world)
     "a-running-agent-browser-is-left-alone" => a_running_agent_browser_is_left_alone(world)
+    "open-is-headed-on-the-agent-profile" => open_is_headed_on_the_agent_profile(world)
+    "open-passes-through-a-url" => open_passes_through_a_url(world)
+    "open-is-refused-while-the-headless-browser-holds-the-port" => open_is_refused_while_the_headless_browser_holds_the_port(world)
     "a-second-port-for-the-same-profile-is-refused" => a_second_port_for_the_same_profile_is_refused(world)
     "the-copy-follows-the-installed-app" => the_copy_follows_the_installed_app(world)
     "help-and-bad-settings-start-nothing" => help_and_bad_settings_start_nothing(world)
@@ -146,6 +168,7 @@ let cases = if args.len() > 0 { args } else {[
   "helium-opens-the-everyday-browser-without-a-port", "agent-helium-is-headless-on-its-own-profile",
   "a-port-held-by-another-browser-is-refused", "a-running-agent-browser-is-left-alone", "a-second-port-for-the-same-profile-is-refused",
   "the-copy-follows-the-installed-app", "help-and-bad-settings-start-nothing",
+  "open-is-headed-on-the-agent-profile", "open-passes-through-a-url", "open-is-refused-while-the-headless-browser-holds-the-port",
 ]}
 var failures = 0
 for name in cases {
