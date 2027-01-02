@@ -689,7 +689,7 @@ proc installed_closure_denies_fx_pi_codex(c: xp.Case) -> Result[Unit, Error] {
   let event = json.encode({tool_name: "Agent", tool_input: {model: "opus", prompt: "x"}, cwd: repo.display()})?
   let guard_words = ["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", f"PATH={denied_path}",
                      f"XSH_MODULE_PATH={runtime.library}:{repo}/tools/subagent-bridge/src:{repo}/tools/policy"]
-  let guarded = xp.exec(guard_words + [runtime.exe, f"{repo}/tools/subagent-bridge/src/native_guard.xsh"], {}, repo, input: event)?
+  let guarded = xp.exec(guard_words + [runtime.exe, f"{repo}/tools/claude-agent-guard/main.xsh"], {}, repo, input: event)?
   xp.same_int("native claude agent guard status: " + guarded.err, guarded.code, 0)?
   xp.same("native claude agent guard output", guarded.out, "")?
   xp.same("altered claude settings", claude_settings.read_bytes()?.sha256().hex(), settings_before)?
@@ -874,7 +874,7 @@ proc real_installed_closure_denies_fx_pi_codex(c: xp.Case) -> Result[Unit, Error
   let event = json.encode({tool_name: "Agent", tool_input: {model: "opus", prompt: "x"}, cwd: repo.display()})?
   let guard_words = ["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", f"PATH={denied_path}",
                      f"XSH_MODULE_PATH={runtime.library}:{repo}/tools/subagent-bridge/src:{repo}/tools/policy"]
-  let guarded = xp.exec(guard_words + [runtime.exe, f"{repo}/tools/subagent-bridge/src/native_guard.xsh"], {}, repo, input: event)?
+  let guarded = xp.exec(guard_words + [runtime.exe, f"{repo}/tools/claude-agent-guard/main.xsh"], {}, repo, input: event)?
   xp.same_int("native claude agent guard status: " + guarded.err, guarded.code, 0)?
   xp.same("native claude agent guard output", guarded.out, "")?
   xp.same("altered claude settings", claude_settings.read_bytes()?.sha256().hex(), settings_before)?

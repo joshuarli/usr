@@ -158,6 +158,11 @@ export proc run_bridge(lab: Lab, argv: List[Str], changes: Map[Str] = {}, input:
   xsh_test.exec([bridge_checkout.launcher(lab.checkout), @argv], lab.repository, overlay: environment(lab, changes:)?, drop: hidden(changes:), input:)
 }
 
+## Runs the Claude Code hook guard of the lab's copied checkout.
+export proc run_guard(lab: Lab, argv: List[Str] = [], changes: Map[Str] = {}, input: Str = "") -> Result[xsh_test.Run, Error] {
+  xsh_test.exec([f"{lab.checkout}/dotfiles/base/.local/bin/claude-agent-guard", @argv], lab.repository, overlay: environment(lab, changes:)?, drop: hidden(changes:), input:)
+}
+
 ## Runs a bridge command that succeeds and returns its answer.
 export proc ask(lab: Lab, argv: List[Str], changes: Map[Str] = {}) -> Result[Any, Error] {
   let ran = run_bridge(lab, argv, changes:)?

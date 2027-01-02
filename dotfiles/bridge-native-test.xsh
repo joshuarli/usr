@@ -75,7 +75,7 @@ proc journey(runner: Str) -> Result[Unit, Error] {
   xsh_test.expect(!bridge_lab.alive(pid)? and !bridge_lab.leased(lab)?, "a cancelled worker or its lease is left")?
   let lane = bridge_lab.run_bridge(lab, ["scope-check", lab.work.display(), words[4]])?
   xsh_test.same_int(f"scope-check: {lane.out}{lane.err}", lane.code, 0)?
-  let guarded = bridge_lab.run_bridge(lab, ["claude-agent-guard"], input: json.encode({tool_name: "Agent", tool_input: {model: "opus", prompt: "x"}})?)?
+  let guarded = bridge_lab.run_guard(lab, input: json.encode({tool_name: "Agent", tool_input: {model: "opus", prompt: "x"}})?)?
   xsh_test.same_int(f"the agent guard: {guarded.err}", guarded.code, 0)?
   xsh_test.same("the JavaScript commands that ran", (lab.root / "trapped").read_text() ?? "", "")
 }

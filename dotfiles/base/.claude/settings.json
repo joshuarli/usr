@@ -113,7 +113,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/subagent-bridge\" claude-agent-guard",
+            "command": "\"$HOME/.local/bin/claude-agent-guard\"",
             "timeout": 20
           }
         ]
