@@ -1,6 +1,7 @@
 ##! Verify a succeeded lane run, merge its pull request, retire its worktree, and record the outcome.
 
 use arguments
+use pr_arm
 use stdlib.github
 use claude_script
 use record
@@ -20,6 +21,7 @@ export type Report = {
   pr: Str,
   url: Str?,
   merge_sha: Str?,
+  armed: Str?,
   checks: List[record.AcceptCheck],
   ignored_files: List[Str],
   retire_status: Str?,
@@ -132,6 +134,21 @@ proc fill_values(body: Str, values: Map[Str]) -> Str {
 
 proc fail(message: Str) -> Error {
   AcceptError.Failed(message)
+}
+
+proc arm_state_name(state: pr_arm.ArmState) -> Str {
+  match state {
+    pr_arm.Armed => "armed"
+    pr_arm.AlreadyArmed => "already-armed"
+    pr_arm.Refused => "refused"
+  }
+}
+
+proc arm_pending(spec: arguments.PrSpec, head: Str) -> Result[pr_arm.ArmResult, Error] {
+  let parts = spec.repo.split("/")
+  guard parts.len() == 2 else { return Err(fail("invalid repository")) }
+  let client = github.default_client()?
+  pr_arm.arm_pull(client, parts[0], parts[1], spec.number, github.QualifiedHead(head), null)
 }
 
 proc member(value: Any, key: Str) -> Any {
@@ -888,8 +905,31 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     pending_notes = pending_notes.push("checks pending: no checks were reported (pass --allow-no-checks to accept without checks)")
   }
   let qualified = github.QualifiedHead(pr.head_sha)
-  if !already_merged and errors.is_empty() and pending_notes.is_empty() {
+  var armed: Str? = null
+  let pending_hard_clear = !already_merged and errors.is_empty()
+  if pending_hard_clear and pending_names.len() > 0 and !opts.dry_run {
+    match arm_pending(spec, pr.head_sha) {
+      Ok(result) => {
+        armed = arm_state_name(result.outcome)
+        if result.outcome == pr_arm.Refused {
+          let reason = result.reason ?? "mutation_refused"
+          let detail = if let text = result.detail { f" ({text})" } else { "" }
+          pending_notes = pending_notes.push(f"auto-merge refused: {reason}{detail}, nothing was retired")
+        } else if result.outcome == pr_arm.Armed {
+          pending_notes = pending_notes.push(f"auto-merge armed at {pr.head_sha}, nothing was retired")
+        } else {
+          pending_notes = pending_notes.push(f"auto-merge already armed at {pr.head_sha}, nothing was retired")
+        }
+      }
+      Err(failure) => {
+        armed = "refused"
+        pending_notes = pending_notes.push(f"auto-merge not armed: {failure.message}")
+      }
+    }
+  }
+  if pending_hard_clear and pending_notes.len() == 0 {
     if pr.auto_merge {
+      armed = "already-armed"
       pending_notes += ["auto-merge pending, nothing was retired"]
     } else {
       match queue_observation(spec, qualified) {
@@ -914,6 +954,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       pr: pr_label,
       url: pr.url,
       merge_sha: null,
+      armed: armed,
       checks: checks,
       ignored_files: ignored_files,
       retire_status: null,
@@ -932,6 +973,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       pr: pr_label,
       url: pr.url,
       merge_sha: null,
+      armed: null,
       checks: checks,
       ignored_files: ignored_files,
       retire_status: null,
@@ -977,6 +1019,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
         pr: pr_label,
         url: pr.url,
         merge_sha: null,
+        armed: null,
         checks: checks,
         ignored_files: ignored_files,
         retire_status: null,
@@ -1016,6 +1059,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       pr: pr_label,
       url: if let found = merged.url { found } else { pr.url },
       merge_sha: null,
+      armed: null,
       checks: checks,
       ignored_files: ignored_files,
       retire_status: null,
@@ -1036,6 +1080,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       pr: pr_label,
       url: report_url,
       merge_sha: null,
+      armed: null,
       checks: checks,
       ignored_files: ignored_files,
       retire_status: null,
@@ -1055,6 +1100,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       pr: pr_label,
       url: report_url,
       merge_sha: merge_sha,
+      armed: null,
       checks: checks,
       ignored_files: ignored_files,
       retire_status: null,
@@ -1178,6 +1224,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     pr: pr_label,
     url: report_url,
     merge_sha: merge_sha,
+    armed: null,
     checks: checks,
     ignored_files: ignored_files,
     retire_status: retire_status,
@@ -1221,6 +1268,7 @@ export proc format_report(report: Report) -> Str {
     let detail = if let text = report.retire_detail { f" ({text})" } else { "" }
     lines = lines.push(f"retire: {status}{detail}")
   }
+  if let status = report.armed { lines = lines.push(f"auto-merge: {status}") }
   if let claim = report.claim { lines = lines.push(f"claim: {claim}") }
   if report.errors.len() > 0 {
     for line in report.errors { lines = lines.push(f"error: {line}") }

@@ -11,6 +11,6 @@ case "$host" in
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
     *) printf 'agent-run: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-XSH_MODULE_PATH=$root/tools/sync
+XSH_MODULE_PATH=$root/tools/sync:$root/tools/repo-commands
 export XSH_MODULE_PATH
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/agent-run/src/agent_run.xsh" "$root" "$@"
