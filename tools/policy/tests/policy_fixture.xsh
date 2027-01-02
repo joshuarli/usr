@@ -86,15 +86,10 @@ pure fx_provider(name: Str?) -> data.FxProvider {
   if name == "gateway" { data.FxGateway } else { data.FxGo }
 }
 
-pure xfx_provider(name: Str?) -> data.XfxProvider {
-  if name == "gateway" { data.XfxGateway } else if name == "openrouter" { data.XfxOpenRouter } else if name == "subscription" { data.XfxSubscriptionProvider } else { data.XfxGo }
-}
-
 pure route_of(pin: RoutePin) -> data.Route {
   match pin.executor {
     "codex" => data.CodexRoute(data.ModelPin(model: pin.model, effort: pin.effort))
     "fx" => data.FxRoute(data.FxPin(provider: fx_provider(pin.provider), model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
-    "xfx" => data.XfxRoute(data.XfxPin(provider: xfx_provider(pin.provider), model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
     else => data.PiRoute(data.PiPin(providerID: pin.providerID ?? .GoProvider, id: pin.model, variant: pin.effort))
   }
 }

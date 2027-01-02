@@ -1,9 +1,10 @@
 [
  {
   "entries": {
+   ".agents": "dir 755",
+   ".agents/instructions": "dir 755",
+   ".agents/instructions/AGENTS.md": "link ../../../dotfiles/base/.agents/instructions/AGENTS.md",
    ".bashrc": "link ../dotfiles/base/.bashrc",
-   ".codex": "dir 755",
-   ".codex/AGENTS.md": "link ../../dotfiles/base/.codex/AGENTS.md",
    ".config": "dir 755",
    ".config/mpv": "dir 755",
    ".config/mpv/mpv.conf": "link ../../../dotfiles/base/.config/mpv/mpv.conf",
@@ -36,9 +37,9 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.codex\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.codex/AGENTS.md\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
+   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.agents\nE\t$ROOT/home/.agents/instructions\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.agents/instructions/AGENTS.md\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.codex/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.agents/instructions/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    ".profile": "link ../dotfiles/base/.profile",
    "agent": "link ../dotfiles/base/agent"
   },
@@ -88,9 +89,10 @@
  },
  {
   "entries": {
+   ".agents": "dir 755",
+   ".agents/instructions": "dir 755",
+   ".agents/instructions/AGENTS.md": "link ../../../dotfiles/base/.agents/instructions/AGENTS.md",
    ".bashrc": "link ../dotfiles/base/.bashrc",
-   ".codex": "dir 755",
-   ".codex/AGENTS.md": "link ../../dotfiles/base/.codex/AGENTS.md",
    ".config": "dir 755",
    ".config/mpv": "dir 755",
    ".config/mpv/mpv.conf": "link ../../../dotfiles/base/.config/mpv/mpv.conf",
@@ -121,9 +123,9 @@
    ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/ninja": "file 755 text:#!/bin/sh\nexit 0\n",
    ".local/state": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.codex\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.codex/AGENTS.md\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
+   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.agents\nE\t$ROOT/home/.agents/instructions\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.agents/instructions/AGENTS.md\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.codex/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.agents/instructions/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    ".profile": "link ../dotfiles/base/.profile",
    "agent": "link ../dotfiles/base/agent"
   },
@@ -131,7 +133,9 @@
  },
  {
   "entries": {
-   ".bashrc": "link ../dotfiles/base/.bashrc",
+   ".agents": "dir 755",
+   ".agents/instructions": "dir 755",
+   ".agents/instructions/AGENTS.md": "link ../../../dotfiles/base/.agents/instructions/AGENTS.md",
    ".local": "dir 755",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
@@ -159,17 +163,19 @@
    ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/ninja": "file 755 text:#!/bin/sh\nexit 0\n",
    ".local/state": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.agents\nE\t$ROOT/home/.agents/instructions\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.pending-links": "dir 700",
-   ".local/state/sync/dl-owned.pending-links/27456fed84ae6a7afff23cbbeca0433f2bd58e8cca906c7d2d44573bd03d84cd.json": "file 600 text:{\"device\": \"$PATH\", \"inode\": \"$PATH\", \"path\": \"$ROOT/home/.bashrc\", \"stage\": \".sync-link-00000000000000000000000000000000\", \"target\": \"$ROOT/home\", \"text\": \"../dotfiles/base/.bashrc\"}"
+   ".local/state/sync/dl-owned.pending-links/7b8e125a3d1158ac5a6f8e131c88ed5a05f22dd251a152b863b6d047dcd9a580.json": "file 600 text:{\"device\": \"$PATH\", \"inode\": \"$PATH\", \"path\": \"$ROOT/home/.agents/instructions/AGENTS.md\", \"stage\": \".sync-link-00000000000000000000000000000000\", \"target\": \"$ROOT/home\", \"text\": \"../../../dotfiles/base/.agents/instructions/AGENTS.md\"}"
   },
   "hardlinks": []
  },
  {
   "entries": {
+   ".agents": "dir 755",
+   ".agents/instructions": "dir 755",
+   ".agents/instructions/AGENTS.md": "link ../../../dotfiles/base/.agents/instructions/AGENTS.md",
    ".bashrc": "link ../dotfiles/base/.bashrc",
-   ".codex": "dir 755",
-   ".codex/AGENTS.md": "link ../../dotfiles/base/.codex/AGENTS.md",
    ".config": "dir 755",
    ".config/mpv": "dir 755",
    ".config/mpv/mpv.conf": "link ../../../dotfiles/base/.config/mpv/mpv.conf",
@@ -202,9 +208,9 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.codex\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.codex/AGENTS.md\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
+   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.agents\nE\t$ROOT/home/.agents/instructions\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.agents/instructions/AGENTS.md\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.codex/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.agents/instructions/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    ".profile": "link ../dotfiles/base/.profile",
    "agent": "link ../dotfiles/base/agent"
   },
@@ -212,9 +218,10 @@
  },
  {
   "entries": {
+   ".agents": "dir 755",
+   ".agents/instructions": "dir 755",
+   ".agents/instructions/AGENTS.md": "link ../../../dotfiles/base/.agents/instructions/AGENTS.md",
    ".bashrc": "link ../dotfiles/base/.bashrc",
-   ".codex": "dir 755",
-   ".codex/AGENTS.md": "link ../../dotfiles/base/.codex/AGENTS.md",
    ".config": "dir 755",
    ".config/mpv": "dir 755",
    ".config/mpv/mpv.conf": "link ../../../dotfiles/base/.config/mpv/mpv.conf",
@@ -245,9 +252,9 @@
    ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/ninja": "file 755 text:#!/bin/sh\nexit 0\n",
    ".local/state": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.codex\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.codex/AGENTS.md\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
+   ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.agents\nE\t$ROOT/home/.agents/instructions\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.agents/instructions/AGENTS.md\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.codex/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.agents/instructions/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    ".profile": "link ../dotfiles/base/.profile",
    "agent": "link ../dotfiles/base/agent"
   },

@@ -18,8 +18,8 @@ export enum PiProvider: Str { GoProvider = "opencode-go", OpenRouterProvider = "
 ## A provider that FX reaches: the OpenCode Go connection, or its built-in Vercel AI Gateway provider.
 export enum FxProvider: Str { FxGo = "opencode-go", FxGateway = "gateway" }
 
-## The provider an XFX worker reaches: OpenCode Go, the dedicated-key gateway and OpenRouter routes, the opt-in subscription broker, or the free Stencil broker.
-export enum XfxProvider: Str { XfxGo = "opencode-go", XfxGateway = "gateway", XfxOpenRouter = "openrouter", XfxSubscriptionProvider = "subscription", XfxStencilProvider = "stencil" }
+## The provider an XFX worker reaches: OpenCode Go, the dedicated-key gateway and OpenRouter routes, the opt-in subscription broker, the free Stencil broker, or the direct OpenAI API-credit route.
+export enum XfxProvider: Str { XfxGo = "opencode-go", XfxGateway = "gateway", XfxOpenRouter = "openrouter", XfxSubscriptionProvider = "subscription", XfxStencilProvider = "stencil", XfxDirect = "openai" }
 ## A wire protocol an XFX connection speaks.
 export enum XfxProtocol: Str { XfxGatewayProtocol = "vercel-ai-gateway", XfxChatProtocol = "openai-chat-completions", XfxResponsesProtocol = "openai-responses" }
 
@@ -59,25 +59,31 @@ export type XfxStencilPin = {provider: XfxProvider, model: Str, effort: Effort, 
 export type XfxFileConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str, keyPath: Str}
 ## The opt-in subscription broker connection: its profile, protocol and loopback placeholder endpoint.
 export type XfxBrokerConnection = {profileName: Str, protocol: XfxProtocol, baseUrl: Str}
-## The XFX provider connections for the dedicated-key gateway, OpenRouter ZDR, subscription broker and Stencil broker routes.
-export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, subscription: XfxBrokerConnection, stencil: XfxBrokerConnection}
+## One model of the direct OpenAI API-credit route, its context window and the reasoning efforts it admits.
+export type XfxDirectModel = {model: Str, efforts: List[Effort], contextWindow: Int}
+## The direct OpenAI API-credit XFX profile: its connection, default model and effort, model allowlist and role pins.
+export type XfxDirectPins = {
+  profileName: Str, protocol: XfxProtocol, baseUrl: Str, keyPath: Str,
+  model: Str, effort: Effort, models: List[XfxDirectModel], roles: Map[XfxPin],
+}
+## The XFX provider connections for the dedicated-key gateway, OpenRouter ZDR, direct OpenAI API-credit, subscription broker and Stencil broker routes.
+export type XfxConnections = {gateway: XfxFileConnection, openRouter: XfxFileConnection, direct: XfxFileConnection, subscription: XfxBrokerConnection, stencil: XfxBrokerConnection}
 
 ## One admitted route for bridge work.
-export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin), XfxRoute(XfxPin) }
+export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin) }
 ## A route as harnesses.json names it: its executor and, when that reaches several, its provider.
 export enum RouteId: Str {
-  PiDirect = "pi:openai", XfxGoRoute = "xfx:opencode-go", XfxGatewayRoute = "xfx:gateway", XfxSubscriptionRoute = "xfx:subscription",
+  PiDirect = "pi:openai", XfxDirectRoute = "xfx:openai", XfxGoRoute = "xfx:opencode-go", XfxGatewayRoute = "xfx:gateway", XfxSubscriptionRoute = "xfx:subscription",
   FxGoRoute = "fx:opencode-go", FxGatewayRoute = "fx:gateway", CodexOnly = "codex", PiGo = "pi:opencode-go", PiGateway = "pi:vercel-ai-gateway",
   XfxOpenRouterRoute = "xfx:openrouter", PiOpenRouter = "pi:openrouter"
 }
 
 ## The routes of a tier that may use every executor.
 export type LadderPlan = {
-  pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin,
-  xfxGateway: XfxPin, xfxOpenRouter: XfxPin, xfxSubscription: XfxPin, directApi: PiPin, terminal: PiPin,
+  pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, directApi: PiPin, terminal: PiPin,
 }
 ## The routes of a tier that never uses Codex or FX.
-export type PiOnlyPlan = {pi: List[PiPin], xfx: XfxPin, xfxGateway: XfxPin, xfxOpenRouter: XfxPin, directApi: PiPin, terminal: PiPin}
+export type PiOnlyPlan = {pi: List[PiPin], directApi: PiPin, terminal: PiPin}
 ## The routes one bridge tier may take. The route order of harnesses.json ranks them, with the terminal OpenRouter route last.
 export enum AdmissionPlan { CodexLast(LadderPlan), PiOnly(PiOnlyPlan) }
 
@@ -121,8 +127,8 @@ export type XfxWorkerPins = {
 }
 ## One XFX native profile: its provider connection, tool scope and whether it is the interactive profile.
 export type XfxProfile = {tools: List[Str], interactive: Bool, provider: XfxProvider}
-## The XFX loopback route, profile directory, native profiles, OpenRouter metadata and provider connections.
-export type XfxPins = {endpoint: Str, profileDir: Str, profiles: Map[XfxProfile], openRouter: FxOpenRouter, connections: XfxConnections}
+## The XFX loopback route, profile directory, native profiles, OpenRouter metadata, provider connections and direct API profile.
+export type XfxPins = {endpoint: Str, profileDir: Str, profiles: Map[XfxProfile], openRouter: FxOpenRouter, connections: XfxConnections, direct: XfxDirectPins}
 ## The lower tiers' native fallback models.
 export type NativeFallback = {tiers: List[Str], claudeModels: Map[Str], codexModels: Map[Str], codexEfforts: Map[Effort]}
 ## One Antigravity native agent.
@@ -154,7 +160,7 @@ export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, Fx
 export const ROUTE_ORDER = "bridge-route-order"
 ## Every bridge route.
 export const ROUTE_IDS: List[RouteId] = [
-  PiDirect, XfxGoRoute, XfxGatewayRoute, XfxSubscriptionRoute, FxGoRoute, FxGatewayRoute, CodexOnly, PiGo, PiGateway, XfxOpenRouterRoute, PiOpenRouter,
+  PiDirect, XfxDirectRoute, XfxGoRoute, XfxGatewayRoute, XfxSubscriptionRoute, FxGoRoute, FxGatewayRoute, CodexOnly, PiGo, PiGateway, XfxOpenRouterRoute, PiOpenRouter,
 ]
 
 ## The bridge tiers, weakest first.
@@ -216,10 +222,23 @@ const TIER_TOOLS: Map[List[Str]] = {scout: READ_TOOLS, mechanic: WRITE_TOOLS, wo
 ## Every tool FX provides.
 export const FX_TOOL_NAMES = ["read_file", "glob_files", "grep_files", "edit_file", "write_file", "shell", "toolbox", "subagent"]
 ## Every tool XFX provides and the tool scopes of its native profiles.
-export const XFX_TOOL_NAMES = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
-const XFX_SCOUT_TOOLS = ["read_file"]
-const XFX_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell"]
-const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
+export const XFX_TOOL_NAMES = ["read_file", "write_file", "edit_file", "shell", "toolbox", "subagent"]
+## The tool scope of the read-only XFX scout profile.
+export const XFX_SCOUT_TOOLS = ["read_file"]
+## The tool scope of the XFX writer route profiles.
+export const XFX_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell"]
+## The tool scope of the delegating XFX tier profiles.
+export const XFX_NATIVE_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell", "subagent"]
+## The tool scope of the interactive XFX profile.
+export const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox", "subagent"]
+## How many steps one native XFX child turn may take.
+export const XFX_SUBAGENT_MAX_STEPS = 100
+## How long one native XFX child turn may run, in seconds; XFX limits this setting to 3600.
+export const XFX_SUBAGENT_TIMEOUT_SECONDS = 3600
+## Whether a generated XFX profile can delegate to native children: the native tier profiles except the read-only scout, and the interactive profile.
+export pure xfx_delegates(name: Str) -> Bool {
+  name == "interactive" or name == "openai" or (name in TIERS and name != "scout")
+}
 const FX_TOOL_FOR_PI_TOOL: Map[Str] = {
   read: "read_file", bash: "shell", edit: "edit_file", write: "write_file", grep: "grep_files", find: "glob_files", ls: "glob_files",
   subagent: "subagent", subagent_supervisor: "subagent",
@@ -294,6 +313,44 @@ export const XFX_STENCIL_EFFORT = Low
 export const XFX_SUBSCRIPTION_MODEL = "gpt-5"
 ## The single pinned subscription effort; XFX refuses max on the Responses route.
 export const XFX_SUBSCRIPTION_EFFORT = High
+## The direct OpenAI API-credit XFX profile name.
+export const XFX_DIRECT_PROFILE = "openai"
+## The direct OpenAI API-credit protocol; XFX admits it at the pinned OpenAI endpoint only.
+export const XFX_DIRECT_PROTOCOL = XfxResponsesProtocol
+## The direct OpenAI API-credit pinned endpoint.
+export const XFX_DIRECT_URL = "https://api.openai.com/v1"
+## The dedicated direct API key file name the launcher writes with mode 0600.
+export const XFX_DIRECT_KEY_FILE = ".openai-api-key"
+## The absolute placeholder key path in the generated direct profile; the launcher substitutes its private file.
+export const XFX_DIRECT_KEY_PATH = "/xfx/trusted/.openai-api-key"
+## The direct API profile's default model, matching the Pi direct profile's worker lane.
+export const XFX_DIRECT_MODEL = "gpt-6.2-sol"
+## The direct API profile's default reasoning effort.
+export const XFX_DIRECT_EFFORT = Medium
+## How many model steps one xfx-codex-api job may take; it matches the direct route request budget.
+export const XFX_DIRECT_MAX_AGENT_STEPS = 200
+## The direct API expert model that only the expert role may pin.
+export const XFX_DIRECT_EXPERT_MODEL = "gpt-6.3-astra"
+## The direct API expert model's sole admitted reasoning effort.
+export const XFX_DIRECT_EXPERT_EFFORT = Medium
+## The direct API model allowlist: each admitted model, its context window (XFX-8's declared sizes) and the reasoning efforts it permits.
+export const XFX_DIRECT_MODELS: List[XfxDirectModel] = [
+  XfxDirectModel(model: "gpt-6-luna", efforts: [Low, Medium, High], contextWindow: 200000),
+  XfxDirectModel(model: "gpt-6.2-sol", efforts: [Low, Medium, High], contextWindow: 258400),
+  XfxDirectModel(model: XFX_DIRECT_EXPERT_MODEL, efforts: [XFX_DIRECT_EXPERT_EFFORT], contextWindow: 258400),
+]
+## The direct API role pins of the XFX launcher profile: scout and mechanic use Luna, worker and expert use Sol; expert may select Astra at medium.
+export const XFX_DIRECT_ROLES: Map[XfxPin] = {
+  scout: XfxPin(provider: XfxDirect, model: "gpt-6-luna", effort: Medium, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  mechanic: XfxPin(provider: XfxDirect, model: "gpt-6-luna", effort: Medium, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  worker: XfxPin(provider: XfxDirect, model: XFX_DIRECT_MODEL, effort: XFX_DIRECT_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+  expert: XfxPin(provider: XfxDirect, model: XFX_DIRECT_MODEL, effort: XFX_DIRECT_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION),
+}
+## The reasoning efforts admitted for a direct API model, or none outside the allowlist.
+export pure xfx_direct_efforts(model: Str) -> List[Effort] {
+  for entry in XFX_DIRECT_MODELS { return entry.efforts when entry.model == model }
+  []
+}
 ## The policy-owned local budgets of the opt-in subscription route.
 export const XFX_SUBSCRIPTION_BUDGETS = XfxSubscriptionBudgets(
   maxAgentSteps: 1000, wallMs: 14400000, maxToolCalls: 256, maxOutputTokens: 128000, maxAttempts: 2, maxContinuations: 2,
@@ -449,8 +506,10 @@ export proc parse_route_order(text: Str) -> Result[List[RouteId], Error] {
   Ok(order)
 }
 
-## Whether Pi may use a provider under these switches.
+## Whether Pi may use a provider under these switches. The direct OpenAI API-credit route is the Pi SDK worker's own
+## switch (`pi-codex-api`) and stays available while the Pi harness switch retires native Pi sessions.
 export pure pi_provider_enabled(provider: PiProvider, switches: List[SwitchState]) -> Bool {
+  return on(switches, DirectApi) when provider == DirectApiProvider
   on(switches, Pi) and on(switches, match provider {
     GoProvider => OpenCodeGo
     OpenRouterProvider => OpenRouter
@@ -469,14 +528,9 @@ export pure xfx_worker_enabled(switches: List[SwitchState]) -> Bool {
   on(switches, Xfx) and on(switches, OpenCodeGo) and on(switches, XfxWorker)
 }
 
-pure xfx_provider_enabled(provider: XfxProvider, switches: List[SwitchState]) -> Bool {
-  match provider {
-    XfxGo => true
-    XfxGateway => on(switches, VercelTokenPass)
-    XfxOpenRouter => on(switches, OpenRouter)
-    XfxSubscriptionProvider => on(switches, XfxSubscription)
-    XfxStencilProvider => true
-  }
+## Whether the XFX-native direct OpenAI API-credit route is enabled: the retained direct-route switch and XFX.
+export pure xfx_direct_enabled(switches: List[SwitchState]) -> Bool {
+  on(switches, DirectApi) and on(switches, Xfx)
 }
 
 pure route_enabled(route: Route, switches: List[SwitchState]) -> Bool {
@@ -484,7 +538,6 @@ pure route_enabled(route: Route, switches: List[SwitchState]) -> Bool {
     CodexRoute(_) => on(switches, Codex) and on(switches, CodexBridgeWorker)
     PiRoute(pin) => pi_provider_enabled(pin.providerID, switches)
     FxRoute(pin) => fx_worker_enabled(switches) and (pin.provider != .FxGateway or on(switches, VercelTokenPass))
-    XfxRoute(pin) => xfx_worker_enabled(switches) and xfx_provider_enabled(pin.provider, switches)
   }
 }
 
@@ -500,14 +553,9 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
   let directApi = direct_api_pin(tier)
   let terminal = OPENROUTER_TIER_MODELS[tier]
   if tier in CODEX_TIER_MODELS {
-    CodexLast(LadderPlan(
-      pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), xfx: xfx_pin(tier),
-      xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], xfxSubscription: xfx_subscription_pin(), directApi:, terminal:,
-    ))
+    CodexLast(LadderPlan(pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), directApi:, terminal:))
   } else {
-    PiOnly(PiOnlyPlan(
-      pi:, xfx: xfx_pin(tier), xfxGateway: XFX_GATEWAY_TIER_MODELS[tier], xfxOpenRouter: XFX_OPENROUTER_TIER_MODELS[tier], directApi:, terminal:,
-    ))
+    PiOnly(PiOnlyPlan(pi:, directApi:, terminal:))
   }
 }
 
@@ -516,7 +564,6 @@ pure route_name(route: Route) -> Str {
     CodexRoute(_) => "codex"
     PiRoute(pin) => f"pi:{pin.providerID}"
     FxRoute(pin) => f"fx:{pin.provider}"
-    XfxRoute(pin) => f"xfx:{pin.provider}"
   }
 }
 
@@ -524,12 +571,8 @@ pure route_name(route: Route) -> Str {
 export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState], order: List[RouteId]) -> List[Route] {
   return [] when !on(switches, SubagentBridge)
   let planned = match plan {
-    PiOnly(only) => [
-      XfxRoute(only.xfx), XfxRoute(only.xfxGateway), XfxRoute(only.xfxOpenRouter),
-      @[PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]],
-    ]
+    PiOnly(only) => [PiRoute(pin) for pin in [@only.pi, only.directApi, only.terminal]],
     CodexLast(ladder) => [
-      XfxRoute(ladder.xfx), XfxRoute(ladder.xfxGateway), XfxRoute(ladder.xfxOpenRouter), XfxRoute(ladder.xfxSubscription),
       FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex),
       @[PiRoute(pin) for pin in [@ladder.pi, ladder.directApi, ladder.terminal]],
     ]
@@ -553,10 +596,6 @@ pure fx_gateway_pin(tier: Str) -> FxPin {
 pure xfx_pin(tier: Str) -> XfxPin {
   let pin = GO_TIER_MODELS[tier]
   XfxPin(provider: XfxGo, model: pin.id, effort: pin.variant, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
-}
-
-pure xfx_subscription_pin() -> XfxPin {
-  XfxPin(provider: XfxSubscriptionProvider, model: XFX_SUBSCRIPTION_MODEL, effort: XFX_SUBSCRIPTION_EFFORT, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
 }
 
 pure xfx_stencil_pin() -> XfxStencilPin {
@@ -627,21 +666,27 @@ export pure pins() -> Pins {
       profileDir: XFX_PROFILE_DIR,
       profiles: {
         scout: XfxProfile(tools: XFX_SCOUT_TOOLS, interactive: false, provider: XfxGo),
-        mechanic: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
-        worker: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
-        expert: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        mechanic: XfxProfile(tools: XFX_NATIVE_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        worker: XfxProfile(tools: XFX_NATIVE_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        expert: XfxProfile(tools: XFX_NATIVE_WRITER_TOOLS, interactive: false, provider: XfxGo),
         interactive: XfxProfile(tools: XFX_INTERACTIVE_TOOLS, interactive: true, provider: XfxGo),
         gateway: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGateway),
         openrouter: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxOpenRouter),
         subscription: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxSubscriptionProvider),
         stencil: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxStencilProvider),
+        openai: XfxProfile(tools: XFX_INTERACTIVE_TOOLS, interactive: true, provider: XfxDirect),
       },
       openRouter: FxOpenRouter(true, "XFX projects a dedicated OpenRouter ZDR route with the single approved checkpoint deepseek/deepseek-v4.1-flash-1214 at low, high or max effort behind a dedicated key file; the producer enforces zdr, data_collection deny, require_parameters, no allow_fallbacks and max_price spend caps. The generated OpenCode Go profiles stay separate."),
       connections: XfxConnections(
         gateway: XfxFileConnection(profileName: XFX_GATEWAY_PROFILE, protocol: XFX_GATEWAY_PROTOCOL, baseUrl: XFX_GATEWAY_URL, keyPath: XFX_TOKEN_PASS_KEY_PATH),
         openRouter: XfxFileConnection(profileName: XFX_OPENROUTER_PROFILE, protocol: XFX_OPENROUTER_PROTOCOL, baseUrl: XFX_OPENROUTER_URL, keyPath: XFX_OPENROUTER_KEY_PATH),
+        direct: XfxFileConnection(profileName: XFX_DIRECT_PROFILE, protocol: XFX_DIRECT_PROTOCOL, baseUrl: XFX_DIRECT_URL, keyPath: XFX_DIRECT_KEY_PATH),
         subscription: XfxBrokerConnection(profileName: XFX_SUBSCRIPTION_PROFILE, protocol: XFX_SUBSCRIPTION_PROTOCOL, baseUrl: XFX_SUBSCRIPTION_URL),
         stencil: XfxBrokerConnection(profileName: XFX_STENCIL_PROFILE, protocol: XFX_STENCIL_PROTOCOL, baseUrl: XFX_STENCIL_URL),
+      ),
+      direct: XfxDirectPins(
+        profileName: XFX_DIRECT_PROFILE, protocol: XFX_DIRECT_PROTOCOL, baseUrl: XFX_DIRECT_URL, keyPath: XFX_DIRECT_KEY_PATH,
+        model: XFX_DIRECT_MODEL, effort: XFX_DIRECT_EFFORT, models: XFX_DIRECT_MODELS, roles: XFX_DIRECT_ROLES,
       ),
     ),
     devinNative: DEVIN_NATIVE, copilotNative: COPILOT_NATIVE, codexNative: CODEX_NATIVE,

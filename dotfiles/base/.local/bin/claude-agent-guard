@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+entry=$(realpath "$0")
+root=$(CDPATH='' cd -- "${entry%/*}/../../../.." && pwd -P)
+case "$(uname -sm)" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'claude-agent-guard: unsupported XSH host: %s\n' "$(uname -sm)" >&2; exit 2 ;;
+esac
+XSH_MODULE_PATH=$root/tools/policy:$root/tools/subagent-bridge/src
+export XSH_MODULE_PATH
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/claude-agent-guard/main.xsh" -- "$@"

@@ -16,12 +16,6 @@
 {"name":"expert Token Pass route effort","changes":[["other-effort","rootRoutes.expert.vercel-ai-gateway.effort"]]}
 {"name":"expert OpenRouter route model","changes":[["set","rootRoutes.expert.openrouter.model","fixture-model"]]}
 {"name":"expert OpenRouter route effort","changes":[["other-effort","rootRoutes.expert.openrouter.effort"]]}
-{"name":"expert XFX OpenCode Go route model","changes":[["set","rootRoutes.expert.xfx.model","fixture-model"]]}
-{"name":"expert XFX OpenCode Go route effort","changes":[["other-effort","rootRoutes.expert.xfx.effort"]]}
-{"name":"expert XFX OpenCode Go route provider","changes":[["set","rootRoutes.expert.xfx.provider","gateway"]]}
-{"name":"expert XFX OpenCode Go route runtime","changes":[["set","rootRoutes.expert.xfx.runtimeVersion","9.9.9"]]}
-{"name":"expert XFX gateway route model","changes":[["set","rootRoutes.expert.1.model","fixture-model"]]}
-{"name":"expert XFX openrouter route model","changes":[["set","rootRoutes.expert.2.model","fixture-model"]]}
 {"name":"terminal scout model","changes":[["set","rootRoutes.scout.openrouter.model","fixture-model"]]}
 {"name":"terminal scout effort","changes":[["other-effort","rootRoutes.scout.openrouter.effort"]]}
 {"name":"terminal mechanic model","changes":[["set","rootRoutes.mechanic.openrouter.model","fixture-model"]]}
@@ -181,11 +175,14 @@
 {"name":"XFX scout profile write tool","changes":[["append","xfx.profiles.scout.tools","shell"]],"rejects":"XFX scout profile must stay read-only"}
 {"name":"XFX interactive profile without toolbox","changes":[["without","xfx.profiles.interactive.tools","toolbox"]],"rejects":"XFX profile toolbox scope disagrees"}
 {"name":"XFX interactive profile flag","changes":[["set","xfx.profiles.interactive.interactive",false]],"rejects":"XFX interactive flag disagrees"}
-{"name":"XFX profile unknown tool","changes":[["append","xfx.profiles.worker.tools","subagent"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX profile unknown tool","changes":[["append","xfx.profiles.worker.tools","fixture-tool"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX scout profile subagent tool","changes":[["append","xfx.profiles.scout.tools","subagent"]],"rejects":"XFX scout profile must stay a leaf"}
+{"name":"XFX worker profile without subagent","changes":[["without","xfx.profiles.worker.tools","subagent"]],"rejects":"XFX profile must allow subagent: worker"}
+{"name":"XFX gateway profile subagent tool","changes":[["append","xfx.profiles.gateway.tools","subagent"]],"rejects":"XFX profile must deny subagent: gateway"}
 {"name":"XFX profile missing","changes":[["remove","xfx.profiles.worker"]],"rejects":"Missing XFX profile: worker"}
 {"name":"XFX expert profile missing","changes":[["remove","xfx.profiles.expert"]],"rejects":"Missing XFX profile: expert"}
 {"name":"XFX expert profile provider","changes":[["set","xfx.profiles.expert.provider","gateway"]],"rejects":"XFX profile expert provider disagrees with its connection"}
-{"name":"XFX expert profile unknown tool","changes":[["append","xfx.profiles.expert.tools","subagent"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX expert profile unknown tool","changes":[["append","xfx.profiles.expert.tools","fixture-tool"]],"rejects":"Unknown XFX tool"}
 {"name":"XFX expert profile interactive flag","changes":[["set","xfx.profiles.expert.interactive",true]],"rejects":"XFX interactive flag disagrees for profile: expert"}
 {"name":"XFX OpenRouter profile","changes":[["set","xfx.profiles.openrouter-scout",{"tools":["read_file"],"interactive":false,"provider":"openrouter"}]],"rejects":"XFX profiles must cover"}
 {"name":"XFX OpenRouter projected","changes":[["set","xfx.openRouter.projected",false]],"rejects":"XFX OpenRouter route must be projected"}
@@ -233,3 +230,12 @@
 {"name":"XFX subscription connection profile","changes":[["set","xfx.connections.subscription.profileName","subscription2"]],"rejects":"Missing XFX profile: subscription2"}
 {"name":"XFX profile gateway provider","changes":[["set","xfx.profiles.gateway.provider","openrouter"]],"rejects":"XFX profile gateway provider disagrees with its connection"}
 {"name":"XFX profile directory","changes":[["set","xfx.profileDir","dotfiles/base/.fx/other"]],"rejects":"Invalid XFX profile directory"}
+{"name":"XFX direct endpoint","changes":[["set","xfx.direct.baseUrl","https://fixture.example/v1"]],"rejects":"Invalid XFX direct endpoint"}
+{"name":"XFX direct connection endpoint","changes":[["set","xfx.connections.direct.baseUrl","https://fixture.example/v1"]],"rejects":"Invalid XFX direct endpoint"}
+{"name":"XFX direct connection key path","changes":[["set","xfx.connections.direct.keyPath","/xfx/private/.openai-api-key"]],"rejects":"Invalid XFX direct key path"}
+{"name":"XFX direct default model","changes":[["set","xfx.direct.model","gpt-6-luna"]]}
+{"name":"XFX direct default effort","changes":[["other-effort","xfx.direct.effort"]]}
+{"name":"XFX direct role scout model","changes":[["set","xfx.direct.roles.scout.model","gpt-6.2-sol"]],"rejects":"XFX direct scout and mechanic roles must use gpt-6-luna"}
+{"name":"XFX direct role worker model","changes":[["set","xfx.direct.roles.worker.model","gpt-6-luna"]],"rejects":"XFX direct worker and expert roles must use gpt-6.2-sol"}
+{"name":"XFX direct role worker effort","changes":[["set","xfx.direct.roles.worker.effort","low"]]}
+{"name":"XFX direct profile provider","changes":[["set","xfx.profiles.openai.provider","opencode-go"]],"rejects":"XFX profile openai provider disagrees with its connection"}

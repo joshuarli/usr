@@ -30,12 +30,12 @@ pure statuses(fallback: CapabilityStatus, overrides: Map[CapabilityStatus]) -> M
 }
 
 pure parents(path: Str) -> Map[Str] {
-  {claude: path, codex: path, pi: path}
+  {claude: path, codex: path}
 }
 
 ## Every capability, in display order. The bridge operations belong to its registered parents only.
 export pure capabilities() -> List[Capability] {
-  let bridge = statuses(Unsupported, {claude: Verified, codex: Verified, pi: Verified})
+  let bridge = statuses(Unsupported, {claude: Verified, codex: Verified})
   [
     Capability(
       id: "contract", label: "Contract", detail: "Loads a generated instruction projection at session start.",
@@ -48,8 +48,8 @@ export pure capabilities() -> List[Capability] {
     ),
     Capability(
       id: "native", label: "Native", detail: "Has a pinned native child path with model and effort mapping.",
-      status: statuses(Unsupported, {claude: Manual, codex: Manual, opencode: Manual, devin: Manual, antigravity: Manual, copilot: Manual, pi: Verified, deepseek: Unverified}),
-      evidence: {pi: "dotfiles/pi-host-test.xsh"},
+      status: statuses(Unsupported, {claude: Manual, codex: Manual, opencode: Manual, devin: Manual, antigravity: Manual, copilot: Manual, deepseek: Unverified}),
+      evidence: {},
     ),
     Capability(
       id: "lane", label: "Lane", detail: "Registers a durable lane and records its final acceptance check.",
@@ -71,7 +71,7 @@ export pure capabilities() -> List[Capability] {
     Capability(
       id: "history", label: "History", detail: "Reads a retired transcript for cross-harness recovery.",
       status: statuses(Manual, {claude: Verified, codex: Verified, pi: Verified, opencode: Verified, devin: Verified, antigravity: Verified, copilot: Unsupported, grok: Unsupported}),
-      evidence: {...parents(SESSION_TEST), opencode: SESSION_TEST, devin: SESSION_TEST, antigravity: SESSION_TEST},
+      evidence: {...parents(SESSION_TEST), pi: SESSION_TEST, opencode: SESSION_TEST, devin: SESSION_TEST, antigravity: SESSION_TEST},
     ),
     Capability(
       id: "mail", label: "Mail", detail: "Receives mail at a turn boundary automatically, or has a documented polling step.",

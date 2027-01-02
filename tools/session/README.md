@@ -240,6 +240,191 @@ The `xd-fixture-cli.sh` and `xfx-fixture-observe.sh` test fixtures model the
 landed XD operator CLI and producer boundary for scratch-home backup/restore
 and unresolved-effect tests without a live `xd.xsh` or `xfx` binary.
 
+## Worker records MCP adapter
+
+`tools/session/records_mcp.xsh` (run as `sh tools/session/records-mcp.sh`) is a thin read-only
+MCP server for the bridge-free witness: it answers `worker_list`,
+`worker_status` and `worker_receipts` from XFX and XD durable records with no
+bridge execution engine and no `.work/worker-bridge` state. The XFX child,
+XFX journal and XD store readers it shares with the bridge's durable
+`inspect`/`watch`/`campaign` reporting live in `tools/session/xd_records.xsh`;
+this file keeps the MCP protocol, tool schemas and result projection. It speaks
+line-delimited JSON-RPC 2.0 MCP on standard input and output: `initialize`,
+`notifications/initialized`, `ping`, `tools/list` and `tools/call`. Successes
+return `{content: [{type: "text", text: <JSON>}]}`; failures return the same
+with `isError: true` and text `Error: <message>`. Failures are classified as
+invalid arguments, missing resource, dependency failure or corrupt record,
+and rendered to text once at that MCP boundary. An unknown tool is JSON-RPC
+error `-32602`, an unknown method `-32601`.
+
+It reads only these sources, resolved from the environment it is given:
+
+- `FX_HOME` (default `$HOME/.fx`, with `HOME` required for defaults): child
+  records at `sessions/v2/<session>/child.json` (the workspace match uses the
+  resolved `cwd` against the record's `workspace`). `worker_list` lists the
+  session directories whose `child.json` exists; a corrupt record anywhere
+  fails the list (all-or-nothing). Records are validated as XFX `v: 1`
+  records: foreign versions, missing or mistyped fields and unknown state or
+  route-status values are errors, not defaults. Missing `sessions/v2` is an
+  MCP error.
+- `XFX_STATE_HOME` (default `$HOME/.local/state/xfx`) and `FX_HOME`: passed to
+  `XFX_EXEC observe --json --session <session>` (or `xfx` on `PATH`) and
+  validated through `tools/session/observe.xsh` as `session.observe/v1`; the
+  usage rows and totals come from this document. A missing session is an MCP
+  error for `worker_receipts`; `worker_list` reports `totals: null` for a
+  child with no journal, segment or checkpoint in either store yet.
+- `XFX_XD_STORE`, else `XD_STATE_HOME/fleet.sqlite` (with `XDG_STATE_HOME/xd`
+  and `$HOME/.local/state/xd` defaults): the XD delegation store. A missing
+  store file is an MCP error. `interactive.sqlite` is not read.
+- `XD_SRC` naming the XD checkout (`<XD_SRC>/xd.xsh` runs through the current
+  XSH runtime with `XSH_MODULE_PATH=<XD_SRC>`), else `xd.xsh` on `PATH`. It
+  runs `xd.xsh observe <store> --jsonl` and `xd.xsh show <store> <task>`
+  (read-only XD commands; `show` briefly takes XD's store gate sidecar and
+  starts no owner; the SQLite file is never opened directly). XD records are
+  consulted when the child record names `worker` or `lease_epoch`, and only
+  the named tasks are validated: `observe` lines must be JSON objects with a
+  `task_id`; the named task's element must match the `session.observe/v1`
+  task shape, `xd.worker` or `xd.lease` kind and version 1, and its `show` row
+  must carry the same task id and kind, task phase, verdict and a `v: 1`
+  worker or lease state. A task with both a checkpoint and an outcome is
+  corrupt. The lease of a worker is its recorded `lease`, else the first
+  `<lease>` segment of its `<lease>/<worker>` task id.
+
+`HOME` supplies the defaults above; `XFX_EXEC` overrides the `xfx` executable.
+Every tool requires the FX_HOME child store, the XD store and the XD command;
+`worker_list` and `worker_receipts` also require the XFX observe executable.
+
+All three tools take an optional `cwd` (resolved workspace, default the
+server's working directory); `worker_status` and `worker_receipts` require
+`session_id`, which must match `[A-Za-z0-9][A-Za-z0-9_-]{0,127}` and is
+checked before any store is opened. Unknown arguments are rejected.
+
+- `worker_list(cwd?)` returns `{workspace, source, workers}`. Each worker row
+  has `session`, `state`, `owner`, `parent`, `owner_history`
+  (`[{session, at}]`), `worktree`, `branch`, `lease`, `lease_epoch`, `worker`,
+  `route` (`{provider, model, effort}` or null), `worker_phase`,
+  `worker_verdict` and `totals`. Rows are the child records whose recorded
+  `workspace` equals `cwd`, sorted by session id.
+- `worker_status(cwd?, session_id)` returns `{session, workspace, state,
+  owner, parent, owner_history, lineage: {parent, relation}, pending_question,
+  steers, pending_steers, route, route_status, worktree, branch, lease,
+  lease_record, worker, worker_record, source}`. `pending_question` is
+  `{id, text, asked_at}` while unanswered and null otherwise. `steers` is the
+  recorded `steer_count` and `pending_steers` the queued notes. `lease_record`
+  is `{task_id, kind, phase, verdict, state, epoch, awaiting, holder, target,
+  base, branch, writable, refused, claimed_at, effects}` from the `xd.lease`
+  record (`state` is `held` or `free`; `awaiting` is the next command key
+  number). `worker_record` is `{task_id, kind, phase,
+  task_phase, verdict, pid, start, exit, effects}` from the `xd.worker`
+  record: `phase` is the worker state (`running`, `exited`, `stopped`,
+  `cancelled`, `failed`), `task_phase` the XD task phase (`ready`,
+  `sleeping`, `performing`, `closing`, `done`), `pid` and `start` the recorded
+  identity, `verdict` the XD task verdict and `exit` the exit status when
+  recorded.
+- `worker_receipts(cwd?, session_id)` returns `{session, workspace, rows,
+  totals, xd, source}` where `xd` is `{store, lease, worker}` with the same
+  lease and worker records (null when the child has none). Each usage row is
+  `{request_id, purpose, status, model, effort, input_tokens, output_tokens,
+  reasoning_tokens, cache_read_tokens, cache_write_tokens, unknown}` copied
+  from the XFX observation; `purpose` is `primary`, `auxiliary`, `compaction`,
+  `aborted` or `interrupted`, and `status` is `completed`, `aborted`,
+  `interrupted` or `failed`. `totals` has `calls`, the five token sums,
+  and `unknown` (per-field count of null values). A token sum adds only rows
+  that report the field and is `null` when none do; `totals` equals the sum of
+  `rows` and never fills a null with zero.
+
+It is read-only: it never starts, signals, steers or resumes a worker, writes
+no state, reads no bridge state or `harnesses.json` switch, and does not
+require `subagent-bridge: true`. No generated harness MCP configuration
+registers this adapter while the bridge is off; start it explicitly from a
+checkout (`sh tools/session/records-mcp.sh`), or point a harness MCP entry at
+that command when you want the inspection tools in a session. `sh tools/xfx-adoption-witness-mcp/test.sh`
+(`check:xfx-adoption-witness-mcp`) drives it over stdio against a scratch
+FX_HOME and a real XD store with `xd.lease`/`xd.worker` records, including a
+`harnesses.json` with `subagent-bridge: false`.
+
+`sh tools/xfx-adoption-witness/test.sh` (`check:xfx-adoption-witness`,
+[tools/xfx-adoption-witness](../xfx-adoption-witness/README.md)) is the
+end-to-end bridge-free witness: it extracts a real packaged XFX archive
+(`XFX_REAL_ARTIFACT`, else `~/repos/xfx/out/xfx-darwin-arm64.tar.xz`, and skips
+when absent or built without `integrations/xd`), starts two scoped XD-leased
+children through the packaged `xfx` and a loopback provider, kills the parent,
+has a second parent session recover ownership, answer, steer, wait and cancel,
+and then reads the durable receipts through this adapter with the archive's
+own `xd/` directory as `XD_SRC`.
+
+## Boss CLI adapter
+
+`tools/session/boss_adapter.xsh` (execute layer `tools/session/boss_command.xsh`, XFX-side helper
+`tools/session/boss_xfx.xsh`) serves Boss's `subagent-bridge` CLI contract
+(`boss/boss/bridge.xsh`) over XFX child records (`$FX_HOME/sessions/v2/<id>/child.json`) and XD
+delegation records (`tools/session/xd_records.xsh`) with no bridge engine and no
+`.work/worker-bridge` state. When `harnesses.json` has `subagent-bridge: false`, the
+`dotfiles/base/.local/bin/subagent-bridge` shim dispatches Boss's contract verbs to it:
+`campaign list --json [ROOT...]`, `campaign ack ID...`, `status`/`cancel`/`reply`/`steer`/`resume`
+on 32-hex XFX child ids, and a `start` carrying `USR_BRIDGE_PARENT_ID`. With the bridge switch on,
+and for legacy `usrw_…` sessions, `campaign wait`, plain `campaign list` or a `start` without
+Boss's parent key, the shim keeps the legacy bridge programs. The adapter reads no `harnesses.json`
+switch.
+
+- `campaign list --json [ROOT...]` (roots also from `WORKER_CAMPAIGN_ROOTS`) lists each root's XFX
+  children whose recorded workspace belongs to the repository (worktree or repository root, matched
+  by Git common dir) as the snapshot entries Boss reads: `id`, `admitting_parent` (the child
+  record's `parent`, set from `USR_BRIDGE_PARENT_ID` at `start`), `worktree`, `base_revision`,
+  `execution_state`, `attention`, `pending_questions` and the report fields below. The listing is
+  read-only.
+- `status CWD ID` reconciles a child that links an XD worker through the XD delegation CLI
+  (`xd_delegate_cmd.xsh -- status STORE FX_HOME ID`: one poll observation and the lease release
+  when the worker ended at its holder and epoch, as XFX's own `subagent status` does), then reads
+  the durable records and answers Boss's `Report` keys: `state`, `attention`, `pending_questions`,
+  `last_assistant_text`, `acceptance_claim`, `stopped_on`, `incomplete_reason`, `reason`, `error`,
+  `changed_paths`, `out_of_scope_paths`, `commits_since_base` (plus `id`, `admitting_parent`,
+  `worktree`, `base_revision`, `execution_state`, `head`, `head_unchanged`, `head_on_lane`,
+  `title`, `backend`, `model`, `effort`, `observed_at`, `last_activity`, `xd_lease`, `xd_worker`).
+  An unknown id exits 1 with `no session record at <path>`, and `CWD` must belong to the child's
+  repository. States keep the bridge words: `queued`; `running` (a `question` child is `running`
+  with attention `needs_attention` and `pending_questions` `[{id, reason: "question", body}]`);
+  `succeeded`; `incomplete` (no `ACCEPTANCE: met` and no valid `STOPPED_ON` stop); `cancelled`;
+  `failed`; `interrupted`. A child that ended (`failed`, `interrupted` or `cancelled`) while its
+  XD `xd.lease` is still `held` is a held lane: `blocked_admission` when no worker or runner ever
+  started, `blocked_fallback` when XFX exhausted its routes or recorded a `fallback_detail`,
+  otherwise `blocked_partial_work`. Attention is `active` while `queued`/`running`, `finished` for
+  settled states, `gone` for `interrupted`, and `needs_attention` for a pending question or a held
+  lane.
+- `cancel CWD ID` answers Boss's `Release` `{released, note}`. A held lane releases its XD lease
+  with `xd_delegate_cmd.xsh -- release STORE FX_HOME ID`; an active child is cancelled through the
+  XFX `subagent` cancel surface (`session.child.cancel`, which stops a recorded runner or XD
+  worker by identity and releases the lease when it ends at its holder and epoch), with a still-held
+  lease released the same way; an ended lane releases a held lease or answers `released: false`
+  with a note.
+- `start ROOT TITLE TIER SCOPE_JSON_FILE BRIEF_FILE` validates the scope (`base_revision`,
+  `writable_paths` — empty only for a scout, non-empty for writers —, `acceptance_proof`,
+  `attempt_limit`, `stop_on`) and reads `USR_BRIDGE_PARENT_ID` as the child's `parent` (`unknown`
+  when absent, refused when invalid). It calls the installed XFX release's `subagent` start surface
+  (`composition.child.perform` with the tier profile settings from
+  `$FX_HOME/profiles/<tier>/settings.json`, `home` = `$FX_HOME`, and `admission` = worktree `ROOT`
+  plus the scope fields). The child prompt is `TITLE`, a blank line and `BRIEF`.
+- `reply CWD ID QID REPLY_FILE`, `steer CWD ID NOTE_FILE` and `resume CWD ID FEEDBACK_FILE` call
+  the XFX `subagent` answer, steer and background-resume surfaces (`session.child.answer_question`,
+  `session.child.request_steer`, and `composition.child.perform` `start` with `session` using the
+  profile matching the recorded effort: `low` → `scout`, `max` → `expert`, else `worker`).
+- `campaign ack ID...` records the ids in `$XDG_STATE_HOME/worker-campaign/acked` (private modes,
+  merged and sorted under a lock) and prints nothing; the positional verbs validate their
+  arguments and print one JSON answer (or one `subagent-bridge: Error:` line and exit 1).
+
+Mutations run `tools/session/boss_xfx.xsh` under the installed release's own runtime (`bin/xsh`
+with `src`, `modules` and `xd` on `XSH_MODULE_PATH`) and call
+`integrations/xd/src/xd_delegate_cmd.xsh` the same way. The release resolves from `XFX_EXEC`
+(default `xfx` on `PATH`; a sync-managed `~/.local/bin/xfx` launcher's `exec '<install>/xfx'`
+target is read) and must contain `bin/xsh`, `src/entry_subagent.xsh`, `modules`, `xd` and
+`integrations/xd/src`. Readers use `tools/session/xd_records.xsh` with `FX_HOME` child records,
+`XFX_STATE_HOME`, `XD_STATE_HOME`, `XFX_XD_STORE` (else `$XD_STATE_HOME/fleet.sqlite`) and
+`XD_SRC` (else `xd.xsh` on `PATH`). Boss workers run with XFX `full-access` permission mode
+because a background child has no interactive prompt and its write bound is the XFX worktree
+admission. `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh bridge-boss-contract` runs the six
+contract cases against real XFX child records and an XD store built from the pinned release
+archive (`dotfiles/xfx_pin.xsh`); no XFX checkout is required.
+
 ## Checks
 
 ```sh

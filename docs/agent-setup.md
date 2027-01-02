@@ -37,13 +37,13 @@ River uses the first entry in DeepSeek's `contextWindows` as the default for thr
 
 **River Pilot:** River runs DeepSeek-V4.1-Flash at `max` for threads and reviewers. Its generated contract is the lean one with River's own delegation, worktree and search rules. Sync links that contract and the settings files River reads but the owner does not edit in the app: `connections.toml` (sentry's tailnet address only), `updates.toml`, `worktree-cleanup.toml` and `review-effort.toml`, all under `dotfiles/darwin/.config/river-pilot/`. River rewrites `config.toml` and its installer writes the LaunchAgent, so `sync doctor` checks them instead and prints the command that restores a drifted key. The LaunchAgent must set `SHELL=/bin/zsh`, because the daemon runs commands through `$SHELL` and `ish` refuses to run scripts. Its `PATH` must also include `~/.local/bin`: `search` starts `rg` from the daemon's own `PATH`, and setting `SHELL` alone does not make it findable. Threads persist: `cleanup-sessions` does not touch River.
 
-**Native delegation:** when the root `harnesses.json` switch `subagent-bridge` is false, all enabled harnesses use native subagents directly. `make toggle-subagent-bridge` flips that one switch, regenerates instructions and MCP configuration, and stages the changes. When the bridge is enabled globally, `USR_DELEGATION=native` still selects native delegation for a host or session; it cannot reenable a globally disabled bridge. Claude and Codex retain their explicit native tier mappings. Native writers receive worktree, base revision, writable paths and acceptance proof in their brief, with no bridge registration prerequisite while disabled.
+**Native delegation:** when the root `harnesses.json` switch `subagent-bridge` is false, enabled harnesses use their native subagents directly and no bridge MCP registration is generated; XFX sessions delegate through the native `subagent` tool with worktree admission (`subagent start` with `writable_paths`, `acceptance_proof` and `stop_on`), `wait`/`answer`/`steer`/`cancel`/`resume` and durable XFX/XD records. `make toggle-subagent-bridge` flips that one switch, regenerates instructions and MCP configuration, and stages the changes. When the bridge is enabled globally, `USR_DELEGATION=native` still selects native delegation for a host or session; it cannot reenable a globally disabled bridge. Claude and Codex retain their explicit native tier mappings. Native writers receive worktree, base revision, writable paths and acceptance proof in their brief, with no bridge registration prerequisite while disabled. The read-only records adapter stays an explicit checkout command, `sh tools/session/records-mcp.sh` (`worker_list`, `worker_status`, `worker_receipts`), and is not registered as a harness MCP server.
 
 **Routing coverage:** instruction profiles and enabled harnesses share [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md), except Devin, which uses its native orchestration in both free and Fusion modes. The skill exits early in Devin; its generated routes and native-parent rules govern the other harnesses. This is instruction policy, not an interception hook. `decide` is advisory only and is not part of Devin delegation.
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `openai/gpt-6.3-astra` (`medium`), Pi `opencode-go/deepseek-v4.1-flash` (`max`), Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), then the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The `pi-codex-api` bridge route spends direct OpenAI API credits. It limits the requests of each turn, leaves the spending limit to the OpenAI key, and permits Astra only as its pinned expert model and effort. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. The FX worker runtime adds FX routes to scout, mechanic and worker; they fail closed when the pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+The shared bridge is disabled in harnesses.json; enabled harnesses use their native subagents directly, without bridge probes, worker routes or lane registration. XFX sessions delegate through the native `subagent` tool with worktree admission (`subagent start`), wait for completion or a `question` and reply with `subagent answer`, and `steer`, `cancel`, `resume`, `status` or `list` stored children; children are leaves, XFX owns pre-edit provider fallback, and durable records are read with `xfx observe --json`, `session-inspect inspect xfx <ID>` and the read-only `sh tools/session/records-mcp.sh` adapter. XFX tier profiles pin `opencode-go/deepseek-v4.1-flash`: scout `low`, mechanic `high`, worker `high`, expert `max`. The direct OpenAI API-credit route stays enabled behind `pi-codex-api` and `xfx`: `xfx-codex-api` and `xfx-codex-api-interactive` run it natively on XFX's generated `openai` profile, with the vault key in a 0600 file and the strict `gpt-6-luna` and `gpt-6.2-sol` model allowlist plus expert-only `gpt-6.3-astra` at medium. If a harness has no native subagent capability, the parent does the work. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
@@ -68,14 +68,14 @@ An enabled switch means configuration and routing participation, not that every 
 | Harness | Switch | Contract | Bridge | Native | Lane | Supervision | Control | Handoff | History | Mail |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | on | verified | verified | manual | manual | verified | verified | verified | verified | verified |
-| Codex | on | verified | verified | manual | manual | verified | verified | verified | verified | manual |
-| Pi | on | manual | verified | verified | manual | verified | verified | verified | verified | manual |
+| Codex | off | verified | verified | manual | manual | verified | verified | verified | verified | manual |
+| Pi | off | manual | unsupported | unsupported | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode Go | on | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 | Devin | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | Antigravity | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | Copilot CLI | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | unsupported | manual |
-| FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
+| FX | off | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | Grok Build | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 | Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | DeepSeek Harness | off | manual | unsupported | unverified | unsupported | unsupported | unsupported | unsupported | manual | manual |
@@ -91,17 +91,12 @@ An enabled switch means configuration and routing participation, not that every 
 | Codex | Contract | `dotfiles/instructions-test.xsh` |
 | Claude Code | Bridge | `dotfiles/bridge-mcp-test.xsh` |
 | Codex | Bridge | `dotfiles/bridge-mcp-test.xsh` |
-| Pi | Bridge | `dotfiles/bridge-mcp-test.xsh` |
-| Pi | Native | `dotfiles/pi-host-test.xsh` |
 | Claude Code | Supervision | `dotfiles/bridge-sessions-test.xsh` |
 | Codex | Supervision | `dotfiles/bridge-sessions-test.xsh` |
-| Pi | Supervision | `dotfiles/bridge-sessions-test.xsh` |
 | Claude Code | Control | `dotfiles/bridge-worker-test.xsh` |
 | Codex | Control | `dotfiles/bridge-worker-test.xsh` |
-| Pi | Control | `dotfiles/bridge-worker-test.xsh` |
 | Claude Code | Handoff | `dotfiles/bridge-worker-test.xsh` |
 | Codex | Handoff | `dotfiles/bridge-worker-test.xsh` |
-| Pi | Handoff | `dotfiles/bridge-worker-test.xsh` |
 | Claude Code | History | `tools/session/tests/test.sh` |
 | Codex | History | `tools/session/tests/test.sh` |
 | Pi | History | `tools/session/tests/test.sh` |
@@ -155,7 +150,7 @@ fx is installed by default (or alone via `sh sync tools fx`) from the pinned, ch
 
 fx uses `auto` permissions; the custom connection has no separate Gateway reviewer pin, so permission reviews use the selected `deepseek-v4.1-flash` model. It loads project instructions, disables generated titles and binary auto-upgrades, and keeps OpenCode Go as the default (the optional native AI Gateway connection uses `AI_GATEWAY_API_KEY`; see [Token Pass](token-pass.md)); `docs/mail.md` covers its lack of `agent-mail` registration. This is not a sandbox: verify fx's state/auth access before placing it in `sbx`. `~/.fx/sessions/` and credentials remain local. `/resume-session fx <ID>` does an exact, read-only file handoff where possible, while `fx resume <ID>` resumes the original conversation. Use `fx status --json`, `fx doctor`, and `fx usage` for diagnosis and bills.
 
-**XFX and XD adoption (2026-12-26):** the [XFX + XD adoption campaign](roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) targets retiring FX, Pi and Codex as runtime dependencies while keeping Claude Code native. The pinned XFX installer supports [interactive Stencil Glimmer](sync.md#stencil-glimmer-in-xfx), managed uninstall and rollback. It also provides a read-only presence and version probe in `sh sync plan` and `sh sync doctor`, a read-only auth probe (`xfx status --json`, plus the selected broker’s `xfx subscription status --json` or `xfx stencil status --json`, printing only safe state and no account or credential data), the switch's generated capability row and resume command (`xfx ask --resume <ID> -- <PROMPT>`), and the off-by-default `xfx-worker` bridge route: with `xfx`, `opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`, `mechanic`, `worker` and `expert` (expert admits the XFX OpenCode Go, gateway and OpenRouter routes at `max` ahead of its Pi routes, never the subscription route, and with any of `xfx`, `opencode-go` or `xfx-worker` off expert keeps its Pi-only routes). The worker runs the pinned `xfx acp` artifact over stdio under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy that holds the OpenCode Go token (the worker is keyless and never sees it); resume tokens bind the worktree, settings and pin, a mid-turn SIGKILL abandons the pending turn without replay, `xfx observe --json` reports `lifecycle` `interrupted`, and rollback is disabling `xfx-worker`. Typed XFX routes ride behind the same base switches: the `gateway` (Vercel Token Pass) route resolves only while `vercel-token-pass` is on, the `openrouter` ZDR route only while `openrouter` is on, and the opt-in `xfx-subscription` route only while `xfx-subscription` is on (off by default alongside `xfx` and `xfx-worker`). The `gateway` and `openrouter` routes pin the single `deepseek/deepseek-v4.1-flash-1214` checkpoint at `low`/`high`/`max` tier effort; their generated profiles name absolute placeholder key paths (`XFX_TOKEN_PASS_KEY_PATH`, `XFX_OPENROUTER_KEY_PATH`) and never key material (XFX fails closed when the key file is missing, shared or badly shaped, and OpenRouter requests carry strict producer-side ZDR and spend gates), the bridge also admits the `gateway` and `openrouter` routes when their switches are on, pins the checkpoint and tier effort, records `xfxGateway`/`xfxOpenRouter` in the immutable admission plan, and materializes each key as one token in a mode-0600 file inside a mode-0700 directory outside the worker's `FX_HOME` (removed at teardown; missing or malformed keys fail closed before launch; the same-uid shell tool can still read the path named in settings, analogous to the CG-03 residual). The subscription route pins one exact model (`XFX_SUBSCRIPTION_MODEL`, `gpt-5` provisionally until the parked G2 entitlement discovery names the account's model) at `high` effort and policy-owned local budgets: 1000 agent steps emitted as `max_agent_steps` and capped by XFX, and a 4-hour bridge wall deadline enforced by the bridge; the typed policy also carries 256 tool-call, 128000 output-token (including reasoning), 2-attempt and 2-continuation bounds that are recorded in the job and receipt as policy data only (no tool-call or output counter exists, and attempts/continuations still use the generic session scope); the generated subscription profile uses broker auth with the `http://127.0.0.1:0/v1` loopback placeholder the launcher replaces with its ephemeral broker port, and trusted credentials stay in XFX's own `$XFX_STATE_HOME/subscription/credentials.json`, never in generated config. Subscription plan limits and quota events stay separate from API billing and unknown usage stays unknown. All three switches remain off by default and nothing changes the FX default, the Pi fallback, Codex installs or their pins until the principal approves. Generated XFX profiles live at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,expert,interactive,gateway,openrouter,subscription}/settings.json` from the typed `xfx` policy, and each worker run gets a private `FX_HOME` holding the generated settings with the loopback proxy endpoint substituted, a `hooks.json` wiring the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop and the `agent-goal` Stop handler for the pi-goal continuation mapping with its approved `hooks-trust.json`, the agent-mail and goal `mcp.json`, and `.agents/instructions`; `agent-goal` (`tools/agent-goal/`) provides the pi-goal `create_goal`/`get_goal`/`update_goal` MCP tools, the Stop-hook continuation accounting and owner `status`/`pause`/`resume`/`clear` commands, and the generated non-scout profiles allow the three `mcp_goal_*` tools and six `mcp_agent-mail_*` tools; with `xfx` enabled `sh sync` registers agent-mail in `~/.fx/profiles/interactive/mcp.json`. The frozen acceptance corpus is [xfx-xd-retirement-corpus.json](xfx-xd-retirement-corpus.json); XD integration and the live subscription sign-in, entitlement discovery and bounded live checks remain open.
+**XFX and XD adoption (2026-12-26):** the [XFX + XD adoption campaign](roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) targets retiring FX, Pi and Codex as runtime dependencies while keeping Claude Code native. The pinned XFX installer supports [interactive Stencil Glimmer](sync.md#stencil-glimmer-in-xfx), managed uninstall and rollback. It also provides a read-only presence and version probe in `sh sync plan` and `sh sync doctor`, a read-only auth probe (`xfx status --json`, plus the selected broker’s `xfx subscription status --json` or `xfx stencil status --json`, printing only safe state and no account or credential data), the switch's generated capability row and resume command (`xfx ask --resume <ID> -- <PROMPT>`), and the off-by-default `xfx-worker` switch, which gates the opt-in durable XD lane (`subagent-bridge xd-run`/`xd-drive` with `xfx` and `opencode-go`). The bridge admits no XFX worker route: XFX sessions delegate through the native `subagent` tool, and the generated native profiles pin each tier's child turns (`subagent` block, 100 steps, 3600-second timeout; `interactive` uses the `worker` pin), while `scout` stays a read-only leaf. Generated XFX profiles live at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,expert,interactive,gateway,openrouter,subscription,stencil,openai}/settings.json` from the typed `xfx` policy; the `openai` profile is the direct OpenAI API-credit route described under [`xfx-codex-api`](#xfx-codex-api-xfx-native-direct-api-credit-runs); the dedicated-key `gateway`, `openrouter` ZDR, `subscription` and `stencil` pins remain policy data for native XFX profiles and `usage routing`, with `gateway` and `openrouter` naming absolute placeholder key paths (`XFX_TOKEN_PASS_KEY_PATH`, `XFX_OPENROUTER_KEY_PATH`) and never key material (XFX fails closed when the key file is missing, shared or badly shaped, and OpenRouter requests carry strict producer-side ZDR and spend gates). The subscription pin records one exact model (`XFX_SUBSCRIPTION_MODEL`, `gpt-5` provisionally until the parked G2 entitlement discovery names the account's model) at `high` effort and policy-owned local budgets (1000 agent steps, a four-hour wall bound, and 256 tool-call, 128000 output-token, 2-attempt and 2-continuation bounds kept as policy data); its generated profile uses broker auth with the `http://127.0.0.1:0/v1` loopback placeholder, and trusted credentials stay in XFX's own `$XFX_STATE_HOME/subscription/credentials.json`, never in generated config. Subscription plan limits and quota events stay separate from API billing and unknown usage stays unknown. The durable XD lane drives the XFX xd driver through `xd_owner.xsh` and `xfx_provider_proxy.xsh` on the opencode-go route and records a Report per call. `agent-goal` (`tools/agent-goal/`) provides the pi-goal `create_goal`/`get_goal`/`update_goal` MCP tools, the Stop-hook continuation accounting and owner `status`/`pause`/`resume`/`clear` commands; the generated non-scout profiles allow the three `mcp_goal_*` tools and six `mcp_agent-mail_*` tools, and with `xfx` enabled `sh sync` registers agent-mail in `~/.fx/profiles/interactive/mcp.json`. On main all three switches remain off by default and nothing changes the FX default, the Pi fallback, Codex installs or their pins until the principal approves; the retirement branch ships the candidate configuration with `xfx` and `xfx-worker` on, `fx`, `fx-worker`, `pi` and `codex` off and the direct OpenAI API-credit route kept (`pi-codex-api`), and waits for the principal's G6/G7 approval before merge. The frozen acceptance corpus is [xfx-xd-retirement-corpus.json](xfx-xd-retirement-corpus.json); XD integration and the live subscription sign-in, entitlement discovery and bounded live checks remain open.
 
 When enabled, the [Pi SDK + pi-subagents bridge](../tools/subagent-bridge/README.md) owns approved routes, durable worker state and typed native Pi nesting. Parents retain worktree scope, independent proof, diff review and integration. The CLI executors are leaves. Muse Contributor routes allow Meta to use prompts, code and outputs for training. [Pi setup](pi.md) covers pinned release installation and authentication; [agent mail](mail.md) covers cross-session and cross-host coordination.
 
@@ -403,6 +398,86 @@ prompt isolation, private file permissions, failure propagation and real signals
 The actual Pi SDK fixture supplies synthetic Responses SSE for a parent/native
 worker/parent sequence and checks forbidden delegation before any worker
 request. It does not verify the API key, account entitlement, or real credit use.
+
+### xfx-codex-api: XFX-native direct API-credit runs
+
+The XFX-native counterpart of the retained direct API-credit route is
+`xfx-codex-api` for one-shot jobs and `xfx-codex-api-interactive` for the XFX
+terminal UI. Both run the pinned XFX against OpenAI's ordinary Responses API
+using the same `CODEX_API_KEY` vault entry and are gated by the retained
+`pi-codex-api` switch plus the `xfx` harness switch in
+[`harnesses.json`](../harnesses.json); the Pi launchers above stay available
+until the XFX route is qualified and the owner approves the replacement.
+
+```sh
+vault set CODEX_API_KEY
+xfx-codex-api 'Review and fix the failing tests'
+xfx-codex-api --model gpt-6-luna --effort low --role mechanic 'Rename the helper'
+xfx-codex-api-interactive
+xfx-codex-api-interactive --continue
+xfx-codex-api-interactive --list-models
+```
+
+The generated `openai` profile at
+`dotfiles/base/.fx/profiles/openai/settings.json` declares the provider
+connection `openai` with protocol `openai-responses` at
+`https://api.openai.com/v1`, a placeholder credential path
+(`/xfx/trusted/.openai-api-key`; never key material), the model allowlist
+gpt-6-luna (context 200000, low/medium/high), gpt-6.2-sol (258400,
+low/medium/high) and expert-only gpt-6.3-astra (258400, medium) with empty
+`reasoning_efforts` entries, and the native subagent route pinned to the direct
+provider. The launcher defaults to `gpt-6.2-sol` at `medium` on the `worker`
+role; `scout` is read-only Luna, `mechanic` is coding Luna, `worker` and
+`expert` are Sol, and only `expert` may select Astra at medium. The prohibited
+model families are refused before vault opens, the interactive model picker
+omits Astra, and XFX refuses any undeclared model or `max` effort at its own
+boundary. There is no god tier and no automatic escalation.
+
+The batch launcher requires a clean Git worktree, validates the pinned XFX
+(`USR_XFX_EXEC` overrides the binary for fixtures), reads `CODEX_API_KEY` from
+vault in the foreground, and writes the key only to a mode-0600 absolute
+regular file inside a private mode-0700 per-job XFX home with the private
+`settings.json`; the key is never placed in the child environment, logs or
+output, every captured stream is redacted, and the private home is removed at
+exit. Inherited OpenAI, Codex, Pi, Azure, Anthropic, FX and XFX variables, Node
+preload paths and the terminal resume token are stripped. Batches run
+`xfx ask --json --no-save` bounded by XFX's 300-second ask timeout and 200 model
+steps (`XFX_DIRECT_MAX_AGENT_STEPS`), report receipt tokens (no dollar estimate)
+and the final Git summary, and keep a mode-0600 redacted JSONL log under
+`.work/logs/`. The interactive launcher keeps resumable sessions under
+`$XDG_STATE_HOME/xfx-codex-api` (default `~/.local/state/xfx-codex-api`), writes
+per-launch settings and a temporary key file, and removes both at exit.
+`--list-models`, `--help` and `--version` never unlock vault.
+
+`USR_XFX_DIRECT_BASE_URL` accepts only the pinned endpoint or a loopback
+`http://127.0.0.1:<port>/v1` scripted-gateway replay URL, so qualification can
+drive the real launcher and XFX over a loopback Responses gateway. The
+request-shape fixture the XFX producer binds to is
+[`tools/xfx-adoption-direct-api/fixtures/request-shape.json`](../tools/xfx-adoption-direct-api/fixtures/request-shape.json);
+the `xfx-adoption-direct-api` check validates the generated profile, fixture
+and gateway offline, then runs the real-XFX cases when an XFX archive that
+ships XFX-8 is available (the pinned archive or `XFX_REAL_ARTIFACT`).
+
+XFX-8 is merged on XFX main (`3c1e9060`, docs `21abae9`) but no release is
+tagged yet, and the pinned 0.0.21 archive predates it, so the real-XFX cases
+skip on the pinned pin and the PI-13 / PI-14 ledger rows stay pending. The
+qualification passes all six cases (including the four real-XFX ones) with
+`XFX_REAL_ARTIFACT` naming the candidate darwin-arm64 archive built from that
+tree; two XFX gaps surfaced there: `xfx status --json`/`doctor` reject a
+profile containing the native `subagent` tool as an unknown tool, and the CLI
+reports an HTTP 401/403/429 as `turn failed (provider exchange failed)` without
+a typed stop code until its `provider_stop` pattern includes
+`provider request rejected (401|403|429)`. Known producer limits recorded in
+the fixture and ledger: XFX sends no `max_output_tokens` and no `service_tier`;
+there is no 200-request cap in the producer; 429 retries with a `try again in`
+hint are bounded to 3 (4 requests), fewer than the Pi transport's 12; the key
+file must be absolute mode-0600 regular (no pipe or fd); the decoder requires
+`response.model` to equal the requested model, so dated snapshot ids fail
+closed; and `xfx settings generate` does not emit a direct profile (usr writes
+it from typed policy). `tools/subagent-bridge/src/fx_acp_supervisor.xsh` also
+accepts `provider request rejected (401|403|429)` as a typed provider stop.
+Offline launcher tests live in `dotfiles/xfx-codex-api-test.xsh` and
+`dotfiles/xfx-codex-api-interactive-test.xsh`.
 
 ### Devin free and Fusion modes
 

@@ -47,23 +47,24 @@ pure mail_allows() -> Map[Str] {
   {[tool]: "allow" for tool in MAIL_MCP_TOOLS}
 }
 
-pure permissions(profile: data.XfxProfile, tier: Str) -> Map[Str] {
+pure permissions(profile: data.XfxProfile, tier: Str, name: Str) -> Map[Str] {
+  let child = if data.xfx_delegates(name) { "allow" } else { "deny" }
   if profile.interactive {
     return {
       "*": "deny", read: "allow", edit: "ask", bash: "ask", shell: "ask", terminal: "ask",
-      subagent: "deny", toolbox: "allow", web_fetch: "deny", web_search: "deny",
+      subagent: child, toolbox: "allow", web_fetch: "deny", web_search: "deny",
       ...goal_allows(), ...mail_allows(),
     }
   }
   if tier == "scout" {
     return {
       "*": "deny", read: "allow", edit: "deny", bash: "deny", shell: "deny", terminal: "deny",
-      subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny",
+      subagent: child, toolbox: "deny", web_fetch: "deny", web_search: "deny",
     }
   }
   {
     "*": "deny", read: "allow", edit: "allow", bash: "ask", shell: "ask", terminal: "ask",
-    subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny",
+    subagent: child, toolbox: "deny", web_fetch: "deny", web_search: "deny",
     ...goal_allows(), ...mail_allows(),
   }
 }
@@ -72,10 +73,15 @@ proc tier_of(pins: data.Pins, name: Str) -> Str {
   if name in pins.xfxWorker.tiers { name } else { "worker" }
 }
 
-proc encoded(profile: data.XfxProfile, provider: Str, model: Str, effort: data.Effort, connection: Map[Any], tier: Str, max_steps: Int?) -> Result[Str, Error] {
+proc encoded(profile: data.XfxProfile, name: Str, provider: Str, model: Str, effort: data.Effort, connection: Map[Any], tier: Str, max_steps: Int?) -> Result[Str, Error] {
   var document: Map[Any] = {
     schema: SCHEMA, provider: provider, models: {[provider]: model}, providers: {[provider]: connection},
-    effort: f"{effort}", tools: profile.tools, permission: permissions(profile, tier), interactive: profile.interactive,
+    effort: f"{effort}", tools: profile.tools, permission: permissions(profile, tier, name), interactive: profile.interactive,
+  }
+  if data.xfx_delegates(name) {
+    document["subagent"] = {
+      model: model, effort: f"{effort}", max_steps: data.XFX_SUBAGENT_MAX_STEPS, timeout_seconds: data.XFX_SUBAGENT_TIMEOUT_SECONDS,
+    }
   }
   if let steps = max_steps { document["max_agent_steps"] = steps }
   Ok(json.encode(document, pretty: true)? + "\n")
@@ -87,7 +93,7 @@ proc go_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result
   return Err(invalid(f"Unsupported XFX provider: {pin.provider}")) when pin.provider != .XfxGo
   let provider = f"{pin.provider}"
   let connection: Map[Any] = {protocol: "openai-chat-completions", base_url: pins.xfx.endpoint, auth: {type: "none"}}
-  encoded(profile, provider, pin.model, pin.effort, connection, tier, null)
+  encoded(profile, name, provider, pin.model, pin.effort, connection, tier, null)
 }
 
 proc file_settings(pins: data.Pins, profile: data.XfxProfile, name: Str, connection: data.XfxFileConnection, tiers: Map[data.XfxPin], expected: data.XfxProvider, label: Str) -> Result[Str, Error] {
@@ -97,7 +103,7 @@ proc file_settings(pins: data.Pins, profile: data.XfxProfile, name: Str, connect
   guard let pin = tiers.get(tier) else { return Err(invalid(f"Missing XFX pin: {tier}")) }
   let provider = f"{profile.provider}"
   let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "file", path: connection.keyPath}}
-  encoded(profile, provider, pin.model, pin.effort, wire, tier, null)
+  encoded(profile, name, provider, pin.model, pin.effort, wire, tier, null)
 }
 
 proc stencil_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
@@ -108,7 +114,44 @@ proc stencil_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> R
   return Err(invalid(f"Unsupported XFX provider: {pin.provider}")) when pin.provider != .XfxStencilProvider
   let provider = f"{pin.provider}"
   let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "broker"}}
-  encoded(profile, provider, pin.model, pin.effort, wire, "worker", null)
+  encoded(profile, name, provider, pin.model, pin.effort, wire, "worker", null)
+}
+
+## The tools of one direct API launcher role: scout stays read-only, the writer roles edit and shell.
+export pure direct_role_tools(role: Str) -> List[Str] {
+  if role == "scout" { ["read_file"] } else { ["read_file", "write_file", "edit_file", "shell", "subagent"] }
+}
+
+## The permission map of one direct API launcher role; headless jobs allow the role's tools, interactive sessions ask for edits and shell.
+export pure direct_permissions(role: Str, headless: Bool) -> Map[Any] {
+  if role == "scout" {
+    return {"*": "deny", read: "allow", edit: "deny", bash: "deny", shell: "deny", terminal: "deny", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+  }
+  let mode = if headless { "allow" } else { "ask" }
+  {"*": "deny", read: "allow", edit: "allow", bash: mode, shell: mode, terminal: mode, subagent: "allow", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+}
+
+proc direct_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
+  let direct = pins.xfx.direct
+  let connection = pins.xfx.connections.direct
+  return Err(invalid(f"XFX direct profile disagrees with its provider: {name}")) when profile.provider != .XfxDirect
+  return Err(invalid(f"XFX direct profile disagrees with its connection: {name}")) when connection.profileName != name or direct.profileName != name
+  let provider = f"{profile.provider}"
+  var metadata: Map[Any] = {}
+  for entry in direct.models {
+    var efforts: Map[Any] = {}
+    for effort in entry.efforts { efforts[f"{effort}"] = {} }
+    metadata[entry.model] = {context_window: entry.contextWindow, reasoning_efforts: efforts}
+  }
+  let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "file", path: connection.keyPath}, model_metadata: metadata}
+  let child = direct.roles["worker"]
+  let routes: List[Any] = [{provider: provider, model: child.model, effort: f"{child.effort}"}]
+  let document: Map[Any] = {
+    schema: SCHEMA, provider: provider, models: {[provider]: direct.model}, providers: {[provider]: wire},
+    effort: f"{direct.effort}", tools: profile.tools, permission: permissions(profile, "worker", name), interactive: profile.interactive,
+    subagent: {model: child.model, effort: f"{child.effort}", max_steps: data.XFX_SUBAGENT_MAX_STEPS, timeout_seconds: data.XFX_SUBAGENT_TIMEOUT_SECONDS, routes: routes},
+  }
+  Ok(json.encode(document, pretty: true)? + "\n")
 }
 
 proc subscription_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
@@ -119,7 +162,7 @@ proc subscription_settings(pins: data.Pins, profile: data.XfxProfile, name: Str)
   return Err(invalid(f"Unsupported XFX provider: {sub.provider}")) when sub.provider != .XfxSubscriptionProvider
   let provider = f"{sub.provider}"
   let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "broker"}}
-  encoded(profile, provider, sub.model, sub.effort, wire, "worker", sub.budgets.maxAgentSteps)
+  encoded(profile, name, provider, sub.model, sub.effort, wire, "worker", sub.budgets.maxAgentSteps)
 }
 
 ## Renders one XFX profile settings.json document from the typed policy.
@@ -131,6 +174,7 @@ export proc settings(pins: data.Pins, name: Str) -> Result[Str, Error] {
     data.XfxOpenRouter => file_settings(pins, profile, name, pins.xfx.connections.openRouter, pins.xfxWorker.openRouterTiers, .XfxOpenRouter, "openrouter")
     data.XfxSubscriptionProvider => subscription_settings(pins, profile, name)
     data.XfxStencilProvider => stencil_settings(pins, profile, name)
+    data.XfxDirect => direct_settings(pins, profile, name)
   }
 }
 

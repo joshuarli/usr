@@ -123,6 +123,46 @@ pure check_xfx_pins(tiers: Map[data.XfxPin], provider: data.XfxProvider, label: 
   Ok()
 }
 
+pure check_xfx_direct(xfx: data.XfxPins, worker: data.XfxWorkerPins, pins: data.Pins) -> Result[Unit, Error] {
+  let direct = xfx.direct
+  need(direct.profileName == data.XFX_DIRECT_PROFILE, f"Invalid XFX direct profile: {direct.profileName}")
+  need(direct.protocol == data.XFX_DIRECT_PROTOCOL, f"Invalid XFX direct protocol: {direct.protocol}")
+  need(direct.baseUrl == data.XFX_DIRECT_URL, f"Invalid XFX direct endpoint: {direct.baseUrl}")
+  need(direct.keyPath == data.XFX_DIRECT_KEY_PATH, f"Invalid XFX direct key path: {direct.keyPath}")
+  need(direct.models.len() == 3, "XFX direct models must declare the three admitted lanes")
+  var names: List[Str] = []
+  for entry in direct.models {
+    model(entry.model, pins)
+    need(entry.model not in names, f"Duplicate XFX direct model: {entry.model}")
+    names += [entry.model]
+    need(entry.efforts != [] and set.from([f"{effort}" for effort in entry.efforts]).len() == entry.efforts.len(), f"Invalid XFX direct model efforts: {entry.model}")
+    for effort in entry.efforts {
+      need(f"{effort}" in ["low", "medium", "high"], f"Unsupported XFX direct effort: {effort}")
+      need(entry.model != data.XFX_DIRECT_EXPERT_MODEL or effort == data.XFX_DIRECT_EXPERT_EFFORT, f"XFX direct expert model effort must be {data.XFX_DIRECT_EXPERT_EFFORT}")
+    }
+    need(entry.model == data.XFX_DIRECT_EXPERT_MODEL or "astra" not in entry.model.lower(), f"Unapproved XFX direct Astra route: {entry.model}")
+  }
+  for expected in ["gpt-6-luna", data.XFX_DIRECT_MODEL, data.XFX_DIRECT_EXPERT_MODEL] {
+    need(expected in names, f"Missing XFX direct model: {expected}")
+  }
+  need(direct.model in names and direct.effort in data.xfx_direct_efforts(direct.model), f"XFX direct default model or effort is outside the allowlist: {direct.model}/{direct.effort}")
+  for tier in worker.tiers.keys() { need(tier in direct.roles, f"Missing XFX direct role: {tier}") }
+  for role in direct.roles.keys() {
+    need(role in data.TIERS, f"Unknown XFX direct role: {role}")
+    let pin = direct.roles[role]
+    need(pin.provider == .XfxDirect, f"XFX direct role provider must be openai: {role}")
+    need(pin.runtimeVersion == worker.runtimeVersion, f"XFX direct role runtime must match the XFX worker runtime: {role}")
+    need(pin.model in names and pin.effort in data.xfx_direct_efforts(pin.model), f"XFX direct role pin is outside the allowlist: {role}")
+  }
+  if "scout" in direct.roles and "mechanic" in direct.roles {
+    need(direct.roles["scout"].model == "gpt-6-luna" and direct.roles["mechanic"].model == "gpt-6-luna", "XFX direct scout and mechanic roles must use gpt-6-luna")
+  }
+  if "worker" in direct.roles and "expert" in direct.roles {
+    need(direct.roles["worker"].model == data.XFX_DIRECT_MODEL and direct.roles["expert"].model == data.XFX_DIRECT_MODEL, "XFX direct worker and expert roles must use gpt-6.2-sol")
+  }
+  Ok()
+}
+
 pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
   let xfx = pins.xfx
   let worker = pins.xfxWorker
@@ -131,13 +171,15 @@ pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
   need(xfx.openRouter.projected and xfx.openRouter.reason.trim().byte_len() > 0, "XFX OpenRouter route must be projected with a recorded reason")
   check_xfx_connection(xfx.connections.gateway, data.XFX_GATEWAY_PROTOCOL, data.XFX_GATEWAY_URL, data.XFX_TOKEN_PASS_KEY_PATH, "gateway")?
   check_xfx_connection(xfx.connections.openRouter, data.XFX_OPENROUTER_PROTOCOL, data.XFX_OPENROUTER_URL, data.XFX_OPENROUTER_KEY_PATH, "openrouter")?
+  check_xfx_connection(xfx.connections.direct, data.XFX_DIRECT_PROTOCOL, data.XFX_DIRECT_URL, data.XFX_DIRECT_KEY_PATH, "direct")?
   let broker = xfx.connections.subscription
   identifier(broker.profileName)
   need(broker.protocol == data.XFX_SUBSCRIPTION_PROTOCOL and broker.baseUrl == data.XFX_SUBSCRIPTION_URL, f"Invalid XFX subscription connection: {broker.baseUrl}")
   let stencil = xfx.connections.stencil
   identifier(stencil.profileName)
   need(stencil.protocol == data.XFX_STENCIL_PROTOCOL and stencil.baseUrl == data.XFX_STENCIL_URL, f"Invalid XFX stencil connection: {stencil.baseUrl}")
-  let extra = [xfx.connections.gateway.profileName, xfx.connections.openRouter.profileName, broker.profileName, stencil.profileName]
+  check_xfx_direct(xfx, worker, pins)?
+  let extra = [xfx.connections.gateway.profileName, xfx.connections.openRouter.profileName, xfx.connections.direct.profileName, broker.profileName, stencil.profileName]
   for name in extra {
     need(name in xfx.profiles and name not in pins.xfxWorker.tiers, f"Missing XFX profile: {name}")
   }
@@ -148,12 +190,15 @@ pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
   need("interactive" in xfx.profiles, "Missing XFX profile: interactive")
   for name in xfx.profiles.keys() {
     let profile = xfx.profiles[name]
-    need(profile.interactive == (name == "interactive"), f"XFX interactive flag disagrees for profile: {name}")
+    need(profile.interactive == (name == "interactive" or name == xfx.direct.profileName), f"XFX interactive flag disagrees for profile: {name}")
     need(profile.tools != [] and !repeated(profile.tools), f"Invalid XFX profile tools: {name}")
     for tool in profile.tools { need(tool in data.XFX_TOOL_NAMES, f"Unknown XFX tool: {tool}") }
     need(("toolbox" in profile.tools) == profile.interactive, f"XFX profile toolbox scope disagrees for {name}")
     need(name != "scout" or [tool for tool in profile.tools if tool in FX_WRITE_TOOLS or tool == "toolbox"] == [], "XFX scout profile must stay read-only")
-    let expected: data.XfxProvider = if name == xfx.connections.gateway.profileName { .XfxGateway } else if name == xfx.connections.openRouter.profileName { .XfxOpenRouter } else if name == broker.profileName { .XfxSubscriptionProvider } else if name == stencil.profileName { .XfxStencilProvider } else { .XfxGo }
+    need(name != "scout" or "subagent" not in profile.tools, "XFX scout profile must stay a leaf")
+    need(!data.xfx_delegates(name) or "subagent" in profile.tools, f"XFX profile must allow subagent: {name}")
+    need(data.xfx_delegates(name) or "subagent" not in profile.tools, f"XFX profile must deny subagent: {name}")
+    let expected: data.XfxProvider = if name == xfx.connections.gateway.profileName { .XfxGateway } else if name == xfx.connections.openRouter.profileName { .XfxOpenRouter } else if name == xfx.connections.direct.profileName { .XfxDirect } else if name == broker.profileName { .XfxSubscriptionProvider } else if name == stencil.profileName { .XfxStencilProvider } else { .XfxGo }
     need(profile.provider == expected, f"XFX profile {name} provider disagrees with its connection")
     let tier = if name in pins.xfxWorker.tiers { name } else { "worker" }
     need(tier in pins.xfxWorker.tiers, f"Missing XFX pin: {tier}")
@@ -205,10 +250,6 @@ pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
           } else { bridge_model(pin.id, policy.pins) }
         }
         data.FxRoute(pin) => {
-          bridge_model(pin.model, policy.pins)
-          identifier(pin.runtimeVersion)
-        }
-        data.XfxRoute(pin) => {
           bridge_model(pin.model, policy.pins)
           identifier(pin.runtimeVersion)
         }

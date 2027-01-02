@@ -2,18 +2,12 @@
 
 error HarnessError = Failed(message: Str)
 
-type FxAsset = {asset: Str, sha256: Str, binary_sha256: Str, shell: Str}
-type FxRelease = {version: Str, tag: Str, source_revision: Str, targets: Map[FxAsset]}
-
 ## Exit status of FX: an ordinary code or a signal name.
 export type Exit = {code: Int?, signal: Str?}
-## Verified pinned FX binary identity.
-export type FxInfo = {binary: Str, sha256: Str, version: Str, tag: Str, source_revision: Str, target: Str}
-
 ## One scripted model tool call.
 export type Call = {name: Str, args: Any}
-## One scripted model reply: tool calls or final text.
-export type Step = {calls: List[Call], text: Str}
+## One scripted model reply: tool calls, final text, or a provider refusal that ends the request with an error.
+export type Step = {calls: List[Call], text: Str, failure: Str? = null}
 
 ## Provider request handed to a scripted step callback.
 export type NextContext = {body: Map[Any], requests: List[Any], memory: Map[Any], lastCallIds: List[Str]?, turn: Int, isRetry: Bool,
@@ -60,6 +54,11 @@ export proc calls_step(calls: List[Call]) -> Step {
 ## Builds a final text reply.
 export proc text_step(text: Str) -> Step {
   Step(calls: [], text: text)
+}
+
+## Builds a provider error reply: the stream carries an error object instead of a completion.
+export proc failure_step(message: Str) -> Step {
+  Step(calls: [], text: "", failure: message)
 }
 
 ## Monotonic milliseconds.
@@ -207,36 +206,6 @@ proc module_repo_root() -> Result[Path, Error] {
   let code_mode = bench.parent()
   let tools = code_mode.parent()
   Ok(tools.parent())
-}
-
-## Checks that binary matches the checked-in FX pin digest and reports its version.
-export proc verify_fx_binary(binary: Str) -> Result[FxInfo, Error] {
-  let root = module_repo_root()?
-  let pin_path = fp"{root}/tools/subagent-bridge/experiment/fx/pin.json"
-  let release = json.decode(pin_path.read_text()?)?.require(FxRelease)?
-  let target = host_target()?
-  let pin = match release.targets.get(target) {
-    Ok(asset) => asset
-    Err(_) => { return Err(fail("no pinned FX " + release.version + " artifact for " + target)) }
-  }
-  let location = path.absolute(Path(binary))?
-  if !(location.exists() ?? false) {
-    return Err(fail("FX binary is missing: " + location.display()))
-  }
-  let digest = hash.sha256(location)?.hex()
-  if digest != pin.binary_sha256 {
-    return Err(fail("FX binary " + location.display() + " does not match the checked-in release pin"))
-  }
-  let version_run = try run.capture --text --timeout=5s $binary --version
-  let ran = match version_run {
-    Ok(value) => value
-    Err(failure) => { return Err(fail("FX binary " + location.display() + " did not report version " + release.version + ": " + failure.message)) }
-  }
-  let printed = if ran.stdout.trim() != "" { ran.stdout.trim() } else { ran.stderr.trim() }
-  if !ran.status.ok or ran.stdout.trim() != release.version {
-    return Err(fail("FX binary " + location.display() + " did not report version " + release.version + ": " + printed))
-  }
-  Ok(FxInfo(binary: location.display(), sha256: digest, version: release.version, tag: release.tag, source_revision: release.source_revision, target: target))
 }
 
 proc executable_on_path(entries: List[Str], name: Str) -> Result[Path, Error] {

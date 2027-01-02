@@ -32,15 +32,22 @@ if [ -n "${XFX_MODULES:-}" ]; then
 fi
 export XFX_SRC XD_SRC
 namespace=''
+mode=''
 while [ "$#" -gt 0 ]; do
     case "$1" in
         -h|--help)
-            printf 'usage: %s [NAMESPACE]\n' "$0" >&2
+            printf 'usage: %s [NAMESPACE] [MODE]\n' "$0" >&2
             exit 0
             ;;
         *)
-            [ -z "$namespace" ] || { printf 'fx-xd: unexpected argument: %s\n' "$1" >&2; exit 2; }
-            namespace=$1
+            if [ -z "$namespace" ]; then
+                namespace=$1
+            elif [ -z "$mode" ]; then
+                mode=$1
+            else
+                printf 'fx-xd: unexpected argument: %s\n' "$1" >&2
+                exit 2
+            fi
             shift
             ;;
     esac
@@ -71,4 +78,4 @@ SYNC_XSH_CACHE=$cache
 XSH_MODULE_PATH=$root/dotfiles:$root/tools/xfx-adoption-xd
 XSH_PREPARED_CACHE=${XSH_PREPARED_CACHE:-$TMPDIR/xfx-xd-prepared}
 export XFX_XD_RUNTIME_CACHE SYNC_XSH_CACHE XSH_MODULE_PATH XSH_PREPARED_CACHE
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/fixture.xsh" -- "$root" "$namespace"
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/fixture.xsh" -- "$root" "$namespace" "$mode"

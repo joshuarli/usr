@@ -1,0 +1,139 @@
+{
+  "schema": "xfx.direct-api.request-shape/v1",
+  "route": "xfx:openai",
+  "profile": "openai",
+  "provider": "openai",
+  "protocol": "openai-responses",
+  "base_url": "https://api.openai.com/v1",
+  "settings": {
+    "models": {"openai": "gpt-6.2-sol"},
+    "effort": "medium",
+    "auth": {"type": "file", "path": "/xfx/trusted/.openai-api-key"},
+    "key_file": {
+      "name": ".openai-api-key",
+      "mode": "0600",
+      "rules": "absolute regular file with no group or other bits; read at request time, never in env/logs/sessions/observe; redacted as [redacted]"
+    },
+    "model_allowlist": [
+      {"model": "gpt-6-luna", "context_window": 200000, "efforts": ["low", "medium", "high"]},
+      {"model": "gpt-6.2-sol", "context_window": 258400, "efforts": ["low", "medium", "high"]},
+      {"model": "gpt-6.3-astra", "context_window": 258400, "efforts": ["medium"], "role": "expert"}
+    ],
+    "reasoning_efforts_shape": {"low": {}, "medium": {}, "high": {}},
+    "roles": {
+      "scout": {"model": "gpt-6-luna", "effort": "medium", "read_only": true},
+      "mechanic": {"model": "gpt-6-luna", "effort": "medium", "read_only": false},
+      "worker": {"model": "gpt-6.2-sol", "effort": "medium", "read_only": false},
+      "expert": {"model": "gpt-6.2-sol", "effort": "medium", "read_only": false, "allows": ["gpt-6.3-astra"]}
+    },
+    "role_pins": {
+      "scout": {"provider": "openai", "model": "gpt-6-luna", "effort": "medium"},
+      "mechanic": {"provider": "openai", "model": "gpt-6-luna", "effort": "medium"},
+      "worker": {"provider": "openai", "model": "gpt-6.2-sol", "effort": "medium"},
+      "expert": {"provider": "openai", "model": "gpt-6.2-sol", "effort": "medium"}
+    },
+    "subagent_route": {"provider": "openai", "model": "gpt-6.2-sol", "effort": "medium"}
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "authorization": "Bearer <CODEX_API_KEY read per request from the 0600 auth file>",
+      "content-type": "application/json",
+      "forbidden_names": [
+        "x-opencode-session",
+        "x-api-key",
+        "anthropic-version",
+        "x-session-id",
+        "x-session-affinity",
+        "openai-organization",
+        "openai-project",
+        "ai-gateway-protocol-version",
+        "ai-language-model-specification-version",
+        "ai-language-model-streaming",
+        "ai-language-model-id"
+      ]
+    },
+    "body": {
+      "required": ["model", "input"],
+      "allowed": ["model", "input", "store", "stream", "reasoning", "instructions", "tools"],
+      "fixed": {"store": false, "stream": true},
+      "reasoning_effort_field": ["reasoning", "effort"],
+      "pinned_effort": "reasoning.effort equals the selected effort and a declared effort of the selected model; the usr launcher enforces the per-model effort allowlist and astra-only-at-medium before vault, XFX refuses max at request time",
+      "service_tier": "absent (XFX sends no service_tier)",
+      "max_output_tokens": "not sent by XFX; usr policy reports tokens, not a dollar estimate or output cap",
+      "tool_types_allowed": ["function", "custom"],
+      "tools_shape": "flat Responses tools (type, name, description, parameters); no hosted tools",
+      "hosted_tool_types_forbidden": [
+        "web_search",
+        "web_search_preview",
+        "file_search",
+        "code_interpreter",
+        "computer_use_preview",
+        "mcp",
+        "codex"
+      ],
+      "forbidden": [
+        "messages",
+        "reasoning_effort",
+        "providerOptions",
+        "provider",
+        "stream_options",
+        "previous_response_id",
+        "conversation",
+        "background",
+        "prompt",
+        "service_account",
+        "gateway",
+        "max_output_tokens"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "content_type": "text/event-stream",
+    "events": {
+      "text": ["response.created", "response.output_text.delta", "response.output_item.done", "response.completed"],
+      "tool_call": [
+        "response.created",
+        "response.output_item.added",
+        "response.function_call_arguments.done",
+        "response.output_item.done",
+        "response.completed"
+      ],
+      "refusal_in_stream": ["response.created", "response.failed", "error"],
+      "refusal_messages": ["provider response failed: <code>", "provider stream error: <code>"]
+    },
+    "model_identity": "response.model must equal the requested model; dated snapshot ids fail closed",
+    "usage_fields": {
+      "prompt_tokens": "usage.input_tokens",
+      "output_tokens": "usage.output_tokens",
+      "cache_read_tokens": "usage.input_tokens_details.cached_tokens",
+      "reasoning_tokens": "usage.output_tokens_details.reasoning_tokens",
+      "observe_columns": ["request_id", "model_observed", "effort_observed", "input_tokens", "output_tokens", "cache_read_tokens", "reasoning_tokens"]
+    }
+  },
+  "rejections": {
+    "first_request_statuses": [401, 403, 429],
+    "status_message": "provider request rejected (<status>): retry-after <h>; <detail>",
+    "no_retry_statuses": [401, 403],
+    "rate_limit_retry": {
+      "max_retries": 3,
+      "max_requests": 4,
+      "hint": "try again in Nms|Ns",
+      "retry_after_zero": "retry-after: 0 retried immediately once"
+    },
+    "fallback": "a subagent.routes route rejected with 401/403/429 before any tool effect continues on the next pinned route",
+    "credential_messages": {
+      "unreadable": "credential key file is unreadable",
+      "shared": "credential key file is accessible by group or others",
+      "empty": "credential key file is empty",
+      "malformed": "credential key file has an unexpected shape",
+      "relative": "credential key path must be absolute",
+      "missing_path": "credential key path required",
+      "wrong_host": "loopback proxy required"
+    },
+    "cli_refusal": "xfx: invalid ask options or settings.json (...). Check --provider and --model with xfx -h",
+    "undeclared_model": "undeclared model for this provider"
+  }
+}

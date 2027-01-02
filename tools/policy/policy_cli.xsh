@@ -14,7 +14,7 @@ usage: sh tools/policy/policy.sh COMMAND
   generate --check    list stale projections and exit 1 if there are any; write nothing
   generate --json     print the policy as JSON
   generate --contracts  list contract paths, startup adapters and the lean byte limit as JSON
-  toggle SWITCH       flip subagent-bridge, devin-free, codex-bridge-worker or pi-code-mode
+  toggle SWITCH       flip subagent-bridge, devin-free or codex-bridge-worker
   runtime fx          admit new bridge work to the FX routes (fx-worker: true)
   runtime pi          keep new bridge work off FX (fx-worker: false); admitted FX sessions continue
 
@@ -52,11 +52,6 @@ proc generate(root: Path) -> Result[Int, Error] {
 
 proc toggle(root: Path, name: Str) -> Result[Int, Error] {
   let outcome = match name {
-    "pi-code-mode" => {
-      let change = toggle_core.toggle_pi_code_mode(root)?
-      let state = if change.enabled { "on for qualified Pi profiles" } else { "off for managed Pi profiles" }
-      f"Pi Code Mode {state}; staged {change.paths.len()} files."
-    }
     "devin-free" => {
       let change = toggle_core.set_switch(root, .DevinFree, null)?
       let mode = if change.enabled { "free mode (SWE-2.1 Max only)" } else { "native Fusion" }
@@ -98,7 +93,7 @@ export proc run_cli(argv: List[Str], root: Path) -> Result[Int, Error] {
       io.write_stdout(policy_json.policy_json(checkout_policy(root)?, caps.capabilities())?)?
       Ok(0)
     }
-    ["toggle", "subagent-bridge" | "devin-free" | "codex-bridge-worker" | "pi-code-mode"] => toggle(root, argv[1])
+    ["toggle", "subagent-bridge" | "devin-free" | "codex-bridge-worker"] => toggle(root, argv[1])
     ["runtime", "fx" | "pi"] => runtime(root, argv[1])
     else => usage(2)
   }

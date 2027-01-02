@@ -3,8 +3,6 @@
 use codex_worker
 use fx_worker
 use host_admission as admission
-use json_record as records
-use xfx_worker
 use lane_git
 use pi_run
 use pi_worker
@@ -14,6 +12,9 @@ use worker_prompt
 use worker_record
 use worktree_lease
 
+## The bridge no longer starts or resumes workers on its retired XFX lane.
+export error LaunchError = Retired(message: Str)
+
 pure read_only(job: worker_record.Job) -> Bool {
   job.session.tier == "scout"
 }
@@ -22,13 +23,9 @@ pure fx_request(job: worker_record.Job, target: session_record.Target, prompt: S
   fx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, read_only: read_only(job), resume: token, planned:)
 }
 
-pure xfx_request(job: worker_record.Job, target: session_record.Target, prompt: Str, token: Str?, planned: admission.Planned?) -> xfx_worker.Request {
-  xfx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, tier: job.session.tier, read_only: read_only(job), resume: token, planned:)
-}
-
 ## Whether a failure proves that no worker started.
 export pure nothing_started(failure: Error) -> Bool {
-  failure is admission.AdmissionError or failure is codex_worker.CodexError or failure is fx_worker.FxError or failure is xfx_worker.XfxError
+  failure is admission.AdmissionError or failure is codex_worker.CodexError or failure is fx_worker.FxError or failure is LaunchError
 }
 
 # TOKEN names the native session to continue. Until DEADLINE the turn waits for room on the host.
@@ -37,7 +34,7 @@ proc turn(job: worker_record.Job, target: session_record.Target, prompt: Str, to
     let ran = if target.executor == .Fx {
       fx_worker.start(fx_request(job, target, prompt, token, planned))
     } else if target.executor == .Xfx {
-      xfx_worker.start(xfx_request(job, target, prompt, token, planned))
+      Err(LaunchError.Retired("The bridge's XFX worker lane is retired; use XFX-native subagents"))
     } else {
       codex_worker.start(codex_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, model: target.model, effort: target.effort,
                                               read_only: read_only(job), resume: token, planned:))
@@ -49,12 +46,6 @@ proc turn(job: worker_record.Job, target: session_record.Target, prompt: Str, to
   }
 }
 
-proc pinned_subscription(job: worker_record.Job, ran: process_table.Run) -> Result[worker_record.Job, Error] {
-  let record = records.object(records.read(fp"{ran.output}.job.json") ?? null) ?? {}
-  let pin = records.field(record, "subscription")
-  worker_record.save(worker_record.changed(job, {subscription: pin})?)
-}
-
 ## Takes the worktree and gives a session its first turn on TARGET, with MEMBERS of its record changed.
 export proc fresh(job: worker_record.Job, target: session_record.Target, members: Map[Any], deadline: Int?) -> Result[worker_record.Job, Error] {
   let session = job.session
@@ -62,7 +53,7 @@ export proc fresh(job: worker_record.Job, target: session_record.Target, members
   let next = worker_record.save(worker_record.moving(job, target, members:)?)?
   if target.executor != .Pi {
     let ran = turn(next, target, worker_prompt.text(next), null, null, deadline)?
-    return pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
+    return worker_record.save(worker_record.on_process(next, target, ran)?)
   }
   let lane = lane_git.Lane(worktree: session.cwd, state_directory: job.directory)
   let id = pi_worker.start(pi_worker.Request(lane:, title: session.title, target:, read_only: read_only(job), prompt: worker_prompt.pi_text(next)), deadline)?
@@ -86,7 +77,7 @@ export proc check_again(job: worker_record.Job, token: Str) -> Result[Unit, Erro
   match session.target.executor {
     session_record.Pi => pi_worker.preflight_resume(session.cwd, token, session.target)
     session_record.Fx => fx_worker.preflight_resume(fx_request(job, session.target, "", token, null))
-    session_record.Xfx => xfx_worker.preflight_resume(xfx_request(job, session.target, "", token, null))
+    session_record.Xfx => Err(LaunchError.Retired("The bridge's XFX worker lane is retired; roll a settled session back to its incumbent FX route or use worker_rollback"))
     session_record.Codex => Ok()
   }
 }
@@ -106,7 +97,7 @@ proc started_again(job: worker_record.Job, token: Str, lead: Str, note: Str, mem
     return worker_record.save(worker_record.on_pi(next, target, token)?)
   }
   let ran = turn_again(next, token, lead, note, null, deadline)?
-  pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
+  worker_record.save(worker_record.on_process(next, target, ran)?)
 }
 
 ## Gives a session another turn on its own target. When the host admits no worker, the record and the lease go back to what they were.
@@ -132,7 +123,7 @@ export proc refresh(job: worker_record.Job, target: session_record.Target, lead:
   let next = worker_record.save(worker_record.moving(job, target, members: members.set("cancel_requested", null))?)?
   let prompt = f"{worker_prompt.text(next)}\n{lead}{note}"
   match turn(next, target, prompt, null, null, deadline) {
-    Ok(ran) => pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
+    Ok(ran) => worker_record.save(worker_record.on_process(next, target, ran)?)
     Err(failure) => {
       if failure is admission.AdmissionError {
         let _ = worker_record.save(job)?

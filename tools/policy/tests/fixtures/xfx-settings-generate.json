@@ -1,6 +1,6 @@
 {
   "endpoint": "http://127.0.0.1:4100/v1",
-  "generator": "opencode-go profiles: pinned xfx 1ed6d7d settings generate plus usr's mcp_goal_* and agent-mail MCP permission overlay on non-scout profiles (tools/policy/tests/generate.xsh xfx_mcp_extension); gateway, openrouter, stencil and subscription profiles: typed policy route projection",
+  "generator": "opencode-go profiles: pinned xfx 1ed6d7d settings generate plus usr's mcp_goal_* and agent-mail MCP permission overlay, native subagent tool and permission, and subagent child pin on tier and interactive profiles (tools/policy/tests/generate.xsh xfx_profile_extension); gateway, openrouter, stencil, subscription and direct OpenAI API-credit profiles: typed policy route projection",
   "profiles": {
     "expert": {
       "effort": "max",
@@ -23,7 +23,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "deny",
         "web_fetch": "deny",
@@ -40,11 +40,18 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "max",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
-        "shell"
+        "shell",
+        "subagent"
       ]
     },
     "gateway": {
@@ -114,7 +121,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "allow",
         "web_fetch": "deny",
@@ -131,12 +138,19 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "high",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
         "shell",
-        "toolbox"
+        "toolbox",
+        "subagent"
       ]
     },
     "mechanic": {
@@ -160,7 +174,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "deny",
         "web_fetch": "deny",
@@ -177,11 +191,103 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "high",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
-        "shell"
+        "shell",
+        "subagent"
+      ]
+    },
+    "openai": {
+      "effort": "medium",
+      "interactive": true,
+      "models": {
+        "openai": "gpt-6.2-sol"
+      },
+      "permission": {
+        "*": "deny",
+        "bash": "ask",
+        "edit": "ask",
+        "mcp_agent-mail_ask": "allow",
+        "mcp_agent-mail_list": "allow",
+        "mcp_agent-mail_pending": "allow",
+        "mcp_agent-mail_reply": "allow",
+        "mcp_agent-mail_send": "allow",
+        "mcp_agent-mail_whoami": "allow",
+        "mcp_goal_create_goal": "allow",
+        "mcp_goal_get_goal": "allow",
+        "mcp_goal_update_goal": "allow",
+        "read": "allow",
+        "shell": "ask",
+        "subagent": "allow",
+        "terminal": "ask",
+        "toolbox": "allow",
+        "web_fetch": "deny",
+        "web_search": "deny"
+      },
+      "provider": "openai",
+      "providers": {
+        "openai": {
+          "auth": {
+            "path": "/xfx/trusted/.openai-api-key",
+            "type": "file"
+          },
+          "base_url": "https://api.openai.com/v1",
+          "model_metadata": {
+            "gpt-6-luna": {
+              "context_window": 200000,
+              "reasoning_efforts": {
+                "high": {},
+                "low": {},
+                "medium": {}
+              }
+            },
+            "gpt-6.2-sol": {
+              "context_window": 258400,
+              "reasoning_efforts": {
+                "high": {},
+                "low": {},
+                "medium": {}
+              }
+            },
+            "gpt-6.3-astra": {
+              "context_window": 258400,
+              "reasoning_efforts": {
+                "medium": {}
+              }
+            }
+          },
+          "protocol": "openai-responses"
+        }
+      },
+      "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "medium",
+        "max_steps": 100,
+        "model": "gpt-6.2-sol",
+        "routes": [
+          {
+            "effort": "medium",
+            "model": "gpt-6.2-sol",
+            "provider": "openai"
+          }
+        ],
+        "timeout_seconds": 3600
+      },
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell",
+        "toolbox",
+        "subagent"
       ]
     },
     "openrouter": {
@@ -266,12 +372,6 @@
     "stencil": {
       "effort": "low",
       "interactive": false,
-      "tools": [
-        "read_file",
-        "write_file",
-        "edit_file",
-        "shell"
-      ],
       "models": {
         "stencil": "meta/muse-glimmer-1.5"
       },
@@ -306,7 +406,13 @@
           "protocol": "openai-chat-completions"
         }
       },
-      "schema": "xfx.settings.generate/v1"
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
     },
     "subscription": {
       "effort": "high",
@@ -375,7 +481,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "deny",
         "web_fetch": "deny",
@@ -392,11 +498,18 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "high",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
-        "shell"
+        "shell",
+        "subagent"
       ]
     }
   }

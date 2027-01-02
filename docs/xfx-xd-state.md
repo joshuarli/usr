@@ -98,115 +98,57 @@ strings and epoch seconds as pre-`8356123` compatibility, when the compact
 emitter wrote the session directory mtime in seconds; the same applies to
 `latest` and window comparisons.
 
-## XFX worker contract (opt-in)
+## Durable session reporting
 
-`xfx-worker` is an opt-in bridge route, off by default: `harnesses.json` keeps
-`xfx: true` and `xfx-worker: false`. With `subagent-bridge`, `xfx`,
-`opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`,
-`mechanic`, `worker` and `expert`; expert admits the XFX OpenCode Go, gateway
-and OpenRouter routes at `max` ahead of its Pi OpenCode Go, Token Pass and
-terminal OpenRouter Max routes, never the subscription route, and with any of
-`xfx`, `opencode-go` or `xfx-worker` off it keeps its Pi-only plan. With the switches off, the
-incumbent FX/Pi ladder is unchanged. With the extra switches on, the XFX ladder adds the dedicated-key `gateway` route (after `vercel-token-pass`), the dedicated-key `openrouter` route (after `openrouter`, with the producer's strict ZDR and spend gates), and on `scout`, `mechanic` and `worker` the opt-in `subscription` broker in that order before FX; admission pins the single `deepseek/deepseek-v4.1-flash-1214` checkpoint with the tier effort (expert and worker `max`), reads the tier's generated profile (`dotfiles/base/.fx/profiles/expert/settings.json` for expert) and records `xfxGateway`/`xfxOpenRouter` in the immutable admission plan, and materializes each dedicated key as one token in a mode-0600 file inside a mode-0700 directory outside the worker `FX_HOME` (settings `providers[provider].auth.path` names that absolute path, the key is never in records, env or logs, teardown removes the file and directory, and a missing or malformed key fails closed before launch; the worker's same-uid shell tool can still read that path, which is not a filesystem sandbox).
+`subagent-bridge inspect`, `watch` and `campaign list/wait/ack` also answer for
+XFX/XD durable sessions without a `.work/worker-bridge` record: a 32-hex XFX
+child id is read from `$FX_HOME/sessions/v2/<id>/child.json`, its journal
+through `xfx observe --json` (validated as `session.observe/v1` by
+`tools/session/observe.xsh`) and the linked `xd.lease`/`xd.worker` records
+through `xd.xsh observe`/`show`, using the shared readers in
+`tools/session/xd_records.xsh` and the same environment variables as the
+records MCP adapter (`FX_HOME`, `XFX_STATE_HOME`, `XD_STATE_HOME`,
+`XFX_XD_STORE`, `XD_SRC`, `XFX_EXEC`). The commands stay read-only: they never
+write the child record or XD store and never release an XD lease; without the
+child store they fall back to bridge records only. State words, pending
+questions and snapshot fields are documented in the
+[subagent-bridge README](../tools/subagent-bridge/README.md#durable-xfx-and-xd-sessions).
 
-The opt-in subscription route adds the XFX `subscription` provider behind the
-`xfx-subscription` switch, which `harnesses.json` also keeps `false`; direct
-admission requires `xfx`, `opencode-go`, `xfx-worker` and `xfx-subscription`.
-The generated `dotfiles/base/.fx/profiles/subscription/settings.json` names
-only the loopback `openai-responses` connection with `auth: {type: "broker"}`
-and a `http://127.0.0.1:0/v1` placeholder. XFX owns the trusted-side credential
-store and its serialized refresh, rotation, revocation and expiry; usr never
-reads it and never runs `xfx subscription login`. Legacy Codex login state
-(`~/.codex/auth.json`) is ignored and never copied. Before every launch and
-resume, usr runs the bounded read-only `xfx subscription status --json` probe
-and refuses with a typed message when the sign-in is not configured, plan usage
-is not granted, the account or host identity is unknown, the cached
-entitlement is expired or has no models, or the status shape is invalid. The
-trusted-side broker (`xfx subscription broker --key-file ABS --port N`) runs as
-a child of the launch in a mode-0700 directory beside the job record, outside
-the worker `FX_HOME`; the broker writes its fresh per-launch key there with
-mode 0600, usr passes the absolute key-file path and a free loopback port, the
-supervisor unlinks the key file as soon as it has read it into the child
-environment (before the worker starts), and the broker is stopped at turn
-teardown and on launch failure. The key reaches the `xfx acp` child only as `XFX_BROKER_KEY` through
-the supervisor's `env_files` secret mapping, so it is absent from settings, the
-job record, session record, supervisor receipt, logs, events, FX_HOME and
-transcripts; XFX scrubs `XFX_BROKER_KEY` from shell, MCP and editor tool
-children (`src/composition/environment.xsh` `scrubbed_env`). Workers keep the
-same permission profile as OpenCode Go: scouts get `read_file` only and deny
-shell and edit; writers get `read_file`, `write_file`, `edit_file` and `shell`.
-Admission and resume pin provider, model (`XFX_SUBSCRIPTION_MODEL`), effort
-(`XFX_SUBSCRIPTION_EFFORT`), account subject and host id in the job record, the
-supervisor receipt and the session record under `subscription` (`account`,
-`host_id`, `entitlement` outcome `cached` or explicit `unknown`); the runtime
-stays in the job `selection` and the resume token, with the
-declared budgets recorded (`maxAgentSteps` enforced as `max_agent_steps` and
-`wallMs` as the run deadline, the remaining tool-call, output-token, attempt
-and continuation bounds kept as policy data). A resume with a changed account
-or bad entitlement is refused instead of switching. XFX typed provider stops
-(`subscription route rejected (<status>): <code>`, `provider response failed:
-<code>`) end the turn as receipt reason `provider_stop` with
-`provider_stop_kind` (`plan_limit`, `model_not_entitled`, `invalid_credential`,
-`usage_unavailable`, `ineligible`, `scope_denied`, ...), never retried blindly
-and never falling back to an API key.
+## XFX worker lane retirement and the durable XD lane (opt-in)
 
-A worker is `xfx acp` over stdio, launched by `fx_acp_supervisor.xsh` from the
-sync-managed `~/.local/bin/xfx` launcher selecting the pinned payload under
-`~/.local/share/buildlib/cache/xfx/<sha256>`. The trusted-side loopback
-provider proxy (`xfx_provider_proxy.xsh`) is the only holder of the OpenCode Go
-token: it runs `data.pins().fx.authCommand`, keeps the token in memory, and
-forwards streaming `POST /v1/chat/completions` to `data.pins().fx.baseUrl`
-with `Authorization: Bearer` and the command's `x-opencode-session` header.
-Worker settings (`settings.json`, mode 0600) name only the loopback
-`http://127.0.0.1:<port>/v1` connection with `openai-chat-completions` and
-`auth: {type: "none"}`; the token never enters the job record, settings,
-worker environment or session files. The proxy rejects non-POST and
-non-stream requests and other models, rejects upstream responses that are not
-event streams, and relays a non-200 upstream status so the worker fails.
-Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
-prompts answered by the supervisor; scouts get `read_file` only and deny shell
-and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop and the `agent-goal` Stop handler for pi-goal continuation), its approved `hooks-trust.json`, the agent-mail and goal `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files. XFX `1ed6d7d` (`e594696`) merges profile `mcp.json` and trusted project `.mcp.json` children with the `mcpServers` a client sends in `session/new`/`resume` (the bridge sends `[]`), so ACP turns start the profile `agent-mail` and `goal` children, and a saved-session Stop-hook re-ask journals `effect_pending` before its next `turn_pending` so the continuation commits once (`turn_pending`, `effect_pending`, `turn_pending`, `turn_committed`); the usr real-artifact fixture `a-real-xfx-acp-persisted-workflow` (`dotfiles/xfx-worker-test.xsh`) proves a persisted ACP worker session with the `agent-goal` Stop-hook continuation, `mcp_goal_*` and `mcp_agent-mail_*` tool results, the agent-mail `2025-06-18` negotiation (XMCP `release-49899bf…-modules`), and a `session/resume` follow-up on the committed history. XFX main `1ed6d7d` (`702f780`) composes profile-home instructions and skills (`composition.context.compose`) in `xfx acp` as well as the TUI anchored at the OS `$HOME`; the usr real-artifact fixture `acp-context-composition-in-pinned-xfx` (`tools/agent-run/tests/test_xfx_workflow.xsh`) proves this scoped instructions copy and the profile and workspace skill listings reach the ACP request system message on the pinned archive. XFX emits primary turn rows and `compaction` summarizing rows (manual or automatic; unsettled rows become `aborted` or `interrupted`; it emits no `auxiliary` rows), so the sum of `xfx observe --json` usage rows is complete for an XFX session; `xfx-stats` (`tools/xfx-stats`) reads the store through the shared observation reader and `tools/xfx-telemetry` and ships each deduplicated request row to Stats as an `xfx.usage.<purpose>` application event with token counters, explicit unknown marker keys and no prompts, tool text, xd payloads or credentials, defaulting off without `~/.config/xfx-stats/stats.json`; the bridge receipt's usage for XFX comes from the ACP prompt response, and the FX-only `model_call` auxiliary accounting in `fx_acp_supervisor.xsh` finds no `model_call` rows in an XFX log and stays inert until it retires at G7. Segmented session journals landed at XFX `71b19ef` (archive build commit `be6d598`, test-only over that tree; XFX main `1ed6d7d`): the active `log.jsonl` stays bounded to 512 KiB (`MAX_LOG` 524288 bytes), only settled boundaries roll, settled overflow seals byte-unchanged into `segments/NNNNNN.jsonl` and starts a fresh active log with the same `session_created` identity at the next global `seq`, and `xfx observe --json` projects the whole session across sealed segments in numeric order then the active log with the `session.observe/v1` shape unchanged (usr reads only the observation, never the journal files).
+The bridge's native XFX worker lane (`xfx_worker.xsh`, retired in USR-334(c)) is
+deleted; XFX's native `subagent` tool replaces it. The bridge admits no XFX route, no `xfx-fallback` plan and no `xfx acp`
+worker; XFX sessions delegate through the native `subagent` tool and the generated
+`dotfiles/base/.fx/profiles/*/settings.json` native profiles described in
+[the policy README](../tools/policy/README.md) and
+[agent setup](agent-setup.md). The pinned `xfx` launcher install
+(`tools/sync/xfx.pin.json`, `sh sync tools xfx`) and the generated XFX profiles
+remain for native XFX and the XD lane.
 
-Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
-session, provider/model/effort, pin and saved settings; resume normalizes the
-loopback port, refuses any other settings change, and rewrites settings to the
-new proxy port. `xfx acp` speaks ACP over stdio. After a hard kill mid-turn
-(`turn_pending` or `effect_pending`), ACP `session/resume` calls XFX recovery:
-it appends `turn_interrupted`, abandons the pending turn from the committed
-prefix, and never replays the abandoned prompt or pending effects.
-`xfx observe --json --session <id>` reports a `lifecycle` entry with
-`kind: "interrupted"`; the resumed turn then runs and commits normally.
-Rollback is disabling the `xfx-worker` switch (or `xfx`) in `harnesses.json`:
-new XFX admissions stop while the incumbent FX/Pi ladder is unchanged, and
-admitted XFX sessions stay continuable while `xfx` and `opencode-go` remain
-enabled. Production defaults stay off.
+Shared pieces kept until the legacy engines and the bridge command retire:
 
-`worker_rollback CWD SESSION_ID FEEDBACK_FILE` (parent only) rolls a settled
-session back to its admitted incumbent FX route: it requires the session
-settled and in scope, increments `attempts` within `attempt_limit` plus
-extensions, records `route_switches` with the previous native session id when
-the pilot's `.native.json` exists, and starts a fresh FX native session in the
-same worktree, lease and session record. Its gate is the incumbent FX route
-(`fx` and `opencode-go` enabled, pinned binary available), so it still works
-with `xfx-worker: false` or `xfx: false`; disabling `fx` refuses it.
+- `fx_acp_supervisor.xsh` and `fx_supervision.xsh` drive the legacy `fx acp` worker
+  (`fx_worker.xsh`, `fx_run.xsh`); the supervisor no longer has an `xfx` executor
+  arm or XFX broker-key cleanup.
+- `xfx_provider_proxy.xsh` is the trusted-side loopback proxy for the durable XD
+  lane's opencode-go route.
+- `session_record.xsh` still decodes the `xfx` executor, `xfx-fallback` plans and
+  stored XD turns; `fx_run.xsh` and `session_snapshot.xsh` still read FX-shaped
+  receipts and report stored XFX process records read-only. `resume` and `steer`
+  refuse a stored XFX worker session with the retired-lane error, `cancel` and
+  `interrupt` stop its recorded supervisor through the shared FX supervisor
+  termination, and `worker_rollback` still moves a settled stored XFX session to
+  its incumbent FX route while `fx`, `opencode-go` and `fx-worker` allow it.
 
-Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
-route, proxy isolation, refusals, cancellation, crash resume, full bridge
-admission/resume and the subscription broker fixtures (keyless transport, key
-file lifecycle, admission refusals, typed provider stops, ignored legacy Codex
-login, receipts and resume pins, bridge route and scout permissions). With the pinned `xfx-darwin-arm64.tar.xz` artifact
-(`release-1ed6d7d…`, sha256
-`1dcda6bf8fc5b6e28ed401abb50c1d72dee59de2bb573c71ee9fa04592bf90b4`),
-`XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
-a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
-end to end: real `xfx acp` outcome succeeded with receipt `termination:
-verified` and proxy token isolation, clean `xfx observe --json`, then SIGKILL
-of the `xfx acp` child mid-turn, `observe` `lifecycle` `interrupted`, and a
-successful resume; the rollback case runs the pilot on the `Xfx` target and
-`worker_rollback` onto a fresh incumbent FX session in the same record. The `a-real-xfx-acp-persisted-workflow` case passed with the same archive: a persisted ACP worker session with the policy-rendered hooks, trusted hooks and `agent-mail`/`goal` `mcp.json` committed the `agent-goal` Stop-hook continuation (`turn_pending`, `effect_pending`, `turn_pending`, `turn_committed`), called `mcp_goal_*` and `mcp_agent-mail_send` through the profile children (agent-mail announcing `2025-06-18`), and resumed on the committed history.
-The D7 opt-in pilot evidence (bounded live-provider turn and the threadripper
-paired pilot) is in
-[`docs/verification/xfx-xd-d7-pilot-2026-12-26.md`](verification/xfx-xd-d7-pilot-2026-12-26.md).
+The `xfx-worker` switch now gates only the durable XD lane (`xd-run`/`xd-drive`,
+`xd_lane.xsh`, `xd_owner.xsh`, `xd_delegation*.xsh`) with `xfx` and `opencode-go`:
+it admits a clean worktree lane on the XFX xd driver, records an `xfx-fallback`
+plan whose `xfx` target is the pinned opencode-go tier pin, drives one short owner
+process per call through `xd_driver.drive`, and records the Report in the session
+record and `<id>.xd.json`. The dedicated-key `gateway`, `openrouter`,
+`subscription` and `stencil` pins and profiles remain typed policy data for
+native XFX profiles and `usage routing`; the bridge no longer projects them as
+worker routes. Production defaults stay off.
 
 ## Durable driver contract (XD-01/XD-02)
 
@@ -267,15 +209,25 @@ observe it (`succeeded`, `failed`, `cancelled`, `waiting`, `interrupted`,
 `unknown_or_interrupted`, `running`), the lease releases for settled states,
 and `xd-drive` reconciles a crashed or idle task under a new owner
 generation (a concurrent `xd-drive` of a session whose recorded owner is still alive is refused, and `cancel`/`interrupt` refuse an XD lane because the XD store owns cancellation: cancel with `xd.xsh cancel STORE ...` and reconcile with `xd-drive`). Outside observation stays `xd.xsh observe STORE --jsonl` with no
-ownership. The fixture `tools/xfx-adoption-xd/` (`check:xfx-adoption-xd`)
+ownership. With `USR_XD_DELEGATE=1` the same lane consumes XD's durable delegation records instead: the worktree lease is the `xd.lease` record `w_<sha256(cwd)>` claimed with holder, epoch, target, base, writable paths, branch and the scope verdict in one commit (a refused scope leaves it free and creates no lane), the owner is an `xd.worker` child launched detached with a `Once` launch reconciled by identity, polled by deadline, its exit status read from `<log>.exit` and stopped by identity on cancellation; the lease is released when the worker ends at its holder and epoch, `cancel`/`interrupt` mark the worker and turn task cancelled in the store and run the compensated stop, and `xd-drive` reconciles a crashed owner from the store. The fixture `tools/xfx-adoption-xd/` (`check:xfx-adoption-xd`)
 proves default-off refusal, the admitted drive, lease release, concurrent
 claim refusal, `xd-drive`, outside observation and isolation offline with a
-scripted loopback upstream. The XFX D4 fixture
+scripted loopback upstream, plus the `USR_XD_DELEGATE=1` lease and worker
+records, cancellation and crash recovery. The XFX D4 fixture
 `integrations/xd/tests/driver.xsh` prints 28 `D4 ... ok` lines at xfx main
 `912f626` (archives from `c165696`, built on XSH `12ec751eb`) under the shared
 XSH release `12ec751eb` (observed 2026-12-27 under the extracted
 release-912f626 archive; also 28/28 under `52c07fac` at `871e348`); the
 `step.config_of` arity drift at `287e93e` was fixed at `73ff183`.
+
+## Claude Code delegation guard
+
+The Claude Code `PreToolUse` guard for the `Agent` tool is the standalone usr
+adapter `tools/claude-agent-guard/main.xsh` (`~/.local/bin/claude-agent-guard`),
+wired from `dotfiles/base/.claude/settings.json`. It asks the bridge's read-only
+`worker_model_check` through `tools/claude-agent-guard/route_check.xsh`, which
+still imports the bridge sources and reads `.work/worker-bridge/exhaustion.json`;
+moving that route check off the bridge is the remaining BR-12 coupling.
 
 ## Copy-on-first-use migration boundary
 
@@ -446,3 +398,149 @@ and read-only audit views, doubt refusal, applied and not-applied outcomes,
 audit fields and the attempt bound against a fixture that models the landed XD
 CLI contract (xd `main` `22c99917`); the usr readers and tests never open an
 XD SQLite store.
+
+## Bridge-free witness MCP adapter
+
+The read-only witness adapter `sh tools/session/records-mcp.sh`
+([session README](../tools/session/README.md#worker-records-mcp-adapter))
+answers the MCP tools `worker_list`, `worker_status` and `worker_receipts`
+from XFX and XD durable records, with no bridge execution engine and no
+`.work/worker-bridge` state; it reads no `harnesses.json` switch. It takes
+`FX_HOME` for child records (`sessions/v2/<id>/child.json`), passes
+`XFX_STATE_HOME` and `FX_HOME` to `XFX_EXEC` (`xfx` on `PATH` when unset) for
+`xfx observe --json --session <id>`, and reads the XD delegation store
+`XFX_XD_STORE` (else `$XD_STATE_HOME/fleet.sqlite`) through
+`XD_SRC/xd.xsh observe` and `show` (`xd.xsh` on `PATH` when `XD_SRC` is
+unset). No source is guessed: a missing child store, XD store or command is
+an MCP error (`isError: true`).
+
+The end-to-end bridge-free witness `sh tools/xfx-adoption-witness/test.sh`
+(`check:xfx-adoption-witness`,
+[tools/xfx-adoption-witness](../tools/xfx-adoption-witness/README.md)) drives
+the pinned XFX release archive (`tools/sync/xfx.pin.json`, which ships its
+own `integrations/xd` adapter and `xd/` module, `XD_SRC=<install>/xd`) with a
+loopback provider: two scoped children are
+admitted as `xd.lease`/`xd.worker` records, the parent is killed with SIGKILL
+while both are live, a second parent session recovers ownership through
+`subagent answer`, steers child one to completion and cancels child two
+through the adapter's compensating stop, and the resulting records are read
+back through `records-mcp.sh` (`worker_list`, `worker_status`,
+`worker_receipts`) and compared with `xfx observe --json` and the XD store.
+
+## Boss CLI adapter (USR-334)
+
+`tools/session/boss_adapter.xsh` (execute layer `tools/session/boss_command.xsh`,
+XFX-side helper `tools/session/boss_xfx.xsh`) serves Boss's `subagent-bridge`
+CLI contract (`boss/boss/bridge.xsh`) over XFX child records
+(`$FX_HOME/sessions/v2/<id>/child.json`) and XD delegation records
+(`tools/session/xd_records.xsh`) with no bridge engine and no
+`.work/worker-bridge` state. When `harnesses.json` has `subagent-bridge: false`,
+`dotfiles/base/.local/bin/subagent-bridge` dispatches `campaign list --json`,
+`campaign ack`, `status`/`cancel`/`reply`/`steer`/`resume` on 32-hex XFX child
+ids and a `start` carrying `USR_BRIDGE_PARENT_ID` to the adapter; with the
+switch on, and for legacy `usrw_…` recovery, `campaign wait` or plain
+`campaign list`, the legacy bridge CLI stays in front. The adapter reads no
+`harnesses.json` switch.
+
+Reads are durable records only: `campaign list --json` lists each root's XFX
+children (workspace matched by Git common dir) with `id`, `admitting_parent`
+(the child record's `parent`, written from `USR_BRIDGE_PARENT_ID` at `start`),
+`worktree`, `base_revision`, `execution_state`, `attention` and the report
+fields; `status` reads the child record, its linked `xd.lease`/`xd.worker`
+records and the worktree's Git facts (`changed_paths`, `out_of_scope_paths`,
+`commits_since_base`) and answers Boss's `Report` keys. A child that ended with
+its `xd.lease` still held is a held lane (`blocked_admission`,
+`blocked_fallback`, `blocked_partial_work`) that Boss releases with `cancel`.
+`status` reconciles a child that links an XD worker through
+`xd_delegate_cmd.xsh -- status` first (one poll observation and the lease
+release when the worker ended at its holder and epoch), as XFX's own
+`subagent status` does; `campaign list --json` stays read-only like
+`subagent list`.
+
+Mutations call the pinned release's own surfaces: `start`, `reply`, `steer`,
+`resume` and `cancel` run `tools/session/boss_xfx.xsh` under the release's
+`bin/xsh` (`XSH_MODULE_PATH=<install>/src:<install>/modules:<install>/xd`) and
+use `composition.child.perform` / `session.child` (`answer_question`,
+`request_steer`, `cancel`; `start` with `admission` from `SCOPE_JSON_FILE` and
+the tier profile at `$FX_HOME/profiles/<tier>/settings.json`), and `cancel` on
+a held lane releases its XD lease through
+`integrations/xd/src/xd_delegate_cmd.xsh -- release`. The release resolves from
+`XFX_EXEC` (else `xfx` on `PATH`; a sync-managed launcher's `exec
+'<install>/xfx'` target is read). `campaign ack` records ids in
+`$XDG_STATE_HOME/worker-campaign/acked`. The six-case
+`check:bridge-boss-contract` drives the adapter with the pinned XFX release
+archive (`dotfiles/xfx_pin.xsh`, shared with the witness), fixture XFX child
+records and an XD store built through the archive's XD module
+(`tools/xfx-adoption-witness-mcp/make_store.xsh`); no XFX checkout is required.
+Boss's `[workers] command` stays `subagent-bridge`.
+
+## Bridge retirement: what subagent-bridge still owns (BR-09 residual surface)
+
+The bridge-free witness proves scoped execution, durable leases and supervision,
+receipts and read-only MCP inspection on packaged XFX + XD records without the
+bridge. The shipped candidate flips the `subagent-bridge` switch in
+`harnesses.json` to false, so no bridge route, MCP registration or worker lane
+is enabled while `tools/subagent-bridge` and its opt-in tests remain in the
+tree. Its remaining surface, by area (USR-334, the retirement sequence):
+
+- **Harness dispatch.** With the switch enabled,
+  `dotfiles/base/.agents/skills/orchestrate/SKILL.md` and the instructions route
+  every scout, mechanic, worker and expert coding subagent through the bridge MCP tools (`worker_model_check`, `worker_start`,
+  `worker_status`, `worker_resume`, `worker_rollback`, `worker_steer`,
+  `worker_reply`, `worker_handoff`, `worker_cancel`) and the
+  `inspect`/`watch`/`campaign` commands. XFX's native `subagent`
+  start/status/wait/steer/answer/cancel/resume with admission and
+  `subagent.routes`, plus the XD store, carry the same flow; the rewrite moves
+  the skill, instructions and harness MCP registrations there.
+- **MCP client registration and the owner JSON-RPC endpoint.** `mcp.xsh`,
+  `owner_endpoint.xsh`, `owner*.xsh` and `mcp_repair.xsh` serve harness MCP
+  clients and the per-repository unix-socket owner protocol (`hello`, `jobs`,
+  `status`, `steer`, `interrupt`, `resume`, generations, command receipts).
+  The read-only `tools/session/records_mcp.xsh` covers inspection; a write-side
+  (steer/interrupt/resume) control plane over XFX/XD exists only if an external
+  consumer such as boss or opencode still needs one.
+- **Native XFX worker lane (retired in USR-334(c)).** `xfx_worker.xsh` and its
+  XFX-only fixtures (`xfx-worker-test.xsh`, `xfx-acp-fixture.xsh`,
+  `xfx-stencil-fixture.xsh`, `xfx-subscription-fixture.xsh`) and the
+  `bridge-xfx-worker` check are deleted; `worker_routes.xsh` no longer plans or
+  serves an XFX route and `worker_launch.xsh` refuses worker turns on an XFX
+  target. Shared pieces kept with the XD lane and legacy engines:
+  `xfx_provider_proxy.xsh`, `xd_lane.xsh`, `xd_owner.xsh`, `xd_delegation*.xsh`,
+  `fx_acp_supervisor.xsh`, `fx_supervision.xsh`, `fx_run.xsh` and the
+  session/worker record engine (`session_record.xsh`, `worker_record.xsh`,
+  `worker_control.xsh`, `worker_status.xsh`, `worker_launch.xsh`,
+  `worker_start.xsh`, `worker_routes.xsh`, `exhaustion.xsh`, `session_lock.xsh`,
+  `session_run.xsh`, `session_settle.xsh`, `process_supervisor.xsh`,
+  `process_table.xsh`, `process_tree.xsh`, `worktree_lease.xsh`,
+  `host_admission.xsh`), which still serve legacy FX/Codex/Pi workers and the
+  opt-in XD lane.
+- **Worker contract helpers.** `worker_prompt.xsh`, `scope_check.xsh`,
+  `lane_git.xsh`, `shell_guard.xsh`, `worker_usage.xsh`, `worker_report.xsh`
+  hold prompt/handoff recipes, scope registration for harness-native subagents
+  and usage normalization. Host admission (`host_admission.xsh`, BR-14) stays in
+  usr.
+- **Legacy engines.** `pi_host.xsh`, `sdk-worker.mjs`, `pi_worker.xsh`,
+  `pi_run.xsh`, `pi_result.xsh`, `pi_profile.xsh`, `pi_access.xsh`,
+  `pi_child_guard.xsh`, `child-guard.mjs`, `node_program.xsh`;
+  `codex_worker.xsh`, `codex_run.xsh`, `codex_scout.xsh`; `fx_worker.xsh`,
+  `fx_run.xsh`, `fx_supervision.xsh`, `process_supervisor.xsh`. They go with
+  the G6/G7 legacy-runtime retirement.
+
+Already carried outside the bridge: leases and supervision (XD `xd.lease` and
+`xd.worker`, BR-02..BR-04), the witness execution and ownership handoff (BR-01,
+BR-05, BR-06), provider route fallback (BR-07), the direct OpenAI API-credit
+route (BR-08), receipts and the read-only MCP adapter (BR-11, BR-09 read side),
+the Boss CLI adapter over XFX/XD (`tools/session/boss_adapter.xsh`,
+`tools/session/boss_command.xsh`, `tools/session/boss_xfx.xsh`; BR-09 contract
+side, serving Boss's `subagent-bridge` verbs while the bridge switch is off),
+watch and campaign over the records (BR-10), the Claude hook guard adapter
+(BR-12), historical session readers (BR-13) and host admission (BR-14).
+
+Sequence (USR-334): (1) flip the shipped candidate to `subagent-bridge: false`;
+(2) rewrite orchestrate, instructions and harness MCP registrations to
+XFX-native `subagent` + XD, and add the write-side control plane only if an
+external consumer needs it; (3) delete the native XFX worker lane (this branch:
+`xfx_worker.xsh`, its fixtures, check and route admission) while keeping the
+XD lane and legacy engines; (4) delete the legacy Pi/Codex/FX engines with
+G6/G7; (5) retire the `subagent-bridge` command, binary and MCP registrations
+last, closing BR-09, BR-10 and BR-12 on evidence.

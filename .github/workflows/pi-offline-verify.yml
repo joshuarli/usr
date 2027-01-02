@@ -6,7 +6,6 @@ on:
       - "tools/sync/**"
       - "bootstrap/**"
       - "tools/pi/**"
-      - "dotfiles/pi-test.xsh"
       - "dotfiles/xsh-test.sh"
       - "dotfiles/xsh_test.xsh"
       - "dotfiles/base/.pi/**"

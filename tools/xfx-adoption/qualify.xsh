@@ -30,12 +30,12 @@ type Counts = {passed: Int, verified: Int, pending: Int, failed: Int, blocked: I
 type Options = {root: Str, status: Bool, verify: Bool, lint: Bool, evidence: Str, corpus: Str, help: Bool}
 type CheckResult = {id: Str, ok: Bool, detail: Str}
 
-const CONSUMER_COUNT = 105
+const CONSUMER_COUNT = 119
 const GATE_COUNT = 9
 const CORPUS_PATH = "docs/xfx-xd-retirement-corpus.json"
 const EVIDENCE_PATH = "docs/verification/xfx-xd-retirement-2026-12-26.md"
 const PLACEHOLDERS = ["", "-", "—", "none", "pending", "n/a", "tbd"]
-const GROUPS = ["FX", "PI", "CX", "CG", "OB", "XD", "SY"]
+const GROUPS = ["FX", "PI", "CX", "CG", "OB", "XD", "SY", "BR"]
 
 const USAGE = """usage: qualify.xsh ROOT [--status|--verify|--lint] [--evidence PATH] [--corpus PATH]
        qualify.xsh --help
@@ -72,7 +72,7 @@ the verified rows to pass. A verified row is a consumer status only, never a
 gate. A non-pass row records what remains. --status, --verify and --lint are
 mutually exclusive.
 
-Exit status: 0 only when all 105 required items pass and all gates are satisfied
+Exit status: 0 only when all 119 required items pass and all gates are satisfied
 (G6/G7 pass with recorded principal approval, G8 deferred); 3 when every item is
 pass or verified and the other gates are satisfied with G6 or G7 owner-decision
 (functional qualification complete, activation pending principal decision); 1 for
@@ -382,7 +382,7 @@ proc load_corpus(path: Path) -> Result[Corpus, Error] {
 }
 
 proc parse_rows(doc_text: Str) -> Result[Parsed, Error] {
-  let consumer_pattern = match regex.compile("^(FX|PI|CX|CG|OB|XD|SY)-[0-9]{2}$") {
+  let consumer_pattern = match regex.compile("^(FX|PI|CX|CG|OB|XD|SY|BR)-[0-9]{2}$") {
     Ok(compiled) => compiled
     Err(failure) => { return Err(invalid(f"cannot compile consumer row pattern: {failure.message}")) }
   }

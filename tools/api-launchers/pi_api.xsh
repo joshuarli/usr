@@ -256,7 +256,8 @@ export type Runtime = {path: Path, builder: Str}
 ## The verified Pi 1.10.0 runtime for this host, or the reason it cannot be used; it never installs.
 export proc runtime(root: Path) -> Result[Runtime, Error] {
   let switches = harnesses.read_switches(root)?
-  if !harnesses.enabled(switches, "pi") { fail "Pi is disabled in usr/harnesses.json" }
+  # The direct OpenAI API-credit launchers keep the Pi runtime when the Pi harness itself is retired.
+  if !harnesses.enabled(switches, "pi") and !harnesses.enabled(switches, "pi-codex-api") { fail "Pi is disabled in usr/harnesses.json" }
   let given = env.get("USR_PI_RUNTIME_PIN") ?? ""
   let pin_path = if given == "" { fp"{root}/tools/pi/runtime.pin.json" } else { Path(given) }
   if !pin_path.display().starts_with("/") { fail "USR_PI_RUNTIME_PIN must be absolute" }

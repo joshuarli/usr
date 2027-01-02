@@ -209,7 +209,6 @@
    "agent configuration:",
    "ok: Claude bridge is disabled and unregistered",
    "ok: agent-mail is registered and Intercom is retired",
-   "ok: Pi bridge is disabled and unregistered",
    "problem: OpenCode MCP bridge is registered",
    "sync: OpenCode worker bridge: cannot parse $ROOT/home/.config/opencode/opencode.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
    "ok: canonical agent instructions are available or not declared",

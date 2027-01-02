@@ -15,8 +15,8 @@ export const EXECUTORS: List[Executor] = [.Python, .Xsh]
 const CLAIM_KINDS = ["F", "D", "E", "K", "S"]
 const STEPS = 30000
 const LAYERS = [["base/.bashrc", "bash"], ["base/.config/mpv/mpv.conf", "mpv"], ["base/agent/.sym-dir", ""], ["base/agent/keep", "keep"],
-                ["base/.codex/AGENTS.md", "agents"], ["base/.profile", "profile"]]
-const STEADY_HIDDEN = [".sym-dir", ".bashrc", ".profile", ".config", ".codex", ".local", ".cache", ".claude"]
+                ["base/.agents/instructions/AGENTS.md", "agents"], ["base/.profile", "profile"]]
+const STEADY_HIDDEN = [".sym-dir", ".bashrc", ".profile", ".config", ".agents", ".local", ".cache", ".claude"]
 const GATE = r"""#!/bin/sh
 gates='@GATES@'
 [ -e "$gates/$1.armed" ] || exit 0

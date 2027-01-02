@@ -1,7 +1,8 @@
 [
  {
+  ".agents": "dir 755",
+  ".agents/instructions": "dir 755",
   ".claude": "dir 755",
-  ".codex": "dir 755",
   ".config": "dir 755",
   ".config/mpv": "dir 755",
   ".local": "dir 755",

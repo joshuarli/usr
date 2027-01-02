@@ -27,7 +27,7 @@ type Job = {
   nonce: Str, executable: Str, args: List[Str], cwd: Str, env_base: Any, env_files: Any,
   wall_ms: Int, output: Str, errors: Str, prompt: Str, resume: Str?, acp_log: Str, events: Str,
   fx_home: Str?, selection: Selection, exhaustion: fx.ExhaustionWatch?, ungated_tools: List[Str],
-  approve_shell: Bool, raw: Map[Any], raw_text: Str, executor: Str, proxy_pid: Int?, proxy_start: Str?, proxy_leaf: Str?,
+  approve_shell: Bool, raw: Map[Any], raw_text: Str, proxy_pid: Int?, proxy_start: Str?, proxy_leaf: Str?,
   parent_pid_file: Str?, cleanup_files: List[Str],
 }
 type Watch = {fd: Int, events: List[Str]}
@@ -51,7 +51,6 @@ var job_resume: Str? = null
 var job_acp_log = ""
 var job_events = ""
 var job_fx_home: Str? = null
-var job_executor = "fx"
 var job_proxy_pid: Int? = null
 var job_proxy_start: Str? = null
 var job_proxy_leaf: Str? = null
@@ -135,7 +134,6 @@ proc parse_job(text: Str) -> Result[Job, Error] {
   var fx_home: Str? = null
   let raw_home = records.field(job, "fxHome")
   if raw_home is Str { fx_home = raw_home }
-  let executor_text = records.text(job, "executor") ?? "fx"
   var proxy_pid: Int? = null
   var proxy_start: Str? = null
   var proxy_leaf: Str? = null
@@ -169,7 +167,7 @@ proc parse_job(text: Str) -> Result[Job, Error] {
          acp_log: records.field(job, "acp_log").require(Str)?,
          events: records.field(job, "events").require(Str)?,
          fx_home:, selection:, exhaustion:, ungated_tools: tools, approve_shell: approve,
-         raw: job, raw_text: text, executor: executor_text, proxy_pid:, proxy_start:, proxy_leaf:, parent_pid_file:, cleanup_files:))
+         raw: job, raw_text: text, proxy_pid:, proxy_start:, proxy_leaf:, parent_pid_file:, cleanup_files:))
 }
 
 proc error_text(failure: Error) -> Str {
@@ -554,7 +552,7 @@ proc billing_stop() -> Result[Bool, Error] {
 }
 
 proc provider_stop_message(text: Str) -> Bool {
-  match regex.compile("^(subscription route rejected \\([0-9]{3}\\)(: [A-Za-z0-9_.-]{1,64})?|provider response failed: [A-Za-z0-9_.-]{1,64}|provider stream error: [A-Za-z0-9_.-]{1,64})$") {
+  match regex.compile("^(subscription route rejected \\([0-9]{3}\\)(: [A-Za-z0-9_.-]{1,64})?|provider request rejected \\((401|403|429)\\)(: .*)?|provider response failed: [A-Za-z0-9_.-]{1,64}|provider stream error: [A-Za-z0-9_.-]{1,64})$") {
     Ok(compiled) => compiled.matches(text)
     Err(_) => false
   }
@@ -563,7 +561,11 @@ proc provider_stop_message(text: Str) -> Bool {
 proc provider_stop_kind_of(message: Str) -> Str {
   var code = ""
   var status = 0
-  if "subscription route rejected (" in message {
+  if "provider request rejected (" in message {
+    let rest = message["provider request rejected (".count_chars()..]
+    let close = rest.find(")") ?? -1
+    if close >= 0 { status = rest[..close].trim().parse_int() ?? 0 }
+  } else if "subscription route rejected (" in message {
     let rest = message["subscription route rejected (".count_chars()..]
     if let close = rest.find(")") {
       status = rest[..close].trim().parse_int() ?? 0
@@ -1171,17 +1173,6 @@ proc wait_exit_until(until_ns: Int) -> Result[Bool, Error] {
   Ok(child_closed)
 }
 
-proc cleanup_broker_key() {
-  if let files = as_map(job_env_files) {
-    let raw = records.field(files, "XFX_BROKER_KEY")
-    if raw is Str {
-      let path = raw.require(Str) ?? ""
-      if path != "" { let _ = fp"{path}".remove() }
-      if path != "" { let _ = fp"{path}".parent().remove() }
-    }
-  }
-}
-
 proc cleanup_key_files() {
   for path in job_cleanup_files {
     if path != "" {
@@ -1204,7 +1195,6 @@ proc stop_proxy() {
   if let leaf = job_proxy_leaf {
     let _ = admission.release_leaf(leaf)
   }
-  cleanup_broker_key()
   cleanup_key_files()
 }
 
@@ -1278,7 +1268,6 @@ proc main() -> Result[Int, Error] {
   job_acp_log = parsed.acp_log
   job_events = parsed.events
   job_fx_home = parsed.fx_home
-  job_executor = parsed.executor
   job_proxy_pid = parsed.proxy_pid
   job_proxy_start = parsed.proxy_start
   job_proxy_leaf = parsed.proxy_leaf
@@ -1299,7 +1288,7 @@ proc main() -> Result[Int, Error] {
   if let parent_file = job_parent_pid_file {
     let _ = fx.write_receipt(parent_file, f"{supervisor_pid}\n")
   }
-  match fx.assert_enabled(root, job_executor) {
+  match fx.assert_enabled(root) {
     Ok(_) => ()
     Err(failure) => {
       stop_proxy()
@@ -1337,8 +1326,6 @@ proc main() -> Result[Int, Error] {
       return Ok(1)
     }
   }
-  # The worker shares this uid and runs shell tools without a filesystem sandbox, so the per-launch broker key is unlinked as soon as the child environment has it.
-  cleanup_broker_key()
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let directory = scratch.host_path()?

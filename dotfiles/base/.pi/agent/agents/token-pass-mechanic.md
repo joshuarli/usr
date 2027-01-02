@@ -18,9 +18,7 @@ tools:
 allowNestedSubagents: true
 maxSubagentDepth: 2
 timeoutMs: 14400000
-allowedAgents:
-  - token-pass-scout
-  - token-pass-mechanic
+allowedAgents: []
 # policy:end native-profile
 ---
 

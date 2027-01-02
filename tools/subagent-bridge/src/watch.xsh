@@ -1,6 +1,7 @@
 ##! Follows one worker session until it ends, stalls or needs its parent.
 
 use bridge_access
+use durable_sessions
 use json_record as records
 use process_table
 use session_location
@@ -74,6 +75,7 @@ proc pause(pid: Int?, delay: Duration) -> Result[Str, Error] {
 }
 
 proc follow(request: Request) -> Result[Int, Error] {
+  if durable_sessions.is_id(request.id) { return follow_durable(request) }
   return uninspectable(request, "not a worker session ID") when !session_record.is_session_id(request.id)
   let location = session_location.resolve(request.root, request.id) ?? { |failure| return uninspectable(request, failure.message) }
   var delay = POLL
@@ -128,6 +130,56 @@ proc follow(request: Request) -> Result[Int, Error] {
       print "The worker is still running. Watch it again after you act on this."
       return RESOURCE_WARNING
     }
+  }
+  0
+}
+
+proc follow_durable(request: Request) -> Result[Int, Error] {
+  var delay = POLL
+  var last_activity = ""
+  while true {
+    let seen = match durable_sessions.load(request.root, request.id, !request.state_only) {
+      Ok(found) => found,
+      Err(failure) => {
+        if request.state_only {
+          print "unknown"
+          return 0
+        }
+        return uninspectable(request, durable_sessions.rendered(failure))
+      },
+    }
+    if request.state_only {
+      print f"{seen.state}"
+      return 0
+    }
+    if let question = seen.question {
+      print f"pending question {question.id} ({question.reason}): {snapshots.question_text(question)}"
+      print f"answer: xfx subagent action=answer session={seen.id} question={question.id} text=TEXT"
+      return QUESTION
+    }
+    let error = seen.error ?? ""
+    if seen.attention in ["unknown", "needs_attention"] {
+      return uninspectable(request, seen.reason ?? first_text(error, seen.state))
+    }
+    if seen.attention == "finished" {
+      let evidence = records.tail(seen.text ?? "", 5000)
+      print f"finished: {seen.state}"
+      print f"{records.head(first_text(evidence, error), TEXT_LIMIT)}"
+      return 0
+    }
+    if seen.attention == "gone" {
+      print f"exited without terminal result (pid {seen.pid ?? 0}); last event: {seen.last_event}"
+      return GONE
+    }
+    let quiet_seconds = if seen.last_activity == null { -1 } else { (time.now() - (seen.last_activity ?? 0)) / 1000 }
+    if quiet_seconds >= request.idle_minutes * 60 {
+      print f"stalled: no executor output for {quiet_seconds / 60} min; last event: {seen.last_event}"
+      return STALLED
+    }
+    let activity = f"{seen.last_activity ?? 0}\n{seen.last_event}"
+    delay = if activity != last_activity { POLL } else if delay * 2 > LONGEST_POLL { LONGEST_POLL } else { delay * 2 }
+    last_activity = activity
+    time.sleep(delay)?
   }
   0
 }

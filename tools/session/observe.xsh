@@ -276,8 +276,8 @@ proc validate_lifecycle(items: List[Any]) -> Result[Unit, Error] {
   }
   Ok(())
 }
-
-proc validate_xd_element(record: Map[Any], where: Str) -> Result[Unit, Error] {
+## Validate one session.observe/v1 xd task element and its effect rows.
+export proc validate_xd_element(record: Map[Any], where: Str) -> Result[Unit, Error] {
   let keys = ["task_id", "kind", "version", "phase", "verdict", "wake_reason", "waiting", "recovery", "effects",
               "revision", "checkpoint_digest"]
   need_keys(record, keys, where)?
@@ -366,8 +366,8 @@ proc validate_document(decoded: Any, identifier: Str) -> Result[Map[Any], Error]
   validate_xd(need_list(need(document, "xd", "document")?, "xd")?)?
   Ok(document)
 }
-
-proc parse(text: Str, identifier: Str) -> Result[Map[Any], Error] {
+## Validate one session.observe/v1 JSON document for the requested session id.
+export proc parse(text: Str, identifier: Str) -> Result[Map[Any], Error] {
   let decoded = match json.decode(text) {
     Ok(value) => value
     Err(error) => { return Err(failed(f"cannot decode xfx observation for {identifier}: {error.message}")) }
@@ -686,4 +686,37 @@ export proc show_xd(task_view: XdTaskView) -> Result[Unit, Error] {
                f"verdict: {verdict}", f"effects: {effects.len()} ({unknown_effects} unknown)",
                "unknowns: " + (if task_view.unknowns.is_empty() { "none" } else { task_view.unknowns.join(separator: "; ") })]
   io.write_stdout(lines.join(separator: "\n") + "\n")
+}
+
+## The filesystem entry kinds the readers distinguish; other kinds become EntryOther.
+export enum EntryKind: Str { EntryFile = "file", EntryDir = "dir", EntrySymlink = "symlink", EntryOther = "other" }
+
+## Parse one fs.stat kind into the closed set the readers distinguish.
+export pure parse_entry_kind(kind: Str) -> EntryKind {
+  match kind.require(EntryKind) {
+    Ok(found) => found,
+    Err(_) => EntryOther,
+  }
+}
+
+proc stat_kind(path: Path) -> Result[EntryKind?, Error] {
+  match fs.stat(path) {
+    Ok(info) => Ok(parse_entry_kind(info.kind)),
+    Err(failure) => {
+      if failure.errno == 2 or failure.errno == 20 { return Ok(null) }
+      Err(failed(f"cannot inspect {path.display()}: {failure.message}"))
+    },
+  }
+}
+
+## Whether the canonical or legacy XFX store has a journal, segment or checkpoint for this session id.
+export proc has_session(root: Path, identifier: Str) -> Result[Bool, Error] {
+  let places = roots(root)
+  for base in [places.xfx, places.legacy] {
+    let directory = base / f"sessions/v2/{identifier}"
+    if let kind = stat_kind(directory / "checkpoint.json")? { if kind == EntryFile { return Ok(true) } }
+    if let kind = stat_kind(directory / "log.jsonl")? { if kind == EntryFile { return Ok(true) } }
+    if let kind = stat_kind(directory / "segments")? { if kind == EntryDir { return Ok(true) } }
+  }
+  Ok(false)
 }

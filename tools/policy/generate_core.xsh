@@ -51,7 +51,7 @@ const YAML = Marks(open: "# policy:", close: "")
 
 ## The projected Working Contract of each harness that has one.
 export const NORMAL_CONTRACTS: List[Contract] = [
-  Contract(parent: .Codex, path: NORMAL_SOURCE),
+  Contract(parent: .Claude, path: NORMAL_SOURCE),
   Contract(parent: .Claude, path: "dotfiles/base/.agents/instructions/normal.claude.md"),
   Contract(parent: .Pi, path: "dotfiles/base/.pi/agent/AGENTS.md"),
   Contract(parent: .OpenCode, path: "dotfiles/base/.config/opencode/AGENTS.md"),
@@ -65,7 +65,7 @@ export const NORMAL_CONTRACTS: List[Contract] = [
 ]
 ## The projected lean contract of each harness that has one.
 export const LEAN_CONTRACTS: List[Contract] = [
-  Contract(parent: .Codex, path: LEAN_SOURCE),
+  Contract(parent: .Claude, path: LEAN_SOURCE),
   Contract(parent: .Claude, path: "dotfiles/base/.agents/instructions/lean.claude.md"),
 ]
 ## The contract every River Pilot thread reads. River has no harness switch: its app is installed by hand on macOS.
@@ -322,9 +322,11 @@ proc skill_outputs(root: Path, policy: data.Policy) -> Result[List[Output], Erro
       Block(id: "pin-check", body: text.pin_check(policy)),
       Block(id: "native-scope", body: text.native_scope(policy)),
       Block(id: "bridge", body: text.bridge_section(policy)),
+      Block(id: "xfx-dispatch", body: text.xfx_dispatch(policy)),
     ], Markdown)?,
     document(root, "dotfiles/base/.agents/skills/orchestrate/references/pins.md", [
       Block(id: "native-parents", body: text.native_parents_section(policy)),
+      Block(id: "xfx-native", body: text.xfx_native_section(policy)),
       Block(id: "coordinator-lanes", body: text.coordinator_lanes_reference(policy)),
     ], Markdown)?,
     document(root, "dotfiles/base/.codex/config.toml", [Block(id: "bridge-mcp", body: codex_mcp)], Yaml)?,
@@ -369,7 +371,8 @@ proc contract_outputs(root: Path, policy: data.Policy) -> Result[List[Output], E
         replace_blocks(lean, [Block(id: "delegation", body: antigravity.join("\n")), shared], Markdown)?
       } else {
         let advice = if contract.parent == .Devin { "" } else { text.ROUTING_ADVICE }
-        replace_blocks(normal, [Block(id: "delegation", body: text.delegation(policy, false, contract.parent)), Block(id: "routing-advice", body: advice), shared], Markdown)?
+        let parent: data.Switch = if contract.parent == .Fx and !data.on(policy.switches, .Fx) and data.on(policy.switches, .Xfx) { .Xfx } else { contract.parent }
+        replace_blocks(normal, [Block(id: "delegation", body: text.delegation(policy, false, parent)), Block(id: "routing-advice", body: advice), shared], Markdown)?
       }
       yield Output(path: contract.path, content:, previous: read(root, contract.path)?)
     }

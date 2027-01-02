@@ -3,7 +3,6 @@
 use exhaustion
 use fx_worker
 use json_record as records
-use xfx_worker
 use pi_worker
 use policy_data as data
 use provider_access as access
@@ -44,37 +43,11 @@ export proc order() -> Result[List[data.RouteId], Error] {
   data.parse_route_order(config()?)
 }
 
-pure xfx_key(provider: data.XfxProvider) -> Str {
-  match provider {
-    data.XfxGo => "xfx"
-    data.XfxGateway => "xfxGateway"
-    data.XfxOpenRouter => "xfxOpenRouter"
-    data.XfxSubscriptionProvider => "subscription"
-    data.XfxStencilProvider => "stencil"
-  }
-}
-
 ## The plan of a tier in the form that a session record holds.
 export pure plan(tier: Str, switches: List[data.SwitchState]) -> Result[Map[Any], Error] {
   let pinned = match data.plan_of(tier) {
-    data.PiOnly(only) => {
-      var fields: Map[Any] = {kind: "xfx-fallback", pi: [@only.pi, only.terminal]}
-      var has_xfx = false
-      for route in data.routes_of(data.plan_of(tier), switches, data.ROUTE_IDS) {
-        if let .XfxRoute(pin) = route {
-          has_xfx = true
-          fields[xfx_key(pin.provider)] = pin
-        }
-      }
-      if has_xfx { json.encode(fields)? } else { json.encode({kind: "pi-only", pi: only.pi, terminal: only.terminal})? }
-    }
-    data.CodexLast(ladder) => if data.xfx_worker_enabled(switches) {
-      var fields: Map[Any] = {kind: "xfx-fallback", fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]}
-      for route in data.routes_of(data.plan_of(tier), switches, data.ROUTE_IDS) {
-        if let .XfxRoute(pin) = route { fields[xfx_key(pin.provider)] = pin }
-      }
-      json.encode(fields)?
-    } else if data.fx_worker_enabled(switches) {
+    data.PiOnly(only) => json.encode({kind: "pi-only", pi: only.pi, terminal: only.terminal})?,
+    data.CodexLast(ladder) => if data.fx_worker_enabled(switches) {
       json.encode({kind: "fx-fallback", fx: ladder.fx, fxGateway: ladder.fxGateway, codex: ladder.codex, pi: [@ladder.pi, ladder.terminal]})?
     } else {
       json.encode({kind: "codex-last", pi: ladder.pi, codex: ladder.codex, fx: ladder.fx, fxGateway: ladder.fxGateway, terminal: ladder.terminal})?
@@ -121,14 +94,7 @@ export pure enabled(target: session_record.Target, switches: List[data.SwitchSta
   match target.executor {
     session_record.Codex => data.on(switches, .Codex) and data.on(switches, .CodexBridgeWorker)
     session_record.Fx => data.fx_worker_enabled(switches) and (target.provider != "gateway" or data.on(switches, .VercelTokenPass))
-    session_record.Xfx => {
-      let provider = target.provider ?? ""
-      data.xfx_worker_enabled(switches) and (provider == "opencode-go" or
-        (provider == "gateway" and data.on(switches, .VercelTokenPass)) or
-        (provider == "openrouter" and data.on(switches, .OpenRouter)) or
-        (provider == "subscription" and data.on(switches, .XfxSubscription)) or
-        provider == "stencil")
-    }
+    session_record.Xfx => false
     session_record.Pi => provider_on(target.provider ?? "", switches)
   }
 }
@@ -179,8 +145,9 @@ export proc serving(targets: List[session_record.Target]) -> List[Str] {
   let answers = if on_pi == [] { [] } else { pi_worker.available(on_pi) }
   var found = [name_of(on_pi[index]) for index in range(on_pi.len()) if answers[index]]
   for target in targets {
-    if (target.executor == .Codex and access.codex_signed_in()) or (target.executor == .Fx and fx_worker.available(target)) or
-       (target.executor == .Xfx and xfx_worker.available(target)) { found += [f"{target.executor}:{name_of(target)}"] }
+    if (target.executor == .Codex and access.codex_signed_in()) or (target.executor == .Fx and fx_worker.available(target)) {
+      found += [f"{target.executor}:{name_of(target)}"]
+    }
   }
   found
 }

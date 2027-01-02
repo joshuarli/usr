@@ -9,7 +9,7 @@ use xsh_test
 error FixtureError = Failed(message: Str)
 
 const DROP = ["OPENROUTER_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE",
-  "USR_BRIDGE_OWNER_ID", "USR_BRIDGE_OWNER_GENERATION", "XFX_STATE_HOME", "XD_STATE_HOME", "XDG_RUNTIME_DIR", "XFX_MODULES"]
+  "USR_BRIDGE_OWNER_ID", "USR_BRIDGE_OWNER_GENERATION", "XFX_STATE_HOME", "XD_STATE_HOME", "XDG_RUNTIME_DIR", "XFX_MODULES", "USR_XD_DELEGATE"]
 const TOKEN = "opencode-go-token-canary-7f3a"
 const MODEL = "deepseek-v4.1-flash"
 const TEXT = "PROOF fixture\nACCEPTANCE: met"
@@ -196,8 +196,446 @@ proc lease_of(state: Path, worktree: Str) -> Path {
   state / f".active-worktree-{bytes.from_text(worktree).sha256().hex()}"
 }
 
+type Delegate = {
+  source: Path, xd_src: Path, xfx_src: Path, modules: Str, home: Path, tmp: Path, ns: Path, inputs: Path, checkout: Path,
+  repository: Path, work: Path, state: Path, store: Path, runtime: Path, cache: Path, base_revision: Str,
+  scope_path: Path, brief_path: Path, overlay: Map[Str], drop: List[Str], launcher: Str,
+}
+
+proc as_object(value: Any) -> Map[Any]? {
+  if let Ok(found) = value.require(Map[Any]) { return found }
+  null
+}
+
+proc read_json_or_null(location: Path) -> Any {
+  if !(location.exists() ?? false) { return null }
+  match json.read(location) {
+    Ok(value) => value,
+    Err(_) => null
+  }
+}
+
+proc pid_alive(pid: Int) -> Bool {
+  match process.kill(pid, signal: "0") {
+    Ok(_) => true,
+    Err(failure) => failure.errno == 1
+  }
+}
+
+proc wait_pid_gone(pid: Int, limit_ms: Int) -> Result[Unit, Error] {
+  let deadline = time.now() + limit_ms
+  loop {
+    if !pid_alive(pid) { return Ok(()) }
+    if time.now() >= deadline { return Err(failed(f"process {pid} still runs")) }
+    time.sleep(20ms)?
+  }
+  Ok(())
+}
+
+proc d_bridge(ctx: Delegate, words: List[Str], limit: Duration = 180s) -> Result[xsh_test.Run, Error] {
+  bridge(ctx.checkout, ctx.repository, words, ctx.overlay, ctx.drop, limit)
+}
+
+proc d_probe(ctx: Delegate, words: List[Str], limit: Duration = 180s) -> Result[Map[Any], Error] {
+  let overlay: Map[Str] = {
+    HOME: ctx.home.display(), TMPDIR: ctx.tmp.display(), SYNC_XSH_CACHE: ctx.cache.display(),
+    XSH_MODULE_PATH: ctx.xd_src.display(), XSH_PREPARED_CACHE: "off",
+  }
+  let drop = ["USR_XD_DELEGATE", "XD_STATE_HOME", "XFX_STATE_HOME"]
+  let ran = xsh_test.exec([ctx.runtime.display(), f"{ctx.source}/tools/xfx-adoption-xd/probe.xsh", @words], ctx.home,
+                          overlay: overlay, drop: drop, limit: limit)?
+  if ran.code != 0 { return Err(failed(f"the delegation probe {words[0]} failed ({ran.code}): {ran.err}{ran.out}")) }
+  Ok(json.decode(ran.out)?.require(Map[Any])?)
+}
+
+proc d_try_show(ctx: Delegate, task: Str) -> Any {
+  match d_show(ctx, task) {
+    Ok(value) => value,
+    Err(_) => null
+  }
+}
+
+proc d_show(ctx: Delegate, task: Str) -> Result[Map[Any], Error] {
+  let module_path = if ctx.modules != "" { f"{ctx.xd_src.display()}:{ctx.modules}" } else { ctx.xd_src.display() }
+  let overlay: Map[Str] = {
+    HOME: ctx.home.display(), TMPDIR: ctx.tmp.display(), SYNC_XSH_CACHE: ctx.cache.display(),
+    XSH_MODULE_PATH: module_path, XSH_PREPARED_CACHE: "off",
+  }
+  let drop = ["USR_XD_DELEGATE", "XD_STATE_HOME", "XFX_STATE_HOME"]
+  let ran = xsh_test.exec([ctx.runtime.display(), f"{ctx.xd_src.display()}/xd.xsh", "show", ctx.store.display(), task], ctx.home,
+                          overlay: overlay, drop: drop, limit: 60s)?
+  if ran.code != 0 { return Err(failed(f"xd.xsh show {task} failed ({ran.code}): {ran.err}")) }
+  Ok(json.decode(ran.out)?.require(Map[Any])?)
+}
+
+proc d_checkpoint(show: Map[Any]) -> Result[Map[Any], Error] {
+  let text = at(show, ["task", "checkpoint"])
+  if text == "" { return Err(failed("the XD task has no committed checkpoint")) }
+  Ok(json.decode(text)?.require(Map[Any])?)
+}
+
+proc d_outcome(show: Map[Any]) -> Result[Map[Any], Error] {
+  let text = at(show, ["task", "value"])
+  if text == "" { return Err(failed("the XD task has no outcome")) }
+  Ok(json.decode(text)?.require(Map[Any])?)
+}
+
+proc await_running(state: Path, child: ProcessHandle, known: List[Str], limit_ms: Int) -> Result[Map[Any], Error] {
+  let deadline = time.now() + limit_ms
+  loop {
+    if state.exists() ?? false {
+      for entry in fs.children(state)? {
+        if SESSION_FILE.matches(entry.name) {
+          let id = entry.name.replace(".json", with: "")
+          if id not in known {
+            if let loaded = as_object(read_json_or_null(entry.path)) {
+              if at(loaded, ["execution", "xd", "status"]) == "running" and at(loaded, ["execution", "xd", "worker"]) != "" {
+                return Ok(loaded)
+              }
+            }
+          }
+        }
+      }
+    }
+    let gone = process.wait_timeout([child], 0ms)?
+    if gone != null { return Err(failed("the xd-run ended before it recorded its XD worker")) }
+    if time.now() >= deadline { return Err(failed("the xd-run did not record its XD worker in time")) }
+    time.sleep(20ms)?
+  }
+  Err(failed("unreachable"))
+}
+
+proc await_performing(ctx: Delegate, task: Str, child: ProcessHandle, limit_ms: Int) -> Result[Unit, Error] {
+  let deadline = time.now() + limit_ms
+  loop {
+    if let show = as_object(d_try_show(ctx, task)) {
+      if at(show, ["task", "phase"]) == "performing" { return Ok(()) }
+    }
+    let gone = process.wait_timeout([child], 0ms)?
+    if gone != null { return Err(failed("the xd-run ended before its turn reached the provider effect")) }
+    if time.now() >= deadline { return Err(failed("the turn did not reach its provider effect in time")) }
+    time.sleep(20ms)?
+  }
+  Ok(())
+}
+
+proc finish_child(child: ProcessHandle, out_path: Path, err_path: Path, label: Str, limit_ms: Int) -> Result[xsh_test.Run, Error] {
+  let waited = process.wait_timeout([child], time.millis(limit_ms))?
+  guard let finished = waited else { return Err(failed(f"{label} did not finish")) }
+  let code = if finished.status.signaled() { 0 - finished.status.signal_number()? } else { finished.status.exit_code()? }
+  let out = out_path.read_text() ?? ""
+  let err = err_path.read_text() ?? ""
+  if code != 0 { return Err(failed(f"{label} failed ({code}): {out}{err}")) }
+  Ok(xsh_test.Run(code: code, out: out, err: err))
+}
+
+proc delegate_flow(ctx: Delegate) -> Result[Map[Any], Error] {
+  var switches = json.read(ctx.checkout / "harnesses.json")?.require(Map[Any])?
+  switches = switches.set("xfx", true).set("xfx-worker", true)
+  (ctx.checkout / "harnesses.json").write(json.encode(switches)?)?
+  let work_real = ctx.work.resolve()?
+  let repo_real = ctx.repository.resolve()?
+  let lease_name = f"w_{bytes.from_text(work_real.display()).sha256().hex()[..48]}"
+
+  # (b) A refused scope commits the refusal to the lease record and creates no lane.
+  let scope_value = json.read(ctx.scope_path)?.require(Map[Any])?
+  let bad_scope_path = ctx.inputs / "scope-bad.json"
+  bad_scope_path.write(json.encode(scope_value.set("base_revision", "0000000000000000000000000000000000000000"))?, mode: 0o600)?
+  let bad_words = ["xd-run", ctx.work.display(), "Refused", "worker", bad_scope_path.display(), ctx.brief_path.display(),
+                   "--xfx-src", ctx.xfx_src.display(), "--xd-src", ctx.xd_src.display()]
+  let refused_scope = d_bridge(ctx, bad_words)?
+  if refused_scope.code != 1 { return Err(failed(f"a refused scope xd-run must exit 1, got {refused_scope.code}: {refused_scope.out}{refused_scope.err}")) }
+  expect("differs from HEAD" in refused_scope.err, f"the refused scope message: {refused_scope.err}")?
+  let state_after_refusal = if (ctx.state.exists() ?? false) { [entry.name for entry in fs.children(ctx.state)?] } else { [] }
+  expect(state_after_refusal.is_empty(), f"a refused scope created bridge state: {state_after_refusal.join(", ")}")?
+  let refused_lease = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("refused scope lease state", at(refused_lease, ["state"]), "free")?
+  expect(json.get(refused_lease, ["holder"], null) == null, "a refused scope kept a holder")?
+  expect(json.get(refused_lease, ["target"], null) == null, "a refused scope kept a target")?
+  expect(json.get(refused_lease, ["branch"], null) == null, "a refused scope kept a branch")?
+  expect("differs from HEAD" in at(refused_lease, ["refused"]), f"the refused lease reason: {at(refused_lease, ["refused"])}")?
+
+  # (c) The claim commits holder, epoch, target, base, writable paths and branch together; (a) one holder per worktree;
+  # (d) the worker record launches one detached process with its log and poll deadline.
+  let hold = ctx.ns / "hold"
+  hold.write("hold\n", mode: 0o600)?
+  let held_out = ctx.ns / "delegate-held.out"
+  let held_err = ctx.ns / "delegate-held.err"
+  let run_words = ["xd-run", ctx.work.display(), "Lane", "worker", ctx.scope_path.display(), ctx.brief_path.display(),
+                   "--xfx-src", ctx.xfx_src.display(), "--xd-src", ctx.xd_src.display()]
+  let child = spawn process.command_argv(ctx.launcher, [ctx.launcher, @run_words], cwd: ctx.repository, env: encoded(ctx.overlay), env_clear: true,
+                                         stdin: p"/dev/null", stdout: held_out, stderr: held_err)?
+  defer { let _ = child.cancel(signal: "KILL", kill_after: 2s) }
+  let record = await_running(ctx.state, child, [], 60000)?
+  let session_id = at(record, ["id"])
+  let record_worker = at(record, ["execution", "xd", "worker"])
+  let record_epoch = json.get(record, ["execution", "xd", "epoch"], 0).require(Int) ?? 0
+  let owner_pid = json.get(record, ["execution", "xd", "owner_pid"], 0).require(Int) ?? 0
+  same("record lease", at(record, ["execution", "xd", "lease"]), lease_name)?
+  same_int("record epoch", record_epoch, 1)?
+  same("record worker", record_worker, f"{lease_name}/w1")?
+  expect(owner_pid > 0, "the session record has no owner pid")?
+  let held_lease = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("held lease state", at(held_lease, ["state"]), "held")?
+  same("held lease holder", at(held_lease, ["holder"]), session_id)?
+  same_int("held lease epoch", json.get(held_lease, ["epoch"], 0).require(Int) ?? 0, 1)?
+  same("held lease target", at(held_lease, ["target"]), repo_real.display())?
+  same("held lease base", at(held_lease, ["base"]), ctx.base_revision)?
+  same("held lease branch", at(held_lease, ["branch"]), "lane-a")?
+  expect(json.encode(json.get(held_lease, ["writable"], null))? == json.encode(["src/"])?, "the held lease writable paths")?
+  expect(json.get(held_lease, ["claimed_at"], null) != null, "the held lease has no claimed_at")?
+  let worker_show = d_show(ctx, record_worker)?
+  same("worker kind", at(worker_show, ["task", "kind"]), "xd.worker")?
+  let worker_input = json.decode(at(worker_show, ["task", "input"]))?.require(Map[Any])?
+  same("worker input lease", at(worker_input, ["lease"]), lease_name)?
+  same("worker input holder", at(worker_input, ["holder"]), session_id)?
+  same_int("worker input epoch", json.get(worker_input, ["epoch"], 0).require(Int) ?? 0, 1)?
+  same("worker input cwd", at(worker_input, ["cwd"]), work_real.display())?
+  same_int("worker input poll", json.get(worker_input, ["poll_ms"], 0).require(Int) ?? 0, 1000)?
+  let worker_state = d_checkpoint(worker_show)?
+  let worker_pid = json.get(worker_state, ["pid"], 0).require(Int) ?? 0
+  let worker_start = json.get(worker_state, ["start"], 0).require(Int) ?? 0
+  expect(worker_pid > 0 and worker_start > 0, "the worker record has no launch identity")?
+  expect(worker_pid == owner_pid, "the worker pid differs from the session record owner pid")?
+  expect(json.get(worker_show, ["task", "due"], null) != null, "the worker record has no poll deadline")?
+  let worker_log = fp"{at(worker_input, ["log"])}"
+  expect(worker_log.exists() ?? false, "the worker log file is missing")?
+
+  let concurrent = d_bridge(ctx, ["xd-run", ctx.work.display(), "Taken", "worker", ctx.scope_path.display(), ctx.brief_path.display(),
+                                  "--xfx-src", ctx.xfx_src.display(), "--xd-src", ctx.xd_src.display()])?
+  if concurrent.code != 1 { return Err(failed(f"a concurrent xd-run must exit 1, got {concurrent.code}: {concurrent.out}{concurrent.err}")) }
+  expect("Worktree already has active worker" in concurrent.err and session_id in concurrent.err, f"the concurrent claim refusal: {concurrent.err}")?
+  same_int("sessions after the concurrent refusal", sessions_in(ctx.state)?.len() ?? -1, 1)?
+  let concurrent_drive = d_bridge(ctx, ["xd-drive", ctx.repository.display(), session_id, "--xfx-src", ctx.xfx_src.display(), "--xd-src", ctx.xd_src.display()])?
+  if concurrent_drive.code != 1 { return Err(failed(f"a concurrent xd-drive must exit 1, got {concurrent_drive.code}: {concurrent_drive.out}{concurrent_drive.err}")) }
+  expect("A durable XD drive is already running" in concurrent_drive.err, f"the concurrent drive refusal: {concurrent_drive.err}")?
+
+  hold.remove()?
+  let held_run = finish_child(child, held_out, held_err, "the held xd-run", 120000)?
+  let answer = json.decode(held_run.out)?.require(Map[Any])?
+  same("xd-run answer status", at(answer, ["status"]), "admitted")?
+  same("xd-run answer report status", at(answer, ["xd", "status"]), "done")?
+  same("xd-run answer verdict", at(answer, ["xd", "verdict"]), "completed")?
+  let settled_record = json.read(ctx.state / f"{session_id}.json")?.require(Map[Any])?
+  same("settled record status", at(settled_record, ["execution", "xd", "status"]), "done")?
+  same("settled record verdict", at(settled_record, ["execution", "xd", "verdict"]), "completed")?
+  same("settled record lease", at(settled_record, ["execution", "xd", "lease"]), lease_name)?
+  same("settled record worker", at(settled_record, ["execution", "xd", "worker"]), record_worker)?
+  same_int("settled record epoch", json.get(settled_record, ["execution", "xd", "epoch"], 0).require(Int) ?? 0, 1)?
+  let receipt_path = ctx.state / f"{session_id}.xd.json"
+  expect(receipt_path.exists() ?? false, "the receipt file is missing")?
+  let settled_lease = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("settled lease state", at(settled_lease, ["state"]), "free")?
+  expect(json.get(settled_lease, ["holder"], null) == null, "the settled lease kept a holder")?
+  same_int("settled lease epoch", json.get(settled_lease, ["epoch"], 0).require(Int) ?? 0, 1)?
+  let settled_worker_show = d_show(ctx, record_worker)?
+  same("settled worker verdict", at(settled_worker_show, ["task", "verdict"]), "completed")?
+  let settled_worker_outcome = d_outcome(settled_worker_show)?
+  same("settled worker phase", at(settled_worker_outcome, ["phase"]), "exited")?
+  expect(json.get(settled_worker_outcome, ["exit"], null) == 0, "the settled worker exit status")?
+  same("worker exit file", ((fp"{worker_log}.exit".read_text() ?? "").trim()), "0")?
+  let settled_names = ([entry.name for entry in fs.children(ctx.state)?] |> sort)
+  expect(f"{session_id}.json" in settled_names and f"{session_id}.xd.json" in settled_names, f"settled state entries: {settled_names.join(", ")}")?
+  let leftovers = [name for name in settled_names if name.ends_with(".lock") or name.ends_with(".spec.json") or name.ends_with(".knobs.json") or
+                   name.ends_with(".owner.out") or name.ends_with(".owner.err") or name.ends_with(".proxy.out") or name.ends_with(".proxy.err") or
+                   name.ends_with(".port") or name.ends_with(".admitted")]
+  expect(leftovers.is_empty(), f"scratch files remain after the drive: {leftovers.join(", ")}")?
+
+  # Store-level delegation laws on the same real XD store: wrong epoch/holder release ignored, takeover, worker exit
+  # status, poll by deadline, Once launch reconciled by identity and identity-checked stop compensation.
+  let probe_ran = d_probe(ctx, ["all", ctx.store.display(), ctx.tmp.display()], 180s)?
+  expect(at(probe_ran, ["lease_laws"]) == "true" and at(probe_ran, ["takeover"]) == "true" and at(probe_ran, ["worker_exit"]) == "true" and
+         at(probe_ran, ["worker_poll"]) == "true" and at(probe_ran, ["launch_reconcile"]) == "true" and
+         at(probe_ran, ["stop_identity"]) == "true" and at(probe_ran, ["old_epoch_worker"]) == "true",
+         f"the delegation probe summary: {json.encode(probe_ran)?}")?
+
+  # One holder per worktree at the lease record itself: another holder's claim refuses the bridge and creates no lane,
+  # and wrong-epoch or wrong-holder release commands are ignored.
+  let other = d_probe(ctx, ["claim-worktree", ctx.store.display(), work_real.display(), ctx.base_revision, "lane-a"])?
+  let other_epoch = json.get(other, ["epoch"], 0).require(Int) ?? 0
+  same("other holder lease", at(other, ["name"]), lease_name)?
+  same("other holder", at(other, ["holder"]), "probe-other")?
+  same_int("other holder epoch", other_epoch, 2)?
+  let taken = d_bridge(ctx, ["xd-run", ctx.work.display(), "Taken", "worker", ctx.scope_path.display(), ctx.brief_path.display(),
+                             "--xfx-src", ctx.xfx_src.display(), "--xd-src", ctx.xd_src.display()])?
+  if taken.code != 1 { return Err(failed(f"an xd-run on another holder's lease must exit 1, got {taken.code}: {taken.out}{taken.err}")) }
+  expect("Worktree already has active worker probe-other" in taken.err, f"the other-holder refusal: {taken.err}")?
+  same_int("sessions after the other-holder refusal", sessions_in(ctx.state)?.len() ?? -1, 1)?
+  let wrong_epoch = d_probe(ctx, ["try-release", ctx.store.display(), work_real.display(), "probe-other", f"{other_epoch + 1}"])?
+  same("wrong epoch release state", at(wrong_epoch, ["state"]), "held")?
+  same("wrong epoch release holder", at(wrong_epoch, ["holder"]), "probe-other")?
+  same_int("wrong epoch release epoch", json.get(wrong_epoch, ["epoch"], 0).require(Int) ?? 0, other_epoch)?
+  let wrong_holder = d_probe(ctx, ["try-release", ctx.store.display(), work_real.display(), session_id, f"{other_epoch}"])?
+  same("wrong holder release state", at(wrong_holder, ["state"]), "held")?
+  same("wrong holder release holder", at(wrong_holder, ["holder"]), "probe-other")?
+  let probe_release = d_probe(ctx, ["release", ctx.store.display(), work_real.display(), "probe-other", f"{other_epoch}"])?
+  expect(at(probe_release, ["released"]) == "true", "the probe could not release the lease")?
+  same("released probe lease", at(probe_release, ["state"]), "free")?
+
+  # Cancel maps to the worker's compensated stop: the bridge marks the worker and turn task cancelled in the store and
+  # the worker record ends cancelled through the identity-checked stop effect.
+  hold.write("hold\n", mode: 0o600)?
+  let cancel_out = ctx.ns / "delegate-cancel.out"
+  let cancel_err = ctx.ns / "delegate-cancel.err"
+  let known_before_cancel = sessions_in(ctx.state) ?? []
+  let cancel_child = spawn process.command_argv(ctx.launcher, [ctx.launcher, @run_words], cwd: ctx.repository, env: encoded(ctx.overlay), env_clear: true,
+                                               stdin: p"/dev/null", stdout: cancel_out, stderr: cancel_err)?
+  defer { let _ = cancel_child.cancel(signal: "KILL", kill_after: 2s) }
+  let cancel_record = await_running(ctx.state, cancel_child, known_before_cancel, 60000)?
+  let cancel_id = at(cancel_record, ["id"])
+  let cancel_worker = at(cancel_record, ["execution", "xd", "worker"])
+  let cancel_task = at(cancel_record, ["execution", "xd", "task"])
+  await_performing(ctx, cancel_task, cancel_child, 60000)?
+  let cancelled = d_bridge(ctx, ["cancel", ctx.repository.display(), cancel_id])?
+  if cancelled.code != 0 { return Err(failed(f"cancel on a delegate XD lane failed ({cancelled.code}): {cancelled.out}{cancelled.err}")) }
+  let cancel_answer = json.decode(cancelled.out)?.require(Map[Any])?
+  expect(json.get(cancel_answer, ["interrupted"], null) == true, f"cancel did not interrupt the live worker: {cancelled.out}")?
+  expect("XD" in at(cancel_answer, ["note"]), f"the cancel note: {at(cancel_answer, ["note"])}")?
+  expect(json.get(d_show(ctx, cancel_worker)?, ["task", "cancelled"], null) == 1, "the worker record was not marked cancelled")?
+  expect(json.get(d_show(ctx, cancel_task)?, ["task", "cancelled"], null) == 1, "the turn task was not marked cancelled")?
+  hold.remove()?
+  let cancel_run = finish_child(cancel_child, cancel_out, cancel_err, "the cancelled xd-run", 120000)?
+  let cancel_run_answer = json.decode(cancel_run.out)?.require(Map[Any])?
+  same("cancelled answer verdict", at(cancel_run_answer, ["xd", "verdict"]), "cancelled")?
+  let cancelled_record = json.read(ctx.state / f"{cancel_id}.json")?.require(Map[Any])?
+  same("cancelled record verdict", at(cancelled_record, ["execution", "xd", "verdict"]), "cancelled")?
+  let cancelled_worker_show = d_show(ctx, cancel_worker)?
+  same("cancelled worker verdict", at(cancelled_worker_show, ["task", "verdict"]), "cancelled")?
+  let cancelled_outcome = d_outcome(cancelled_worker_show)?
+  same("cancelled worker phase", at(cancelled_outcome, ["phase"]), "stopped")?
+  expect(json.get(cancelled_outcome, ["stopped"], null) == true or json.get(cancelled_outcome, ["gone"], null) == true,
+         "the cancelled worker was neither stopped nor gone")?
+  let cancel_lease = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("cancelled lease state", at(cancel_lease, ["state"]), "free")?
+  same_int("cancelled lease epoch", json.get(cancel_lease, ["epoch"], 0).require(Int) ?? 0, 3)?
+
+  # Crash recovery: kill the bridge while its worker runs the turn; the detached xd.worker keeps the lease and turn
+  # durable, and xd-drive reconciles the worker from the store (exit status from <log>.exit), releases the lease and
+  # resumes the turn under a fresh owner and worker. The interrupted provider effect waits for an XD resolve.
+  hold.write("hold\n", mode: 0o600)?
+  let crash_out = ctx.ns / "delegate-crash.out"
+  let crash_err = ctx.ns / "delegate-crash.err"
+  let known_before_crash = sessions_in(ctx.state) ?? []
+  let crash_child = spawn process.command_argv(ctx.launcher, [ctx.launcher, @run_words], cwd: ctx.repository, env: encoded(ctx.overlay), env_clear: true,
+                                              stdin: p"/dev/null", stdout: crash_out, stderr: crash_err)?
+  defer { let _ = crash_child.cancel(signal: "KILL", kill_after: 2s) }
+  let crash_record = await_running(ctx.state, crash_child, known_before_crash, 60000)?
+  let crash_id = at(crash_record, ["id"])
+  let crash_worker = at(crash_record, ["execution", "xd", "worker"])
+  let crash_task = at(crash_record, ["execution", "xd", "task"])
+  let crash_epoch = json.get(crash_record, ["execution", "xd", "epoch"], 0).require(Int) ?? 0
+  let crash_pid = json.get(crash_record, ["execution", "xd", "owner_pid"], 0).require(Int) ?? 0
+  expect(crash_pid > 0, "the crashing session record has no owner pid")?
+  await_performing(ctx, crash_task, crash_child, 60000)?
+  xsh_test.send_signal(crash_child.pid, "KILL")?
+  let _ = process.wait_timeout([crash_child], 5000ms)?
+  hold.remove()?
+  wait_pid_gone(crash_pid, 60000)?
+  let crash_lease_before = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("crash lease held", at(crash_lease_before, ["state"]), "held")?
+  same("crash lease holder", at(crash_lease_before, ["holder"]), crash_id)?
+  same_int("crash lease epoch", json.get(crash_lease_before, ["epoch"], 0).require(Int) ?? 0, crash_epoch)?
+  expect(at(d_show(ctx, crash_worker)?, ["task", "phase"]) != "done", "the crashed worker record ended without a driver")?
+  let crash_drive = d_bridge(ctx, ["xd-drive", ctx.repository.display(), crash_id, "--xfx-src", ctx.xfx_src.display(), "--xd-src", ctx.xd_src.display()], 240s)?
+  if crash_drive.code != 0 { return Err(failed(f"xd-drive after the crash failed ({crash_drive.code}): {crash_drive.out}{crash_drive.err}")) }
+  let crash_answer = json.decode(crash_drive.out)?.require(Map[Any])?
+  same("crash drive status", at(crash_answer, ["status"]), "driven")?
+  same("crash drive report status", at(crash_answer, ["xd", "status"]), "done")?
+  same("crash drive verdict", at(crash_answer, ["xd", "verdict"]), "completed")?
+  let crashed_record = json.read(ctx.state / f"{crash_id}.json")?.require(Map[Any])?
+  same("crashed record status", at(crashed_record, ["execution", "xd", "status"]), "done")?
+  same("crashed record verdict", at(crashed_record, ["execution", "xd", "verdict"]), "completed")?
+  same_int("crashed record epoch", json.get(crashed_record, ["execution", "xd", "epoch"], 0).require(Int) ?? 0, crash_epoch + 1)?
+  let crash_worker_after = d_show(ctx, crash_worker)?
+  same("reconciled old worker verdict", at(crash_worker_after, ["task", "verdict"]), "completed")?
+  let crash_worker_outcome = d_outcome(crash_worker_after)?
+  same("reconciled old worker phase", at(crash_worker_outcome, ["phase"]), "exited")?
+  expect(json.get(crash_worker_outcome, ["exit"], null) == 0, "the old worker exit status was not read from its log")?
+  let crash_old_input = json.decode(at(crash_worker_after, ["task", "input"]))?.require(Map[Any])?
+  same("crashed worker exit file", ((fp"{at(crash_old_input, ["log"])}.exit".read_text() ?? "").trim()), "0")?
+  let crash_new_worker = at(crashed_record, ["execution", "xd", "worker"])
+  expect(crash_new_worker != crash_worker, "xd-drive reused the ended worker record")?
+  let crash_new_show = d_show(ctx, crash_new_worker)?
+  same("resumed worker verdict", at(crash_new_show, ["task", "verdict"]), "completed")?
+  expect(json.get(d_outcome(crash_new_show)?, ["exit"], null) == 0, "the resumed worker exit status")?
+  let crash_lease_after = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("crash lease settled", at(crash_lease_after, ["state"]), "free")?
+  same_int("crash lease settled epoch", json.get(crash_lease_after, ["epoch"], 0).require(Int) ?? 0, crash_epoch + 1)?
+  let crash_turn_show = d_show(ctx, crash_task)?
+  same("resumed turn verdict", at(crash_turn_show, ["task", "verdict"]), "completed")?
+
+  # Owner kill: the bridge survives the killed worker; the worker record polls the missing process with no
+  # <log>.exit status, the run is recorded failed, and xd-drive resumes the durable turn to its unresolved effect.
+  hold.write("hold\n", mode: 0o600)?
+  let owner_out = ctx.ns / "delegate-owner.out"
+  let owner_err = ctx.ns / "delegate-owner.err"
+  let known_before_owner = sessions_in(ctx.state) ?? []
+  let owner_child = spawn process.command_argv(ctx.launcher, [ctx.launcher, @run_words], cwd: ctx.repository, env: encoded(ctx.overlay), env_clear: true,
+                                              stdin: p"/dev/null", stdout: owner_out, stderr: owner_err)?
+  defer { let _ = owner_child.cancel(signal: "KILL", kill_after: 2s) }
+  let owner_record = await_running(ctx.state, owner_child, known_before_owner, 60000)?
+  let owner_id = at(owner_record, ["id"])
+  let owner_worker = at(owner_record, ["execution", "xd", "worker"])
+  let owner_task = at(owner_record, ["execution", "xd", "task"])
+  let owner_epoch = json.get(owner_record, ["execution", "xd", "epoch"], 0).require(Int) ?? 0
+  let killed_pid = json.get(owner_record, ["execution", "xd", "owner_pid"], 0).require(Int) ?? 0
+  expect(killed_pid > 0, "the owner-killed session record has no owner pid")?
+  await_performing(ctx, owner_task, owner_child, 60000)?
+  let _ = process.kill_group(killed_pid, signal: "KILL")
+  hold.remove()?
+  let owner_waited = process.wait_timeout([owner_child], time.millis(120000))?
+  guard let owner_finished = owner_waited else { return Err(failed("the owner-killed xd-run did not finish")) }
+  let owner_code = if owner_finished.status.signaled() { 0 - owner_finished.status.signal_number()? } else { owner_finished.status.exit_code()? }
+  expect(owner_code == 1, f"the owner-killed xd-run must exit 1, got {owner_code}: {owner_out.read_text() ?? ""}{owner_err.read_text() ?? ""}")?
+  let failed_record = json.read(ctx.state / f"{owner_id}.json")?.require(Map[Any])?
+  same("owner-killed record status", at(failed_record, ["execution", "xd", "status"]), "failed")?
+  expect("exit status" in at(failed_record, ["execution", "xd", "error"]), f"the owner-killed error: {at(failed_record, ["execution", "xd", "error"])}")?
+  let killed_worker_show = d_show(ctx, owner_worker)?
+  let killed_outcome = d_outcome(killed_worker_show)?
+  same("killed worker phase", at(killed_outcome, ["phase"]), "exited")?
+  expect(json.get(killed_outcome, ["exit"], null) == null, "the killed worker reported an exit status")?
+  let killed_input = json.decode(at(killed_worker_show, ["task", "input"]))?.require(Map[Any])?
+  expect(!(fp"{at(killed_input, ["log"])}.exit".exists() ?? false), "the killed worker left an exit status file")?
+  let killed_lease = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("owner-killed lease state", at(killed_lease, ["state"]), "free")?
+  same_int("owner-killed lease epoch", json.get(killed_lease, ["epoch"], 0).require(Int) ?? 0, owner_epoch)?
+  let owner_drive = d_bridge(ctx, ["xd-drive", ctx.repository.display(), owner_id, "--xfx-src", ctx.xfx_src.display(), "--xd-src", ctx.xd_src.display()], 240s)?
+  if owner_drive.code != 0 { return Err(failed(f"xd-drive after the owner kill failed ({owner_drive.code}): {owner_drive.out}{owner_drive.err}")) }
+  let owner_drive_answer = json.decode(owner_drive.out)?.require(Map[Any])?
+  same("owner-killed drive status", at(owner_drive_answer, ["status"]), "driven")?
+  same("owner-killed drive report status", at(owner_drive_answer, ["xd", "status"]), "idle")?
+  let owner_resumed_record = json.read(ctx.state / f"{owner_id}.json")?.require(Map[Any])?
+  same("owner-killed resumed status", at(owner_resumed_record, ["execution", "xd", "status"]), "idle")?
+  expect(at(owner_resumed_record, ["execution", "xd", "verdict"]) == "", "the owner-killed turn settled without waiting for resolve")?
+  same_int("owner-killed resumed epoch", json.get(owner_resumed_record, ["execution", "xd", "epoch"], 0).require(Int) ?? 0, owner_epoch + 1)?
+  let owner_turn_show = d_show(ctx, owner_task)?
+  expect(at(owner_turn_show, ["task", "phase"]) != "done", "the owner-killed turn task ended unexpectedly")?
+  var owner_unknown = false
+  let owner_effects: List[Any] = match json.get(owner_turn_show, ["effects"], []).require(List[Any]) {
+    Ok(found) => found,
+    Err(_) => []
+  }
+  for item in owner_effects {
+    if at(item, ["operation"]) == "provider.submit" and at(item, ["state"]) == "unknown" { owner_unknown = true }
+  }
+  expect(owner_unknown, "the owner-killed provider effect is not recorded unknown")?
+  let owner_lease_after = d_checkpoint(d_show(ctx, lease_name)?)?
+  same("owner-killed lease resumed", at(owner_lease_after, ["state"]), "free")?
+  same_int("owner-killed lease resumed epoch", json.get(owner_lease_after, ["epoch"], 0).require(Int) ?? 0, owner_epoch + 1)?
+
+  Ok({
+    fixture: "xfx-xd-delegate", namespace: ctx.ns.display(), store: ctx.store.display(), lease: lease_name,
+    session_id: session_id, cancel_session_id: cancel_id, crash_session_id: crash_id,
+    refused_scope_no_lane: true, lease_committed: true, concurrent_refused: true, lease_released: true,
+    other_holder_refused: true, wrong_release_ignored: true, worker_record: true, cancel_compensated: true,
+    owner_killed_recovered: true, crash_recovered: true, probe_lease_laws: true, probe_takeover: true, probe_worker_exit: true,
+    probe_worker_poll: true, probe_launch_reconcile: true, probe_stop_identity: true, probe_old_epoch_worker: true,
+  })
+}
+
 proc main() -> Result[Unit, Error] {
-  if args.len() < 2 { return Err(failed("usage: fixture.xsh REPO NAMESPACE")) }
+  if args.len() < 2 { return Err(failed("usage: fixture.xsh REPO NAMESPACE [MODE]")) }
+  let mode = if args.len() > 2 and args[2] != "" { args[2] } else { "lane" }
   let repo = fp"{args[0]}".resolve()?
   let xfx_src = fp"{env.get("XFX_SRC")?}".resolve()?
   let xd_src = fp"{env.get("XD_SRC")?}".resolve()?
@@ -249,12 +687,18 @@ proc main() -> Result[Unit, Error] {
   product.chmod(0o700)?
 
   bridge_checkout.install(repo, checkout)?
+  # The shipped candidate on this branch enables xfx and xfx-worker; the copied checkout starts from them off
+  # so the default-off gate below is exercised on any harnesses.json.
+  var copied = json.read(checkout / "harnesses.json")?.require(Map[Any])?
+  copied = copied.set("xfx", false)
+  copied = copied.set("xfx-worker", false)
+  (checkout / "harnesses.json").write(json.encode(copied)?)?
   xsh_test.write_exec(bin / "opencode", OPENCODE)?
   xsh_test.write_exec(home / "upstream.xsh", UPSTREAM)?
 
   let runtime = applet.current_exe()?
   let plan_path = inputs / "upstream-plan.json"
-  plan_path.write(json.encode({text: TEXT, inputs: 12, outputs: 3, count: 4, hold: f"{ns}/hold"})?, mode: 0o600)?
+  plan_path.write(json.encode({text: TEXT, inputs: 12, outputs: 3, count: 5, hold: f"{ns}/hold"})?, mode: 0o600)?
   let port_path = ns / "upstream.port"
   let log_path = ns / "upstream.log"
   let up_out = ns / "upstream.out"
@@ -309,6 +753,18 @@ proc main() -> Result[Unit, Error] {
   let store = home / ".local/state/xd/fleet.sqlite"
   let run_words = ["xd-run", work.display(), "Lane", "worker", scope_path.display(), brief_path.display(),
                    "--xfx-src", xfx_src.display(), "--xd-src", xd_src.display()]
+
+  if mode == "delegate" {
+    var delegate_overlay = overlay
+    delegate_overlay["USR_XD_DELEGATE"] = "1"
+    let delegate_drop = [name for name in [@bridge_checkout.MARKERS, @DROP] if name not in delegate_overlay]
+    let summary = delegate_flow(Delegate(source: repo, xd_src: xd_src, xfx_src: xfx_src, modules: modules, home: home, tmp: tmp, ns: ns,
+      inputs: inputs, checkout: checkout, repository: repository, work: work, state: state, store: store, runtime: runtime, cache: cache,
+      base_revision: base_revision, scope_path: scope_path, brief_path: brief_path, overlay: delegate_overlay, drop: delegate_drop,
+      launcher: bridge_checkout.launcher(checkout)))?
+    print (json.encode(summary)?)
+    return Ok(())
+  }
 
   let refused = bridge(checkout, repository, run_words, overlay, drop)?
   if refused.code != 1 { return Err(failed(f"the default-off xd-run must exit 1, got {refused.code}: {refused.out}{refused.err}")) }

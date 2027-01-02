@@ -3,7 +3,6 @@
 use codex_worker
 use fx_run
 use fx_worker
-use xfx_worker
 use host_admission as admission
 use json_record as records
 use lane_git
@@ -20,6 +19,7 @@ use worker_report
 use worker_routes
 use worker_session
 use worktree_lease
+use xd_delegation
 
 ## Reviewed attempts that a parent adds to a session, with the reason.
 export type Extension = {attempts: Int, reason: Str}
@@ -120,7 +120,7 @@ proc steer_pi(job: worker_record.Job, pi_id: Str, note: Str, effect: worker_sess
 
 proc ask_to_end(job: worker_record.Job, ran: process_table.Run) -> Bool {
   let directory = fp"{job.session.cwd}"
-  if job.session.target.executor == .Fx { fx_worker.cancel(ran, directory) } else if job.session.target.executor == .Xfx { xfx_worker.cancel(ran, directory) } else { codex_worker.cancel(ran, directory) }
+  if job.session.target.executor == .Fx or job.session.target.executor == .Xfx { fx_worker.cancel(ran, directory) } else { codex_worker.cancel(ran, directory) }
 }
 
 proc ended(job: worker_record.Job, ran: process_table.Run) -> Result[Unit, Error] {
@@ -140,7 +140,7 @@ proc ended(job: worker_record.Job, ran: process_table.Run) -> Result[Unit, Error
 # The plan is stored before the launch, so that a crash between them leaves a run that the next command finds.
 proc relaunched(job: worker_record.Job, token: Str, note: Str) -> Result[worker_record.Job, Error] {
   let target = job.session.target
-  let output = f"{job.directory}/{records.uuid()?}{if target.executor == .Fx { ".fx.json" } else if target.executor == .Xfx { ".xfx.json" } else { ".ndjson" }}"
+  let output = f"{job.directory}/{records.uuid()?}{if target.executor == .Fx { ".fx.json" } else { ".ndjson" }}"
   let planned = admission.Planned(output:, errors: f"{output}.stderr", started_at: records.iso(time.now())?)
   let pending = (job.session.pending_steer ?? {}).set("phase", "relaunching").set("planned_run", {output, errors: planned.errors, started_at: planned.started_at})
   let ready = worker_record.save(worker_record.changed(job, {pending_steer: pending})?)?
@@ -296,9 +296,51 @@ proc settle_unclear(job: worker_record.Job) -> Result[Map[Any], Error] {
                   "The run ended without a result and no recorded process is live; the worktree is clean and holds no lease for this session."))
 }
 
+proc xd_delegate_lane(session: session_record.Session) -> Bool {
+  match session.execution {
+    session_record.Xd(turn) => xd_delegation.enabled() and turn.lease != null and turn.xd_src != null,
+    else => false
+  }
+}
+
+proc cancel_xd(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[Any], Error] {
+  let session = job.session
+  let turn = match session.execution {
+    session_record.Xd(found) => found,
+    else => { return Err(worker_session.Refusal.Invalid("The session is not a durable XD lane")) }
+  }
+  let source = turn.xd_src ?? ""
+  if source == "" { return Err(worker_session.Refusal.Invalid("The durable XD lane has no recorded XD source checkout; cancel it in the XD store and reconcile it with xd-drive")) }
+  let xd = fp"{source}"
+  let environment = match xd_delegation.default_environment(xd, job.directory) {
+    Ok(found) => found,
+    Err(failure) => { return Err(worker_session.Refusal.Invalid(f"Invalid XD delegation environment: {failure.message}")) }
+  }
+  let scratch = f"{job.directory.display()}/{session.id}.xd-cancel-{records.uuid()?}"
+  let context = xd_delegation.Context(store: fp"{turn.store}", xd: xd, cwd: job.directory, directory: job.directory, scratch: scratch, environment: environment)
+  worker_session.announce(effect)?
+  let reason = "the bridge cancelled the durable XD lane"
+  let cancelled = match xd_delegation.cancel(context, turn.lease ?? "", turn.worker, turn.task, reason, session.cwd, session.id, turn.epoch) {
+    Ok(found) => found,
+    Err(failure) => { return Err(worker_session.Refusal.Invalid(f"XD cancellation failed: {failure.message}")) }
+  }
+  let _ = worker_record.save(worker_record.changed(job, {cancel_requested: true})?)
+  let note = if let detail = cancelled.note {
+    detail
+  } else if cancelled.settled {
+    f"The XD worker {turn.worker ?? "(not launched)"} was cancelled in the store and its stop compensated; only the matched process identity is signaled."
+  } else {
+    "The XD worker was marked cancelled in the store; the running owner performs its stop when it releases the store."
+  }
+  Ok({session_id: session.id, interrupted: cancelled.was_live, note: note})
+}
+
 proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[Any], Error] {
   let session = job.session
-  return Err(worker_session.Refusal.Invalid("A durable XD task is driven by xd-drive; cancel it in the XD store (xd.xsh cancel STORE ...) and reconcile it with xd-drive")) when session.execution is session_record.Xd(_)
+  if session.execution is session_record.Xd(_) {
+    if xd_delegate_lane(session) { return cancel_xd(job, effect) }
+    return Err(worker_session.Refusal.Invalid("A durable XD task is driven by xd-drive; cancel it in the XD store (xd.xsh cancel STORE ...) and reconcile it with xd-drive"))
+  }
   worker_session.announce(effect)?
   let interrupted = match session.execution {
     session_record.PiSession(pi_id) => pi_worker.cancel(session.cwd, pi_id, session.target)?
@@ -318,6 +360,7 @@ proc stop(job: worker_record.Job, effect: worker_session.Effect?) -> Result[Map[
 export proc cancel(given: Str, id: Str) -> Result[Map[Any], Error] {
   let held = hold(given, id)?
   defer { let _ = session_lock.release(held.lock) }
+  if xd_delegate_lane(held.job.session) { return cancel_xd(held.job, null) }
   let state = snapshots.judge(held.job.session, worker_session.observe(held.job), .State)?.state
   match state {
     "blocked_admission" | "blocked_partial_work" | "blocked_fallback" => let_go(held.job, state)

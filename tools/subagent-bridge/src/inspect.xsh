@@ -1,6 +1,7 @@
 ##! Prints the snapshot of one worker session, and releases the lease of a session that has ended.
 
 use bridge_access
+use durable_sessions
 use process_table
 use session_location
 use session_record
@@ -12,6 +13,12 @@ error InspectError = Usage | Invalid
 proc inspect(argv: List[Str]) -> Result[Unit, Error] {
   bridge_access.require_parent()?
   return Err(InspectError.Usage("usage: subagent-bridge inspect PATH SESSION_ID")) when argv.len() != 2 or "" in argv
+  if durable_sessions.is_id(argv[1]) {
+    snapshots.yield_to_workers()
+    let report = durable_sessions.load(argv[0], argv[1], true)?
+    io.write_stdout(durable_sessions.snapshot(report)? + "\n")?
+    return Ok(())
+  }
   return Err(InspectError.Invalid("Invalid worker ID")) when !session_record.is_session_id(argv[1])
   snapshots.yield_to_workers()
   let directory = session_location.resolve(argv[0], argv[1])?.state_directory
@@ -28,6 +35,6 @@ proc inspect(argv: List[Str]) -> Result[Unit, Error] {
 }
 
 inspect(args) ?? { |failure|
-  io.write_stderr(f"subagent-bridge: Error: {failure.message}\n")?
+  io.write_stderr(f"subagent-bridge: Error: {durable_sessions.rendered(failure)}\n")?
   exit 1
 }

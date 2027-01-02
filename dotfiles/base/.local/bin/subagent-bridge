@@ -15,17 +15,53 @@ done
 root=$(CDPATH='' cd -- "$(dirname "$script")/../../../.." && pwd -P)
 [ "$*" != --version ] || exec /bin/sh "$root/tools/repo-commands/version.sh" subagent-bridge
 bridge=$root/tools/subagent-bridge/src
-program=cli
-case "${1-}:$#:${2-}:${3-}" in
-    *:2:-h:|*:2:--help:) ;;
-    campaign:3:wait:-h|campaign:3:ack:-h|campaign:3:list:-h) ;;
-    campaign:3:wait:--help|campaign:3:ack:--help|campaign:3:list:--help) ;;
-    owner:3:*:-h|owner:3:*:--help) ;;
-    scope-check:*) program=scope_check; shift ;;
-    claude-agent-guard:*) program=native_guard; shift ;;
-    pi-child-guard:*) program=pi_child_guard; shift ;;
-    inspect:*|watch:*|campaign:*|mcp:*|owner:*) program=$1; shift ;;
+# With the bridge engine off in harnesses.json, Boss's contract verbs (campaign list --json,
+# campaign ack, the session commands on 32-hex XFX ids, and a start carrying Boss's
+# USR_BRIDGE_PARENT_ID) run through the thin XFX/XD adapter; legacy usrw_ recovery and the
+# bridge-enabled CLI keep the legacy programs.
+bridge_disabled() {
+    [ -f "$1" ] || return 1
+    value=$(sed -n 's/.*"subagent-bridge"[[:space:]]*:[[:space:]]*//p' "$1" 2>/dev/null | head -n 1)
+    case "$value" in false*) return 0 ;; esac
+    return 1
+}
+boss_adapter=
+case "${1-}:$#:${2-}" in
+    *:2:-h|*:2:--help) ;;
+    *)
+        if bridge_disabled "$root/harnesses.json"; then
+            case "${1-}" in
+                start)
+                    case "${USR_BRIDGE_PARENT_ID-}" in
+                        ''|unknown) ;;
+                        *) boss_adapter=1 ;;
+                    esac ;;
+                status|cancel|reply|steer|resume)
+                    case "${3-}" in
+                        ''|*[!0-9a-f]*) ;;
+                        *) [ "${#3}" -eq 32 ] && boss_adapter=1 ;;
+                    esac ;;
+                campaign)
+                    case " $* " in
+                        *" -h "*|*" --help "*) ;;
+                        *" ack "*|*" --json "*) boss_adapter=1 ;;
+                    esac ;;
+            esac
+        fi ;;
 esac
+program=cli
+if [ -n "$boss_adapter" ]; then
+    program=boss_adapter
+else
+    case "${1-}:$#:${2-}:${3-}" in
+        *:2:-h:|*:2:--help:) ;;
+        campaign:3:wait:-h|campaign:3:ack:-h|campaign:3:list:-h) ;;
+        campaign:3:wait:--help|campaign:3:ack:--help|campaign:3:list:--help) ;;
+        owner:3:*:-h|owner:3:*:--help) ;;
+        scope-check:*) program=scope_check; shift ;;
+        inspect:*|watch:*|campaign:*|mcp:*|owner:*) program=$1; shift ;;
+    esac
+fi
 host=$(uname -sm)
 case "$host" in
     Darwin\ arm64) triple=aarch64-apple-darwin ;;
@@ -33,6 +69,10 @@ case "$host" in
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
     *) printf 'subagent-bridge: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-XSH_MODULE_PATH=$root/tools/policy
+XSH_MODULE_PATH=$root/tools/policy:$root/tools/session
 export XSH_MODULE_PATH
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$bridge/$program.xsh" -- "$@"
+case "$program" in
+    boss_adapter) entry=$root/tools/session/boss_adapter.xsh ;;
+    *) entry=$bridge/$program.xsh ;;
+esac
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$entry" -- "$@"

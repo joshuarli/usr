@@ -2,14 +2,14 @@
   "schema": 1,
   "frozen": "2026-12-26",
   "campaign": "Campaign: XFX + XD adoption and harness retirement",
-  "authority": "Frozen 2026-12-26 by principal steering (request 641325df) and amended 2026-12-26 (request b0e86d1f, roadmap a1968da on main, xfx 1a9fec3): retirement covers FX, Pi and Codex, Claude Code stays native, and the ChatGPT subscription provider route (XFX X6) is in scope. Changing a required item, replacement, acceptance or gate needs principal approval. Amended 2026-12-29 by principal steering (owner review 6aefca7a): functional qualification of the replacement is separated from authorized production activation; the consumer status `verified` records a functionally verified replacement capability whose production activation awaits the principal's G6/G7 decision, and all 105 requirements are unchanged.",
-  "retirement_rule": "FX, Pi and Codex are retired only after every required item passes with its replacement working without them, live approved provider checks and recovery evidence are recorded, independent read-only review approves, the rollout is reversible and opt-in, and the principal approves the production default change and the retirement. Claude Code stays native and unaffected. Functional qualification of the replacement never waits on that approval: a required item whose replacement capability is functionally verified on the isolated retirement branch is `verified` until the principal approves activation, and G1 counts pass and verified alike. Until then FX stays the production default on scout, mechanic and worker, Pi stays installed as the fallback and the only expert route, and Codex stays installed and enabled.",
+  "authority": "Frozen 2026-12-26 by principal steering (request 641325df) and amended 2026-12-26 (request b0e86d1f, roadmap a1968da on main, xfx 1a9fec3): retirement covers FX, Pi and Codex, Claude Code stays native, and the ChatGPT subscription provider route (XFX X6) is in scope. Changing a required item, replacement, acceptance or gate needs principal approval. Amended 2026-12-29 by principal steering (owner review 6aefca7a): functional qualification of the replacement is separated from authorized production activation; the consumer status `verified` records a functionally verified replacement capability whose production activation awaits the principal's G6/G7 decision, and all 105 requirements are unchanged. Amended 2027-01-01 by principal steering (request 26d0b18e, relayed by the Chief of Staff): the campaign scope expands to retire subagent-bridge as well as FX, Pi and Codex; the corpus gains the 14 bridge-retirement items BR-01..BR-14 (replacements owned by XFX, XD or thin usr adapters), so the required set is 119 consumers.",
+  "retirement_rule": "FX, Pi, Codex and subagent-bridge are retired only after every required item passes with its replacement working without them, live approved provider checks and recovery evidence are recorded, independent read-only review approves, the rollout is reversible and opt-in, and the principal approves the production default change and the retirement. Claude Code stays native and unaffected. Functional qualification of the replacement never waits on that approval: a required item whose replacement capability is functionally verified on the isolated retirement branch is `verified` until the principal approves activation, and G1 counts pass and verified alike. Until then FX stays the production default on scout, mechanic and worker, Pi stays installed as the fallback and the only expert route, and Codex stays installed and enabled.",
   "gates": [
     {
       "id": "G1",
       "name": "corpus-complete",
       "required": true,
-      "acceptance": "Every required item in this corpus is functionally qualified with FX, Pi and Codex absent or unused by the replacement path (Claude Code stays native): each row is `pass`, or `verified` where the replacement capability is functionally verified while production activation awaits the principal's G6/G7 decision, and no row is pending, blocked, failed or missing. The qualification runner prints one line per item and counts pass and verified alike; it exits 0 only when every row is pass. Functional qualification of the replacement does not require G7 approval."
+      "acceptance": "Every required item in this corpus is functionally qualified with FX, Pi, Codex and subagent-bridge absent or unused by the replacement path (Claude Code stays native): each row is `pass`, or `verified` where the replacement capability is functionally verified while production activation awaits the principal's G6/G7 decision, and no row is pending, blocked, failed or missing. The qualification runner prints one line per item and counts pass and verified alike; it exits 0 only when every row is pass. Functional qualification of the replacement does not require G7 approval."
     },
     {
       "id": "G2",
@@ -45,7 +45,7 @@
       "id": "G7",
       "name": "principal-retirement",
       "required": true,
-      "acceptance": "The principal explicitly approves retiring FX, retiring Pi and retiring Codex once functional qualification is complete (G1: every required item is pass or verified) and G1-G6 and G9 pass (G8 stays deferred); Claude Code stays native. Approval is the activation authorization: it flips the verified activation rows to pass. Functional qualification is never blocked on this approval."
+      "acceptance": "The principal explicitly approves retiring FX, retiring Pi, retiring Codex and retiring subagent-bridge once functional qualification is complete (G1: every required item is pass or verified) and G1-G6 and G9 pass (G8 stays deferred); Claude Code stays native. Approval is the activation authorization: it flips the verified activation rows to pass. Functional qualification is never blocked on this approval."
     },
     {
       "id": "G8",
@@ -1005,6 +1005,132 @@
       "required": true,
       "check": "fixture",
       "acceptance": "Claude Code native coordination, hooks, MCP and session reader fixtures pass unchanged at each landing; no third-party Claude subscription integration or Claude impersonation."
+    },
+    {
+      "id": "BR-01",
+      "capability": "Native async parallel delegation with scoped worktree admission (XFX)",
+      "incumbent": "subagent-bridge worker_start/scope_check/worker_control",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "A tier-pinned child admitted by XFX runs asynchronously while the parent continues, in its own worktree at the admitted base revision; writable-path scope is enforced by XFX (out-of-scope writes refused) and several children run in parallel under one parent, each with a durable session id observable in the session journal and `xfx observe --json`."
+    },
+    {
+      "id": "BR-02",
+      "capability": "Durable worktree lease (XD xd.lease)",
+      "incumbent": "subagent-bridge worktree_lease/session_settle",
+      "replacement": "xd",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "One holder at a time per worktree; the lease outlives the holder process and is recovered only by explicit commit; lease state changes only by explicit commit and is observable in the XD store; concurrent contenders are refused and release on settle."
+    },
+    {
+      "id": "BR-03",
+      "capability": "Detached worker supervision and durable recovery (XD xd.worker)",
+      "incumbent": "subagent-bridge process_supervisor/fx_supervision/worker_launch/worker_log/worker_resources",
+      "replacement": "xd",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "Worker launch is a Once effect reconciled by process identity (never double-spawned); stop is compensation, exit status, resources and log offsets are committed observations in the XD store, polling is a deadline; a worker survives parent loss and is observed and recovered from the store alone."
+    },
+    {
+      "id": "BR-04",
+      "capability": "Lane admission and scope check in one transaction (XD xd.lane)",
+      "incumbent": "subagent-bridge worker_start/scope_check/lane_git",
+      "replacement": "xd",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "Scope check result (base revision, writable paths, branch) and the lane and lease records commit together or not at all; a refused scope creates nothing; the admitted lane is observable in the XD store."
+    },
+    {
+      "id": "BR-05",
+      "capability": "Steering, questions, cancellation and resume of a running or stored worker (XFX)",
+      "incumbent": "subagent-bridge worker_control/worker_prompt/watch",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "A steer reaches a running child at its next step boundary; a child's pending question is surfaced to the parent and answered (child blocked until answered); cancel stops the identity-checked run with compensation and consistent journal; a stored child session continues with feedback within the attempt limit, all visible in the session journal and observe JSON."
+    },
+    {
+      "id": "BR-06",
+      "capability": "Ownership handoff and durable continuation (XFX + XD)",
+      "incumbent": "subagent-bridge owner endpoint/owner_prepare/worker_session",
+      "replacement": "xfx+xd",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "A new parent or owner session (after parent restart or generation change) rebinds and continues a stored child; the child's run identity and lease survive parent loss (XD record) and the session record shows the owner change (XFX)."
+    },
+    {
+      "id": "BR-07",
+      "capability": "Provider route fallback and exhaustion cooldown (XFX)",
+      "incumbent": "subagent-bridge worker_routes/exhaustion",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "Ordered route fallback across pinned providers only before edits or on an unambiguous admission failure, recorded as fallback detail on the child's record; a provider-stated 429 or usage limit sets a remembered per-repository cooldown with reset time so the next admission skips the exhausted route."
+    },
+    {
+      "id": "BR-08",
+      "capability": "Direct OpenAI API-credit route retained with its own switch (owner-gated replacement)",
+      "incumbent": "subagent-bridge direct OpenAI API-credit Pi route (pi-codex-api)",
+      "replacement": "pi-direct (retained)",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "The direct OpenAI API-credit route stays present and selectable by its own `pi-codex-api` switch independent of the retired Pi harness switch; it is removed or replaced only when an XFX equivalent with the same pins, vault-only credential, per-turn spending limits, steering, questions, resume, handoff, cancellation and failure rules is qualified and the owner approves."
+    },
+    {
+      "id": "BR-09",
+      "capability": "External MCP clients and boss compatibility through a thin usr adapter",
+      "incumbent": "subagent-bridge mcp/owner/owner_endpoint/cli",
+      "replacement": "usr-adapter",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "The JSON-RPC owner protocol (hello, jobs, status, steer, interrupt, resume) and the MCP worker tools answer from the XFX/XD session store through a thin usr adapter with no separate execution engine; a client that does not use the adapter sees the same refusals."
+    },
+    {
+      "id": "BR-10",
+      "capability": "Inspect, watch and campaign reporting over the durable store",
+      "incumbent": "subagent-bridge inspect/watch/campaign/session_snapshot",
+      "replacement": "usr-adapter+xd",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "inspect, watch --state, campaign list/wait/ack report session state, pending questions and stalled or finished runs from the XFX session journal and XD store records without a resident bridge process."
+    },
+    {
+      "id": "BR-11",
+      "capability": "Usage and receipt accounting for workers (XFX receipts fused by usr)",
+      "incumbent": "subagent-bridge worker_usage/worker_report/worker_record",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Each child turn reports usage in the observe row shape (input/prompt/cache read and write/reasoning, request_id, model and effort; unreported fields null and listed under unknown; no invented categories, never auxiliary) and receipts from `xfx observe --json` and job records match store.committed; usr aggregates only."
+    },
+    {
+      "id": "BR-12",
+      "capability": "Claude Code stays native: hook guard remains a usr adapter",
+      "incumbent": "subagent-bridge claude-agent-guard and shell/native guards",
+      "replacement": "usr-adapter+claude-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "The Claude Code PreToolUse hook guard still refuses or allows subagent calls as today from a thin usr adapter, while XFX permissions carry the shell and native scope for XFX children; Claude Code coordination and session fixtures pass unchanged."
+    },
+    {
+      "id": "BR-13",
+      "capability": "Historical session readers and cleanup preserved",
+      "incumbent": "subagent-bridge legacy Pi/Codex/FX session records",
+      "replacement": "usr-session",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "The session reader fixtures for legacy Pi JSONL, Codex and FX v2 transcripts, inspect and cleanup-sessions still pass unchanged after bridge retirement; no legacy transcript is deleted."
+    },
+    {
+      "id": "BR-14",
+      "capability": "Host-local resource admission stays host-local",
+      "incumbent": "subagent-bridge host_admission",
+      "replacement": "usr-owner",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Resource admission that isolates bridge workers on a host stays host-local in usr's owner program (no XD or XFX durable record), and the fixture proves a worker starts only inside the admitted cgroup leaf or budget."
     }
   ]
 }

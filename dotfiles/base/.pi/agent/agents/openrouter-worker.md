@@ -18,10 +18,7 @@ tools:
 allowNestedSubagents: true
 maxSubagentDepth: 2
 timeoutMs: 14400000
-allowedAgents:
-  - scout
-  - mechanic
-  - openrouter-worker
+allowedAgents: []
 # policy:end native-profile
 ---
 

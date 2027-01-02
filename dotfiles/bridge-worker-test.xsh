@@ -290,9 +290,8 @@ proc killed() -> Result[Unit, Error] {
   bridge_lab.routes(lab, ["codex", "codex-bridge-worker", "opencode-go"])?
   bridge_lab.step(lab, "codex", "kill -KILL $$", turn: 1)?
   let id = bridge_lab.start(lab)?
-  bridge_lab.serve(lab, ["opencode-go"])?
   bridge_lab.shows("the end", bridge_lab.ended(lab, id)?, {state: "interrupted", attention: "gone", backend: "codex"})?
-  xsh_test.same_int("the Pi turns", bridge_lab.turns(lab, "pi"), 0)?
+  xsh_test.same_int("the FX turns", bridge_lab.turns(lab, "fx"), 0)?
   bridge_lab.refuses(lab, "a later turn", bridge_lab.about(lab, "resume", id, text: "x")?, "state interrupted")?
   xsh_test.expect(!bridge_lab.leased(lab)?, "a dead worker keeps the worktree")
 }

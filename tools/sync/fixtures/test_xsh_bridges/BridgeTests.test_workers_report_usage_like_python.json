@@ -6,7 +6,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove} [--core]\n",
+   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove}\n",
    "stdout": ""
   }
  ],
@@ -17,7 +17,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove} [--core]\n",
+   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove}\n",
    "stdout": ""
   }
  ],
@@ -28,7 +28,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove} [--core]\n",
+   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove}\n",
    "stdout": ""
   }
  ],
@@ -39,7 +39,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove} [--core]\n",
+   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove}\n",
    "stdout": ""
   }
  ],
@@ -50,18 +50,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove} [--core]\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove} [--core]\n",
+   "stderr": "sync: Claude worker bridge: usage: claude-worker.py {plan|check|install|remove}\n",
    "stdout": ""
   }
  ],
@@ -74,86 +63,6 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usage: pi-worker.py {plan|check|install|remove} [--core]\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usage: pi-worker.py {plan|check|install|remove} [--core]\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usage: pi-worker.py {plan|check|install|remove} [--core]\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usage: pi-worker.py {plan|check|install|remove} [--core]\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usage: pi-worker.py {plan|check|install|remove} [--core]\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usage: pi-worker.py {plan|check|install|remove} [--core]\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
    "stdout": ""
   }
  ]
