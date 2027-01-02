@@ -14,8 +14,10 @@ const REAL_CASES = ["xfx-checks-pass-and-fail", "xfx-bench-four-arm", "xfx-toolb
 const BENCH_ARMS = ["pi-conventional", "pi-hybrid", "xfx-conventional", "xfx-shell-composed"]
 const XFX_ALL_PROFILES = ["expert", "gateway", "interactive", "mechanic", "openrouter", "scout", "subscription", "worker"]
 const XFX_WRITER_PROFILES = ["mechanic", "worker", "expert", "gateway", "openrouter", "subscription"]
+const XFX_DELEGATING_PROFILES = ["mechanic", "worker", "expert"]
 const XFX_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell"]
-const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
+const XFX_NATIVE_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell", "subagent"]
+const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox", "subagent"]
 
 proc host_triple() -> Result[Str, Error] {
   let kernel = (run.text uname -s).trim()
@@ -340,13 +342,19 @@ proc test_toolbox_policy_toggle(root: Str) -> Result[Unit, Error] {
   xsh_test.same("interactive tools", interactive_tools.join(","), XFX_INTERACTIVE_TOOLS.join(","))?
   xsh_test.expect("toolbox" in interactive_tools, "interactive profile omits toolbox")?
   xsh_test.same("interactive toolbox permission", text_of(get_any(as_map(get_any(interactive, "permission")), "toolbox")), "allow")?
+  xsh_test.same("interactive subagent permission", text_of(get_any(as_map(get_any(interactive, "permission")), "subagent")), "allow")?
+  xsh_test.expect(get_any(interactive, "subagent") is Map[Any], "interactive subagent pin")?
   xsh_test.expect(bool_of(get_any(interactive, "interactive")), "interactive flag")?
   for name in XFX_WRITER_PROFILES {
     let document = rendered_settings(pins, name)?
     let tools = string_list(get_any(document, "tools"))
-    xsh_test.same(name + " tools", tools.join(","), XFX_WRITER_TOOLS.join(","))?
+    let delegating = name in XFX_DELEGATING_PROFILES
+    let expected_tools = if delegating { XFX_NATIVE_WRITER_TOOLS } else { XFX_WRITER_TOOLS }
+    xsh_test.same(name + " tools", tools.join(","), expected_tools.join(","))?
     xsh_test.expect(!("toolbox" in tools), name + " lists toolbox")?
     xsh_test.same(name + " toolbox permission", text_of(get_any(as_map(get_any(document, "permission")), "toolbox")), "deny")?
+    xsh_test.same(name + " subagent permission", text_of(get_any(as_map(get_any(document, "permission")), "subagent")), if delegating { "allow" } else { "deny" })?
+    xsh_test.expect((get_any(document, "subagent") is Map[Any]) == delegating, name + " subagent pin")?
   }
   let scout = rendered_settings(pins, "scout")?
   let scout_tools = string_list(get_any(scout, "tools"))
@@ -432,10 +440,13 @@ proc test_xfx_toolbox_policy_toggle(root: Str) -> Result[Unit, Error] {
     let status_tools = string_list(get_any(status, "tools"))
     let permission = as_map(get_any(status, "permission"))
     xsh_test.expect(bool_of(get_any(status, "present")), item.label + " status present")?
-    xsh_test.expect(bool_of(get_any(status, "valid")), item.label + " status valid")?
-    xsh_test.expect(bool_of(get_any(status, "tools_valid")), item.label + " status tools_valid")?
     xsh_test.expect(bool_of(get_any(status, "permission_ok")), item.label + " status permission_ok")?
     xsh_test.same(item.label + " status tools", status_tools.join(","), string_list(get_any(item.document, "tools")).join(","))?
+    # Pinned XFX cli/diagnostics.xsh KNOWN_TOOLS lacks subagent although config.identity.TOOLS accepts it; runtime tool offering is checked below.
+    if !("subagent" in status_tools) {
+      xsh_test.expect(bool_of(get_any(status, "valid")), item.label + " status valid")?
+      xsh_test.expect(bool_of(get_any(status, "tools_valid")), item.label + " status tools_valid")?
+    }
     xsh_test.expect(("toolbox" in status_tools) == item.has_toolbox, item.label + " status toolbox presence")?
     xsh_test.same(item.label + " status toolbox permission", text_of(get_any(permission, "toolbox")),
       if item.has_toolbox { "allow" } else { "deny" })?

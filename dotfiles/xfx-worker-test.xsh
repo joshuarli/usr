@@ -794,8 +794,12 @@ proc writer() -> Result[Unit, Error] {
   let settings = fp"{home}/settings.json".read_text()?
   let decoded = json.decode(settings)?
   xsh_test.expect("\"permission\":{\"*\":\"deny\"," in settings, "the catch-all permission rule is not the first")?
-  xsh_test.same("the shell permissions", [at(decoded, ["permission", name]) for name in ["bash", "shell", "terminal", "edit", "subagent", "web_fetch"]].join(" "), "ask ask ask allow deny deny")?
-  xsh_test.same("the tools", [at(decoded, ["tools", 0]), at(decoded, ["tools", 1]), at(decoded, ["tools", 2]), at(decoded, ["tools", 3])].join(" "), "read_file write_file edit_file shell")?
+  xsh_test.same("the shell permissions", [at(decoded, ["permission", name]) for name in ["bash", "shell", "terminal", "edit", "subagent", "web_fetch"]].join(" "), "ask ask ask allow allow deny")?
+  xsh_test.same("the tools", [value.require(Str)? for value in json.get(decoded, ["tools"], []).require(List[Any])?].join(" "), "read_file write_file edit_file shell subagent")?
+  xsh_test.same("the subagent model", at(decoded, ["subagent", "model"]), MODEL)?
+  xsh_test.same("the subagent effort", at(decoded, ["subagent", "effort"]), "high")?
+  xsh_test.same_int("the subagent steps", at(decoded, ["subagent", "max_steps"]).require(Int)?, 100)?
+  xsh_test.same_int("the subagent timeout", at(decoded, ["subagent", "timeout_seconds"]).require(Int)?, 3600)?
   xsh_test.same("the protocol", at(decoded, ["providers", PROVIDER, "protocol"]), "openai-chat-completions")?
   xsh_test.same("the auth", at(decoded, ["providers", PROVIDER, "auth", "type"]), "none")?
   xsh_test.same("the model", at(decoded, ["models", PROVIDER]), MODEL)?
@@ -1253,7 +1257,7 @@ proc tier_bridge(tier: Str) -> Result[Unit, Error] {
     xsh_test.same(f"{tier}: the bash permission", at(settings, ["permission", "bash"]), "deny")?
     xsh_test.same(f"{tier}: the edit permission", at(settings, ["permission", "edit"]), "deny")?
   } else {
-    xsh_test.same(f"{tier}: the tools", tools.join(" "), "read_file write_file edit_file shell")?
+    xsh_test.same(f"{tier}: the tools", tools.join(" "), "read_file write_file edit_file shell subagent")?
     xsh_test.same(f"{tier}: the shell permission", at(settings, ["permission", "shell"]), "ask")?
     xsh_test.same(f"{tier}: the edit permission", at(settings, ["permission", "edit"]), "allow")?
   }

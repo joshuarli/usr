@@ -19,7 +19,7 @@
     "mcp_goal_update_goal": "allow",
     "read": "allow",
     "shell": "ask",
-    "subagent": "deny",
+    "subagent": "allow",
     "terminal": "ask",
     "toolbox": "deny",
     "web_fetch": "deny",
@@ -36,10 +36,17 @@
     }
   },
   "schema": "xfx.settings.generate/v1",
+  "subagent": {
+    "effort": "max",
+    "max_steps": 100,
+    "model": "deepseek-v4.1-flash",
+    "timeout_seconds": 3600
+  },
   "tools": [
     "read_file",
     "write_file",
     "edit_file",
-    "shell"
+    "shell",
+    "subagent"
   ]
 }

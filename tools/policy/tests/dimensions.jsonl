@@ -181,11 +181,14 @@
 {"name":"XFX scout profile write tool","changes":[["append","xfx.profiles.scout.tools","shell"]],"rejects":"XFX scout profile must stay read-only"}
 {"name":"XFX interactive profile without toolbox","changes":[["without","xfx.profiles.interactive.tools","toolbox"]],"rejects":"XFX profile toolbox scope disagrees"}
 {"name":"XFX interactive profile flag","changes":[["set","xfx.profiles.interactive.interactive",false]],"rejects":"XFX interactive flag disagrees"}
-{"name":"XFX profile unknown tool","changes":[["append","xfx.profiles.worker.tools","subagent"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX profile unknown tool","changes":[["append","xfx.profiles.worker.tools","fixture-tool"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX scout profile subagent tool","changes":[["append","xfx.profiles.scout.tools","subagent"]],"rejects":"XFX scout profile must stay a leaf"}
+{"name":"XFX worker profile without subagent","changes":[["without","xfx.profiles.worker.tools","subagent"]],"rejects":"XFX profile must allow subagent: worker"}
+{"name":"XFX gateway profile subagent tool","changes":[["append","xfx.profiles.gateway.tools","subagent"]],"rejects":"XFX profile must deny subagent: gateway"}
 {"name":"XFX profile missing","changes":[["remove","xfx.profiles.worker"]],"rejects":"Missing XFX profile: worker"}
 {"name":"XFX expert profile missing","changes":[["remove","xfx.profiles.expert"]],"rejects":"Missing XFX profile: expert"}
 {"name":"XFX expert profile provider","changes":[["set","xfx.profiles.expert.provider","gateway"]],"rejects":"XFX profile expert provider disagrees with its connection"}
-{"name":"XFX expert profile unknown tool","changes":[["append","xfx.profiles.expert.tools","subagent"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX expert profile unknown tool","changes":[["append","xfx.profiles.expert.tools","fixture-tool"]],"rejects":"Unknown XFX tool"}
 {"name":"XFX expert profile interactive flag","changes":[["set","xfx.profiles.expert.interactive",true]],"rejects":"XFX interactive flag disagrees for profile: expert"}
 {"name":"XFX OpenRouter profile","changes":[["set","xfx.profiles.openrouter-scout",{"tools":["read_file"],"interactive":false,"provider":"openrouter"}]],"rejects":"XFX profiles must cover"}
 {"name":"XFX OpenRouter projected","changes":[["set","xfx.openRouter.projected",false]],"rejects":"XFX OpenRouter route must be projected"}

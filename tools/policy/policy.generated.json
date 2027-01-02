@@ -578,7 +578,8 @@
           "write_file",
           "edit_file",
           "shell",
-          "toolbox"
+          "toolbox",
+          "subagent"
         ],
         "provider": "opencode-go"
       },
@@ -595,7 +596,8 @@
           "read_file",
           "write_file",
           "edit_file",
-          "shell"
+          "shell",
+          "subagent"
         ],
         "provider": "opencode-go"
       },
@@ -605,7 +607,8 @@
           "read_file",
           "write_file",
           "edit_file",
-          "shell"
+          "shell",
+          "subagent"
         ],
         "provider": "opencode-go"
       },
@@ -615,7 +618,8 @@
           "read_file",
           "write_file",
           "edit_file",
-          "shell"
+          "shell",
+          "subagent"
         ],
         "provider": "opencode-go"
       },
