@@ -1,12 +1,10 @@
-# XFX replacement-configuration qualification fixture
-
-Offline namespace fixture and test for the replacement configuration that
+# The replacement configuration that
 [the FX-18 row](../../docs/verification/xfx-xd-retirement-2026-12-26.md)
 records: the retirement branch ships XFX enabled (`xfx`, `xfx-worker`, the
-direct API route `pi-codex-api`, `opencode-go` and `subagent-bridge`) with FX,
-Pi and Codex off, so this check qualifies that shipped configuration in
-isolation and without changing source defaults: the replacement of FX, Pi and
-Codex with the pinned XFX worker route and the XD durable lane.
+direct API route `pi-codex-api` and `opencode-go`) with FX, Pi, Codex and
+`subagent-bridge` off, so this check forces `subagent-bridge` on in its
+isolated copy and qualifies the bridge's XFX worker route as the replacement of
+FX, Pi and Codex, without changing source defaults.
 
 `test.sh` and `run.sh` are the narrow pinned-runtime bootstraps (`bootstrap/xsh-run`);
 `replacement_inputs.xsh` resolves the inputs in XSH: the XFX and XD source
@@ -26,14 +24,16 @@ The fixture installs the verified pinned archive as `xfx` in the namespace
 `$HOME/.local/bin`, puts `fx`, `pi` and `codex` trap executables beside it that
 record any invocation and exit 99, uses a scripted loopback provider upstream
 for the turns and the fixture agent-mail hub, and drives the real bridge CLI
-over a copied checkout whose `harnesses.json` keeps the shipped switches as
-they are: `xfx`, `xfx-worker`, `pi-codex-api`, `opencode-go` and
-`subagent-bridge` on, `fx`, `fx-worker`, `pi`, `codex`, `codex-bridge-worker`
-and `xfx-subscription` off. It proves:
+over a copied checkout whose `harnesses.json` keeps the shipped switches
+except for forcing `subagent-bridge` on for the bridge CLI: `xfx`,
+`xfx-worker`, `pi-codex-api`, `opencode-go` and `subagent-bridge` on, `fx`,
+`fx-worker`, `pi`, `codex`, `codex-bridge-worker` and `xfx-subscription` off.
+It proves:
 
 - the branch's `harnesses.json` ships XFX enabled (`xfx`, `xfx-worker`,
-  `pi-codex-api`) with the retired switches off, and the copied checkout keeps
-  those shipped switches unchanged rather than enabling anything for the test;
+  `pi-codex-api`) with the retired switches and `subagent-bridge` off, and the
+  copied checkout keeps those shipped switches unchanged while forcing
+  `subagent-bridge` on for the bridge CLI;
 - the pinned archive matches `tools/sync/xfx.pin.json` by size and SHA-256 and
   reports its pinned version;
 - the shipped route order ranks the retained direct OpenAI API-credit route

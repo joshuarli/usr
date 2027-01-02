@@ -1,8 +1,7 @@
 ##! Isolated qualification of the replacement configuration on the retirement branch: the shipped harnesses.json
-##! enables the XFX worker routes (xfx, xfx-worker, opencode-go, subagent-bridge) and the direct API route while
-##! FX, Pi and Codex stay off and their executables are denied by traps; the copied checkout keeps those shipped
-##! switches unchanged, and the real pinned XFX archive runs under the usr bridge
-##! through one worker lifecycle (a committed turn, an automatically compacted resumed turn, and a resumed turn
+##! enables the XFX worker routes (xfx, xfx-worker, opencode-go) and the direct API route while FX, Pi, Codex and
+##! subagent-bridge stay off; the copied checkout forces opencode-go and subagent-bridge on so the usr bridge drives the
+##! pinned XFX archive through one worker lifecycle (a committed turn, an automatically compacted resumed turn, and a resumed turn
 ##! that seals the journal into a segment) plus the XD durable lane, and proves nothing outside the namespace or
 ##! the caller's production bridge state was touched.
 
