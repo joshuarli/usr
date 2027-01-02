@@ -28,7 +28,7 @@ For bridge jobs use the [bridge state](sessions.md#delegation-and-qualification-
 | What do coordinators cost? | Calls times average input, chief and captains against the total | Shorter coordinator context, fewer wakes |
 | Which wakes matter? | Watch digests and ticks against the actions that followed a sample | Narrower subscriptions, longer ticks |
 | Does work stop early? | Nudges, and owner messages asking why something is idle | A wake source for that wait |
-| What does the owner do by hand? | Typed messages by kind | Give the repeated kind to an agent |
+| What does the owner do by hand? | Typed messages by kind, leaving out relayed reviews | Give a repeated chore to an agent |
 
 ## Baseline
 
@@ -38,7 +38,7 @@ One macOS host, 2026-12-22 to 2027-01-02T18:40Z, 1,581 threads, nearly all on on
 - **Watch digests were the largest event kind:** 8,289 of about 17,560, and 8,004 of them went to the chief, which subscribed to whole warps without naming events.
 - **Coordinators used about a third of input tokens** (33%, sampled, about 98% cached), and 47% in the last two days of the window.
 - **Open-task nudges fired 7 times.** Ticks (510) and reminders that agents set themselves (234) did the waking.
-- **The owner typed 345 messages, 336 of them to the chief.** 187 were long, averaging about 4,900 characters, and most were reviews written elsewhere and pasted in for one project.
+- **The owner typed 345 messages, 336 of them to the chief.** 187 were long, averaging about 4,900 characters, and most were reviews written elsewhere and pasted in for one project. The owner works this way by choice (2027-01-02): they use their own external reviewer and post reviews to the coordinator in batches for routing. Do not count it as effort to remove or propose a standing reviewer. Judge how the coordinator routed each finding.
 
 ## Compare two ways of running agents
 
@@ -46,8 +46,8 @@ One macOS host, 2026-12-22 to 2027-01-02T18:40Z, 1,581 threads, nearly all on on
 2. **Use real tickets.** Pick pairs of the same class and size from the backlog, and assign them to arms before reading either result. Do not invent work to fill an arm.
 3. **Hold the contract fixed.** Scope, worktree ownership, acceptance proof, model bans and permissions are the same in every arm and stay with [orchestrate](../../orchestrate/SKILL.md). An arm changes how agents coordinate, never what they may do.
 4. **Accept blind.** Someone other than the worker runs the acceptance proof, without being told the arm where that is practical.
-5. **Record per ticket:** accepted or not, corrections after the first report, owner messages by kind, coordinator and worker tokens, time from brief to acceptance, and time spent waiting with nothing running. Unknown stays unknown.
+5. **Record per ticket:** accepted or not, corrections after the first report, owner messages by kind (relayed reviews apart), coordinator and worker tokens, time from brief to acceptance, and time spent waiting with nothing running. Unknown stays unknown.
 6. **Break it on purpose** in a disposable repository: stop the coordinator while workers run, fail CI after the agent went idle, let ten workers finish at once, and give two workers incompatible assumptions about one interface.
-7. **Decide.** Adopt an arm when it accepts at least as much work with fewer owner messages or fewer tokens, and passes every failure drill. Under about 20 tickets, report a direction and not a verdict. Delete the losing path; do not keep both.
+7. **Decide.** Adopt an arm when it accepts at least as much work with fewer owner messages (relayed reviews apart) or fewer tokens, and passes every failure drill. Under about 20 tickets, report a direction and not a verdict. Delete the losing path; do not keep both.
 
 Live arms spend money and need the owner's approval first.
