@@ -1,0 +1,32 @@
+# Bridge-free witness MCP fixture
+
+Offline fixture and test for the usr side of the bridge-free execution
+witness (retirement ledger BR-09/BR-10): the read-only MCP adapter
+[`tools/session/records_mcp.xsh`](../../tools/session/records_mcp.xsh)
+(`sh tools/session/records-mcp.sh`) answers `worker_list`, `worker_status` and
+`worker_receipts` from XFX and XD durable records with no bridge execution
+engine and no `.work/worker-bridge` state. Its invocation, environment,
+tools and result schemas are in the
+[worker records MCP adapter](../../tools/session/README.md#worker-records-mcp-adapter)
+section of the session README.
+
+`test.sh` runs `test.xsh` under the repository's pinned XSH runtime. It needs
+the XD checkout (`XD_SRC`, default `~/repos/laputa-systems/xd`) for
+`make_store.xsh`, which opens a real scratch XD store with `xd.lease` and
+`xd.worker` records and launches two real `/bin/sh` workers through
+`delegate.drive`, and an XFX executable for the adapter's `xfx observe --json`
+path: `XFX_EXEC`, or an extracted `XFX_REAL_ARTIFACT` archive, or `xfx` on
+`PATH`. When the XD checkout or XFX executable is absent, `test.sh` prints a
+skip diagnostic and exits 0, like `xfx-adoption-xd`.
+
+The test writes scratch `FX_HOME`, `XFX_STATE_HOME` and `XD_STATE_HOME` data
+(with `sessions/v2/<child>/child.json` records and XFX session logs carrying
+usage rows) and a `harnesses.json` with `subagent-bridge: false`, then drives
+the adapter over stdio as an MCP client. It asserts the tool list and
+schemas, worker list rows, status lineage, pending questions, steers, route,
+lease and worker records, receipts rows and totals equal to the XFX rows, and
+the XD worker exit status, verdict and effects; missing sources and unknown
+sessions or ids are MCP errors. It also asserts the adapter answers with
+`subagent-bridge: false`, no `.work/worker-bridge` directory and no bridge
+source references. It never edits the source checkout or changes usr
+defaults.

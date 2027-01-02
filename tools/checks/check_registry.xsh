@@ -592,6 +592,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("xfx-adoption-xd", [XFX_ADOPTION], ["sh", "tools/xfx-adoption-xd/test.sh"], ["tools/xfx-adoption-xd/",
       "tools/subagent-bridge/src/", "tools/policy/policy_data.xsh", "harnesses.json", "dotfiles/base/.fx/profiles/",
       "dotfiles/bridge_checkout.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("xfx-adoption-witness-mcp", [XFX_ADOPTION], ["sh", "tools/xfx-adoption-witness-mcp/test.sh"], ["tools/xfx-adoption-witness-mcp/",
+      "tools/session/records_mcp.xsh", "tools/session/records-mcp.sh", "tools/session/observe.xsh", "tools/session/README.md",
+      "docs/xfx-xd-state.md", "tools/subagent-bridge/README.md", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("xfx-telemetry", [XFX_ADOPTION], ["sh", "tools/xfx-telemetry/tests/test.sh"], ["tools/xfx-telemetry/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("grok-pilot", [GROK], ["sh", "tools/grok-pilot/tests/test.sh"], ["tools/grok-pilot/", "dotfiles/base/.grok/", "tools/sync/grok.pin.json",
@@ -643,5 +647,5 @@ export const SUITE = [
   "workflow-lint", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-witness-mcp", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
 ]
