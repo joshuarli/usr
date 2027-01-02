@@ -630,6 +630,7 @@ const COSTS: Map[Int] = {
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
   "grok-pilot": 31, "bridge-sessions": 15, "bridge-sessions-xd": 30, "bridge-boss-contract": 15, "bridge-mcp": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
   "claude-agent-guard": 20,
+  "agent-goal": 10,
   "shell-guard": 20,
     "bridge-native": 20,
       "bridge-stores": 15,
