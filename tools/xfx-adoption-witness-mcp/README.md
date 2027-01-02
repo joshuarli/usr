@@ -27,7 +27,7 @@ schemas, worker list rows, status lineage, pending questions, steers, route,
 lease and worker records, receipts rows and totals equal to the XFX rows, and
 the XD worker exit status, verdict and effects; missing sources, unknown
 sessions or ids, foreign-version and incomplete child records, a no-session
-child, malformed XD observe output and a wrong-kind XD task are MCP errors.
-It also asserts the adapter answers with `subagent-bridge: false` and no
-`.work/worker-bridge` directory. It never edits the source checkout or
-changes usr defaults.
+child, malformed XD observe output, a wrong-kind XD task and a foreign-version
+XD state are MCP errors. It also asserts the adapter answers with
+`subagent-bridge: false` and no `.work/worker-bridge` directory. It never edits
+the source checkout or changes usr defaults.

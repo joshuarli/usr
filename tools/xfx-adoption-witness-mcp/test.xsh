@@ -667,7 +667,24 @@ proc case_errors() -> Result[Unit, Error] {
   let wrong_kind = start_client(workspace, adapter_env.set("XD_SRC", wrong_kind_xd.display()), DROP_ENV)?
   defer { let _ = wrong_kind.child.cancel(signal: "KILL", kill_after: 1s) }
   fails("wrong xd kind", call(wrong_kind, 48, "worker_list", {cwd: workspace.display()})?, "expected kind xd.worker")?
-  leave(wrong_kind)
+  leave(wrong_kind)?
+
+  let foreign_state_xd = temp / "foreign-state-xd"
+  foreign_state_xd.mkdir(parents: true)?
+  let worker_task = f"{lease1}/w1"
+  let foreign_element: Map[Any] = {task_id: worker_task, kind: "xd.worker", version: 1, phase: "sleeping", verdict: null,
+    wake_reason: null, waiting: {signals: ["cmd-1"], children: [], deadline: null, parked: true},
+    recovery: {attempts: 0, restarts: 0, generation: 1, fence: 1}, effects: [], revision: 1, checkpoint_digest: null}
+  let foreign_show: Map[Any] = {task: {id: worker_task, kind: "xd.worker", version: 1, phase: "sleeping", verdict: null,
+    checkpoint: json.encode({v: 2})?, value: null}, effects: []}
+  let element_literal = json.encode(json.encode(foreign_element)?)?
+  let show_literal = json.encode(json.encode(foreign_show)?)?
+  let foreign_lines = f"if args[0] == \"observe\" {{ print {element_literal} }} else {{ print {show_literal} }}\n"
+  (foreign_state_xd / "xd.xsh").write(foreign_lines, mode: 0o600)?
+  let foreign_state = start_client(workspace, adapter_env.set("XD_SRC", foreign_state_xd.display()), DROP_ENV)?
+  defer { let _ = foreign_state.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("foreign xd state version", call(foreign_state, 49, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "field checkpoint has foreign version 2")?
+  leave(foreign_state)
 }
 
 proc case_bridge_free() -> Result[Unit, Error] {

@@ -688,14 +688,24 @@ export proc show_xd(task_view: XdTaskView) -> Result[Unit, Error] {
   io.write_stdout(lines.join(separator: "\n") + "\n")
 }
 
+proc stat_kind(path: Path) -> Result[Str?, Error] {
+  match fs.stat(path) {
+    Ok(info) => Ok(info.kind),
+    Err(failure) => {
+      if failure.errno == 2 or failure.errno == 20 { return Ok(null) }
+      Err(failed(f"cannot inspect {path.display()}: {failure.message}"))
+    },
+  }
+}
+
 ## Whether the canonical or legacy XFX store has a journal, segment or checkpoint for this session id.
 export proc has_session(root: Path, identifier: Str) -> Result[Bool, Error] {
   let places = roots(root)
   for base in [places.xfx, places.legacy] {
     let directory = base / f"sessions/v2/{identifier}"
-    if ((directory / "checkpoint.json").is_file() ?? false) { return Ok(true) }
-    if ((directory / "log.jsonl").is_file() ?? false) { return Ok(true) }
-    if ((directory / "segments").is_dir() ?? false) { return Ok(true) }
+    if stat_kind(directory / "checkpoint.json")? == "file" { return Ok(true) }
+    if stat_kind(directory / "log.jsonl")? == "file" { return Ok(true) }
+    if stat_kind(directory / "segments")? == "dir" { return Ok(true) }
   }
   Ok(false)
 }

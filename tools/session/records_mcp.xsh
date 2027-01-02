@@ -157,6 +157,19 @@ type ShowRow = {
   checkpoint: Map[Any]?,
   value: Map[Any]?,
 }
+type WorkerCheckpoint = {
+  phase: WorkerPhase, pid: Int?, start: Int?, log: Str, exit: Str, poll_ms: Int, since: Int, log_bytes: Int,
+  rss_bytes: Int?, cpu_ms: Int?, note: Str?,
+}
+type WorkerOutcome = {
+  phase: WorkerPhase, pid: Int?, start: Int?, exit: Int?, log_bytes: Int?, rss_bytes: Int?, cpu_ms: Int?,
+  stopped: Bool?, gone: Bool?, reused: Bool?, note: Str?,
+}
+type LeaseCheckpoint = {
+  state: LeaseState, epoch: Int, holder: Str?, target: Str?, base: Str?, writable: List[Str], branch: Str?,
+  claimed_at: Int?, refused: Str?,
+}
+type LeaseOutcome = {epoch: Int, holder: Str?, target: Str?, base: Str?, branch: Str?}
 type WorkerRecord = {
   task_id: Str,
   kind: XdKind,
@@ -275,7 +288,7 @@ proc source_map(places: Places, store: Path) -> Map[Any] {
 
 proc child_store(places: Places) -> Result[Path, Error] {
   let base = places.fx_home / "sessions/v2"
-  if !(base.is_dir() ?? false) {
+  if !(is_kind(base, "dir")?) {
     return Err(missing("FX_HOME session store", base.display(), "set FX_HOME"))
   }
   Ok(base)
@@ -283,16 +296,31 @@ proc child_store(places: Places) -> Result[Path, Error] {
 
 proc xd_store_of(places: Places) -> Result[Path, Error] {
   let store = if let given = text_env("XFX_XD_STORE") { fp"{given}" } else { places.xd_state / "fleet.sqlite" }
-  if !(store.is_file() ?? false) {
+  if !(is_kind(store, "file")?) {
     return Err(missing("XD store", store.display(), "set XFX_XD_STORE or XD_STATE_HOME"))
   }
   Ok(store)
 }
 
+proc kind_of(path: Path) -> Result[Str?, Error] {
+  match fs.stat(path) {
+    Ok(info) => Ok(info.kind),
+    Err(failure) => {
+      if failure.errno == 2 or failure.errno == 20 { return Ok(null) }
+      Err(dependency("filesystem", f"{path.display()}: {failure.message}"))
+    },
+  }
+}
+
+proc is_kind(path: Path, kind: Str) -> Result[Bool, Error] {
+  guard let found = kind_of(path)? else { return Ok(false) }
+  Ok(found == kind)
+}
+
 proc xd_of() -> Result[Xd, Error] {
   if let src = text_env("XD_SRC") {
-    let script = fp"{src}/xd.xsh"
-    if !(script.is_file() ?? false) {
+    let script = Path(src) / "xd.xsh"
+    if !(is_kind(script, "file")?) {
       return Err(missing("XD_SRC xd.xsh", script.display(), "point XD_SRC at the XD checkout"))
     }
     return Ok(Xd(src: src, script: script.display()))
@@ -458,51 +486,44 @@ proc parse_effects(at: At, fields: Map[Any]) -> Result[List[Effect], Error] {
   Ok(effects)
 }
 
-proc parse_xd_task(elements: List[Any], store: Path) -> Result[List[XdTask], Error] {
-  var tasks: List[XdTask] = []
-  var position = 0
-  for item in elements {
-    let at = At(resource: "XD observe task", path: f"{store.display()}#{position}")
-    guard let fields = view.fields(item) else { return Err(corrupt_at(at, "expected an object")) }
-    match observe.validate_xd_element(fields, f"xd task {position}") {
-      Ok(_) => (),
-      Err(failure) => return Err(corrupt_at(at, failure.message)),
-    }
-    let task_id = field_text(at, fields, "task_id")?
-    let kind_text = field_text(at, fields, "kind")?
-    let kind = match kind_text.require(XdKind) {
-      Ok(found) => found,
-      Err(_) => { return Err(corrupt_at(at, f"unknown xd kind {kind_text}")) },
-    }
-    let version = field_int(at, fields, "version")?
-    if version != 1 { return Err(corrupt_at(at, f"foreign xd task version {version}")) }
-    let phase_text = field_text(at, fields, "phase")?
-    let phase = match phase_text.require(TaskPhase) {
-      Ok(found) => found,
-      Err(_) => { return Err(corrupt_at(at, f"unknown xd task phase {phase_text}")) },
-    }
-    let verdict_text = field_text_or_null(at, fields, "verdict")?
-    var verdict: Verdict? = null
-    if let text = verdict_text {
-      verdict = match text.require(Verdict) {
-        Ok(found) => found,
-        Err(_) => { return Err(corrupt_at(at, f"unknown xd verdict {text}")) },
-      }
-    }
-    let effects = parse_effects(at, fields)?
-    tasks += [XdTask(task_id:, kind:, phase:, verdict:, effects:)]
-    position += 1
+proc parse_xd_task(fields: Map[Any], at: At) -> Result[XdTask, Error] {
+  match observe.validate_xd_element(fields, "xd task") {
+    Ok(_) => (),
+    Err(failure) => return Err(corrupt_at(at, failure.message)),
   }
-  Ok(tasks)
+  let task_id = field_text(at, fields, "task_id")?
+  let kind_text = field_text(at, fields, "kind")?
+  let kind = match kind_text.require(XdKind) {
+    Ok(found) => found,
+    Err(_) => { return Err(corrupt_at(at, f"unknown xd kind {kind_text}")) },
+  }
+  let version = field_int(at, fields, "version")?
+  if version != 1 { return Err(corrupt_at(at, f"foreign xd task version {version}")) }
+  let phase_text = field_text(at, fields, "phase")?
+  let phase = match phase_text.require(TaskPhase) {
+    Ok(found) => found,
+    Err(_) => { return Err(corrupt_at(at, f"unknown xd task phase {phase_text}")) },
+  }
+  let verdict_text = field_text_or_null(at, fields, "verdict")?
+  var verdict: Verdict? = null
+  if let text = verdict_text {
+    verdict = match text.require(Verdict) {
+      Ok(found) => found,
+      Err(_) => { return Err(corrupt_at(at, f"unknown xd verdict {text}")) },
+    }
+  }
+  let effects = parse_effects(at, fields)?
+  Ok(XdTask(task_id:, kind:, phase:, verdict:, effects:))
 }
 
-proc xd_observe(xd: Xd, store: Path) -> Result[List[XdTask], Error] {
+# Raw task objects from `xd.xsh observe`; each is validated only when a child names it.
+proc xd_observe(xd: Xd, store: Path) -> Result[List[Map[Any]], Error] {
   let captured = run_xd(xd, ["observe", store.display(), "--jsonl"])?
   if !captured.ok {
     let detail = captured.err.trim()
     return Err(dependency("xd.xsh observe", if detail != "" { detail } else { "exit status nonzero" }))
   }
-  var elements: List[Any] = []
+  var elements: List[Map[Any]] = []
   var line_number = 0
   for line in captured.out.split("\n") {
     let trimmed = line.trim()
@@ -512,9 +533,16 @@ proc xd_observe(xd: Xd, store: Path) -> Result[List[XdTask], Error] {
       Ok(value) => value,
       Err(error) => { return Err(corrupt("XD observe output", store.display(), f"line {line_number}: {error.message}")) },
     }
-    elements += [decoded]
+    guard let fields = view.fields(decoded) else {
+      return Err(corrupt("XD observe output", store.display(), f"line {line_number}: expected an object"))
+    }
+    let line_at = At(resource: "XD observe output", path: f"{store.display()}#{line_number}")
+    if field_text(line_at, fields, "task_id")? == "" {
+      return Err(corrupt_at(line_at, "empty task_id"))
+    }
+    elements += [fields]
   }
-  parse_xd_task(elements, store)
+  Ok(elements)
 }
 
 proc decode_state(at: At, row: Map[Any], field: Str) -> Result[Map[Any]?, Error] {
@@ -580,9 +608,9 @@ proc xd_show(xd: Xd, store: Path, task: Str, expected: XdKind) -> Result[ShowRow
   decode_show(fields, task, expected, at)
 }
 
-proc find_task(elements: List[XdTask], task: Str) -> XdTask? {
+proc find_task(elements: List[Map[Any]], task: Str) -> Map[Any]? {
   for element in elements {
-    if element.task_id == task { return element }
+    if view.text_member(element, "task_id") == task { return element }
   }
   null
 }
@@ -595,98 +623,101 @@ proc worker_phase(at: At, fields: Map[Any], key: Str) -> Result[WorkerPhase, Err
   }
 }
 
-proc validate_worker_checkpoint(at: At, state: Map[Any]) -> Result[Unit, Error] {
-  let _ = worker_phase(at, state, "phase")?
-  let _ = field_int_or_null(at, state, "pid")?
-  let _ = field_int_or_null(at, state, "start")?
-  let _ = field_text(at, state, "log")?
-  let _ = field_text(at, state, "exit")?
-  let _ = field_int(at, state, "poll_ms")?
-  let _ = field_int(at, state, "since")?
-  let _ = field_int(at, state, "log_bytes")?
-  let _ = field_int_or_null(at, state, "rss_bytes")?
-  let _ = field_int_or_null(at, state, "cpu_ms")?
-  let _ = field_text_or_null(at, state, "note")?
-  Ok(())
+proc parse_worker_checkpoint(at: At, state: Map[Any]) -> Result[WorkerCheckpoint, Error] {
+  Ok(WorkerCheckpoint(
+    phase: worker_phase(at, state, "phase")?,
+    pid: field_int_or_null(at, state, "pid")?,
+    start: field_int_or_null(at, state, "start")?,
+    log: field_text(at, state, "log")?,
+    exit: field_text(at, state, "exit")?,
+    poll_ms: field_int(at, state, "poll_ms")?,
+    since: field_int(at, state, "since")?,
+    log_bytes: field_int(at, state, "log_bytes")?,
+    rss_bytes: field_int_or_null(at, state, "rss_bytes")?,
+    cpu_ms: field_int_or_null(at, state, "cpu_ms")?,
+    note: field_text_or_null(at, state, "note")?,
+  ))
 }
 
-proc validate_worker_outcome(at: At, state: Map[Any]) -> Result[Unit, Error] {
+proc parse_worker_outcome(at: At, state: Map[Any]) -> Result[WorkerOutcome, Error] {
   let phase = worker_phase(at, state, "phase")?
   match phase {
     WorkerExited => {
-      let _ = maybe_int(at, state, "pid")?
-      let _ = maybe_int(at, state, "start")?
-      let _ = maybe_int(at, state, "exit")?
-      let _ = maybe_int(at, state, "log_bytes")?
-      let _ = maybe_int(at, state, "rss_bytes")?
-      let _ = maybe_int(at, state, "cpu_ms")?
+      Ok(WorkerOutcome(phase:, pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
+        exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
+        rss_bytes: maybe_int(at, state, "rss_bytes")?, cpu_ms: maybe_int(at, state, "cpu_ms")?,
+        stopped: null, gone: null, reused: null, note: null))
     }
     WorkerStopped => {
-      let _ = maybe_int(at, state, "pid")?
-      let _ = maybe_int(at, state, "start")?
-      let _ = field_bool(at, state, "stopped")?
-      let _ = field_bool(at, state, "gone")?
-      let _ = field_bool(at, state, "reused")?
-      let _ = maybe_int(at, state, "log_bytes")?
-      let _ = maybe_text(at, state, "note")?
+      Ok(WorkerOutcome(phase:, pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
+        exit: null, log_bytes: maybe_int(at, state, "log_bytes")?, rss_bytes: null, cpu_ms: null,
+        stopped: field_bool(at, state, "stopped")?, gone: field_bool(at, state, "gone")?,
+        reused: field_bool(at, state, "reused")?, note: maybe_text(at, state, "note")?))
     }
     WorkerFailed | WorkerCancelled => {
-      let _ = maybe_text(at, state, "note")?
+      Ok(WorkerOutcome(phase:, pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
+        exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?, rss_bytes: null,
+        cpu_ms: null, stopped: null, gone: null, reused: null, note: maybe_text(at, state, "note")?))
     }
-    else => return Err(corrupt_at(at, f"worker outcome phase {f"{phase}"} is not terminal")),
+    else => Err(corrupt_at(at, f"worker outcome phase {f"{phase}"} is not terminal")),
   }
-  Ok(())
 }
 
-proc validate_lease_checkpoint(at: At, state: Map[Any]) -> Result[Unit, Error] {
+proc parse_lease_checkpoint(at: At, state: Map[Any]) -> Result[LeaseCheckpoint, Error] {
   let state_text = field_text(at, state, "state")?
-  match state_text.require(LeaseState) {
-    Ok(_) => (),
-    Err(_) => return Err(corrupt_at(at, f"field state has unknown lease state {state_text}")),
+  let lease_state = match state_text.require(LeaseState) {
+    Ok(found) => found,
+    Err(_) => { return Err(corrupt_at(at, f"field state has unknown lease state {state_text}")) },
   }
-  let _ = field_int(at, state, "epoch")?
   let _ = field_int(at, state, "awaiting")?
-  let _ = field_text_or_null(at, state, "holder")?
-  let _ = field_text_or_null(at, state, "target")?
-  let _ = field_text_or_null(at, state, "base")?
-  let _ = field_strings(at, state, "writable")?
-  let _ = field_text_or_null(at, state, "branch")?
-  let _ = field_int_or_null(at, state, "claimed_at")?
-  let _ = field_text_or_null(at, state, "refused")?
-  Ok(())
+  Ok(LeaseCheckpoint(
+    state: lease_state,
+    epoch: field_int(at, state, "epoch")?,
+    holder: field_text_or_null(at, state, "holder")?,
+    target: field_text_or_null(at, state, "target")?,
+    base: field_text_or_null(at, state, "base")?,
+    writable: field_strings(at, state, "writable")?,
+    branch: field_text_or_null(at, state, "branch")?,
+    claimed_at: field_int_or_null(at, state, "claimed_at")?,
+    refused: field_text_or_null(at, state, "refused")?,
+  ))
 }
 
-proc validate_lease_outcome(at: At, state: Map[Any]) -> Result[Unit, Error] {
+proc parse_lease_outcome(at: At, state: Map[Any]) -> Result[LeaseOutcome, Error] {
   let phase = field_text(at, state, "phase")?
   match phase.require(LeaseOutcomePhase) {
     Ok(_) => (),
     Err(_) => return Err(corrupt_at(at, f"lease outcome phase {phase} is not cancelled")),
   }
-  let _ = field_int(at, state, "epoch")?
-  let _ = field_text_or_null(at, state, "holder")?
-  let _ = field_text_or_null(at, state, "target")?
-  let _ = field_text_or_null(at, state, "base")?
-  let _ = field_text_or_null(at, state, "branch")?
-  Ok(())
+  Ok(LeaseOutcome(
+    epoch: field_int(at, state, "epoch")?,
+    holder: field_text_or_null(at, state, "holder")?,
+    target: field_text_or_null(at, state, "target")?,
+    base: field_text_or_null(at, state, "base")?,
+    branch: field_text_or_null(at, state, "branch")?,
+  ))
 }
 
 proc worker_record_of(element: XdTask, show: ShowRow, at: At) -> Result[WorkerRecord, Error] {
+  if show.checkpoint != null and show.value != null {
+    return Err(corrupt_at(at, "worker record has both a checkpoint and an outcome"))
+  }
   var phase: WorkerPhase? = null
   var pid: Int? = null
   var start: Int? = null
-  if let checkpoint = show.checkpoint {
-    validate_worker_checkpoint(at, checkpoint)?
-    phase = worker_phase(at, checkpoint, "phase")?
-    pid = field_int_or_null(at, checkpoint, "pid")?
-    start = field_int_or_null(at, checkpoint, "start")?
-  }
   var exit: Int? = null
+  if let checkpoint = show.checkpoint {
+    let state = parse_worker_checkpoint(at, checkpoint)?
+    phase = state.phase
+    pid = state.pid
+    start = state.start
+  }
   if let value = show.value {
-    validate_worker_outcome(at, value)?
-    if phase == null { phase = worker_phase(at, value, "phase")? }
-    if pid == null { pid = maybe_int(at, value, "pid")? }
-    if start == null { start = maybe_int(at, value, "start")? }
-    exit = maybe_int(at, value, "exit")?
+    let outcome = parse_worker_outcome(at, value)?
+    phase = outcome.phase
+    pid = outcome.pid
+    start = outcome.start
+    exit = outcome.exit
   }
   Ok(WorkerRecord(
     task_id: element.task_id,
@@ -702,6 +733,9 @@ proc worker_record_of(element: XdTask, show: ShowRow, at: At) -> Result[WorkerRe
 }
 
 proc lease_record_of(element: XdTask, show: ShowRow, at: At) -> Result[LeaseRecord, Error] {
+  if show.checkpoint != null and show.value != null {
+    return Err(corrupt_at(at, "lease record has both a checkpoint and an outcome"))
+  }
   var state_name: LeaseState? = null
   var epoch: Int? = null
   var holder: Str? = null
@@ -712,28 +746,24 @@ proc lease_record_of(element: XdTask, show: ShowRow, at: At) -> Result[LeaseReco
   var refused: Str? = null
   var claimed_at: Int? = null
   if let checkpoint = show.checkpoint {
-    validate_lease_checkpoint(at, checkpoint)?
-    let text = field_text(at, checkpoint, "state")?
-    state_name = match text.require(LeaseState) {
-      Ok(found) => found,
-      Err(_) => { return Err(corrupt_at(at, f"unknown lease state {text}")) },
-    }
-    epoch = field_int(at, checkpoint, "epoch")?
-    holder = field_text_or_null(at, checkpoint, "holder")?
-    target = field_text_or_null(at, checkpoint, "target")?
-    base = field_text_or_null(at, checkpoint, "base")?
-    branch = field_text_or_null(at, checkpoint, "branch")?
-    writable = field_strings(at, checkpoint, "writable")?
-    refused = field_text_or_null(at, checkpoint, "refused")?
-    claimed_at = field_int_or_null(at, checkpoint, "claimed_at")?
+    let state = parse_lease_checkpoint(at, checkpoint)?
+    state_name = state.state
+    epoch = state.epoch
+    holder = state.holder
+    target = state.target
+    base = state.base
+    branch = state.branch
+    writable = state.writable
+    refused = state.refused
+    claimed_at = state.claimed_at
   }
   if let value = show.value {
-    validate_lease_outcome(at, value)?
-    if epoch == null { epoch = field_int(at, value, "epoch")? }
-    if holder == null { holder = field_text_or_null(at, value, "holder")? }
-    if target == null { target = field_text_or_null(at, value, "target")? }
-    if base == null { base = field_text_or_null(at, value, "base")? }
-    if branch == null { branch = field_text_or_null(at, value, "branch")? }
+    let outcome = parse_lease_outcome(at, value)?
+    epoch = outcome.epoch
+    holder = outcome.holder
+    target = outcome.target
+    base = outcome.base
+    branch = outcome.branch
   }
   Ok(LeaseRecord(
     task_id: element.task_id,
@@ -753,6 +783,7 @@ proc lease_record_of(element: XdTask, show: ShowRow, at: At) -> Result[LeaseReco
   ))
 }
 
+# XD names a worker task `<lease>/<worker>`; its lease is the first segment.
 proc lease_prefix(worker: Str?) -> Str? {
   guard let reference = worker else { return null }
   let parts = reference.split("/")
@@ -760,7 +791,7 @@ proc lease_prefix(worker: Str?) -> Str? {
   parts[0]
 }
 
-proc links_from(elements: List[XdTask], xd: Xd, store: Path, record: ChildRecord) -> Result[Links, Error] {
+proc links_from(elements: List[Map[Any]], xd: Xd, store: Path, record: ChildRecord) -> Result[Links, Error] {
   var lease_name: Str? = record.lease
   if let reference = record.worker {
     guard let prefix = lease_prefix(reference) else {
@@ -772,24 +803,26 @@ proc links_from(elements: List[XdTask], xd: Xd, store: Path, record: ChildRecord
   var lease_record: LeaseRecord? = null
   if record.worker != null or record.lease_epoch != null {
     if let reference = record.worker {
-      guard let element = find_task(elements, reference) else {
+      guard let fields = find_task(elements, reference) else {
         return Err(missing("XD worker record", f"{store.display()}/{reference}", "not found in the XD store"))
       }
-      if element.kind != XdWorker {
-        return Err(corrupt("XD worker record", f"{store.display()}/{reference}", f"expected kind xd.worker, got {f"{element.kind}"}"))
-      }
       let at = At(resource: "XD worker record", path: f"{store.display()}/{reference}")
+      let element = parse_xd_task(fields, at)?
+      if element.kind != XdWorker {
+        return Err(corrupt_at(at, f"expected kind xd.worker, got {f"{element.kind}"}"))
+      }
       let show = xd_show(xd, store, reference, XdWorker)?
       worker_record = worker_record_of(element, show, at)?
     }
     if let name = lease_name {
-      guard let element = find_task(elements, name) else {
+      guard let fields = find_task(elements, name) else {
         return Err(missing("XD lease record", f"{store.display()}/{name}", "not found in the XD store"))
       }
-      if element.kind != XdLease {
-        return Err(corrupt("XD lease record", f"{store.display()}/{name}", f"expected kind xd.lease, got {f"{element.kind}"}"))
-      }
       let at = At(resource: "XD lease record", path: f"{store.display()}/{name}")
+      let element = parse_xd_task(fields, at)?
+      if element.kind != XdLease {
+        return Err(corrupt_at(at, f"expected kind xd.lease, got {f"{element.kind}"}"))
+      }
       let show = xd_show(xd, store, name, XdLease)?
       lease_record = lease_record_of(element, show, at)?
     }
@@ -902,7 +935,7 @@ proc child_record(fields: Map[Any], path: Path) -> Result[ChildRecord, Error] {
 
 proc load_child_at(base: Path, id: Str) -> Result[ChildRecord, Error] {
   let path = base / f"{id}/child.json"
-  if !(path.is_file() ?? false) {
+  if !(is_kind(path, "file")?) {
     return Err(missing("child session", id, f"unknown child session, no record at {path.display()}"))
   }
   let text = match path.read_text() {
@@ -937,7 +970,7 @@ proc list_children(places: Places) -> Result[List[Child], Error] {
   for row in listing {
     if row.kind != "dir" { continue }
     if !SESSION_ID.matches(row.name) { continue }
-    if !((base / f"{row.name}/child.json").is_file() ?? false) { continue }
+    if !(is_kind(base / f"{row.name}/child.json", "file")?) { continue }
     ids += [row.name]
   }
   var children: List[Child] = []
@@ -1089,6 +1122,9 @@ proc required_session(arguments: Map[Any]) -> Result[Str, Error] {
   let given = text_argument(arguments, ArgumentSessionId)?
   let text = (given ?? "").trim()
   if text == "" { return Err(invalid("session_id", "missing required argument")) }
+  if !SESSION_ID.matches(text) {
+    return Err(invalid("session_id", f"must match [A-Za-z0-9][A-Za-z0-9_-]{{0,127}}, got {json.encode(text)?}"))
+  }
   Ok(text)
 }
 
