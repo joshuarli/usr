@@ -495,6 +495,7 @@ proc case_records() -> Result[Unit, Error] {
   same("s1 lease field", "null", json.encode(json.get(status1, ["lease"], null))?)?
   same("s1 lease state", text_at(status1, ["lease_record", "state"]) ?? "", "free")?
   same_int("s1 lease epoch", int_at(status1, ["lease_record", "epoch"]) ?? -1, 1)?
+  expect((int_at(status1, ["lease_record", "awaiting"]) ?? 0) > 0, "s1 lease awaiting")?
   expect(json.get(status1, ["lease_record", "holder"], null) == null, "s1 lease holder cleared")?
   same("s1 worker", text_at(status1, ["worker"]) ?? "", f"{lease1}/w1")?
   same("s1 worker record task", text_at(status1, ["worker_record", "task_id"]) ?? "", f"{lease1}/w1")?
@@ -519,6 +520,7 @@ proc case_records() -> Result[Unit, Error] {
   same("s2 lease", text_at(status2, ["lease"]) ?? "", lease2)?
   same("s2 lease state", text_at(status2, ["lease_record", "state"]) ?? "", "held")?
   same_int("s2 lease epoch", int_at(status2, ["lease_record", "epoch"]) ?? -1, 2)?
+  expect((int_at(status2, ["lease_record", "awaiting"]) ?? 0) > 0, "s2 lease awaiting")?
   same("s2 lease holder", text_at(status2, ["lease_record", "holder"]) ?? "", CHILD_TWO)?
   same("s2 worker record phase", text_at(status2, ["worker_record", "phase"]) ?? "", "exited")?
   same("s2 worker record verdict", text_at(status2, ["worker_record", "verdict"]) ?? "", "completed")?
@@ -723,7 +725,14 @@ proc case_errors() -> Result[Unit, Error] {
   let both_state = start_client(workspace, adapter_env.set("XD_SRC", both_xd.display()), DROP_ENV)?
   defer { let _ = both_state.child.cancel(signal: "KILL", kill_after: 1s) }
   fails("both checkpoint and outcome", call(both_state, 52, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "both a checkpoint and an outcome")?
-  leave(both_state)
+  leave(both_state)?
+
+  let duplicate_xd = temp / "duplicate-xd"
+  fake_xd(duplicate_xd, [json.encode(both_element)?, json.encode(both_element)?], json.encode(both_show)?)?
+  let duplicate = start_client(workspace, adapter_env.set("XD_SRC", duplicate_xd.display()), DROP_ENV)?
+  defer { let _ = duplicate.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("duplicate xd task", call(duplicate, 53, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "duplicate task")?
+  leave(duplicate)
 }
 
 proc case_bridge_free() -> Result[Unit, Error] {

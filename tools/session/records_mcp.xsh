@@ -161,14 +161,12 @@ type WorkerCheckpoint = {
   phase: WorkerPhase, pid: Int?, start: Int?, log: Str, exit: Str, poll_ms: Int, since: Int, log_bytes: Int,
   rss_bytes: Int?, cpu_ms: Int?, note: Str?,
 }
-type ExitedOutcome = {pid: Int?, start: Int?, exit: Int?, log_bytes: Int?, rss_bytes: Int?, cpu_ms: Int?}
-type StoppedOutcome = {pid: Int?, start: Int?, stopped: Bool, gone: Bool, reused: Bool, log_bytes: Int?, note: Str?}
-type EndedOutcome = {pid: Int?, start: Int?, exit: Int?, log_bytes: Int?, note: Str?}
+type OutcomeEntry = {pid: Int?, start: Int?, exit: Int?}
 enum WorkerOutcome {
-  OutcomeExited(ExitedOutcome),
-  OutcomeStopped(StoppedOutcome),
-  OutcomeFailed(EndedOutcome),
-  OutcomeCancelled(EndedOutcome),
+  OutcomeExited(OutcomeEntry),
+  OutcomeStopped(OutcomeEntry),
+  OutcomeFailed(OutcomeEntry),
+  OutcomeCancelled(OutcomeEntry),
 }
 type LeaseCheckpoint = {
   state: LeaseState, epoch: Int, awaiting: Int, holder: Str?, target: Str?, base: Str?, writable: List[Str],
@@ -649,23 +647,42 @@ proc parse_worker_checkpoint(at: At, state: Map[Any]) -> Result[WorkerCheckpoint
 proc parse_worker_outcome(at: At, state: Map[Any]) -> Result[WorkerOutcome, Error] {
   let phase = worker_phase(at, state, "phase")?
   match phase {
-    WorkerExited => Ok(OutcomeExited(ExitedOutcome(
-      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
-      exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
-      rss_bytes: maybe_int(at, state, "rss_bytes")?, cpu_ms: maybe_int(at, state, "cpu_ms")?))),
-    WorkerStopped => Ok(OutcomeStopped(StoppedOutcome(
-      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
-      stopped: field_bool(at, state, "stopped")?, gone: field_bool(at, state, "gone")?,
-      reused: field_bool(at, state, "reused")?, log_bytes: maybe_int(at, state, "log_bytes")?,
-      note: maybe_text(at, state, "note")?))),
-    WorkerFailed => Ok(OutcomeFailed(EndedOutcome(
-      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
-      exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
-      note: maybe_text(at, state, "note")?))),
-    WorkerCancelled => Ok(OutcomeCancelled(EndedOutcome(
-      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
-      exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
-      note: maybe_text(at, state, "note")?))),
+    WorkerExited => {
+      let pid = maybe_int(at, state, "pid")?
+      let start = maybe_int(at, state, "start")?
+      let exit = maybe_int(at, state, "exit")?
+      let _ = maybe_int(at, state, "log_bytes")?
+      let _ = maybe_int(at, state, "rss_bytes")?
+      let _ = maybe_int(at, state, "cpu_ms")?
+      Ok(OutcomeExited(OutcomeEntry(pid:, start:, exit:)))
+    }
+    WorkerStopped => {
+      let pid = maybe_int(at, state, "pid")?
+      let start = maybe_int(at, state, "start")?
+      let exit = maybe_int(at, state, "exit")?
+      let _ = field_bool(at, state, "stopped")?
+      let _ = field_bool(at, state, "gone")?
+      let _ = field_bool(at, state, "reused")?
+      let _ = maybe_int(at, state, "log_bytes")?
+      let _ = maybe_text(at, state, "note")?
+      Ok(OutcomeStopped(OutcomeEntry(pid:, start:, exit:)))
+    }
+    WorkerFailed => {
+      let pid = maybe_int(at, state, "pid")?
+      let start = maybe_int(at, state, "start")?
+      let exit = maybe_int(at, state, "exit")?
+      let _ = maybe_int(at, state, "log_bytes")?
+      let _ = maybe_text(at, state, "note")?
+      Ok(OutcomeFailed(OutcomeEntry(pid:, start:, exit:)))
+    }
+    WorkerCancelled => {
+      let pid = maybe_int(at, state, "pid")?
+      let start = maybe_int(at, state, "start")?
+      let exit = maybe_int(at, state, "exit")?
+      let _ = maybe_int(at, state, "log_bytes")?
+      let _ = maybe_text(at, state, "note")?
+      Ok(OutcomeCancelled(OutcomeEntry(pid:, start:, exit:)))
+    }
     else => Err(corrupt_at(at, f"worker outcome phase {f"{phase}"} is not terminal")),
   }
 }
@@ -725,7 +742,7 @@ proc worker_record_of(element: XdTask, show: ShowRow, at: At) -> Result[WorkerRe
         phase = WorkerExited; pid = found.pid; start = found.start; exit = found.exit
       }
       OutcomeStopped(found) => {
-        phase = WorkerStopped; pid = found.pid; start = found.start; exit = null
+        phase = WorkerStopped; pid = found.pid; start = found.start; exit = found.exit
       }
       OutcomeFailed(found) => { phase = WorkerFailed; pid = found.pid; start = found.start; exit = found.exit }
       OutcomeCancelled(found) => { phase = WorkerCancelled; pid = found.pid; start = found.start; exit = found.exit }
@@ -994,7 +1011,7 @@ proc list_children(places: Places) -> Result[List[Child], Error] {
   }
   var ids: List[Str] = []
   for row in listing {
-    if row.kind != "dir" { continue }
+    if observe.parse_entry_kind(row.kind) != observe.EntryDir { continue }
     if !SESSION_ID.matches(row.name) { continue }
     if !(is_kind(base / f"{row.name}/child.json", observe.EntryFile)?) { continue }
     ids += [row.name]
