@@ -366,8 +366,8 @@ proc validate_document(decoded: Any, identifier: Str) -> Result[Map[Any], Error]
   validate_xd(need_list(need(document, "xd", "document")?, "xd")?)?
   Ok(document)
 }
-
-proc parse(text: Str, identifier: Str) -> Result[Map[Any], Error] {
+## Validate one session.observe/v1 JSON document for the requested session id.
+export proc parse(text: Str, identifier: Str) -> Result[Map[Any], Error] {
   let decoded = match json.decode(text) {
     Ok(value) => value
     Err(error) => { return Err(failed(f"cannot decode xfx observation for {identifier}: {error.message}")) }
