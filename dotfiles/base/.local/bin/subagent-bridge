@@ -32,6 +32,6 @@ case "$host" in
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
     *) printf 'subagent-bridge: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-XSH_MODULE_PATH=$root/tools/policy
+XSH_MODULE_PATH=$root/tools/policy:$root/tools/session
 export XSH_MODULE_PATH
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$bridge/$program.xsh" -- "$@"
