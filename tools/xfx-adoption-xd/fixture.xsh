@@ -249,6 +249,12 @@ proc main() -> Result[Unit, Error] {
   product.chmod(0o700)?
 
   bridge_checkout.install(repo, checkout)?
+  # The shipped candidate on this branch enables xfx and xfx-worker; the copied checkout starts from them off
+  # so the default-off gate below is exercised on any harnesses.json.
+  var copied = json.read(checkout / "harnesses.json")?.require(Map[Any])?
+  copied = copied.set("xfx", false)
+  copied = copied.set("xfx-worker", false)
+  (checkout / "harnesses.json").write(json.encode(copied)?)?
   xsh_test.write_exec(bin / "opencode", OPENCODE)?
   xsh_test.write_exec(home / "upstream.xsh", UPSTREAM)?
 
