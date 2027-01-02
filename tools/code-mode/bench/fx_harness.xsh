@@ -6,8 +6,8 @@ error HarnessError = Failed(message: Str)
 export type Exit = {code: Int?, signal: Str?}
 ## One scripted model tool call.
 export type Call = {name: Str, args: Any}
-## One scripted model reply: tool calls or final text.
-export type Step = {calls: List[Call], text: Str}
+## One scripted model reply: tool calls, final text, or a provider refusal that ends the request with an error.
+export type Step = {calls: List[Call], text: Str, failure: Str? = null}
 
 ## Provider request handed to a scripted step callback.
 export type NextContext = {body: Map[Any], requests: List[Any], memory: Map[Any], lastCallIds: List[Str]?, turn: Int, isRetry: Bool,
@@ -54,6 +54,11 @@ export proc calls_step(calls: List[Call]) -> Step {
 ## Builds a final text reply.
 export proc text_step(text: Str) -> Step {
   Step(calls: [], text: text)
+}
+
+## Builds a provider error reply: the stream carries an error object instead of a completion.
+export proc failure_step(message: Str) -> Step {
+  Step(calls: [], text: "", failure: message)
 }
 
 ## Monotonic milliseconds.

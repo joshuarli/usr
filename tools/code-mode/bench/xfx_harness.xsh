@@ -307,6 +307,14 @@ proc usage_chunk(model: Any) -> Result[Str, Error] {
 proc stream_body(body: Map[Any], step: fx_harness.Step, ids: List[Str]) -> Result[Str, Error] {
   let model = fx_harness.get_any(body, "model")
   var text = ""
+  if let message = step.failure {
+    var problem: Map[Any] = {}
+    problem["type"] = "GoUsageLimitError"
+    problem["message"] = message
+    var root: Map[Any] = {}
+    root["error"] = problem
+    return Ok("data: " + json.encode(root)? + "\n\ndata: [DONE]\n\n")
+  }
   if step.calls.len() > 0 {
     var tool_calls: List[Any] = []
     for index in range(step.calls.len()) {

@@ -1064,6 +1064,100 @@ proc subagent_cancel_test(root: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
+
+proc subagent_routes_builder(port: Int, workspace: Path) -> Result[Map[Any], Error] {
+  let _ = workspace
+  var provider: Map[Any] = {protocol: "openai-chat-completions", base_url: f"http://127.0.0.1:{port}/v1", auth: {type: "none"}}
+  var providers: Map[Any] = {}
+  providers["omlx"] = provider
+  var models: Map[Any] = {}
+  models["omlx"] = SUBAGENT_PARENT_MODEL
+  var permission: Map[Any] = {"*": "deny", read: "allow", toolbox: "allow", subagent: "allow"}
+  var routes: List[Any] = [
+    {provider: "omlx", model: "route-a-model", effort: "high"},
+    {provider: "omlx", model: "route-b-model", effort: "high"},
+  ]
+  var block: Map[Any] = {model: SUBAGENT_CHILD_MODEL, effort: SUBAGENT_CHILD_EFFORT, max_steps: 4, timeout_seconds: 30, routes: routes}
+  Ok({provider: "omlx", models: models, providers: providers, effort: "low", tools: ["read_file", "toolbox", "subagent"], permission: permission, subagent: block,
+      auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: 30, context: false})
+}
+
+proc subagent_routes_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let model = request_model(ctx.body)?
+  if model != SUBAGENT_PARENT_MODEL {
+    if model == "route-a-model" {
+      return Ok(fx_harness.failure_step("usage limit reached for this route"))
+    }
+    if model == "route-b-model" {
+      return Ok(fx_harness.text_step("child fallback done"))
+    }
+    return Err(xsh_test.TestError.Failed("unexpected child route model " + model))
+  }
+  let n = subagent_requests_for(ctx.requests, SUBAGENT_PARENT_MODEL)?
+  if n == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "start", prompt: "fall back"})]))
+  }
+  if n == 2 {
+    let started = last_tool_result(ctx.body)?
+    let id = started.get("session")?.require(Str)?
+    (ctx.dir / "child").write(id)?
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "wait", session: id, timeout_seconds: 60})]))
+  }
+  if n == 3 {
+    let waited = last_tool_result(ctx.body)?
+    xsh_test.same("fallback child status", waited.get("status")?.require(Str)?, "completed")?
+    xsh_test.same("fallback child text", waited.get("text")?.require(Str)?, "child fallback done")?
+    let route = (waited.get("route") ?? null).require(Map[Any])?
+    xsh_test.same("fallback route model", route.get("model")?.require(Str)?, "route-b-model")?
+    xsh_test.same("fallback route provider", route.get("provider")?.require(Str)?, "omlx")?
+    let tried = waited.get("routes_tried")?.require(List[Any])?
+    xsh_test.same_int("fallback routes tried", tried.len(), 2)?
+    xsh_test.same("first tried route", tried[0].require(Str)?, "omlx/route-a-model@high")?
+    xsh_test.same("second tried route", tried[1].require(Str)?, "omlx/route-b-model@high")?
+    let detail = (waited.get("fallback_detail") ?? null).require(Str)?
+    xsh_test.has("fallback detail names the refused route", detail, "route-a-model")?
+    xsh_test.has("fallback detail keeps the refusal", detail, "usage limit")?
+    return Ok(fx_harness.text_step("parent done"))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected parent request {n}"))
+}
+
+proc subagent_routes_test(root: Str) -> Result[Unit, Error] {
+  let _ = root
+  let artifact_path = env.get("XFX_REAL_ARTIFACT") ?? ""
+  xsh_test.expect(artifact_path != "", "XFX_REAL_ARTIFACT is not set")?
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let base = scratch.host_path()?
+  let artifact = xfx_harness.extract_artifact(artifact_path, base / "xfx-artifact")?
+  let harness = xfx_harness.create_harness(artifact.binary, base)?
+  defer { let _ = xfx_harness.close_harness(harness) }
+  let outcome = xfx_harness.run_session(harness,
+    prompt: "fall back on a refused route",
+    next: subagent_routes_next,
+    settings_builder: subagent_routes_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "90"],
+    use_mcp: false,
+    timeout_ms: 90000)?
+  xsh_test.expect(!outcome.timedOut, "xfx routes session timed out")?
+  xsh_test.expect(exit_code_zero(outcome), "xfx routes session failed: " + outcome.stderr.trim() + " provider errors: " + (json.encode(outcome.providerErrors) ?? ""))?
+  xsh_test.same("routes receipt output", outcome.result.require(Map[Any])?.get("output")?.require(Str)?, "parent done")?
+  let store_path = outcome.workspace / ".work" / "xfx" / "exhaustion.json"
+  xsh_test.expect((store_path.exists() ?? false), "the exhaustion store was not written")?
+  let store = json.decode(store_path.read_text()?)?.require(Map[Any])?
+  xsh_test.same_int("exhaustion store version", store.get("v")?.require(Int)?, 1)?
+  let routes = store.get("routes")?.require(Map[Any])?
+  let entry = (routes.get("omlx/route-a-model") ?? null).require(Map[Any])?
+  xsh_test.same("refused route reason", entry.get("reason")?.require(Str)?, "usage_limit")?
+  let reset_at = entry.get("reset_at")?.require(Int)?
+  let recorded_at = entry.get("recorded_at")?.require(Int)?
+  xsh_test.expect(reset_at > recorded_at, "the refused route keeps a future cooldown")?
+  let source = (entry.get("source") ?? null).require(Str)?
+  xsh_test.has("refusal source keeps the provider message", source, "usage limit reached")?
+  xsh_test.expect(!("omlx/route-b-model" in routes), "the answering route must not be recorded as exhausted")?
+  Ok(())
+}
+
 proc exit_code_of(outcome: xfx_harness.Outcome) -> Int {
   if let exit = outcome.exit {
     if let code = exit.code {
@@ -1653,6 +1747,9 @@ if (env.get("XFX_REAL_ARTIFACT") ?? "") != "" {
   if !xsh_test.report("subagent-cancel-in-pinned-xfx", subagent_cancel_test(root)) {
     failures += 1
   }
+  if !xsh_test.report("subagent-route-fallback-in-pinned-xfx", subagent_routes_test(root)) {
+    failures += 1
+  }
 } else {
   print "SKIP qwen4-operator-workflow-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-child-spawn-resume-list-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
@@ -1664,6 +1761,7 @@ if (env.get("XFX_REAL_ARTIFACT") ?? "") != "" {
   print "SKIP subagent-question-answer-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-steer-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-cancel-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
+  print "SKIP subagent-route-fallback-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
 }
 if failures > 0 {
   exit 1
