@@ -144,7 +144,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools = tools.push("zzz") }
   if host.platform == "darwin" {
     tools += ["view", "xtty"]
-    if host.arch == "aarch64" { tools += ["agent-desktop", "mold", "stats-menu-bar"] }
+    if host.arch == "aarch64" { tools += ["agent-desktop", "mold", "stats", "stats-menu-bar"] }
   }
   if host.platform == "darwin" or host.rustup { tools += ["cargo-mutants", "cargo-llvm-cov"] }
   tools = tools.push("gh")

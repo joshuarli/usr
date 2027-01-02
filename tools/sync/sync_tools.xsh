@@ -18,7 +18,7 @@ use sync_release
 use sync_release_tools
 use sync_report
 use sync_uninstall
-use sync_stats_menu_bar
+use sync_stats
 use sync_usr_hook
 use sync_xfx
 
@@ -63,8 +63,8 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
       return Ok(check_graph.Probe(current: false, detail: problem, conflict: false))
     }
   }
-  if tool == "stats-menu-bar" {
-    let observed = sync_stats_menu_bar.observe(site)?
+  if sync_stats.supported(site.platform, tool) {
+    let observed = sync_stats.observe(site, tool)?
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
   }
   Ok(check_graph.Probe(current: missing.len() == 0, detail: if missing.len() == 0 { "installed" } else { "missing " + missing.join(separator: ", ") },
@@ -122,8 +122,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_node.install(site, root, tool)
   } else if sync_archive_tools.supported(site.platform, tool) {
     sync_archive_tools.install(site, root, tool)
-  } else if sync_stats_menu_bar.supported(site.platform, tool) {
-    sync_stats_menu_bar.install(site)
+  } else if sync_stats.supported(site.platform, tool) {
+    sync_stats.install(site, tool)
   } else if sync_app_tools.supported(site.platform, tool) {
     sync_app_tools.install(site, root, tool)
   } else {
@@ -198,7 +198,7 @@ export proc supported(platform: Str, tool: Str) -> Bool {
   return true when tool in sync_harness_tools.TOOLS
   return true when tool == "pi"
   return true when tool == "grok"
-  sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool) or sync_stats_menu_bar.supported(platform, tool)
+  sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool) or sync_stats.supported(platform, tool)
 }
 
 ## Report what a command leaves out on a CPU older than x86-64-v3, when that is everything it would do; returns 0.
