@@ -1,10 +1,12 @@
 # Grok Build pilot
 
-Grok Build 2.0.25 is an optional harness. Its `grok` switch in `harnesses.json` is off, so sync installs nothing, no route uses it, and nothing can spend. It has never run a model for usr: the live gates below need the owner's login.
+Grok Build 2.0.31 is an optional harness. The tracked `grok` switch in `harnesses.json` is on, but no bridge route uses it. Live model qualification still requires the owner's login and explicit approval.
+
+The 2.0.31 pin uses the four raw vendor asset hashes recorded in the [Homebrew cask at 9e304d1](https://github.com/Homebrew/homebrew-cask/blob/9e304d165ce0e0d4ab9a2ebe0613af4b6527a6fc/Casks/g/grok-build.rb), not Homebrew as an installer. The vendor SHA-256 sidecars could not be fetched during this update; compare them before merging and re-run the native smoke and qualification checks. The existing live evidence is for 2.0.25, not 2.0.31.
 
 ## Qualify it
 
-1. Turn it on. Set `"grok": true` in `harnesses.json`, then:
+1. Ensure `"grok": true` in `harnesses.json`, then:
 
    ```sh
    make generate
