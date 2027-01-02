@@ -632,6 +632,8 @@ proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
 }
 
 const ROUTING_POLICY = r"""{"schema_version":1,"harnesses":{"subagent-bridge":true},"tiers":["scout","worker","expert"],"rootRoutes":{"scout":[{"executor":"xfx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"fx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"low"}],"worker":[],"expert":[{"executor":"codex","model":"gpt-6.1-terra","effort":"high"}]}}"""
+const ROUTING_POLICY_XFX = r"""{"schema_version":1,"harnesses":{"subagent-bridge":false,"xfx":true},"tiers":["scout","worker"],"xfxWorker":{"tiers":{"scout":{"provider":"opencode-go","model":"m","effort":"low"},"worker":{"provider":"opencode-go","model":"m","effort":"high"}}},"rootRoutes":{"scout":[],"worker":[]}}"""
+const ROUTING_POLICY_NATIVE = r"""{"schema_version":1,"harnesses":{"subagent-bridge":false,"xfx":false},"tiers":["scout","worker"],"rootRoutes":{"scout":[],"worker":[]}}"""
 
 proc routing_prints_policy_order(rig: Rig) -> Result[Unit, Error] {
   let root = fixture_root(rig, ROUTING_POLICY)?
@@ -641,9 +643,19 @@ proc routing_prints_policy_order(rig: Rig) -> Result[Unit, Error] {
   xsh_test.same("stderr", result.err, "")?
   let committed = run_usage(rig, ["routing"])?
   xsh_test.same_int(f"committed policy exit ({committed.err})", committed.code, 0)?
-  xsh_test.has("committed policy routing", committed.out, "Subagent Bridge\n")?
-  # The retirement branch's shipped candidate disables the bridge, so no tier has an enabled route.
-  xsh_test.same("committed policy routing", committed.out, "Subagent Bridge\n  scout    disabled\n  mechanic disabled\n  worker   disabled\n  expert   disabled\n")?
+  xsh_test.has("committed policy routing", committed.out, "XFX native subagents\n")?
+  # The retirement branch's shipped candidate disables the bridge and delegates through XFX-native tier pins.
+  xsh_test.same("committed policy routing", committed.out, "XFX native subagents\n  scout    xfx opencode-go/deepseek-v4.1-flash (low)\n  mechanic xfx opencode-go/deepseek-v4.1-flash (high)\n  worker   xfx opencode-go/deepseek-v4.1-flash (high)\n  expert   xfx opencode-go/deepseek-v4.1-flash (max)\n")?
+  let policy_path = fp"{root}/tools/policy/policy.generated.json"
+  policy_path.write(ROUTING_POLICY_XFX)?
+  let native_result = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int(f"xfx native exit ({native_result.err})", native_result.code, 0)?
+  xsh_test.same("xfx native stdout", native_result.out, "XFX native subagents\n  scout  xfx opencode-go/m (low)\n  worker xfx opencode-go/m (high)\n")?
+  policy_path.write(ROUTING_POLICY_NATIVE)?
+  let off_result = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int(f"native exit ({off_result.err})", off_result.code, 0)?
+  xsh_test.same("native stdout", off_result.out, "Native subagents\n  scout  native\n  worker native\n")?
+  policy_path.write(ROUTING_POLICY)?
   let help = run_root_usage(rig, root, ["routing", "-h"])?
   xsh_test.same_int(f"routing help exit ({help.err})", help.code, 0)?
   xsh_test.has("routing help", help.out, "usage routing")?
@@ -762,7 +774,7 @@ proc xfx_reports_inclusive_receipt_totals(rig: Rig) -> Result[Unit, Error] {
   xsh_test.lacks("credential", result.out + result.err, "ghp_abcdefghijklmnop")?
   let plain = run_usage(rig, [])?
   xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
-  xsh_test.has("plain routing", plain.out, "Subagent Bridge\n")?
+  xsh_test.has("plain routing", plain.out, "XFX native subagents\n")?
   xsh_test.has("plain xfx", plain.out, "XFX\n  sessions: 3\n")?
   xsh_test.same("plain stderr", plain.err, "")
 }

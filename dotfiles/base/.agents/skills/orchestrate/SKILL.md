@@ -14,7 +14,7 @@ Every writer's brief includes the Conventional Commits check, regardless of harn
 
 <!-- policy:begin routing-intro -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Native subagents in every harness.** The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+**XFX-native delegation and native harness subagents.** The shared bridge is disabled in harnesses.json; enabled harnesses use their native subagents directly, without bridge probes, worker routes or lane registration. XFX sessions delegate through the native `subagent` tool with worktree admission (`subagent start`), wait for completion or a `question` and reply with `subagent answer`, and `steer`, `cancel`, `resume`, `status` or `list` stored children; children are leaves, XFX owns pre-edit provider fallback, and durable records are read with `xfx observe --json`, `session-inspect inspect xfx <ID>` and the read-only `sh tools/session/records-mcp.sh` adapter. XFX tier profiles pin `opencode-go/deepseek-v4.1-flash`: scout `low`, mechanic `high`, worker `high`, expert `max`. If a harness has no native subagent capability, the parent does the work. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-intro -->
 
 Native pins (agent names, models, efforts) and the per-harness exception rules are in [references/pins.md](references/pins.md). Read only the section for the harness you are running in.
@@ -39,7 +39,7 @@ Prefer qualified free or already-included capacity before metered routes, except
 
 <!-- policy:begin pin-check -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-Use the native tier mappings in [references/pins.md](references/pins.md). Bridge model-check and worker tools are disabled.
+Use the native tier mappings in [references/pins.md](references/pins.md). XFX sessions start children with the `subagent` tool at the profile's pinned child model and effort; other enabled harnesses use their own mappings there. Bridge model-check and worker tools are disabled.
 
 **Compare models first.** Never launch a stronger model. A weaker model may use higher reasoning effort. On the same model, cap reasoning effort at the parent's level. If the pinned tier exceeds these limits, use your own model and effort or do the work yourself.
 <!-- policy:end pin-check -->
@@ -49,7 +49,7 @@ Use the native tier mappings in [references/pins.md](references/pins.md). Bridge
 
 <!-- policy:begin expert-guidance -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Expert assignments:** Use the harness's configured native expert lane when available. Keep the work with the parent if no native expert pin is configured. Reserve expert work for exceptional architectural decisions and independent adversarial review; never launch a bridge provider to supply a missing native lane.
+**Expert assignments:** Use the harness's configured native expert lane when available. XFX sessions use the `expert` profile pinned to `opencode-go/deepseek-v4.1-flash` at `max`. Keep the work with the parent if no native expert pin is configured. Reserve expert work for exceptional architectural decisions and independent adversarial review; never launch a bridge provider to supply a missing native lane.
 <!-- policy:end expert-guidance -->
 
 <!-- policy:begin coordinator-lanes -->
@@ -59,15 +59,34 @@ Use the native tier mappings in [references/pins.md](references/pins.md). Bridge
 
 <!-- policy:begin native-scope -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Native lanes are scoped by the parent.** Create the writer's worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief. No bridge lane ID or scope-check command is required.
+**Native lanes are scoped by the parent.** Create the writer's worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief. For an XFX child, pass `admission` to `subagent start` with `writable_paths` (relative files or directory prefixes ending `/`, at most 20; `[]` for a read-only child) and optional `base_revision`, `branch`, `worktree`, `attempt_limit`, `acceptance_proof` and `stop_on`. XFX creates the linked worktree and branch (defaults `.work/wt/child-<first 12 hex>` and `child/<first 12 hex>`), confines edits and the shell working directory to it, refuses out-of-scope writes with `tool_scope_error`, and reverts out-of-scope shell changes to stop the child (`stopped_on`). No bridge lane ID or scope-check command is required.
 
-Workers commit only on their assigned branch and must push the reviewed lane branch before terminal handoff, including blocked work (a push is not acceptance), but never force-push or push another ref. They never amend pre-existing commits, merge, rebase, or switch branches. End with exact proof commands, exit codes and decisive output, plus `ACCEPTANCE: met` or `ACCEPTANCE: not met`. The parent checks `git diff --check`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. A native subagent has no bridge containment; verify its scope independently.
+Workers commit only on their assigned branch and must push the reviewed lane branch before terminal handoff, including blocked work (a push is not acceptance), but never force-push or push another ref. They never amend pre-existing commits, merge, rebase, or switch branches. End with exact proof commands, exit codes and decisive output, plus `ACCEPTANCE: met` or `ACCEPTANCE: not met`. The parent checks `git diff --check`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. XFX children are confined to their admitted worktree by tool scope and post-step checks; other native subagents have no bridge containment, so verify their scope independently.
 <!-- policy:end native-scope -->
 
 **Default to worker once delegation is justified** for substantial well-specified tasks; size alone does not justify an `expert` lane. A read-only `scout` gets no `bash`, `edit`, or `write`. No tier grants privilege to change requirements or affect unrelated files.
 
 <!-- policy:begin bridge -->
 <!-- policy:end bridge -->
+
+<!-- policy:begin xfx-dispatch -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
+## XFX native delegation
+
+Delegate only when the expected critical-path or quality gain outweighs startup, context transfer and review. Pick the assignment's tier profile before starting the session: `scout` for read-only evidence, `mechanic` for specified mechanical edits, `worker` for scoped implementation and `expert` for difficult reasoning or independent review. XFX sessions delegate through the native `subagent` tool; the shared bridge is disabled and children are leaves.
+
+- **Tier pins:** each native profile's `subagent` block pins its child turns to the profile's own model and effort; the `interactive` profile uses the `worker` pin. The native tier profiles pin `scout`: `opencode-go/deepseek-v4.1-flash` at `low`; `mechanic`: `opencode-go/deepseek-v4.1-flash` at `high`; `worker`: `opencode-go/deepseek-v4.1-flash` at `high`; `expert`: `opencode-go/deepseek-v4.1-flash` at `max`. The read-only `scout` profile has no `subagent` tool. Never raise a child above the parent's model or effort ceiling.
+
+- **Start a scoped child:** call `subagent start` with `prompt` and `admission` (`action: "start"`). `admission` requires `writable_paths` (at most 20 unique relative files or directory prefixes ending `/`; `[]` for a read-only child; no leading `/`, no `.`, `..`, `.git` or `.work` segments and no wildcards) and accepts `base_revision` (40-hex commit; default parent HEAD), `branch` (default `child/<first 12 hex>`), `worktree` (absolute; default `<repo>/.work/wt/child-<first 12 hex>`), `attempt_limit` (1 or 2; default 1), `acceptance_proof` and `stop_on` (1-2000 characters). XFX creates the linked worktree at that revision and branch, refuses a held worktree, confines `write_file`/`edit_file` and the shell working directory to it, refuses out-of-scope writes with `tool_scope_error` (`out_of_scope`), and reverts out-of-scope shell changes and stops the child as `stopped_on`. `admission` is accepted only by `start` for a new child and cannot change later. `spawn` runs a one-shot child synchronously without admission; `resume` continues a stored child synchronously.
+
+- **Wait, steer, answer and cancel:** `subagent wait` (default 30 seconds; `timeout_seconds` 0-600) returns on completion or a pending question. A pending question appears as `status: "question"` with `question: {id, text, asked_at, answered_at}`; reply with `subagent answer` (`session`, `question`, `text`). `subagent steer` queues a note delivered at the child's next request and is refused while a question is pending (`answer it first`), so answer first and never cancel a child to avoid a question. `subagent cancel` stops a running child; `subagent resume` continues a stored child; `subagent status` with `session` shows one child and without `session` lists the workspace's children; `subagent list` lists them too. A child inherits the parent's permission map with `subagent`, `toolbox` and `ask_user_question` removed: `allow` rules stay allowed, `ask` rules are denied inside a child, and the child-only `question` tool asks the parent.
+
+- **Owner handoff:** the child record persists at `$FX_HOME/sessions/v2/<id>/child.json` with its journal. A new parent session in the same workspace can `subagent status`, `answer`, `wait`, `steer`, `resume` or `cancel` a stored child, and `owner`/`owner_history` record the handoff. With `XFX_XD_STORE` set, scoped children are admitted and supervised through the XD store's `xd.lease` and `xd.worker` records.
+
+- **Route fallback:** `subagent.routes` in the profile settings lists ordered pinned routes `{provider, model, effort}` (at most 8). A recognized provider refusal (401/403/429, usage/quota/rate-limit or unavailable text) records a cooldown keyed `provider/model` in `<workspace>/.work/xfx/exhaustion.json`; XFX switches to the next eligible route only before any tool effect commits in the attempt and records `route`, `route_status`, `routes_tried` and `fallback_detail` on the child. Never start a replacement child for a task failure, rejected acceptance check or changed path.
+
+- **Receipts and records:** `xfx observe --json --session <id>` emits the validated `session.observe/v1` document (entries, per-request usage rows, tool calls, lineage and linked XD records); `session-inspect inspect xfx <ID> --json` reads it, and `usage xfx` or `session-inspect cost xfx` aggregate tokens with unknown fields left unknown. The read-only MCP adapter `sh tools/session/records-mcp.sh` answers `worker_list`, `worker_status` and `worker_receipts` from the XFX child records, `xfx observe --json` and the XD store when `XFX_XD_STORE` (else `$XD_STATE_HOME/fleet.sqlite`) and `XD_SRC` (or `xd.xsh` on `PATH`) are available; `subagent-bridge inspect`, `watch` and `campaign` also report these durable sessions read-only. No harness MCP registration is installed while the bridge is off; start the adapter from a checkout when you need it.
+<!-- policy:end xfx-dispatch -->
 
 <!-- policy:begin devin-review -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
@@ -81,7 +100,7 @@ Workers commit only on their assigned branch and must push the reviewed lane bra
 
 <!-- policy:begin nesting -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Nesting:** Follow each native harness's configured depth and child-profile limits. A child may delegate only when its brief permits it; no shared bridge launch is allowed.
+**Nesting:** Follow each native harness's configured depth and child-profile limits. A child may delegate only when its brief permits it; no shared bridge launch is allowed. XFX children are leaves: XFX removes `subagent` and `toolbox` from their tools, denies `subagent` and `toolbox`, and gives them a `question` tool for the parent.
 <!-- policy:end nesting -->
 
 **Clef-flash advice** (per the global contract): only when the tier is uncertain and evidence is safe to share, use `decide route --guide` to build a `TaskBrief` from verified facts. Call `decide route --baseline worker` once. Skip for direct work, obvious tiers or a single eligible route. On failure, choose the tier yourself without retrying.

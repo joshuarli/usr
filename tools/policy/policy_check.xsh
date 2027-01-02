@@ -153,6 +153,9 @@ pure check_xfx(pins: data.Pins) -> Result[Unit, Error] {
     for tool in profile.tools { need(tool in data.XFX_TOOL_NAMES, f"Unknown XFX tool: {tool}") }
     need(("toolbox" in profile.tools) == profile.interactive, f"XFX profile toolbox scope disagrees for {name}")
     need(name != "scout" or [tool for tool in profile.tools if tool in FX_WRITE_TOOLS or tool == "toolbox"] == [], "XFX scout profile must stay read-only")
+    need(name != "scout" or "subagent" not in profile.tools, "XFX scout profile must stay a leaf")
+    need(!data.xfx_delegates(name) or "subagent" in profile.tools, f"XFX profile must allow subagent: {name}")
+    need(data.xfx_delegates(name) or "subagent" not in profile.tools, f"XFX profile must deny subagent: {name}")
     let expected: data.XfxProvider = if name == xfx.connections.gateway.profileName { .XfxGateway } else if name == xfx.connections.openRouter.profileName { .XfxOpenRouter } else if name == broker.profileName { .XfxSubscriptionProvider } else if name == stencil.profileName { .XfxStencilProvider } else { .XfxGo }
     need(profile.provider == expected, f"XFX profile {name} provider disagrees with its connection")
     let tier = if name in pins.xfxWorker.tiers { name } else { "worker" }

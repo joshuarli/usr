@@ -8,10 +8,14 @@ The root `harnesses.json` switch `subagent-bridge` controls this entire bridge,
 independently of native Pi and other harnesses. `make toggle-subagent-bridge` (legacy alias `make toggle-subagent-bridge`)
 flips it, regenerates the affected configuration and instructions, and stages
 the changes. When disabled, use native subagents directly: no bridge provider
-probes, launches, resumes, fallback or scope registration. Existing MCP servers
-list no worker tools. Help, `policy`, `inspect`, `watch` and `cancel` remain
-available to recover existing work without starting replacements. The bridge
-procedures below apply only while the switch is enabled.
+probes, launches, resumes, fallback or scope registration, and no harness MCP
+worker registration. XFX sessions delegate through the native `subagent` tool
+with worktree admission and XFX/XD durable records (`xfx observe --json`,
+`session-inspect inspect xfx <ID>`, `usage xfx`, and the read-only
+`sh tools/session/records-mcp.sh` adapter). Existing MCP servers list no worker
+tools. Help, `policy`, `inspect`, `watch` and `cancel` remain available to
+recover existing work without starting replacements. The bridge procedures
+below apply only while the switch is enabled.
 
 New admissions take the first route that can serve, in the [`bridge-route-order`](../policy/README.md#route-order) of `harnesses.json`; the opt-in `xfx-worker` route, off by default, is described under [XFX workers](#xfx-workers-opt-in-off-by-default). `make bridge-use-pi` keeps new work off FX, and `make bridge-use-fx` restores it. Both commands regenerate and stage policy projections; repeating the same selection is a no-op. They do not enable disabled harnesses or providers, change model/effort pins, or remove the terminal ZDR route. FX is not a universal substitute for Pi, which stays the `expert` route and the lower-tier fallback; the existing route order and continuation checks remain in force. Switching back to Pi changes only new admissions: `fx-worker` is an admission preference, so admitted FX sessions keep resuming, steering and continuing while `fx` and `opencode-go` stay enabled. The canonical MCP/config/path rename remains follow-up work.
 
@@ -41,14 +45,16 @@ replace the configured native harness permissions.
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+The shared bridge is disabled in harnesses.json; enabled harnesses use their native subagents directly, without bridge probes, worker routes or lane registration. XFX sessions delegate through the native `subagent` tool with worktree admission (`subagent start`), wait for completion or a `question` and reply with `subagent answer`, and `steer`, `cancel`, `resume`, `status` or `list` stored children; children are leaves, XFX owns pre-edit provider fallback, and durable records are read with `xfx observe --json`, `session-inspect inspect xfx <ID>` and the read-only `sh tools/session/records-mcp.sh` adapter. XFX tier profiles pin `opencode-go/deepseek-v4.1-flash`: scout `low`, mechanic `high`, worker `high`, expert `max`. If a harness has no native subagent capability, the parent does the work. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 
-| Tier | Primary | Fallback (in order) |
-| --- | --- | --- |
-| scout | **Blocked. No enabled route.** | **None. Fail closed.** |
-| mechanic | **Blocked. No enabled route.** | **None. Fail closed.** |
-| worker | **Blocked. No enabled route.** | **None. Fail closed.** |
-| expert | **Blocked. No enabled route.** | **None. Fail closed.** |
+XFX-native delegation: XFX sessions start children with the `subagent` tool at the profile's pinned child model and effort (the `interactive` profile uses the `worker` pin).
+
+| Tier | XFX profile | Model | Effort |
+| --- | --- | --- | --- |
+| scout | `scout` | `opencode-go/deepseek-v4.1-flash` | low |
+| mechanic | `mechanic` | `opencode-go/deepseek-v4.1-flash` | high |
+| worker | `worker` | `opencode-go/deepseek-v4.1-flash` | high |
+| expert | `expert` | `opencode-go/deepseek-v4.1-flash` | max |
 <!-- policy:end routing-summary -->
 
 Parents with native-only delegation use their prescribed native agents and check scope directly. Bridge-capable parents may use local scope registration for their native expert/fallback lanes, including sessions with `USR_DELEGATION=native`: `scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE` records a native lane, and `scope-check --lane ID` from its repository records its latest Git scope check. `campaign list` includes these lanes. This bookkeeping does not probe providers or admit a bridge worker (see `subagent-bridge scope-check -h`).

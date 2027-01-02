@@ -1,6 +1,6 @@
 {
   "endpoint": "http://127.0.0.1:4100/v1",
-  "generator": "opencode-go profiles: pinned xfx 1ed6d7d settings generate plus usr's mcp_goal_* and agent-mail MCP permission overlay on non-scout profiles (tools/policy/tests/generate.xsh xfx_mcp_extension); gateway, openrouter, stencil and subscription profiles: typed policy route projection",
+  "generator": "opencode-go profiles: pinned xfx 1ed6d7d settings generate plus usr's mcp_goal_* and agent-mail MCP permission overlay, native subagent tool and permission, and subagent child pin on tier and interactive profiles (tools/policy/tests/generate.xsh xfx_profile_extension); gateway, openrouter, stencil and subscription profiles: typed policy route projection",
   "profiles": {
     "expert": {
       "effort": "max",
@@ -23,7 +23,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "deny",
         "web_fetch": "deny",
@@ -40,11 +40,18 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "max",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
-        "shell"
+        "shell",
+        "subagent"
       ]
     },
     "gateway": {
@@ -114,7 +121,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "allow",
         "web_fetch": "deny",
@@ -131,12 +138,19 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "high",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
         "shell",
-        "toolbox"
+        "toolbox",
+        "subagent"
       ]
     },
     "mechanic": {
@@ -160,7 +174,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "deny",
         "web_fetch": "deny",
@@ -177,11 +191,18 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "high",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
-        "shell"
+        "shell",
+        "subagent"
       ]
     },
     "openrouter": {
@@ -266,12 +287,6 @@
     "stencil": {
       "effort": "low",
       "interactive": false,
-      "tools": [
-        "read_file",
-        "write_file",
-        "edit_file",
-        "shell"
-      ],
       "models": {
         "stencil": "meta/muse-glimmer-1.5"
       },
@@ -306,7 +321,13 @@
           "protocol": "openai-chat-completions"
         }
       },
-      "schema": "xfx.settings.generate/v1"
+      "schema": "xfx.settings.generate/v1",
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell"
+      ]
     },
     "subscription": {
       "effort": "high",
@@ -375,7 +396,7 @@
         "mcp_goal_update_goal": "allow",
         "read": "allow",
         "shell": "ask",
-        "subagent": "deny",
+        "subagent": "allow",
         "terminal": "ask",
         "toolbox": "deny",
         "web_fetch": "deny",
@@ -392,11 +413,18 @@
         }
       },
       "schema": "xfx.settings.generate/v1",
+      "subagent": {
+        "effort": "high",
+        "max_steps": 100,
+        "model": "deepseek-v4.1-flash",
+        "timeout_seconds": 3600
+      },
       "tools": [
         "read_file",
         "write_file",
         "edit_file",
-        "shell"
+        "shell",
+        "subagent"
       ]
     }
   }

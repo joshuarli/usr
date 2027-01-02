@@ -52,7 +52,7 @@ const OPENAI_ADMIN_KEYS = "https://platform.openai.com/settings/organization/adm
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|openai|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, the\nspend limits and month-to-date cost of the OpenAI key in vault CODEX_API_KEY, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\nOpenAI needs an Admin API key in vault OPENAI_ADMIN_KEY; create one at\n" + OPENAI_ADMIN_KEYS + "\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|openai|xfx|xfx-subscription|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass, the\nspend limits and month-to-date cost of the OpenAI key in vault CODEX_API_KEY, XFX\nsession token usage and XFX subscription plan limits. API credit balances,\nsession token totals and subscription plan limits are separate and never\nsummed; unknown limits are not zero. With no provider, print the delegation tier routes or XFX-native tier pins\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials. XFX subscription reads trusted-side\nplan limits through the XFX CLI without a prompt or credential output.\nOpenAI needs an Admin API key in vault OPENAI_ADMIN_KEY; create one at\n" + OPENAI_ADMIN_KEYS + "\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge routes or XFX-native tier pins from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -1746,6 +1746,22 @@ pure route_label(route: Route) -> Str {
   f"{executor_name(route.executor)} {target} ({route.effort})"
 }
 
+pure switch_on(policy: Map[Any], name: Str, fallback: Bool) -> Bool {
+  match policy.get("harnesses") {
+    Ok(raw) => match raw.require(Map[Any]) {
+      Ok(table) => match table.get(name) {
+        Ok(flag) => match flag.require(Bool) {
+          Ok(value) => value
+          Err(_) => fallback
+        }
+        Err(_) => fallback
+      }
+      Err(_) => fallback
+    }
+    Err(_) => fallback
+  }
+}
+
 proc routing_lines() -> Result[List[Str], Error] {
   let root = env.get("USAGE_ROOT") ?? ""
   if root == "" { return Err(Failure.Failed("usage must be started through its launcher")) }
@@ -1772,12 +1788,32 @@ proc routing_lines() -> Result[List[Str], Error] {
     }
   }
   if tiers.len() == 0 { return Err(Failure.Failed(f"{place} has no tiers")) }
+  var width = 0
+  for tier in tiers { width = max_int(width, tier_name(tier).count_chars()) }
+  if !switch_on(policy, "subagent-bridge", true) {
+    if !switch_on(policy, "xfx", false) {
+      var lines = [heading("Native subagents")]
+      for tier in tiers { lines = lines.push(f"  {pad_end(tier_name(tier), width)} native") }
+      return Ok(lines)
+    }
+    let worker = policy_field(policy, "xfxWorker", place)?
+    let table = policy_field(worker, "tiers", f"{place} xfxWorker")?
+    var lines = [heading("XFX native subagents")]
+    for tier in tiers {
+      let name = tier_name(tier)
+      let context = f"{place} xfxWorker.tiers.{name}"
+      let pin = policy_field(table, name, f"{place} xfxWorker.tiers")?
+      let provider = policy_text(pin, "provider", context)?
+      let model = policy_text(pin, "model", context)?
+      let effort = policy_text(pin, "effort", context)?
+      lines = lines.push(f"  {pad_end(name, width)} xfx {provider}/{model} ({effort})")
+    }
+    return Ok(lines)
+  }
   let routes = match policy_field(policy, "rootRoutes", place)?.require(Map[Any]) {
     Ok(table) => table
     Err(_) => { return Err(Failure.Failed(f"{place} rootRoutes must be an object")) }
   }
-  var width = 0
-  for tier in tiers { width = max_int(width, tier_name(tier).count_chars()) }
   var lines = [heading("Subagent Bridge")]
   for tier in tiers {
     let name = tier_name(tier)

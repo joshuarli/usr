@@ -216,10 +216,19 @@ const TIER_TOOLS: Map[List[Str]] = {scout: READ_TOOLS, mechanic: WRITE_TOOLS, wo
 ## Every tool FX provides.
 export const FX_TOOL_NAMES = ["read_file", "glob_files", "grep_files", "edit_file", "write_file", "shell", "toolbox", "subagent"]
 ## Every tool XFX provides and the tool scopes of its native profiles.
-export const XFX_TOOL_NAMES = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
+export const XFX_TOOL_NAMES = ["read_file", "write_file", "edit_file", "shell", "toolbox", "subagent"]
 const XFX_SCOUT_TOOLS = ["read_file"]
 const XFX_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell"]
-const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
+const XFX_NATIVE_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell", "subagent"]
+const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox", "subagent"]
+## How many steps one native XFX child turn may take.
+export const XFX_SUBAGENT_MAX_STEPS = 100
+## How long one native XFX child turn may run, in seconds; XFX limits this setting to 3600.
+export const XFX_SUBAGENT_TIMEOUT_SECONDS = 3600
+## Whether a generated XFX profile can delegate to native children: the native tier profiles except the read-only scout, and the interactive profile.
+export pure xfx_delegates(name: Str) -> Bool {
+  name == "interactive" or (name in TIERS and name != "scout")
+}
 const FX_TOOL_FOR_PI_TOOL: Map[Str] = {
   read: "read_file", bash: "shell", edit: "edit_file", write: "write_file", grep: "grep_files", find: "glob_files", ls: "glob_files",
   subagent: "subagent", subagent_supervisor: "subagent",
@@ -629,9 +638,9 @@ export pure pins() -> Pins {
       profileDir: XFX_PROFILE_DIR,
       profiles: {
         scout: XfxProfile(tools: XFX_SCOUT_TOOLS, interactive: false, provider: XfxGo),
-        mechanic: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
-        worker: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
-        expert: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        mechanic: XfxProfile(tools: XFX_NATIVE_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        worker: XfxProfile(tools: XFX_NATIVE_WRITER_TOOLS, interactive: false, provider: XfxGo),
+        expert: XfxProfile(tools: XFX_NATIVE_WRITER_TOOLS, interactive: false, provider: XfxGo),
         interactive: XfxProfile(tools: XFX_INTERACTIVE_TOOLS, interactive: true, provider: XfxGo),
         gateway: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxGateway),
         openrouter: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false, provider: XfxOpenRouter),

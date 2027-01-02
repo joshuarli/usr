@@ -335,7 +335,10 @@ checked before any store is opened. Unknown arguments are rejected.
 
 It is read-only: it never starts, signals, steers or resumes a worker, writes
 no state, reads no bridge state or `harnesses.json` switch, and does not
-require `subagent-bridge: true`. `sh tools/xfx-adoption-witness-mcp/test.sh`
+require `subagent-bridge: true`. No generated harness MCP configuration
+registers this adapter while the bridge is off; start it explicitly from a
+checkout (`sh tools/session/records-mcp.sh`), or point a harness MCP entry at
+that command when you want the inspection tools in a session. `sh tools/xfx-adoption-witness-mcp/test.sh`
 (`check:xfx-adoption-witness-mcp`) drives it over stdio against a scratch
 FX_HOME and a real XD store with `xd.lease`/`xd.worker` records, including a
 `harnesses.json` with `subagent-bridge: false`.

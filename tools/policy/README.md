@@ -113,6 +113,10 @@ the `fx.openRouter` field of the export records the reason. XFX profiles are gen
 policy at `dotfiles/base/.fx/profiles/{scout,mechanic,worker,expert,interactive}/settings.json` using
 `xfxWorker.tiers` and the typed `xfx` profiles and loopback endpoint: scout is read-only at low effort,
 mechanic and worker are writers at high, expert is a writer at max, and interactive adds `toolbox` with ask/allow permissions.
+The native tier profiles (`mechanic`, `worker`, `expert`) and `interactive` also allow the `subagent`
+tool and carry a `subagent` block pinning child turns to the profile's model and effort
+(`XFX_SUBAGENT_MAX_STEPS` and `XFX_SUBAGENT_TIMEOUT_SECONDS`); scout and the provider-route profiles
+(`gateway`, `openrouter`, `stencil`, `subscription`) deny `subagent` and stay leaves.
 The worker bridge substitutes its per-run proxy on `providers.opencode-go.base_url`. The typed routes
 also generate `gateway` and `openrouter` writer profiles from `xfxWorker.gatewayTiers`,
 `xfxWorker.openRouterTiers` and `xfx.connections`: both pin the single approved
@@ -128,14 +132,16 @@ remaining typed bounds (tool calls, output tokens, attempts, continuations) as p
 producer-side ZDR and spend gates. The `xfx-settings-and-profiles-match-the-typed-policy` fixture
 compares every schema field with the recorded golden in
 `tools/policy/tests/fixtures/xfx-settings-generate.json`: the pinned `xfx settings generate` output for
-OpenCode Go plus usr's `mcp_goal_*` and `mcp_agent-mail_*` permission overlay on non-scout profiles (scout stays
+OpenCode Go plus usr's `mcp_goal_*` and `mcp_agent-mail_*` permission overlay on non-scout profiles and the
+native `subagent` tool, permission and child-pin block on the tier and interactive profiles (scout stays
 exact), and the typed route goldens; it runs a real
 pinned `xfx` artifact when `XFX_ARTIFACT` names an archive or directory, comparing its `xfx settings generate`
 output after applying the same `xfx_mcp_extension` overlay, and checking `xfx status --json`
 and `xfx doctor --json` accept the generated gateway/openrouter profiles with a mode-0600 key file
 and fail closed without it or with a shared one, that other models and efforts are refused, and that
 the subscription profile is a valid loopback broker route.
-`policy.generated.json` is the same deterministic export for Python consumers and the `usage routing` status view.
+`policy.generated.json` is the same deterministic export for Python consumers and the `usage routing` status view;
+with `subagent-bridge: false` and `xfx: true`, `usage routing` prints the XFX-native tier pins instead of disabled bridge routes.
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.
 The installed `subagent-bridge policy` command prints the checked-in export, and refuses when
