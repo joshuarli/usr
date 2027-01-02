@@ -276,8 +276,8 @@ proc validate_lifecycle(items: List[Any]) -> Result[Unit, Error] {
   }
   Ok(())
 }
-
-proc validate_xd_element(record: Map[Any], where: Str) -> Result[Unit, Error] {
+## Validate one session.observe/v1 xd task element and its effect rows.
+export proc validate_xd_element(record: Map[Any], where: Str) -> Result[Unit, Error] {
   let keys = ["task_id", "kind", "version", "phase", "verdict", "wake_reason", "waiting", "recovery", "effects",
               "revision", "checkpoint_digest"]
   need_keys(record, keys, where)?
@@ -686,4 +686,16 @@ export proc show_xd(task_view: XdTaskView) -> Result[Unit, Error] {
                f"verdict: {verdict}", f"effects: {effects.len()} ({unknown_effects} unknown)",
                "unknowns: " + (if task_view.unknowns.is_empty() { "none" } else { task_view.unknowns.join(separator: "; ") })]
   io.write_stdout(lines.join(separator: "\n") + "\n")
+}
+
+## Whether the canonical or legacy XFX store has a journal, segment or checkpoint for this session id.
+export proc has_session(root: Path, identifier: Str) -> Result[Bool, Error] {
+  let places = roots(root)
+  for base in [places.xfx, places.legacy] {
+    let directory = base / f"sessions/v2/{identifier}"
+    if ((directory / "checkpoint.json").is_file() ?? false) { return Ok(true) }
+    if ((directory / "log.jsonl").is_file() ?? false) { return Ok(true) }
+    if ((directory / "segments").is_dir() ?? false) { return Ok(true) }
+  }
+  Ok(false)
 }

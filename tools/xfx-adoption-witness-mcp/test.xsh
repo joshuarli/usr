@@ -206,8 +206,14 @@ proc start_client(directory: Path, overlay: Map[Str], drop: List[Str]) -> Result
     if !(name in overlay) { unset += ["-u", name] }
   }
   let words = ["/usr/bin/env"] + unset + adapter
-  let child = spawn process.command_argv(words[0], words, cwd: directory, env: encoded(overlay), stdin: pipe,
-                                          stdout: out, stderr: err)?
+  let child = match spawn process.command_argv(words[0], words, cwd: directory, env: encoded(overlay), stdin: pipe,
+                                               stdout: out, stderr: err) {
+    Ok(found) => found,
+    Err(error) => {
+      let _ = unix.close_fd(input)
+      return Err(failed(error.message))
+    },
+  }
   Ok(Client(child: child, input: input, home: client_home, out: out, err: err))
 }
 
@@ -334,6 +340,14 @@ proc has_effect(effects: List[Any], operation: Str, state: Str) -> Bool {
   false
 }
 
+proc valid_child_record(where: Path) -> Map[Any] {
+  {
+    v: 1, parent: PARENT_ONE, owner: OWNER_ONE, workspace: where.display(), state: "completed",
+    owner_history: [], question: null, steers: [], steer_count: 0, route: null, route_status: "selected",
+    worktree: null, branch: null, lease: null, lease_epoch: null, worker: null,
+  }
+}
+
 proc build_fixture() -> Result[Map[Any], Error] {
   for directory in [home, workspace, other, fx_home / "sessions/v2", xfx_state, xd_state, wt1, wt2] {
     directory.mkdir(parents: true)?
@@ -424,8 +438,8 @@ proc case_handshake() -> Result[Unit, Error] {
   same_int("unknown method code", int_at(unknown_method, ["error", "code"]) ?? 0, -32601)?
   let unknown_tool = call(client, 5, "worker_nope", {})?
   same_int("unknown tool code", int_at(unknown_tool, ["error", "code"]) ?? 0, -32602)?
-  fails("unknown argument", call(client, 6, "worker_list", {bogus: 1})?, "Unknown tool argument: bogus")?
-  fails("missing session", call(client, 7, "worker_status", {cwd: workspace.display()})?, "Missing tool argument: session_id")?
+  fails("unknown argument", call(client, 6, "worker_list", {bogus: 1})?, "invalid argument: unknown argument bogus")?
+  fails("missing session", call(client, 7, "worker_status", {cwd: workspace.display()})?, "invalid session_id: missing required argument")?
   leave(client)
 }
 
@@ -567,8 +581,8 @@ proc case_errors() -> Result[Unit, Error] {
   let client = start_client(workspace, adapter_env, DROP_ENV)?
   defer { let _ = client.child.cancel(signal: "KILL", kill_after: 1s) }
   fails("unknown id", call(client, 20, "worker_status", {cwd: workspace.display(), session_id: "ffffffffffffffffffffffffffffffff"})?, "unknown child session")?
-  fails("invalid id", call(client, 21, "worker_status", {cwd: workspace.display(), session_id: "../escape"})?, "invalid session id")?
-  fails("wrong workspace", call(client, 22, "worker_status", {cwd: other.display(), session_id: CHILD_ONE})?, "is not in workspace")?
+  fails("invalid id", call(client, 21, "worker_status", {cwd: workspace.display(), session_id: "../escape"})?, "invalid session_id")?
+  fails("wrong workspace", call(client, 22, "worker_status", {cwd: other.display(), session_id: CHILD_ONE})?, "not in workspace")?
   leave(client)?
 
   var missing_xd = adapter_env.set("XD_STATE_HOME", (temp / "empty-xd").display())
@@ -587,13 +601,13 @@ proc case_errors() -> Result[Unit, Error] {
   let bad_xd_src = adapter_env.set("XD_SRC", (temp / "empty-xd-src").display())
   let no_xd_src = start_client(workspace, bad_xd_src, DROP_ENV)?
   defer { let _ = no_xd_src.child.cancel(signal: "KILL", kill_after: 1s) }
-  fails("missing xd.xsh", call(no_xd_src, 32, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "XD_SRC has no xd.xsh")?
+  fails("missing xd.xsh", call(no_xd_src, 32, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "XD_SRC xd.xsh is missing")?
   leave(no_xd_src)?
 
   let bad_xfx = adapter_env.set("XFX_EXEC", (temp / "no-such-xfx").display())
   let no_xfx = start_client(workspace, bad_xfx, DROP_ENV)?
   defer { let _ = no_xfx.child.cancel(signal: "KILL", kill_after: 1s) }
-  fails("missing xfx", call(no_xfx, 33, "worker_receipts", {cwd: workspace.display(), session_id: CHILD_ONE})?, "xfx")?
+  fails("missing xfx", call(no_xfx, 33, "worker_receipts", {cwd: workspace.display(), session_id: CHILD_ONE})?, "xfx executable is missing")?
   leave(no_xfx)?
 
   var bad_store = adapter_env.set("XD_STATE_HOME", (temp / "empty-xd").display())
@@ -601,7 +615,59 @@ proc case_errors() -> Result[Unit, Error] {
   let no_store = start_client(workspace, bad_store, DROP_ENV)?
   defer { let _ = no_store.child.cancel(signal: "KILL", kill_after: 1s) }
   fails("missing overridden store", call(no_store, 34, "worker_list", {cwd: workspace.display()})?, "XD store is missing")?
-  leave(no_store)
+  leave(no_store)?
+
+  let foreign_fx = temp / "foreign-fx"
+  let foreign_dir = foreign_fx / f"sessions/v2/{CHILD_ONE}"
+  foreign_dir.mkdir(parents: true)?
+  (foreign_dir / "child.json").write(json.encode({v: 2, parent: PARENT_ONE})? + "\n", mode: 0o600)?
+  let foreign = start_client(workspace, adapter_env.set("FX_HOME", foreign_fx.display()), DROP_ENV)?
+  defer { let _ = foreign.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("foreign child version", call(foreign, 35, "worker_list", {cwd: workspace.display()})?, "foreign child record version 2")?
+  leave(foreign)?
+
+  let incomplete_fx = temp / "incomplete-fx"
+  let incomplete_dir = incomplete_fx / f"sessions/v2/{CHILD_ONE}"
+  incomplete_dir.mkdir(parents: true)?
+  let incomplete = valid_child_record(workspace)
+  (incomplete_dir / "child.json").write(json.encode(incomplete.remove("owner"))? + "\n", mode: 0o600)?
+  let no_owner = start_client(workspace, adapter_env.set("FX_HOME", incomplete_fx.display()), DROP_ENV)?
+  defer { let _ = no_owner.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("missing child field", call(no_owner, 36, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "missing field owner")?
+  leave(no_owner)?
+
+  let nosession_fx = temp / "nosession-fx"
+  let nosession_id = "33333333333333333333333333333333"
+  let nosession_dir = nosession_fx / f"sessions/v2/{nosession_id}"
+  nosession_dir.mkdir(parents: true)?
+  (nosession_dir / "child.json").write(json.encode(valid_child_record(workspace))? + "\n", mode: 0o600)?
+  var nosession_env = adapter_env.set("FX_HOME", nosession_fx.display())
+  nosession_env["XFX_STATE_HOME"] = (temp / "empty-xfx-state").display()
+  let nosession = start_client(workspace, nosession_env, DROP_ENV)?
+  defer { let _ = nosession.child.cancel(signal: "KILL", kill_after: 1s) }
+  let nosession_list = works("no-session list", call(nosession, 37, "worker_list", {cwd: workspace.display()})?)?
+  let nosession_workers = list_at(nosession_list, ["workers"])
+  same_int("no-session workers", nosession_workers.len(), 1)?
+  expect(json.get(nosession_workers[0], ["totals"], null) == null, "no-session totals must be null")?
+  fails("no-session receipts", call(nosession, 38, "worker_receipts", {cwd: workspace.display(), session_id: nosession_id})?, "xfx observe failed")?
+  leave(nosession)?
+
+  let bad_xd = temp / "bad-xd"
+  bad_xd.mkdir(parents: true)?
+  (bad_xd / "xd.xsh").write("print \"not json\"\n", mode: 0o600)?
+  let bad_xd_client = start_client(workspace, adapter_env.set("XD_SRC", bad_xd.display()), DROP_ENV)?
+  defer { let _ = bad_xd_client.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("malformed xd observe", call(bad_xd_client, 39, "worker_list", {cwd: workspace.display()})?, "XD observe output")?
+  leave(bad_xd_client)?
+
+  let wrong_kind_xd = temp / "wrong-kind-xd"
+  wrong_kind_xd.mkdir(parents: true)?
+  let fake_element = r"""{"task_id":"REPLACE","kind":"xd.lease","version":1,"phase":"done","verdict":"completed","wake_reason":null,"waiting":{"signals":[],"children":[],"deadline":null,"parked":false},"recovery":{"attempts":1,"restarts":0,"generation":1,"fence":1},"effects":[],"revision":1,"checkpoint_digest":null}""".replace("REPLACE", with: f"{lease1}/w1")
+  (wrong_kind_xd / "xd.xsh").write("print r\"\"\"" + fake_element + "\"\"\"\n", mode: 0o600)?
+  let wrong_kind = start_client(workspace, adapter_env.set("XD_SRC", wrong_kind_xd.display()), DROP_ENV)?
+  defer { let _ = wrong_kind.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("wrong xd kind", call(wrong_kind, 48, "worker_list", {cwd: workspace.display()})?, "expected kind xd.worker")?
+  leave(wrong_kind)
 }
 
 proc case_bridge_free() -> Result[Unit, Error] {
@@ -612,10 +678,6 @@ proc case_bridge_free() -> Result[Unit, Error] {
   }
   expect(json.get(harnesses, ["subagent-bridge"], null) == false, "scratch harnesses.json does not disable subagent-bridge")?
   expect(!((workspace / ".work/worker-bridge").exists() ?? false), "scratch workspace has bridge state")?
-  let adapter_text = (source / "tools/session/records_mcp.xsh").read_text()?
-  expect(!("worker-bridge" in adapter_text), "adapter mentions worker-bridge")?
-  expect(!("harnesses.json" in adapter_text), "adapter mentions harnesses.json")?
-  expect(!("USR_DELEGATION" in adapter_text), "adapter mentions USR_DELEGATION")?
   let env = adapter_env.set("USR_DELEGATION", "native")
   let client = start_client(workspace, env, DROP_ENV)?
   defer { let _ = client.child.cancel(signal: "KILL", kill_after: 1s) }

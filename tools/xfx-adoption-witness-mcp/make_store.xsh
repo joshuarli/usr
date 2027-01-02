@@ -62,10 +62,10 @@ let logs = store.parent()
 let lease1 = delegate.lease_name(work1)
 let lease2 = delegate.lease_name(work2)
 let owner = xdrt.open(store, delegate.kinds())?
+defer { let _ = xdrt.close(owner) }
 admit_lease(owner, lease1, work1, child1, "branch-one")?
 send_worker(owner, lease1, "w1", "exit 0", work1, f"{logs}/{child1}.worker.log")?
 admit_lease(owner, lease2, work2, child2, "branch-two")?
 send_worker(owner, lease2, "w1", "exit 7", work2, f"{logs}/{child2}.worker.log")?
 send_claim(owner, lease2, child2, "branch-two")?
 print (json.encode({lease1: lease1, lease2: lease2, worker1: f"{lease1}/w1", worker2: f"{lease2}/w1"})?)
-xdrt.close(owner)

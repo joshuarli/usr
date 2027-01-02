@@ -249,15 +249,19 @@ bridge execution engine and no `.work/worker-bridge` state. It speaks
 line-delimited JSON-RPC 2.0 MCP on standard input and output: `initialize`,
 `notifications/initialized`, `ping`, `tools/list` and `tools/call`. Successes
 return `{content: [{type: "text", text: <JSON>}]}`; failures return the same
-with `isError: true` and text `Error: <message>`. An unknown tool is JSON-RPC
+with `isError: true` and text `Error: <message>`. Failures are classified as
+invalid arguments, missing resource, dependency failure or corrupt record,
+and rendered to text once at that MCP boundary. An unknown tool is JSON-RPC
 error `-32602`, an unknown method `-32601`.
 
 It reads only these sources, resolved from the environment it is given:
 
-- `FX_HOME` (default `$HOME/.fx`): child records at
-  `sessions/v2/<session>/child.json` (the workspace match uses the resolved
-  `cwd` against the record's `workspace`). Missing `sessions/v2` is an MCP
-  error.
+- `FX_HOME` (default `$HOME/.fx`, with `HOME` required for defaults): child
+  records at `sessions/v2/<session>/child.json` (the workspace match uses the
+  resolved `cwd` against the record's `workspace`). Records are validated as
+  XFX `v: 1` records: foreign versions, missing or mistyped fields and
+  unknown state or route-status values are errors, not defaults. Missing
+  `sessions/v2` is an MCP error.
 - `XFX_STATE_HOME` (default `$HOME/.local/state/xfx`) and `FX_HOME`: passed to
   `XFX_EXEC observe --json --session <session>` (or `xfx` on `PATH`) and
   validated through `tools/session/observe.xsh` as `session.observe/v1`; the
@@ -271,8 +275,11 @@ It reads only these sources, resolved from the environment it is given:
   XSH runtime with `XSH_MODULE_PATH=<XD_SRC>`), else `xd.xsh` on `PATH`. It
   runs `xd.xsh observe <store> --jsonl` and `xd.xsh show <store> <task>`
   (read-only XD commands; `show` briefly takes XD's store gate sidecar and
-  starts no owner; the SQLite file is never opened directly). XD records are
-  consulted when the child record names `worker` or `lease_epoch`.
+  starts no owner; the SQLite file is never opened directly). XD task
+  elements are validated against the `session.observe/v1` task shape and each
+  show row must match the requested task id, `xd.worker` or `xd.lease` kind,
+  version 1, task phase, verdict and a `v: 1` worker or lease state. XD
+  records are consulted when the child record names `worker` or `lease_epoch`.
 
 `HOME` supplies the defaults above; `XFX_EXEC` overrides the `xfx` executable.
 Every tool requires the FX_HOME child store, the XD store and the XD command;

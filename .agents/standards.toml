@@ -13,6 +13,7 @@ paths = [
   "/tools/hook-fastpath/",
   "/tools/standards/",
   "/tools/xfx-adoption/",
+  "/tools/xfx-adoption-witness-mcp/",
   "/tools/skills/",
   "/tools/policy/policy_check.xsh",
   "/tools/policy/policy_data.xsh",
