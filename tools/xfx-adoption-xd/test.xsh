@@ -8,7 +8,7 @@ const XD_SESSION = rx"^[0-9a-f]{32}$"
 const SECRETS = [
   "OPENROUTER_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE",
   "USR_BRIDGE_OWNER_ID", "USR_BRIDGE_OWNER_GENERATION", "USR_NATIVE_PARENT", "USR_DELEGATION", "GIT_DIR", "GIT_WORK_TREE",
-  "GIT_INDEX_FILE", "XFX_STATE_HOME", "XD_STATE_HOME",
+  "GIT_INDEX_FILE", "XFX_STATE_HOME", "XD_STATE_HOME", "USR_XD_DELEGATE",
 ]
 
 let source = fp"{args[0]}".resolve()?
@@ -63,12 +63,13 @@ proc fixture_env(outer: Path, cache: Str) -> Map[Str] {
   overlay
 }
 
-proc run_fixture(outer: Path, cache: Str, ns: Str = "") -> Result[xsh_test.Run, Error] {
+proc run_fixture(outer: Path, cache: Str, ns: Str = "", mode: Str = "") -> Result[xsh_test.Run, Error] {
   let overlay = fixture_env(outer, cache)
   let drop = [name for name in [@SECRETS, "XSH_MODULE_PATH"] if name not in overlay]
   let run_script = (source / "tools/xfx-adoption-xd/run.sh").display()
   var words = ["/bin/sh", run_script]
-  if ns != "" { words += [ns] }
+  if ns != "" or mode != "" { words += [ns] }
+  if mode != "" { words += [mode] }
   xsh_test.exec(words, source, overlay:, drop:, limit: 600s)
 }
 
@@ -156,8 +157,49 @@ proc refuses_outside() -> Result[Unit, Error] {
   xsh_test.has("outside message", ran.err, "namespace must be under")
 }
 
+proc delegate_case() -> Result[Unit, Error] {
+  let cache = runtime_cache()?
+  let outer = outer_home()?
+  let outer_before = fingerprint(outer)?
+  let production_before = fingerprint(production_state_dir(source)?)?
+  let policy_before = (source / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex()
+  let harnesses_before = (source / "harnesses.json").read_bytes()?.sha256().hex()
+
+  let ns_path = temp / "ns-delegate"
+  ns_path.mkdir(parents: true)?
+  let ran = run_fixture(outer, cache, ns_path.display(), "delegate")?
+  xsh_test.same_int(f"fixture exit: {ran.err}", ran.code, 0)?
+  let summary = json.decode(ran.out)?.require(Map[Any])?
+  xsh_test.same("fixture", at(summary, ["fixture"]), "xfx-xd-delegate")?
+  for key in ["refused_scope_no_lane", "lease_committed", "concurrent_refused", "lease_released", "other_holder_refused",
+              "wrong_release_ignored", "worker_record", "cancel_compensated", "crash_recovered", "owner_killed_recovered", "probe_lease_laws",
+              "probe_takeover", "probe_worker_exit", "probe_worker_poll", "probe_launch_reconcile", "probe_stop_identity",
+              "probe_old_epoch_worker"] {
+    xsh_test.expect(at(summary, [key]) == "true", f"summary field {key}")?
+  }
+  let store = fp"{at(summary, ["store"])}"
+  xsh_test.expect(store.exists() ?? false, "the XD store is missing")?
+  let lease = at(summary, ["lease"])
+  xsh_test.expect(lease.starts_with("w_") and lease.byte_len() == 50, f"the lease name: {lease}")?
+  let id = at(summary, ["session_id"])
+  xsh_test.expect(SESSION_ID.matches(id), f"session id: {id}")?
+  xsh_test.expect(SESSION_ID.matches(at(summary, ["cancel_session_id"])), "cancel session id")?
+  xsh_test.expect(SESSION_ID.matches(at(summary, ["crash_session_id"])), "crash session id")?
+  let ns = fp"{at(summary, ["namespace"])}"
+  let base = (source / ".work/tmp").resolve()?
+  xsh_test.expect(ns.display().starts_with(base.display() + "/"), f"namespace {ns} is outside .work/tmp")?
+  let names = ([entry.name for entry in fs.children(ns / "home/repository/.work/worker-bridge")?] |> sort)
+  xsh_test.expect(f"{id}.json" in names, "the first session record is missing")?
+  xsh_test.same("production journal", fingerprint(production_state_dir(source)?)?.join("\n"), production_before.join("\n"))?
+  xsh_test.same("outer home", fingerprint(outer)?.join("\n"), outer_before.join("\n"))?
+  xsh_test.same("source policy", (source / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex(), policy_before)?
+  xsh_test.same("source harnesses", (source / "harnesses.json").read_bytes()?.sha256().hex(), harnesses_before)?
+  Ok(())
+}
+
 var failures = 0
 if !xsh_test.report("durable-lane-admission-lease-and-observation", lane_case()) { failures += 1 }
 if !xsh_test.report("namespace-outside-work-tmp-is-refused", refuses_outside()) { failures += 1 }
+if !xsh_test.report("xd-delegation-lease-worker-and-crash-recovery", delegate_case()) { failures += 1 }
 exit 1 when failures > 0
-print "2 cases passed"
+print "3 cases passed"
