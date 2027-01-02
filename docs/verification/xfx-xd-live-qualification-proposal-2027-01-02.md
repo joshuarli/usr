@@ -1,7 +1,7 @@
 # XFX + XD live qualification: one consolidated owner proposal (2027-01-02)
 
 One owner ask to re-authorize a **single bounded live-qualification campaign**
-so the open live rows of the [retirement corpus](xfx-xd-retirement-corpus.json)
+so the open live rows of the [retirement corpus](../xfx-xd-retirement-corpus.json)
 and gates G2 and G9 can close. It replaces the individual live asks: the
 13 `blocked` rows, the two interactive `pending` rows (FX-07, PI-07) and
 CG-02, XD-06, XD-09 all hinge on a live check or an owner disposition, and the
