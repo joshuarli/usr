@@ -1,6 +1,7 @@
 ##! Lists, waits for and acknowledges the worker sessions of several repositories, without releasing any lease.
 
 use bridge_access
+use durable_sessions
 use json_record as records
 use lane_git
 use process_table
@@ -10,6 +11,7 @@ use session_snapshot as snapshots
 error CampaignError = Refused
 
 type Entry = {id: Str, state: Str, attention: Str, worktree: Str, title: Str, record: Path, missing: Bool, budgets: Str, snapshot: Str}
+type Root = {path: Path, state: Path}
 
 const USAGE = """usage: subagent-bridge campaign wait [--timeout DURATION] [ROOT...]
        subagent-bridge campaign ack ID...
@@ -59,17 +61,18 @@ proc read_acked() -> Result[List[Str], Error] {
   Ok([id for id in (records.read_file(acked_file()?) ?? "").split("\n") if id != ""])
 }
 
-proc state_directories(given: List[Str]) -> Result[List[Path], Error] {
+proc state_directories(given: List[Str]) -> Result[List[Root], Error] {
   let requested = if given == [] { env.get_or("WORKER_CAMPAIGN_ROOTS", "")?.split(":") } else { given }
-  var directories: List[Path] = []
-  for root in requested {
-    continue when root == ""
-    let absolute = path.absolute(fp"{root}")?.resolve() ?? { |_| return Err(refused(f"no such root: {root}")) }
+  var roots: List[Root] = []
+  for name in requested {
+    continue when name == ""
+    let absolute = path.absolute(fp"{name}")?.resolve() ?? { |_| return Err(refused(f"no such root: {name}")) }
     let directory = lane_git.state_directory(absolute) ?? { |_| return Err(refused(f"not a Git repository: {absolute}")) }
-    if directory not in directories { directories += [directory] }
+    if roots |> any { |found| found.state == directory } { continue }
+    roots += [Root(path: absolute, state: directory)]
   }
-  return Err(refused("no ROOT given and WORKER_CAMPAIGN_ROOTS is empty")) when directories == []
-  Ok(directories)
+  return Err(refused("no ROOT given and WORKER_CAMPAIGN_ROOTS is empty")) when roots == []
+  Ok(roots)
 }
 
 proc names_in(directory: Path) -> List[Str] {
@@ -105,16 +108,23 @@ proc unread_entry(unread: snapshots.Unread, record: Path, json: Bool, missing: B
            snapshot: if json { snapshots.unread_snapshot(unread, worktree_missing: missing)? } else { "" }))
 }
 
-proc discover(directories: List[Path], skipped: List[Str], json: Bool) -> Result[List[Entry], Error] {
+proc discover(roots: List[Root], skipped: List[Str], json: Bool) -> Result[List[Entry], Error] {
   let processes = process_table.rows()
   var seen = skipped
   var entries: List[Entry] = []
-  for directory in directories {
-    let ids = [id for id in names_in(directory) if session_record.is_session_id(id) and id not in seen]
-    continue when ids == []
-    let context = snapshots.context(directory, processes)
-    entries += [entry_of(id, context, json)? for id in ids]
-    seen += ids
+  for root in roots {
+    let ids = [id for id in names_in(root.state) if session_record.is_session_id(id) and id not in seen]
+    if ids != [] {
+      let context = snapshots.context(root.state, processes)
+      entries += [entry_of(id, context, json)? for id in ids]
+      seen += ids
+    }
+    for row in durable_sessions.entries(root.path, json)? {
+      if row.id in seen { continue }
+      seen += [row.id]
+      entries += [Entry(id: row.id, state: row.state, attention: row.attention, worktree: row.worktree, title: row.title, record: row.record,
+                        missing: row.missing, budgets: row.budgets, snapshot: row.snapshot)]
+    }
   }
   Ok(entries)
 }
@@ -162,12 +172,12 @@ proc wait_for_attention(argv: List[Str]) -> Result[Int, Error] {
   Ok(0)
 }
 
-proc native_lanes(directories: List[Path]) -> Result[List[Map[Any]], Error] {
+proc native_lanes(roots: List[Root]) -> Result[List[Map[Any]], Error] {
   Ok(collect {
-    for directory in directories {
-      for id in names_in(directory) {
+    for root in roots {
+      for id in names_in(root.state) {
         continue when !NATIVE_ID.matches(id)
-        let lane = records.object(records.read(directory / f"{id}.json")?) ?? {}
+        let lane = records.object(records.read(root.state / f"{id}.json")?) ?? {}
         yield lane when records.field(lane, "kind") == "native" and records.field(lane, "id") == id
       }
     }
@@ -182,9 +192,9 @@ pure native_line(lane: Map[Any]) -> Str {
 
 proc list(argv: List[Str]) -> Result[Int, Error] {
   let as_json = "--json" in argv
-  let directories = state_directories([word for word in argv if word != "--json"])?
-  let entries = discover(directories, [], as_json)?
-  let lanes = native_lanes(directories)?
+  let roots = state_directories([word for word in argv if word != "--json"])?
+  let entries = discover(roots, [], as_json)?
+  let lanes = native_lanes(roots)?
   if as_json {
     let shown = [@[entry.snapshot for entry in entries], @[json.encode(lane, field_order: NATIVE_ORDER)? for lane in lanes]]
     io.write_stdout(f"[{shown.join(",")}]\n")?
@@ -248,7 +258,7 @@ proc run_command(argv: List[Str]) -> Result[Int, Error] {
 match run_command(args) {
   Ok(code) => exit code
   Err(failure) => {
-    io.write_stderr(f"subagent-bridge: Error: {failure.message}\n")?
+    io.write_stderr(f"subagent-bridge: Error: {durable_sessions.rendered(failure)}\n")?
     exit 1
   }
 }

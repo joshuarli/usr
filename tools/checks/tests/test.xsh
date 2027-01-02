@@ -8,7 +8,7 @@ const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
 const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
                       "xsh-tools-release", "xsh-tools-xfx", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "shell-guard", "mail", "wol", "su-exec", "policy-claim",
-                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"]
+                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "bridge-sessions-xd"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",

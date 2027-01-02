@@ -245,7 +245,10 @@ and unresolved-effect tests without a live `xd.xsh` or `xfx` binary.
 `tools/session/records_mcp.xsh` (run as `sh tools/session/records-mcp.sh`) is a thin read-only
 MCP server for the bridge-free witness: it answers `worker_list`,
 `worker_status` and `worker_receipts` from XFX and XD durable records with no
-bridge execution engine and no `.work/worker-bridge` state. It speaks
+bridge execution engine and no `.work/worker-bridge` state. The XFX child,
+XFX journal and XD store readers it shares with the bridge's durable
+`inspect`/`watch`/`campaign` reporting live in `tools/session/xd_records.xsh`;
+this file keeps the MCP protocol, tool schemas and result projection. It speaks
 line-delimited JSON-RPC 2.0 MCP on standard input and output: `initialize`,
 `notifications/initialized`, `ping`, `tools/list` and `tools/call`. Successes
 return `{content: [{type: "text", text: <JSON>}]}`; failures return the same

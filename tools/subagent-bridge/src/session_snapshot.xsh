@@ -41,7 +41,8 @@ const UNAVAILABLE = rx"(?i)\b(model (?:is |was )?(?:unavailable|not available|no
 const STOPPED_ON = rx"(?i)^STOPPED_ON:\s*(.+)$"
 const EMPHASIS = rx"[`*]"
 const SPACES = rx"\s+"
-const TEXT_LIMIT = 5000
+## The most characters a snapshot keeps from the end of an assistant text.
+export const TEXT_LIMIT = 5000
 const PI_LOG_TAIL = 500
 const EVENT_LOG_TAIL = 65536
 const EVENT_LINES = 50
@@ -50,9 +51,11 @@ const EVENT_TEXT = 160
 export const STEER_LIMIT = 2
 ## How often a session may go on, for free, after a turn that ended too early.
 export const CONTINUATION_LIMIT = 2
-const INVALID_STOP = "stopped without a listed stop condition"
+## The notice for a turn that ended without a listed stop condition.
+export const INVALID_STOP = "stopped without a listed stop condition"
 const UNKNOWN = "unknown"
-const ORDER = [
+## The field order of one session snapshot.
+export const ORDER = [
   "observed_at", "id", "admitting_parent", "title", "tier", "worktree", "base_revision", "head", "backend", "model", "effort", "execution_state",
   "attention", "last_assistant_text", "error", "usage", "pid", "last_activity", "last_event", "tool", "pending_questions", "changed_paths",
   "out_of_scope_paths", "head_unchanged", "head_on_lane", "commits_since_base", "acceptance_claim", "stopped_on", "stop_condition_valid",
@@ -347,7 +350,8 @@ pure untouched(worktree: Worktree, base: Str) -> Bool {
   }
 }
 
-pure question_notice(question: pi_run.Question) -> Str {
+## One line naming a pending worker question.
+export pure question_notice(question: pi_run.Question) -> Str {
   f"Worker question {question.id} ({question.reason}): {question_text(question)}"
 }
 
@@ -368,15 +372,27 @@ pure reason_of(observation: Observation, worktree: Worktree, notice: Str?) -> St
   if error == "" { "execution state is unknown" } else { error }
 }
 
+## What a turn's text says about its acceptance proof and stop condition.
+export type Acceptance = {claim: Str, stopped_on: Str?, valid_stop: Bool}
+
+## Reads the acceptance claim and stop condition from the end of a turn's text.
+export pure acceptance(text: Str, stop_on: Str) -> Acceptance {
+  let bounded = records.tail(text, TEXT_LIMIT)
+  let claim = claim_of(bounded)
+  let stopped_on = stop_named(bounded)
+  Acceptance(claim:, stopped_on:, valid_stop: stopped_on != null and folded(stopped_on ?? "") in folded(stop_on))
+}
+
 ## Judges an observed session, reading its worktree only when the detail or the state calls for it.
 export proc judge(session: session_record.Session, observation: Observation, detail: Detail) -> Result[Look, Error] {
   let undecided = attention_of(observation.state) in ["needs_attention", UNKNOWN]
   let stopped = can_fall_back(session, observation)
   let worktree = if detail == Full or stopped or (detail == Reason and undecided) { read_tree(session)? } else { Skipped }
   let text = records.tail(observation.text ?? "", TEXT_LIMIT)
-  let claim = claim_of(text)
-  let stopped_on = stop_named(text)
-  let valid_stop = stopped_on != null and folded(stopped_on ?? "") in folded(session.scope.stop_on)
+  let accepted = acceptance(text, session.scope.stop_on)
+  let claim = accepted.claim
+  let stopped_on = accepted.stopped_on
+  let valid_stop = accepted.valid_stop
   let on_process = match session.execution {
     session_record.Process(_) => true
     else => false
@@ -407,13 +423,18 @@ export proc judge(session: session_record.Session, observation: Observation, det
 }
 
 ## Why a session is incomplete, or null.
-export pure incomplete_reason(look: Look) -> Str? {
-  return null when look.state != "incomplete" and (look.state != "succeeded" or look.claim == "met")
-  if look.claim == "missing" {
-    let text = records.head(records.tail(look.observation.text ?? "", TEXT_LIMIT).trim(), 200)
-    return f"turn ended without an acceptance line; last assistant text: {if text == "" { "(none)" } else { text }}"
+export pure incomplete_reason_of(state: Str, claim: Str, valid_stop: Bool, text: Str?) -> Str? {
+  return null when state != "incomplete" and (state != "succeeded" or claim == "met")
+  if claim == "missing" {
+    let end = records.head(records.tail(text ?? "", TEXT_LIMIT).trim(), 200)
+    return f"turn ended without an acceptance line; last assistant text: {if end == "" { "(none)" } else { end }}"
   }
-  if look.claim == "not_met" and !look.valid_stop { INVALID_STOP } else { null }
+  if claim == "not_met" and !valid_stop { INVALID_STOP } else { null }
+}
+
+## Why a session is incomplete, or null.
+export pure incomplete_reason(look: Look) -> Str? {
+  incomplete_reason_of(look.state, look.claim, look.valid_stop, look.observation.text)
 }
 
 ## Whether the process that owns a session still runs.

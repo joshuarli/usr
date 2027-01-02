@@ -98,6 +98,22 @@ strings and epoch seconds as pre-`8356123` compatibility, when the compact
 emitter wrote the session directory mtime in seconds; the same applies to
 `latest` and window comparisons.
 
+## Durable session reporting
+
+`subagent-bridge inspect`, `watch` and `campaign list/wait/ack` also answer for
+XFX/XD durable sessions without a `.work/worker-bridge` record: a 32-hex XFX
+child id is read from `$FX_HOME/sessions/v2/<id>/child.json`, its journal
+through `xfx observe --json` (validated as `session.observe/v1` by
+`tools/session/observe.xsh`) and the linked `xd.lease`/`xd.worker` records
+through `xd.xsh observe`/`show`, using the shared readers in
+`tools/session/xd_records.xsh` and the same environment variables as the
+records MCP adapter (`FX_HOME`, `XFX_STATE_HOME`, `XD_STATE_HOME`,
+`XFX_XD_STORE`, `XD_SRC`, `XFX_EXEC`). The commands stay read-only: they never
+write the child record or XD store and never release an XD lease; without the
+child store they fall back to bridge records only. State words, pending
+questions and snapshot fields are documented in the
+[subagent-bridge README](../tools/subagent-bridge/README.md#durable-xfx-and-xd-sessions).
+
 ## XFX worker contract (opt-in)
 
 `xfx-worker` is an opt-in bridge route, off by default: `harnesses.json` keeps

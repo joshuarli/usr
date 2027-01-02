@@ -6,7 +6,7 @@ const DIRECTORIES = ["dotfiles/base/.local/bin", "dotfiles/base/.fx", "dotfiles/
                      "dotfiles/base/.fx/profiles/stencil",
                      "dotfiles/base/.fx/profiles/worker", "dotfiles/base/.fx/profiles/expert", "dotfiles/base/.fx/profiles/interactive", "dotfiles/base/.fx/profiles/subscription",
                      "dotfiles/base/.fx/profiles/gateway", "dotfiles/base/.fx/profiles/openrouter", "dotfiles/base/.agents/instructions",
-                     "bootstrap", "tools/policy", "tools/policy/tests/fixtures", "tools/subagent-bridge/src", "tools/pi", "tools/api-launchers"]
+                     "bootstrap", "tools/policy", "tools/policy/tests/fixtures", "tools/subagent-bridge/src", "tools/session", "tools/pi", "tools/api-launchers"]
 const FILES = [
   "tools/pi/codex-api-transport.mjs", "tools/api-launchers/api_job.xsh",
   "dotfiles/base/.local/bin/subagent-bridge", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh",
@@ -17,6 +17,7 @@ const FILES = [
   "dotfiles/base/.fx/profiles/stencil/settings.json",
   "dotfiles/base/.fx/profiles/gateway/settings.json", "dotfiles/base/.fx/profiles/openrouter/settings.json",
   "tools/policy/policy.generated.json", "harnesses.json",
+  "tools/session/xd_records.xsh", "tools/session/observe.xsh", "tools/session/instant.xsh", "tools/session/transcript.xsh", "tools/session/view.xsh",
 ]
 
 ## Variables that mark a native parent or redirect Git, removed from every fixture command.
