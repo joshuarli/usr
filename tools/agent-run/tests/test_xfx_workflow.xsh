@@ -1158,6 +1158,112 @@ proc subagent_routes_test(root: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
+
+proc subagent_handoff_a_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error> {
+  let model = request_model(ctx.body)?
+  if model == SUBAGENT_CHILD_MODEL {
+    return Ok(fx_harness.text_step("child reply one"))
+  }
+  let n = subagent_requests_for(ctx.requests, SUBAGENT_PARENT_MODEL)?
+  if n == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "start", prompt: "child task"})]))
+  }
+  if n == 2 {
+    let started = last_tool_result(ctx.body)?
+    let id = (started.get("session") ?? null).require(Str)?
+    (ctx.dir / "handoff-child").write(id)?
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "wait", session: id, timeout_seconds: 60})]))
+  }
+  if n == 3 {
+    let waited = last_tool_result(ctx.body)?
+    xsh_test.same("handoff child first status", waited.get("status")?.require(Str)?, "completed")?
+    xsh_test.same("handoff child first text", waited.get("text")?.require(Str)?, "child reply one")?
+    return Ok(fx_harness.text_step("parent A done"))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected parent A request {n}"))
+}
+
+proc subagent_handoff_b_next(ctx: xfx_harness.NextContext) -> Result[fx_harness.Step?, Error] {
+  let model = request_model(ctx.body)?
+  if model == SUBAGENT_CHILD_MODEL {
+    let messages = message_texts(ctx.body)?
+    xsh_test.same("handoff child retained history", messages.join("|"), "child task|child reply one|follow up after handoff")?
+    return Ok(fx_harness.text_step("child handoff reply"))
+  }
+  let n = subagent_requests_for(ctx.requests, SUBAGENT_PARENT_MODEL)?
+  let id = (ctx.dir / "handoff-child").read_text()?
+  if n == 1 {
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "status", session: id})]))
+  }
+  if n == 2 {
+    let status = last_tool_result(ctx.body)?
+    xsh_test.same("handoff status before resume", status.get("status")?.require(Str)?, "completed")?
+    xsh_test.same("handoff status text", status.get("text")?.require(Str)?, "child reply one")?
+    let owner_a = (ctx.dir / "handoff-owner-a").read_text()?
+    xsh_test.expect((status.get("owner") ?? null).require(Str)? == owner_a, "status owner is the first parent")?
+    return Ok(fx_harness.calls_step([fx_harness.call("subagent", {action: "resume", session: id, prompt: "follow up after handoff"})]))
+  }
+  if n == 3 {
+    let resumed = last_tool_result(ctx.body)?
+    xsh_test.same("handoff resume status", resumed.get("status")?.require(Str)?, "completed")?
+    xsh_test.same("handoff resume text", resumed.get("text")?.require(Str)?, "child handoff reply")?
+    return Ok(fx_harness.text_step("parent B done"))
+  }
+  Err(xsh_test.TestError.Failed(f"unexpected parent B request {n}"))
+}
+
+proc subagent_handoff_test(root: Str) -> Result[Unit, Error] {
+  let _ = root
+  let artifact_path = env.get("XFX_REAL_ARTIFACT") ?? ""
+  xsh_test.expect(artifact_path != "", "XFX_REAL_ARTIFACT is not set")?
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let base = scratch.host_path()?
+  let artifact = xfx_harness.extract_artifact(artifact_path, base / "xfx-artifact")?
+  let harness = xfx_harness.create_harness(artifact.binary, base)?
+  defer { let _ = xfx_harness.close_harness(harness) }
+  let first = xfx_harness.run_session(harness,
+    prompt: "parent A task",
+    next: subagent_handoff_a_next,
+    setup: subagent_setup,
+    settings_builder: subagent_parent_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "90"],
+    use_mcp: false,
+    timeout_ms: 90000)?
+  xsh_test.expect(!first.timedOut, "handoff parent A timed out")?
+  xsh_test.expect(exit_code_zero(first), "handoff parent A failed: " + first.stderr.trim())?
+  xsh_test.same("handoff parent A output", first.result.require(Map[Any])?.get("output")?.require(Str)?, "parent A done")?
+  let child = (first.dir / "handoff-child").read_text()?
+  let child_dir = first.profile / "sessions/v2" / child
+  let meta = json.decode((child_dir / "child.json").read_text()?)?.require(Map[Any])?
+  let owner_a = meta.get("parent")?.require(Str)?
+  (first.dir / "handoff-owner-a").write(owner_a)?
+  xsh_test.same("handoff initial owner", meta.get("owner")?.require(Str)?, owner_a)?
+  xsh_test.same_int("handoff initial owner_history", meta.get("owner_history")?.require(List[Any])?.len() ?? -1, 0)?
+  let second = xfx_harness.run_session(harness,
+    prompt: "parent B task",
+    next: subagent_handoff_b_next,
+    reuse_dir: first.dir,
+    settings_builder: subagent_parent_builder,
+    ask_args: ["ask", "--json", "--no-save", "--timeout", "90"],
+    use_mcp: false,
+    timeout_ms: 90000)?
+  xsh_test.expect(!second.timedOut, "handoff parent B timed out")?
+  xsh_test.expect(exit_code_zero(second), "handoff parent B failed: " + second.stderr.trim() + " provider errors: " + (json.encode(second.providerErrors) ?? ""))?
+  xsh_test.same("handoff parent B output", second.result.require(Map[Any])?.get("output")?.require(Str)?, "parent B done")?
+  let after = json.decode((child_dir / "child.json").read_text()?)?.require(Map[Any])?
+  let owner_b = (after.get("owner") ?? null).require(Str)?
+  xsh_test.expect(SUBAGENT_CHILD_ID.matches(owner_b), "the second parent session id is not 32 hex")?
+  xsh_test.expect(owner_b != owner_a and owner_b != child, "the second parent must be a different session")?
+  xsh_test.same("handoff owner after resume", after.get("owner")?.require(Str)?, owner_b)?
+  let history = after.get("owner_history")?.require(List[Any])?
+  xsh_test.same_int("handoff owner_history length", history.len(), 1)?
+  let change = history[0].require(Map[Any])?
+  xsh_test.same("handoff owner_history previous owner", change.get("session")?.require(Str)?, owner_a)?
+  xsh_test.expect((change.get("at") ?? null) is Int, "handoff owner_history at must be an Int")?
+  Ok(())
+}
+
 proc exit_code_of(outcome: xfx_harness.Outcome) -> Int {
   if let exit = outcome.exit {
     if let code = exit.code {
@@ -1750,6 +1856,9 @@ if (env.get("XFX_REAL_ARTIFACT") ?? "") != "" {
   if !xsh_test.report("subagent-route-fallback-in-pinned-xfx", subagent_routes_test(root)) {
     failures += 1
   }
+  if !xsh_test.report("subagent-handoff-in-pinned-xfx", subagent_handoff_test(root)) {
+    failures += 1
+  }
 } else {
   print "SKIP qwen4-operator-workflow-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-child-spawn-resume-list-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
@@ -1762,6 +1871,7 @@ if (env.get("XFX_REAL_ARTIFACT") ?? "") != "" {
   print "SKIP subagent-steer-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-cancel-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
   print "SKIP subagent-route-fallback-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
+  print "SKIP subagent-handoff-in-pinned-xfx: XFX_REAL_ARTIFACT is not set"
 }
 if failures > 0 {
   exit 1
