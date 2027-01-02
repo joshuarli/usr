@@ -374,6 +374,7 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
   let adapters = inventory()?.normal
   let switches = json.decode(fp"{source}/harnesses.json".read_text()?)?
   let enabled = json.get(switches, ["subagent-bridge"], false).require(Bool)?
+  let xfx_active = json.get(switches, ["xfx"], false).require(Bool)?
   let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
   let rules = [Rule(owner: "opencode", text: "A top-level OpenCode session"), Rule(owner: "devin", text: "A top-level Devin session"),
                Rule(owner: "antigravity", text: "A top-level Antigravity CLI session"),
@@ -388,7 +389,8 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     let expected = if harness == "antigravity" { blocks_removed(lean.read_text()?) } else { reference }
     xsh_test.expect(blocks_removed(text) == expected, f"{harness}: the adapter differs from its selected contract outside policy blocks")?
     let active = json.get(switches, [harness], false).require(Bool)?
-    if !active {
+    let xfx_contract = harness == "fx" and xfx_active
+    if !active and !xfx_contract {
       xsh_test.has(harness, text, "Delegation is blocked: this harness is disabled in harnesses.json")?
     } else if !enabled {
       xsh_test.has(harness, text, "native subagents directly")?
@@ -396,6 +398,11 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
       xsh_test.lacks(harness, text, "`subagent-bridge` by default")?
       xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
       xsh_test.expect(!rx"(?:^|\W)worker_(?:model_check|start|status|resume)(?:\W|$)".matches(text), f"{harness}: a bridge worker tool is named")?
+      if xfx_contract {
+        xsh_test.has(harness, text, "An XFX session delegates with the native `subagent` tool")?
+      } else if xfx_active and harness != "devin" {
+        xsh_test.has(harness, text, "XFX sessions delegate through the native `subagent` tool with worktree admission and XD durable records")?
+      }
     } else if harness not in ["opencode", "devin", "antigravity", "copilot", "muse"] {
       xsh_test.has(harness, text, "`subagent-bridge` by default")?
     }

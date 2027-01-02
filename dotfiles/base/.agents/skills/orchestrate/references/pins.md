@@ -55,6 +55,20 @@ The parent supplies the native lane worktree, written scope, acceptance proof an
 **Claude Code native subagents:** Use tier-matched native subagents directly: scout: `haiku` (`high`); mechanic: `sonnet` (`low`); worker: `sonnet` (`medium`). `expert` uses `opus` with `medium` effort. `god` uses `opus` with `xhigh` effort only for an explicit, evidenced reasoning escalation after expert; observe the parent model and effort ceiling. Never use god for capacity fallback. Pass the listed model and effort explicitly on each non-fork `Agent` invocation and verify both in `/tasks`. Do not silently substitute or override the parent-effort ceiling. Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.
 <!-- policy:end native-parents -->
 
+<!-- policy:begin xfx-native -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
+**XFX native subagents:** An XFX session delegates through the native `subagent` tool; the shared bridge is disabled. XFX removes `subagent` and `toolbox` from child tools, denies both inside a child, and gives the child a `question` tool, so children are leaves. Each native tier profile's `subagent` block pins its child turns to the profile's own model and effort; the `interactive` profile uses the `worker` pin:
+
+| Tier | XFX profile | Model | Effort |
+| --- | --- | --- | --- |
+| scout | `scout` | `opencode-go/deepseek-v4.1-flash` | low |
+| mechanic | `mechanic` | `opencode-go/deepseek-v4.1-flash` | high |
+| worker | `worker` | `opencode-go/deepseek-v4.1-flash` | high |
+| expert | `expert` | `opencode-go/deepseek-v4.1-flash` | max |
+
+Start a scoped writer with `subagent start` and `admission` (`writable_paths`, optional `base_revision`, `branch`, `worktree`, `attempt_limit`, `acceptance_proof`, `stop_on`); XFX creates the linked worktree and branch, confines edits and the shell working directory to it, refuses out-of-scope writes with `tool_scope_error`, and stops on reverted out-of-scope shell changes (`stopped_on`). `subagent wait` returns on completion or a `question`; answer with `subagent answer`, queue notes with `subagent steer`, stop with `subagent cancel`, continue with `subagent resume`, and inspect with `subagent status` or `subagent list`. A child with `ask` permissions cannot run them, so check the profile's allow rules. A new parent session in the same workspace can `status`, `answer`, `wait`, `steer`, `resume` or `cancel` a stored child, recorded in `owner` and `owner_history`. XFX owns pre-edit provider fallback through `subagent.routes`, `<workspace>/.work/xfx/exhaustion.json` and the child's `route`, `routes_tried` and `fallback_detail` fields. Durable records live at `$FX_HOME/sessions/v2/<id>/child.json`, link `xd.lease` and `xd.worker` records when `XFX_XD_STORE` is set, and are read with `xfx observe --json`, `session-inspect inspect xfx <ID>`, `usage xfx` and the read-only `sh tools/session/records-mcp.sh` adapter (`worker_list`, `worker_status`, `worker_receipts`). No harness MCP registration is installed while the bridge is off. Claude Code stays native with its mappings above. No bridge lane registration applies.
+<!-- policy:end xfx-native -->
+
 <!-- policy:begin coordinator-lanes -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **Coordinator-launched headless lanes:** Owner direction (2026-12-19) for external CLI lanes launched by a coordinator; native subagent pins above remain unchanged.

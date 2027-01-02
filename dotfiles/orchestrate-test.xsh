@@ -368,9 +368,19 @@ proc block(fx: Fixture, name: Str) -> Result[Str, Error] {
 
 proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Error] {
   if !bridge {
-    same_tally("summary identifiers", inline_code(text), ["god"] + banned)?
+    var expected = ["god"] + banned
+    if harness["xfx"] {
+      let tiers = pmap(policy, ["xfxWorker", "tiers"])?
+      let models = [f"{pstr(pmap(tiers[tier], [])?, ["provider"])?}/{pstr(pmap(tiers[tier], [])?, ["model"])?}" for tier in tiers.keys()] |> unique-by .
+      expected = expected + [@models, @[pstr(pmap(tiers[tier], [])?, ["effort"])? for tier in tiers.keys()],
+        "subagent", "subagent start", "question", "subagent answer", "steer", "cancel", "resume", "status", "list",
+        "xfx observe --json", "session-inspect inspect xfx <ID>", "sh tools/session/records-mcp.sh"]
+    }
+    same_tally("summary identifiers", inline_code(text), expected)?
     xsh_test.has("summary", text, "native subagents directly")?
-    xsh_test.has("summary", text, "bridge is disabled in harnesses.json")
+    xsh_test.has("summary", text, "bridge is disabled in harnesses.json")?
+    xsh_test.lacks("summary", text, "Blocked. No enabled route")?
+    xsh_test.lacks("summary", text, "Fail closed")
   } else {
     var expected = tiers + ["expert", "god"]
     let expert = routes_for("expert")?
@@ -400,6 +410,28 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
 
 proc route_table() -> Result[Unit, Error] {
   let found = markdown_tables(body(html_blocks(readme_path)?, "routing-summary", "readme")?)?
+  if !bridge {
+    if !harness["xfx"] {
+      xsh_test.same_int("route tables", found.len(), 0)?
+      xsh_test.has("readme", body(html_blocks(readme_path)?, "routing-summary", "readme")?, "no XFX-native tier is enabled")?
+      return Ok(())
+    }
+    xsh_test.same_int("route tables", found.len(), 1)?
+    let rows = found[0].rows
+    xsh_test.expect(rows.len() == tiers.len(), "XFX tier rows do not match the policy tiers")?
+    same_set("columns", rows[0].keys(), ["Tier", "XFX profile", "Model", "Effort"])?
+    let pins = pmap(policy, ["xfxWorker", "tiers"])?
+    for index in range(tiers.len()) {
+      let tier = tiers[index]
+      let pin = pmap(pins[tier], [])?
+      let row = rows[index]
+      xsh_test.same("tier", plain(cell(row, "Tier")?), tier)?
+      xsh_test.same("profile", plain(cell(row, "XFX profile")?), tier)?
+      xsh_test.same("model", plain(cell(row, "Model")?), f"{pstr(pin, ["provider"])?}/{pstr(pin, ["model"])?}")?
+      xsh_test.same("effort", plain(cell(row, "Effort")?), pstr(pin, ["effort"])?)?
+    }
+    return Ok(())
+  }
   xsh_test.same_int("route tables", found.len(), 1)?
   let rows = found[0].rows
   xsh_test.expect([cell(row, "Tier")? for row in rows] == tiers, "route table tiers do not match the policy tiers")?
@@ -436,8 +468,8 @@ proc nesting_table() -> Result[Unit, Error] {
 proc generated_policy_blocks_exist_exactly_once(fx: Fixture) -> Result[Unit, Error] {
   let expectations = [
     Expectation(path: skill_path, names: ["devin-entry", "routing-intro", "go-boundary", "expert-guidance", "coordinator-lanes", "devin-review",
-                                           "nesting", "pin-check", "native-scope", "bridge"]),
-    Expectation(path: pins_path, names: ["native-parents", "coordinator-lanes"]),
+                                           "nesting", "pin-check", "native-scope", "bridge", "xfx-dispatch"]),
+    Expectation(path: pins_path, names: ["native-parents", "xfx-native", "coordinator-lanes"]),
     Expectation(path: "dotfiles/base/.agents/instructions/AGENTS.md", names: ["delegation", "routing-advice", "shared-rules"]),
     Expectation(path: "dotfiles/base/.agents/instructions/lean.md", names: ["delegation", "shared-rules"]),
     Expectation(path: readme_path, names: ["routing-summary", "pi-nesting"]),
@@ -468,13 +500,35 @@ proc delegation_path_matches_bridge_switch(fx: Fixture) -> Result[Unit, Error] {
   summary_identifiers(routing, any_routes()?)?
   if !bridge {
     xsh_test.expect(!any_routes()?, "root routes exist while the bridge is disabled")?
-    xsh_test.has("routing-intro", routing, "Native subagents in every harness")?
+    xsh_test.has("routing-intro", routing, if harness["xfx"] { "XFX-native delegation and native harness subagents" } else { "Native subagents in every harness" })?
+    xsh_test.has("routing-intro", routing, "The shared bridge is disabled in harnesses.json")?
     xsh_test.has("routing-intro", routing, "If a harness has no native subagent capability, the parent does the work")?
+    xsh_test.lacks("routing-intro", routing, "Blocked. No enabled route")?
+    xsh_test.lacks("routing-intro", routing, "Fail closed")?
     xsh_test.same("bridge block", block(fx, "bridge")?.trim(), "")?
-    xsh_test.expect(!has_word(fx.text, rx"worker_(?:model_check|start|status|resume|steer|reply|handoff|cancel)"), "worker tools are named while the bridge is disabled")?
+    xsh_test.expect(!rx"worker_(?:model_check|start|resume|steer|reply|handoff|cancel)".matches(fx.text), "bridge worker tools are named while the bridge is disabled")?
+    for hit in rx"worker_[a-z_]+".find(fx.text) {
+      xsh_test.expect(hit.text in ["worker_list", "worker_status", "worker_receipts"], "unexpected worker_ identifier: " + hit.text)?
+    }
     xsh_test.lacks("skill", fx.text, "subagent-bridge scope-check")?
     xsh_test.lacks("skill", fx.text, "Return to the bridge when capacity recovers")?
+    xsh_test.lacks("skill", fx.text, "Blocked. No enabled route")?
+    xsh_test.lacks("skill", fx.text, "Fail closed")?
     xsh_test.has("nesting", block(fx, "nesting")?, "native harness's configured depth")?
+    let dispatch = block(fx, "xfx-dispatch")?
+    if harness["xfx"] {
+      for needle in ["`subagent start`", "`admission`", "`writable_paths`", "`base_revision`", "`acceptance_proof`", "`stop_on`",
+                     "`subagent wait`", "`subagent answer`", "`subagent steer`", "`subagent cancel`", "`subagent resume`", "`subagent status`", "`subagent list`",
+                     "`question`", "`owner_history`", "`subagent.routes`", "exhaustion.json", "`xfx observe --json`", "`session-inspect inspect xfx <ID> --json`",
+                     "`sh tools/session/records-mcp.sh`", "`worker_list`", "`worker_status`", "`worker_receipts`", "`tool_scope_error`", "`stopped_on`", "`xd.lease`", "`xd.worker`"] {
+        xsh_test.has("xfx-dispatch", dispatch, needle)?
+      }
+      xsh_test.has("xfx-dispatch", dispatch, "No harness MCP registration is installed while the bridge is off")?
+      xsh_test.has("xfx-dispatch", dispatch, "children are leaves")?
+    } else {
+      xsh_test.same("xfx-dispatch", dispatch.trim(), "")?
+      xsh_test.lacks("routing-intro", routing, "XFX")?
+    }
     if harness["pi"] {
       xsh_test.has("go-boundary", block(fx, "go-boundary")?, "Pi's native subagent tool")
     } else {
@@ -932,6 +986,11 @@ proc global_rule(fx: Fixture) -> Result[Unit, Error] {
     } else if !bridge {
       xsh_test.has(relative, generated, "native subagents directly")?
       xsh_test.has(relative, generated, "without bridge probes, fallback or lane registration")?
+      if harness["xfx"] {
+        xsh_test.has(relative, generated, "XFX sessions delegate through the native `subagent` tool")
+      } else {
+        xsh_test.lacks(relative, generated, "XFX")
+      }
     } else if any_routes()? {
       xsh_test.has(relative, generated, "`subagent-bridge` by default")?
       xsh_test.has(relative, generated, "Claude Code expert work uses native")?

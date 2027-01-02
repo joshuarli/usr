@@ -1033,7 +1033,10 @@ proc everything_disabled(f: Fixture) -> Result[Unit, Error] {
   xsh_test.has("context", text, "Delegation is blocked: no harness lane is enabled")?
   let exported = json.decode(fixture.content(outputs, fixture.JSON_PATH)?)?
   for tier in policy.pins.tiers { same_json(tier, at(exported, ["rootRoutes", tier]), [])? }
-  xsh_test.same_int("blocked tiers", fixture.content(outputs, fixture.BRIDGE_README)?.split("Blocked. No enabled route.").len() - 1, policy.pins.tiers.len())?
+  let readme = fixture.content(outputs, fixture.BRIDGE_README)?
+  xsh_test.has("readme", readme, "No bridge route is enabled; the shared bridge is disabled in harnesses.json and no XFX-native tier is enabled.")?
+  xsh_test.lacks("readme", readme, "Blocked. No enabled route.")?
+  xsh_test.lacks("readme", readme, "Fail closed")?
   let _ = generate_core.write_outputs(f.root, outputs)?
   no_change("disabled", f, policy)?
   xsh_test.same("restored", context(render(f, fixture.enabled())?), context(generate_core.render_outputs(source, fixture.enabled())?))
