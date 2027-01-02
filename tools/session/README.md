@@ -353,6 +353,78 @@ has a second parent session recover ownership, answer, steer, wait and cancel,
 and then reads the durable receipts through this adapter with the archive's
 own `xd/` directory as `XD_SRC`.
 
+## Boss CLI adapter
+
+`tools/session/boss_adapter.xsh` (execute layer `tools/session/boss_command.xsh`, XFX-side helper
+`tools/session/boss_xfx.xsh`) serves Boss's `subagent-bridge` CLI contract
+(`boss/boss/bridge.xsh`) over XFX child records (`$FX_HOME/sessions/v2/<id>/child.json`) and XD
+delegation records (`tools/session/xd_records.xsh`) with no bridge engine and no
+`.work/worker-bridge` state. When `harnesses.json` has `subagent-bridge: false`, the
+`dotfiles/base/.local/bin/subagent-bridge` shim dispatches Boss's contract verbs to it:
+`campaign list --json [ROOT...]`, `campaign ack ID...`, `status`/`cancel`/`reply`/`steer`/`resume`
+on 32-hex XFX child ids, and a `start` carrying `USR_BRIDGE_PARENT_ID`. With the bridge switch on,
+and for legacy `usrw_…` sessions, `campaign wait`, plain `campaign list` or a `start` without
+Boss's parent key, the shim keeps the legacy bridge programs. The adapter reads no `harnesses.json`
+switch.
+
+- `campaign list --json [ROOT...]` (roots also from `WORKER_CAMPAIGN_ROOTS`) lists each root's XFX
+  children whose recorded workspace belongs to the repository (worktree or repository root, matched
+  by Git common dir) as the snapshot entries Boss reads: `id`, `admitting_parent` (the child
+  record's `parent`, set from `USR_BRIDGE_PARENT_ID` at `start`), `worktree`, `base_revision`,
+  `execution_state`, `attention`, `pending_questions` and the report fields below. The listing is
+  read-only.
+- `status CWD ID` reconciles a child that links an XD worker through the XD delegation CLI
+  (`xd_delegate_cmd.xsh -- status STORE FX_HOME ID`: one poll observation and the lease release
+  when the worker ended at its holder and epoch, as XFX's own `subagent status` does), then reads
+  the durable records and answers Boss's `Report` keys: `state`, `attention`, `pending_questions`,
+  `last_assistant_text`, `acceptance_claim`, `stopped_on`, `incomplete_reason`, `reason`, `error`,
+  `changed_paths`, `out_of_scope_paths`, `commits_since_base` (plus `id`, `admitting_parent`,
+  `worktree`, `base_revision`, `execution_state`, `head`, `head_unchanged`, `head_on_lane`,
+  `title`, `backend`, `model`, `effort`, `observed_at`, `last_activity`, `xd_lease`, `xd_worker`).
+  An unknown id exits 1 with `no session record at <path>`, and `CWD` must belong to the child's
+  repository. States keep the bridge words: `queued`; `running` (a `question` child is `running`
+  with attention `needs_attention` and `pending_questions` `[{id, reason: "question", body}]`);
+  `succeeded`; `incomplete` (no `ACCEPTANCE: met` and no valid `STOPPED_ON` stop); `cancelled`;
+  `failed`; `interrupted`. A child that ended (`failed`, `interrupted` or `cancelled`) while its
+  XD `xd.lease` is still `held` is a held lane: `blocked_admission` when no worker or runner ever
+  started, `blocked_fallback` when XFX exhausted its routes or recorded a `fallback_detail`,
+  otherwise `blocked_partial_work`. Attention is `active` while `queued`/`running`, `finished` for
+  settled states, `gone` for `interrupted`, and `needs_attention` for a pending question or a held
+  lane.
+- `cancel CWD ID` answers Boss's `Release` `{released, note}`. A held lane releases its XD lease
+  with `xd_delegate_cmd.xsh -- release STORE FX_HOME ID`; an active child is cancelled through the
+  XFX `subagent` cancel surface (`session.child.cancel`, which stops a recorded runner or XD
+  worker by identity and releases the lease when it ends at its holder and epoch), with a still-held
+  lease released the same way; an ended lane releases a held lease or answers `released: false`
+  with a note.
+- `start ROOT TITLE TIER SCOPE_JSON_FILE BRIEF_FILE` validates the scope (`base_revision`,
+  `writable_paths` — empty only for a scout, non-empty for writers —, `acceptance_proof`,
+  `attempt_limit`, `stop_on`) and reads `USR_BRIDGE_PARENT_ID` as the child's `parent` (`unknown`
+  when absent, refused when invalid). It calls the installed XFX release's `subagent` start surface
+  (`composition.child.perform` with the tier profile settings from
+  `$FX_HOME/profiles/<tier>/settings.json`, `home` = `$FX_HOME`, and `admission` = worktree `ROOT`
+  plus the scope fields). The child prompt is `TITLE`, a blank line and `BRIEF`.
+- `reply CWD ID QID REPLY_FILE`, `steer CWD ID NOTE_FILE` and `resume CWD ID FEEDBACK_FILE` call
+  the XFX `subagent` answer, steer and background-resume surfaces (`session.child.answer_question`,
+  `session.child.request_steer`, and `composition.child.perform` `start` with `session` using the
+  profile matching the recorded effort: `low` → `scout`, `max` → `expert`, else `worker`).
+- `campaign ack ID...` records the ids in `$XDG_STATE_HOME/worker-campaign/acked` (private modes,
+  merged and sorted under a lock) and prints nothing; the positional verbs validate their
+  arguments and print one JSON answer (or one `subagent-bridge: Error:` line and exit 1).
+
+Mutations run `tools/session/boss_xfx.xsh` under the installed release's own runtime (`bin/xsh`
+with `src`, `modules` and `xd` on `XSH_MODULE_PATH`) and call
+`integrations/xd/src/xd_delegate_cmd.xsh` the same way. The release resolves from `XFX_EXEC`
+(default `xfx` on `PATH`; a sync-managed `~/.local/bin/xfx` launcher's `exec '<install>/xfx'`
+target is read) and must contain `bin/xsh`, `src/entry_subagent.xsh`, `modules`, `xd` and
+`integrations/xd/src`. Readers use `tools/session/xd_records.xsh` with `FX_HOME` child records,
+`XFX_STATE_HOME`, `XD_STATE_HOME`, `XFX_XD_STORE` (else `$XD_STATE_HOME/fleet.sqlite`) and
+`XD_SRC` (else `xd.xsh` on `PATH`). Boss workers run with XFX `full-access` permission mode
+because a background child has no interactive prompt and its write bound is the XFX worktree
+admission. `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh bridge-boss-contract` runs the six
+contract cases against real XFX child records and an XD store built from the pinned release
+archive (`dotfiles/xfx_pin.xsh`); no XFX checkout is required.
+
 ## Checks
 
 ```sh

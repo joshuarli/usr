@@ -18,6 +18,7 @@ const FILES = [
   "dotfiles/base/.fx/profiles/gateway/settings.json", "dotfiles/base/.fx/profiles/openrouter/settings.json",
   "tools/policy/policy.generated.json", "harnesses.json",
   "tools/session/xd_records.xsh", "tools/session/observe.xsh", "tools/session/instant.xsh", "tools/session/transcript.xsh", "tools/session/view.xsh",
+  "tools/session/boss_adapter.xsh", "tools/session/boss_command.xsh", "tools/session/boss_xfx.xsh",
 ]
 
 ## Variables that mark a native parent or redirect Git, removed from every fixture command.

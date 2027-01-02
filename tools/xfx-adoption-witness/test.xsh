@@ -17,7 +17,7 @@ use net
 use process
 use time
 use view
-use witness_inputs
+use xfx_pin
 use xsh_test
 
 error WitnessError = Failed(message: Str)
@@ -1370,7 +1370,7 @@ proc write_settings(fx: Path, port: Int) -> Result[Unit, Error] {
 }
 
 let source = fp"{args[0]}".resolve()?
-let discovery = witness_inputs.discover(source)?
+let discovery = xfx_pin.discover(source)?
 if !discovery.ready {
   io.write_stderr(f"skip xfx-adoption-witness: {discovery.reason}\n")?
   exit 0

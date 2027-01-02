@@ -1,8 +1,8 @@
-##! Resolves the packaged XFX archive the bridge-free witness drives from the repository pin
-##! (tools/sync/xfx.pin.json): the pinned release asset for this host, verified against the pin's
-##! size and sha256 and kept under the scratch TMPDIR. The archive must ship the packaged XD
-##! delegation adapter (`integrations/xd`) and the packaged XD module (`xd/xd.xsh`); the witness
-##! needs no XD checkout because it drives the archive's own `xd/` directory.
+##! Resolves the packaged XFX archive the bridge-free witness and the Boss CLI contract check drive
+##! from the repository pin (tools/sync/xfx.pin.json): the pinned release asset for this host,
+##! verified against the pin's size and sha256 and kept under the scratch TMPDIR. The archive must
+##! ship the packaged XD delegation adapter (`integrations/xd`) and the packaged XD module
+##! (`xd/xd.xsh`), so neither check needs an XFX checkout or an XD checkout.
 
 ## The resolved inputs of one witness run: the packaged XFX archive to extract and drive.
 export type Inputs = {archive: Str}
