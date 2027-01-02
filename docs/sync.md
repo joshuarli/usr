@@ -266,22 +266,6 @@ and `agent-desktop skills get platform` return JSON with Markdown at
 loads those guides from any coding harness. There is no Node.js runtime,
 Homebrew package, MCP registration, or background service to configure.
 
-## stats-menu-bar
-
-`stats-menu-bar` is installed by default on Apple Silicon Macs. Run
-`sh sync tools stats-menu-bar` to install or update it alone from the
-pinned release in [`tools/sync/build.pin.json`](../tools/sync/build.pin.json)
-(`joshuarli/stats`, `stats-menu-bar-<version>-aarch64-apple-darwin`).
-Sync verifies the binary against the release's `SHA256SUMS` and the
-pin, installs it at `~/.local/bin/stats-menu-bar`, writes
-`~/Library/LaunchAgents/xyz.17166969.stats-menu-bar.plist` from the
-upstream template, and bootstraps the LaunchAgent. The viewer reads
-the Stats collector's socket, so the `stats` agent must run on the
-same Mac. A binary change reloads the agent; `sh sync uninstall`
-unloads it before removing the owned paths. A host with an installed
-viewer but no pin keeps it, and a missing pin is reported as
-`missing stats-menu-bar` only when nothing is installed.
-
 After installing, run `agent-desktop status`. If Accessibility is missing,
 run `agent-desktop permissions --guide`, grant the launching terminal or
 agent app access in System Settings, then run `agent-desktop permissions`
@@ -291,6 +275,27 @@ prints a reminder after an install, and `sh sync doctor` lists a non-fatal
 Installation does not prompt for permissions or perform GUI actions; those
 checks need a logged-in macOS desktop. See the
 [upstream macOS guide](https://agent-browser.dev/desktop/platforms/macos).
+
+## stats
+
+The Stats collector (`stats`) and menu-bar viewer (`stats-menu-bar`)
+are installed by default on Apple Silicon Macs. Run
+`sh sync tools stats` or `sh sync tools stats-menu-bar` to install or
+update one alone from the pinned release in
+[`tools/sync/build.pin.json`](../tools/sync/build.pin.json)
+(`joshuarli/stats`: `stats-<version>-aarch64-apple-darwin` and
+`stats-menu-bar-<version>-aarch64-apple-darwin`). Sync verifies each
+binary against the release's `SHA256SUMS` and the pin, installs it at
+`~/.local/bin/<tool>`, writes
+`~/Library/LaunchAgents/xyz.17166969.<tool>.plist` from the upstream
+template, and bootstraps the LaunchAgent. The collector reads its
+existing registration from `~/.config/stats/agent.json`; sync does not
+create or replace that file or its token. The viewer reads the
+collector's socket, so both run on the same Mac. A binary change
+reloads that tool's agent; `sh sync uninstall` unloads both agents
+before removing the owned paths. A host with an installed tool but no
+pin keeps it, and a missing pin is reported as `missing <tool>` only
+when nothing is installed.
 
 ## Cross-harness Pi SDK subagent bridge
 
