@@ -230,3 +230,12 @@
 {"name":"XFX subscription connection profile","changes":[["set","xfx.connections.subscription.profileName","subscription2"]],"rejects":"Missing XFX profile: subscription2"}
 {"name":"XFX profile gateway provider","changes":[["set","xfx.profiles.gateway.provider","openrouter"]],"rejects":"XFX profile gateway provider disagrees with its connection"}
 {"name":"XFX profile directory","changes":[["set","xfx.profileDir","dotfiles/base/.fx/other"]],"rejects":"Invalid XFX profile directory"}
+{"name":"XFX direct endpoint","changes":[["set","xfx.direct.baseUrl","https://fixture.example/v1"]],"rejects":"Invalid XFX direct endpoint"}
+{"name":"XFX direct connection endpoint","changes":[["set","xfx.connections.direct.baseUrl","https://fixture.example/v1"]],"rejects":"Invalid XFX direct endpoint"}
+{"name":"XFX direct connection key path","changes":[["set","xfx.connections.direct.keyPath","/xfx/private/.openai-api-key"]],"rejects":"Invalid XFX direct key path"}
+{"name":"XFX direct default model","changes":[["set","xfx.direct.model","gpt-6-luna"]]}
+{"name":"XFX direct default effort","changes":[["other-effort","xfx.direct.effort"]]}
+{"name":"XFX direct role scout model","changes":[["set","xfx.direct.roles.scout.model","gpt-6.2-sol"]],"rejects":"XFX direct scout and mechanic roles must use gpt-6-luna"}
+{"name":"XFX direct role worker model","changes":[["set","xfx.direct.roles.worker.model","gpt-6-luna"]],"rejects":"XFX direct worker and expert roles must use gpt-6.2-sol"}
+{"name":"XFX direct role worker effort","changes":[["set","xfx.direct.roles.worker.effort","low"]]}
+{"name":"XFX direct profile provider","changes":[["set","xfx.profiles.openai.provider","opencode-go"]],"rejects":"XFX profile openai provider disagrees with its connection"}

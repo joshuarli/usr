@@ -117,6 +117,43 @@ proc stencil_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> R
   encoded(profile, name, provider, pin.model, pin.effort, wire, "worker", null)
 }
 
+## The tools of one direct API launcher role: scout stays read-only, the writer roles edit and shell.
+export pure direct_role_tools(role: Str) -> List[Str] {
+  if role == "scout" { ["read_file"] } else { ["read_file", "write_file", "edit_file", "shell", "subagent"] }
+}
+
+## The permission map of one direct API launcher role; headless jobs allow the role's tools, interactive sessions ask for edits and shell.
+export pure direct_permissions(role: Str, headless: Bool) -> Map[Any] {
+  if role == "scout" {
+    return {"*": "deny", read: "allow", edit: "deny", bash: "deny", shell: "deny", terminal: "deny", subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+  }
+  let mode = if headless { "allow" } else { "ask" }
+  {"*": "deny", read: "allow", edit: "allow", bash: mode, shell: mode, terminal: mode, subagent: "allow", toolbox: "deny", web_fetch: "deny", web_search: "deny"}
+}
+
+proc direct_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
+  let direct = pins.xfx.direct
+  let connection = pins.xfx.connections.direct
+  return Err(invalid(f"XFX direct profile disagrees with its provider: {name}")) when profile.provider != .XfxDirect
+  return Err(invalid(f"XFX direct profile disagrees with its connection: {name}")) when connection.profileName != name or direct.profileName != name
+  let provider = f"{profile.provider}"
+  var metadata: Map[Any] = {}
+  for entry in direct.models {
+    var efforts: Map[Any] = {}
+    for effort in entry.efforts { efforts[f"{effort}"] = {} }
+    metadata[entry.model] = {context_window: entry.contextWindow, reasoning_efforts: efforts}
+  }
+  let wire: Map[Any] = {protocol: f"{connection.protocol}", base_url: connection.baseUrl, auth: {type: "file", path: connection.keyPath}, model_metadata: metadata}
+  let child = direct.roles["worker"]
+  let routes: List[Any] = [{provider: provider, model: child.model, effort: f"{child.effort}"}]
+  let document: Map[Any] = {
+    schema: SCHEMA, provider: provider, models: {[provider]: direct.model}, providers: {[provider]: wire},
+    effort: f"{direct.effort}", tools: profile.tools, permission: permissions(profile, "worker", name), interactive: profile.interactive,
+    subagent: {model: child.model, effort: f"{child.effort}", max_steps: data.XFX_SUBAGENT_MAX_STEPS, timeout_seconds: data.XFX_SUBAGENT_TIMEOUT_SECONDS, routes: routes},
+  }
+  Ok(json.encode(document, pretty: true)? + "\n")
+}
+
 proc subscription_settings(pins: data.Pins, profile: data.XfxProfile, name: Str) -> Result[Str, Error] {
   let connection = pins.xfx.connections.subscription
   return Err(invalid(f"XFX subscription profile disagrees with its provider: {name}")) when profile.provider != .XfxSubscriptionProvider
@@ -137,6 +174,7 @@ export proc settings(pins: data.Pins, name: Str) -> Result[Str, Error] {
     data.XfxOpenRouter => file_settings(pins, profile, name, pins.xfx.connections.openRouter, pins.xfxWorker.openRouterTiers, .XfxOpenRouter, "openrouter")
     data.XfxSubscriptionProvider => subscription_settings(pins, profile, name)
     data.XfxStencilProvider => stencil_settings(pins, profile, name)
+    data.XfxDirect => direct_settings(pins, profile, name)
   }
 }
 

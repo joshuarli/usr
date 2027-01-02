@@ -22,7 +22,8 @@ const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
 const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
 const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "expert", "interactive"]
 const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "stencil", "subscription"]
-const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES]
+const XFX_DIRECT_PROFILES = ["openai"]
+const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES, @XFX_DIRECT_PROFILES]
 const XFX_HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
 const XFX_HOOK_COUNTS: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 2}
 type XfxHookCase = {event: Str, index: Int, matcher: Str, argv: Str, timeout: Int, command: Str, payload: Str, output: Str}
@@ -649,6 +650,34 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
   same_json("subscription subagent permission", at(subscription, ["permission", "subagent"]), "deny")?
   xsh_test.expect(sub.model == data.XFX_SUBSCRIPTION_MODEL and f"{sub.effort}" == f"{data.XFX_SUBSCRIPTION_EFFORT}", "subscription pin disagrees with the typed constants")?
   xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer |access_token|refresh_token".matches(subscription_text), "subscription profile holds a credential")?
+  let direct_text = fixture.content(outputs, "dotfiles/base/.fx/profiles/openai/settings.json")?
+  let direct = json.decode(direct_text)?
+  same_json("openai golden", direct, at(golden, ["profiles", "openai"]))?
+  same_json("openai checked in", json.decode(fp"{source}/dotfiles/base/.fx/profiles/openai/settings.json".read_text()?)?, direct)?
+  let direct_pins = xfx.direct
+  same_json("openai protocol", at(direct, ["providers", "openai", "protocol"]), "openai-responses")?
+  same_json("openai endpoint", at(direct, ["providers", "openai", "base_url"]), "https://api.openai.com/v1")?
+  same_json("openai auth", at(direct, ["providers", "openai", "auth"]), {type: "file", path: data.XFX_DIRECT_KEY_PATH})?
+  same_json("openai default model", at(direct, ["models", "openai"]), direct_pins.model)?
+  same_json("openai effort", at(direct, ["effort"]), f"{direct_pins.effort}")?
+  same_json("openai tools", at(direct, ["tools"]), xfx.profiles["openai"].tools)?
+  xsh_test.expect(at(direct, ["interactive"]) == true, "the direct profile is interactive")?
+  let metadata = at(direct, ["providers", "openai", "model_metadata"]).require(Map[Any])?
+  same_json("openai allowlist", metadata.keys() |> sort-by ., [entry.model for entry in direct_pins.models] |> sort-by .)?
+  for entry in direct_pins.models {
+    let fields = metadata[entry.model].require(Map[Any])?
+    same_json(f"openai {entry.model} context", at(fields, ["context_window"]), entry.contextWindow)?
+    let efforts = at(fields, ["reasoning_efforts"]).require(Map[Any])?
+    same_json(f"openai {entry.model} efforts", efforts.keys() |> sort-by ., [f"{effort}" for effort in entry.efforts] |> sort-by .)?
+    for name in efforts.keys() { same_json(f"openai {entry.model} {name} effort", at(efforts, [name]), {})? }
+  }
+  xsh_test.expect(at(direct, ["providers", "openai", "model_metadata", "gpt-6.3-astra", "reasoning_efforts"]).require(Map[Any])?.keys() == ["medium"], "Astra must admit only medium")?
+  same_json("openai subagent", at(direct, ["subagent"]), {model: direct_pins.model, effort: "medium", max_steps: data.XFX_SUBAGENT_MAX_STEPS, timeout_seconds: data.XFX_SUBAGENT_TIMEOUT_SECONDS, routes: [{provider: "openai", model: direct_pins.model, effort: "medium"}]})?
+  same_json("openai subagent permission", at(direct, ["permission", "subagent"]), "allow")?
+  xsh_test.expect(!rx"(?i)sk-[A-Za-z0-9]|Bearer ".matches(direct_text), "direct profile holds a credential")?
+  for forbidden in ["gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable", "gemini-4-carbon"] {
+    xsh_test.expect(forbidden not in metadata and forbidden not in direct_text, f"direct profile names prohibited {forbidden}")?
+  }
   let exported = json.decode(fixture.content(outputs, fixture.JSON_PATH)?)?
   same_json("profile dir", at(exported, ["xfx", "profileDir"]), data.XFX_PROFILE_DIR)?
   same_json("OpenRouter projected", at(exported, ["xfx", "openRouter", "projected"]), true)?
@@ -656,6 +685,14 @@ proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
   for word in ["zdr", "data_collection", "require_parameters", "allow_fallbacks", "max_price"] { xsh_test.has("OpenRouter reason", reason, word)? }
   same_json("gateway key path", at(exported, ["xfx", "connections", "gateway", "keyPath"]), data.XFX_TOKEN_PASS_KEY_PATH)?
   same_json("openrouter key path", at(exported, ["xfx", "connections", "openRouter", "keyPath"]), data.XFX_OPENROUTER_KEY_PATH)?
+  same_json("direct key path", at(exported, ["xfx", "connections", "direct", "keyPath"]), data.XFX_DIRECT_KEY_PATH)?
+  same_json("direct profile provider", at(exported, ["xfx", "profiles", "openai", "provider"]), "openai")?
+  for role in data.TIERS {
+    same_json(f"direct {role} role provider", at(exported, ["xfx", "direct", "roles", role, "provider"]), "openai")?
+    same_json(f"direct {role} role runtime", at(exported, ["xfx", "direct", "roles", role, "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
+  }
+  same_json("direct default model", at(exported, ["xfx", "direct", "model"]), data.XFX_DIRECT_MODEL)?
+  same_json("direct default effort", at(exported, ["xfx", "direct", "effort"]), f"{data.XFX_DIRECT_EFFORT}")?
   same_json("subscription budget", at(exported, ["xfxWorker", "subscription", "budgets"]), {
     maxAgentSteps: 1000, wallMs: 14400000, maxToolCalls: 256, maxOutputTokens: 128000, maxAttempts: 2, maxContinuations: 2,
   })?
@@ -800,6 +837,7 @@ proc mechanic_retired() -> Result[data.Policy, Error] {
     ["nativeFallback", "codexModels"], ["nativeFallback", "codexEfforts"], ["codexNative"], ["claudeNative"], ["fx", "profiles"],
     ["xfxWorker", "tiers"], ["xfxWorker", "gatewayTiers"], ["xfxWorker", "openRouterTiers"], ["xfx", "profiles"]]
   for path in maps { doc = json.remove(doc, [@path, "mechanic"])? }
+  doc = json.remove(doc, ["xfx", "direct", "roles", "mechanic"])?
   let tier_lists: List[List[Any]] = [["tiers"], ["nativeFallback", "tiers"]]
   for path in tier_lists {
     let kept = [tier for tier in at(doc, path).require(List[Str])? if tier != "mechanic"]

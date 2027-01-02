@@ -375,6 +375,10 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
       expected = expected + [@models, @[pstr(pmap(tiers[tier], [])?, ["effort"])? for tier in tiers.keys()],
         "subagent", "subagent start", "question", "subagent answer", "steer", "cancel", "resume", "status", "list",
         "xfx observe --json", "session-inspect inspect xfx <ID>", "sh tools/session/records-mcp.sh"]
+      if harness["pi-codex-api"] {
+        expected = expected + ["pi-codex-api", "xfx", "xfx-codex-api", "xfx-codex-api-interactive", "openai",
+          "gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"]
+      }
     }
     same_tally("summary identifiers", inline_code(text), expected)?
     xsh_test.has("summary", text, "native subagents directly")?

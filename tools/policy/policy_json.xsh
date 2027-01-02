@@ -15,7 +15,7 @@ const KEY_ORDER = [
   "claude", "codex", "pi", "name", "mode", "binarySha256", "shell", "darwin-arm64", "linux-arm64", "linux-x64",
   "projected", "reason", "description", "type", "thinking", "reasoning_effort", "protocol", "baseUrl", "keyPath",
   "contextWindow", "maxOutputTokens", "supportsToolUse", "supportsVision", "interactiveEffort", "authCommand",
-  "reasoningEfforts", "profileMcpServers", "profileName", "profileDir", "profiles", "openRouter", "connections", "endpoint", "agent", "models", "main", "interactive",
+  "reasoningEfforts", "profileMcpServers", "profileName", "profileDir", "profiles", "roles", "openRouter", "connections", "direct", "endpoint", "agent", "models", "main", "interactive",
   "efforts", "failover", "off", "minimal", "low", "medium", "high", "xhigh", "max", "prompt", "completion", "zdr",
   "data_collection", "require_parameters", "allow_fallbacks", "max_price", "goModels", "delegation",
   "openRouterModels", "openRouterAgentNames", "openRouterDelegation", "openRouterRouting",
@@ -25,7 +25,7 @@ const KEY_ORDER = [
   "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "openRouterTiers", "subscription", "stencil", "budgets",
   "maxAgentSteps", "wallMs", "maxToolCalls", "maxAttempts", "maxContinuations", "gateway", "xfxWorker", "manualCarbon",
   "claudeModels", "codexModels", "codexEfforts",
-  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription", "xfxStencil",
+  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "openai", "xfx", "xfxGateway", "xfxOpenRouter", "xfxSubscription", "xfxStencil",
 ]
 
 ## Prints a value as JSON indented by two spaces, with every object's keys in the given order.

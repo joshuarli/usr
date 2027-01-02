@@ -32,6 +32,7 @@
   ],
   "routeOrder": [
     "pi:openai",
+    "xfx:openai",
     "xfx:opencode-go",
     "xfx:gateway",
     "xfx:subscription",
@@ -662,6 +663,18 @@
           "shell"
         ],
         "provider": "openrouter"
+      },
+      "openai": {
+        "interactive": true,
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "shell",
+          "toolbox",
+          "subagent"
+        ],
+        "provider": "openai"
       }
     },
     "openRouter": {
@@ -674,6 +687,12 @@
         "baseUrl": "https://openrouter.ai/api/v1",
         "keyPath": "/xfx/trusted/.openrouter-key",
         "profileName": "openrouter"
+      },
+      "direct": {
+        "protocol": "openai-responses",
+        "baseUrl": "https://api.openai.com/v1",
+        "keyPath": "/xfx/trusted/.openai-api-key",
+        "profileName": "openai"
       },
       "subscription": {
         "protocol": "openai-responses",
@@ -691,6 +710,67 @@
         "keyPath": "/xfx/trusted/.token-pass-key",
         "profileName": "gateway"
       }
+    },
+    "direct": {
+      "protocol": "openai-responses",
+      "baseUrl": "https://api.openai.com/v1",
+      "keyPath": "/xfx/trusted/.openai-api-key",
+      "profileName": "openai",
+      "roles": {
+        "scout": {
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "effort": "medium",
+          "runtimeVersion": "0.0.21"
+        },
+        "mechanic": {
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "effort": "medium",
+          "runtimeVersion": "0.0.21"
+        },
+        "worker": {
+          "provider": "openai",
+          "model": "gpt-6.2-sol",
+          "effort": "medium",
+          "runtimeVersion": "0.0.21"
+        },
+        "expert": {
+          "provider": "openai",
+          "model": "gpt-6.2-sol",
+          "effort": "medium",
+          "runtimeVersion": "0.0.21"
+        }
+      },
+      "models": [
+        {
+          "contextWindow": 200000,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "model": "gpt-6-luna"
+        },
+        {
+          "contextWindow": 258400,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "contextWindow": 258400,
+          "efforts": [
+            "medium"
+          ],
+          "model": "gpt-6.3-astra"
+        }
+      ],
+      "model": "gpt-6.2-sol",
+      "effort": "medium"
     },
     "endpoint": "http://127.0.0.1:4100/v1"
   },

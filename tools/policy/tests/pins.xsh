@@ -23,6 +23,7 @@ const CASES = [
   "fx-uses-the-go-connection-without-gateway-or-spark",
   "antigravity-models-match-their-roles",
   "xfx-subscription-stays-out-of-bridge-routes",
+  "xfx-direct-route-and-profile",
 ]
 
 pure ladder(lower: Str, expert: Str) -> Map[Str] {
@@ -235,10 +236,28 @@ proc routes_are_exact() -> Result[Unit, Error] {
   exact("XFX connections", policy, ["xfx", "connections"], r"""
 {"gateway":{"profileName":"gateway","protocol":"vercel-ai-gateway","baseUrl":"https://ai-gateway.vercel.sh/v1","keyPath":"/xfx/trusted/.token-pass-key"},
  "openRouter":{"profileName":"openrouter","protocol":"openai-chat-completions","baseUrl":"https://openrouter.ai/api/v1","keyPath":"/xfx/trusted/.openrouter-key"},
+ "direct":{"profileName":"openai","protocol":"openai-responses","baseUrl":"https://api.openai.com/v1","keyPath":"/xfx/trusted/.openai-api-key"},
  "stencil":{"profileName":"stencil","protocol":"openai-chat-completions","baseUrl":"http://127.0.0.1:0/v1"},
  "subscription":{"profileName":"subscription","protocol":"openai-responses","baseUrl":"http://127.0.0.1:0/v1"}}
 """)?
   xsh_test.same("XFX runtime", policy.pins.xfxWorker.runtimeVersion, data.XFX_WORKER_RUNTIME_VERSION)
+  exact("XFX direct profile pins", policy, ["xfx", "direct"], r"""
+{"profileName":"openai","protocol":"openai-responses","baseUrl":"https://api.openai.com/v1","keyPath":"/xfx/trusted/.openai-api-key",
+ "model":"gpt-6.2-sol","effort":"medium",
+ "models":[{"model":"gpt-6-luna","efforts":["low","medium","high"],"contextWindow":200000},
+           {"model":"gpt-6.2-sol","efforts":["low","medium","high"],"contextWindow":258400},
+           {"model":"gpt-6.3-astra","efforts":["medium"],"contextWindow":258400}],
+ "roles":{"scout":{"provider":"openai","model":"gpt-6-luna","effort":"medium","runtimeVersion":"0.0.21"},
+          "mechanic":{"provider":"openai","model":"gpt-6-luna","effort":"medium","runtimeVersion":"0.0.21"},
+          "worker":{"provider":"openai","model":"gpt-6.2-sol","effort":"medium","runtimeVersion":"0.0.21"},
+          "expert":{"provider":"openai","model":"gpt-6.2-sol","effort":"medium","runtimeVersion":"0.0.21"}}}
+""")?
+  exact("Pi direct route pins", policy, ["directApi"], r"""
+{"scout":{"providerID":"openai","id":"gpt-6-luna","variant":"medium"},
+ "mechanic":{"providerID":"openai","id":"gpt-6-luna","variant":"high"},
+ "worker":{"providerID":"openai","id":"gpt-6.1-terra","variant":"high"},
+ "expert":{"providerID":"openai","id":"gpt-6.3-astra","variant":"medium"}}
+""")?
 }
 
 proc xfx_subscription_stays_out_of_bridge_routes() -> Result[Unit, Error] {
@@ -271,6 +290,53 @@ proc xfx_subscription_stays_out_of_bridge_routes() -> Result[Unit, Error] {
   for tier in data.TIERS {
     let subscription = [item for item in at(exported_off, ["rootRoutes", tier]).require(List[Any])? if at(item, ["provider"]) == "subscription"]
     xsh_test.expect(subscription == [], f"{tier} export still has a subscription route with the switch off")?
+  }
+  Ok()
+}
+
+proc xfx_direct() -> Result[Unit, Error] {
+  let policy = fixture.enabled()
+  let d = policy.pins.xfx.direct
+  let config = json.decode(fp"{source}/harnesses.json".read_text()?)?.require(Map[Any])?
+  let order = (config.get(data.ROUTE_ORDER) ?? null).require(List[Str])?
+  var position = -1
+  var at_index = 0
+  for name in order {
+    if name == "pi:openai" { position = at_index }
+    at_index += 1
+  }
+  xsh_test.expect(position >= 0 and position + 1 < order.len(), "the shipped route order lost pi:openai")?
+  xsh_test.same("the XFX direct route slot", order[position + 1], "xfx:openai")?
+  let shipped = shipped_policy()?
+  xsh_test.expect(data.xfx_direct_enabled(shipped.switches), "the shipped switches disable the XFX direct route")?
+  xsh_test.expect(data.on(shipped.switches, .DirectApi) and data.on(shipped.switches, .Xfx), "the shipped direct route switches changed")?
+  same_names("XFX direct models", [entry.model for entry in d.models], ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"])?
+  same_names("XFX direct context windows", [f"{entry.contextWindow}" for entry in d.models], ["200000", "258400", "258400"])?
+  for entry in d.models { xsh_test.expect(!data.banned(entry.model, policy.pins.bannedModels), f"XFX direct allows prohibited {entry.model}")? }
+  same_names("Astra efforts", [f"{effort}" for effort in data.xfx_direct_efforts("gpt-6.3-astra")], ["medium"])?
+  same_names("Luna efforts", [f"{effort}" for effort in data.xfx_direct_efforts("gpt-6-luna")], ["low", "medium", "high"])?
+  same_names("Sol efforts", [f"{effort}" for effort in data.xfx_direct_efforts("gpt-6.2-sol")], ["low", "medium", "high"])?
+  xsh_test.expect(data.xfx_direct_efforts("gpt-6.3-astra-high") == [] and data.xfx_direct_efforts("gpt-5") == [] and data.xfx_direct_efforts("gpt-6-astra") == [], "a model outside the allowlist has efforts")?
+  for forbidden in ["gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable", "gemini-4-carbon"] {
+    xsh_test.expect(data.banned(forbidden, policy.pins.bannedModels) and data.xfx_direct_efforts(forbidden) == [], f"prohibited {forbidden} is admitted")?
+  }
+  xsh_test.expect(d.model == "gpt-6.2-sol" and f"{d.effort}" == "medium", "the direct default model/effort changed")?
+  xsh_test.expect(d.protocol == .XfxResponsesProtocol and d.baseUrl == "https://api.openai.com/v1" and d.keyPath == "/xfx/trusted/.openai-api-key", "the direct connection changed")?
+  for role in data.TIERS {
+    let pin = d.roles[role]
+    xsh_test.expect(pin.provider == .XfxDirect and pin.effort in data.xfx_direct_efforts(pin.model), f"{role} direct role pin escaped the allowlist")?
+  }
+  xsh_test.expect(d.roles["scout"].model == "gpt-6-luna" and d.roles["mechanic"].model == "gpt-6-luna" and f"{d.roles["scout"].effort}" == "medium", "scout and mechanic use Luna at medium")?
+  xsh_test.expect(d.roles["worker"].model == "gpt-6.2-sol" and d.roles["expert"].model == "gpt-6.2-sol" and f"{d.roles["worker"].effort}" == "medium", "worker and expert use Sol at medium")?
+  let exported = fixture.document(policy)?
+  same_json("direct profile in the export", at(exported, ["xfx", "profiles", "openai"]), {tools: data.XFX_INTERACTIVE_TOOLS, interactive: true, provider: "openai"})?
+  same_json("direct key path in the export", at(exported, ["xfx", "connections", "direct", "keyPath"]), data.XFX_DIRECT_KEY_PATH)?
+  for tier in data.TIERS {
+    for route in policy.routes[tier] {
+      let name = match route { data.CodexRoute(_) => "codex", data.FxRoute(pin) => f"fx:{pin.provider}", data.PiRoute(pin) => f"pi:{pin.providerID}" }
+      xsh_test.expect(!name.starts_with("xfx:"), f"{tier} admits XFX bridge route {name}")?
+    }
+    same_json(f"{tier} direct role export", at(exported, ["xfx", "direct", "roles", tier, "provider"]), "openai")?
   }
   Ok()
 }
@@ -415,6 +481,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "fx-uses-the-go-connection-without-gateway-or-spark" => fx_connection()
     "antigravity-models-match-their-roles" => antigravity()
     "xfx-subscription-stays-out-of-bridge-routes" => xfx_subscription_stays_out_of_bridge_routes()
+    "xfx-direct-route-and-profile" => xfx_direct()
     else => Err(xsh_test.TestError.Failed("unknown case"))
   }
 }

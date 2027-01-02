@@ -142,7 +142,10 @@ export pure summary(policy: data.Policy) -> Str {
       let tiers = pins.xfxWorker.tiers
       " XFX sessions delegate through the native `subagent` tool with worktree admission (`subagent start`), wait for completion or a `question` and reply with `subagent answer`, and `steer`, `cancel`, `resume`, `status` or `list` stored children; children are leaves, XFX owns pre-edit provider fallback, and durable records are read with `xfx observe --json`, `session-inspect inspect xfx <ID>` and the read-only `sh tools/session/records-mcp.sh` adapter. XFX tier profiles pin `" + f"{tiers["scout"].provider}/{tiers["scout"].model}" + "`: scout `" + f"{tiers["scout"].effort}" + "`, mechanic `" + f"{tiers["mechanic"].effort}" + "`, worker `" + f"{tiers["worker"].effort}" + "`, expert `" + f"{tiers["expert"].effort}" + "`."
     } else { "" }
-    return "The shared bridge is disabled in harnesses.json; enabled harnesses use their native subagents directly, without bridge probes, worker routes or lane registration." + xfx + " If a harness has no native subagent capability, the parent does the work. " + god_scope(policy) + banned
+    let direct = if data.xfx_direct_enabled(policy.switches) {
+      " The direct OpenAI API-credit route stays enabled behind `pi-codex-api` and `xfx`: `xfx-codex-api` and `xfx-codex-api-interactive` run it natively on XFX's generated `openai` profile, with the vault key in a 0600 file and the strict `gpt-6-luna` and `gpt-6.2-sol` model allowlist plus expert-only `gpt-6.3-astra` at medium."
+    } else { "" }
+    return "The shared bridge is disabled in harnesses.json; enabled harnesses use their native subagents directly, without bridge probes, worker routes or lane registration." + xfx + direct + " If a harness has no native subagent capability, the parent does the work. " + god_scope(policy) + banned
   }
   let parents = native_parents(policy)
   let scouts = policy.routes["scout"]
@@ -151,6 +154,9 @@ export pure summary(policy: data.Policy) -> Str {
   if enabled(policy, .Codex) and !enabled(policy, .CodexBridgeWorker) { text += "Codex bridge workers are disabled; native Codex is unaffected. " }
   if data.pi_provider_enabled(.DirectApiProvider, policy.switches) {
     text += "The `pi-codex-api` bridge route spends direct OpenAI API credits. It limits the requests of each turn, leaves the spending limit to the OpenAI key, and permits Astra only as its pinned expert model and effort. "
+  }
+  if data.xfx_direct_enabled(policy.switches) {
+    text += "The XFX-native direct route (`xfx-codex-api` and `xfx-codex-api-interactive`, generated `openai` profile) runs the same OpenAI Responses API-credit route through XFX behind `pi-codex-api` and `xfx`. "
   }
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "
