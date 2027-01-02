@@ -116,8 +116,8 @@ questions and snapshot fields are documented in the
 
 ## XFX worker lane retirement and the durable XD lane (opt-in)
 
-The bridge's native XFX worker lane (`tools/subagent-bridge/src/xfx_worker.xsh`) is
-deleted. The bridge admits no XFX route, no `xfx-fallback` plan and no `xfx acp`
+The bridge's native XFX worker lane (`xfx_worker.xsh`, retired in USR-334(c)) is
+deleted; XFX's native `subagent` tool replaces it. The bridge admits no XFX route, no `xfx-fallback` plan and no `xfx acp`
 worker; XFX sessions delegate through the native `subagent` tool and the generated
 `dotfiles/base/.fx/profiles/*/settings.json` native profiles described in
 [the policy README](../tools/policy/README.md) and
@@ -453,7 +453,7 @@ tree. Its remaining surface, by area (USR-334, the retirement sequence):
   (steer/interrupt/resume) control plane over XFX/XD exists only if an external
   consumer such as boss or opencode still needs one.
 - **Native XFX worker lane (retired in USR-334(c)).** `xfx_worker.xsh` and its
-  XFX-only fixtures (`dotfiles/xfx-worker-test.xsh`, `xfx-acp-fixture.xsh`,
+  XFX-only fixtures (`xfx-worker-test.xsh`, `xfx-acp-fixture.xsh`,
   `xfx-stencil-fixture.xsh`, `xfx-subscription-fixture.xsh`) and the
   `bridge-xfx-worker` check are deleted; `worker_routes.xsh` no longer plans or
   serves an XFX route and `worker_launch.xsh` refuses worker turns on an XFX

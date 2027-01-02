@@ -88,7 +88,7 @@ New sessions write schema 5. Versions 1 to 4 remain readable. FX resume tokens a
 
 ## XFX worker lane (retired)
 
-The bridge's native XFX worker lane (`src/xfx_worker.xsh`) is deleted: the bridge no longer starts, resumes or cancels `xfx acp` workers, admits no XFX bridge route and no longer offers XFX in `worker_model_check` or in the `xfx-fallback` plan. XFX sessions delegate through XFX's native `subagent` tool and, behind the `xfx-worker` switch, the durable XD lane below.
+The bridge's native XFX worker lane (`xfx_worker.xsh`, retired in USR-334(c)) is deleted: the bridge no longer starts, resumes or cancels `xfx acp` workers, admits no XFX bridge route and no longer offers XFX in `worker_model_check` or in the `xfx-fallback` plan. XFX sessions delegate through XFX's native `subagent` tool and, behind the `xfx-worker` switch, the durable XD lane below.
 
 Stored bridge records of earlier XFX worker runs stay readable: `session_record.xsh` still decodes the `xfx` executor and `xfx-fallback` plan, `fx_run.xsh` reads their FX-shaped ACP receipts, and `inspect`, `status` and `watch` report them read-only. `cancel`/`interrupt` still stop a recorded supervisor process through the shared `src/fx_acp_supervisor.xsh`/`src/fx_supervision.xsh` termination; `resume` and `steer` refuse with the retired-lane message, and `worker_rollback` still moves a settled stored XFX session to its incumbent FX route when `fx`, `opencode-go` and `fx-worker` allow it.
 
