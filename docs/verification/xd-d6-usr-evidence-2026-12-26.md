@@ -428,10 +428,10 @@ The FX execution chain at this revision:
    `tools/subagent-bridge/src/host_admission.xsh:179`). `USR_ADMISSION=off`
    disables it; `USR_NATIVE_PARENT`, `USR_DELEGATION=native`, and native
    Devin/AI_AGENT markers block bridge commands before admission
-   (`tools/subagent-bridge/src/bridge_access.xsh:29`,
-   `tools/subagent-bridge/src/bridge_access.xsh:62`). The Claude hook guard
+   (`tools/subagent-bridge/src/bridge_access.xsh:12`,
+   `tools/subagent-bridge/src/bridge_access.xsh:37`). The Claude hook guard
    denies native `sonnet` subagents while this bridge has an available route
-   for the guarded tiers (`tools/subagent-bridge/src/native_guard.xsh:51`).
+   for the guarded tiers (`tools/claude-agent-guard/main.xsh:74`).
 
 ### 1.7 Current bridge launcher
 
