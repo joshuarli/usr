@@ -87,18 +87,12 @@ Merging publishes nothing by itself. Merge in this order, each on green checks:
 7. `fix/everyday-10` `34b280a5d9b2c7ac875051469ea57396063cd224`, read, no PR, after 448. Sync names a full disk instead of blaming the download.
 8. `fix/todo-text` `d3d4490665a78a2c138541aaf10dd741e2f76a5a`, read, no PR. USR-300: a `todo` write no longer changes text around tickets. It conflicts with `main` in `tools/todo/src/todo.xsh`, so it needs a new head.
 
-These two need a `usr-hook` release to have any effect, so they wait for that decision. Both read, no PR:
-
-- `fix/mail-mcp-unread-errors` `4138d49555145a0b71880ccca76a97f799fe1065`, USR-285: the mail server goes on when nobody reads its errors.
-- `fix/mail-mcp-accents` `2d9c2a173225a89ea5ff138a08561b0d73fca1c2`: it reads requests that hold accented text.
-
 Unfinished proposals, not read, tests not run again on today's `main`: `proposal/usr-279-ctrs-halfway` `c6adacd893d7ef7e807958a0379362b20c029b96` and `proposal/usr-294-hidden-files` `806e2cac31d10fb54d6bccffd93ab973e51aa007`. Each waits for the owner's choice in its ticket.
 
 Open choices for the owner:
 
 - Remove the leftover boot files (step 1), or keep them.
 - Restart Mac checks that GitHub cancelled for want of a Mac, or leave them.
-- A `usr-hook` release for the two mail fixes — decision:USR-314/release.
 - XMCP for the mail server — decision:USR-312/xmcp.
 - The questions in [work/decisions](../work/decisions), among them USR-279 to USR-282, USR-288, USR-293 and USR-294.
 
