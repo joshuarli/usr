@@ -19,6 +19,24 @@ type Spec = {
 type Knobs = {stop_on_idle: Bool, store_path: Str?}
 type Ran = {generation: Int, submitted: Bool, status: Str, point: Str?, verdict: Str?, outcome: Any, due: Int?}
 
+const OPEN_WAIT_MS = 30000
+
+# The bridge launches this owner as an xd.worker and closes its own delegation owner session right after the
+# launch settles; wait for that session to release the store instead of failing on the first Held.
+proc open_owner(store: Path) -> Result[xdrt.Owner, Error] {
+  let deadline = time.now() + OPEN_WAIT_MS
+  loop {
+    match xdrt.open(store, xd_driver.kinds()) {
+      Ok(found) => return Ok(found),
+      Err(failure) => {
+        if !(failure is model.XdError.Held) or time.now() >= deadline { return Err(failure) }
+        let _ = time.sleep(20ms)
+      }
+    }
+  }
+  fail "unreachable"
+}
+
 proc spec_of(location: Path) -> Result[Spec, Error] {
   json.decode(location.read_text()?)?.require(Spec)
 }
@@ -50,7 +68,7 @@ proc run_turn(store: Path, spec: Spec, knobs: Knobs) -> Result[Ran, Error] {
     parent.mkdir(parents: true)?
     parent.chmod(0o700)?
   }
-  let owner = xdrt.open(store, xd_driver.kinds())?
+  let owner = open_owner(store)?
   let generation = owner.generation
   var submitted = false
   if xdrt.inspect(owner.db, spec.task)? == null {

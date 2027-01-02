@@ -15,6 +15,7 @@ export type Target = {executor: Executor, provider: Str?, model: Str, effort: St
 export type XdTurn = {
   store: Str, home: Str, session: Str, task: Str, status: Str, generation: Int, submitted: Bool, report: Str,
   verdict: Str?, due: Int?, point: Str?, owner_pid: Int?, owner_start: Str?, error: Str?,
+  lease: Str?, worker: Str?, epoch: Int?, xd_src: Str?,
 }
 ## How far a session has come: a started process, a Pi session, an interrupted change of executor, or a durable XD task.
 export enum Execution { Process(process_table.Run), PiSession(Str), Transition(Bool), Xd(XdTurn) }
@@ -299,7 +300,15 @@ pure xd_turn_of(value: Any) -> Result[XdTurn, Error] {
   let due = nullable_int(details, "due", "XD due time")?
   let owner_pid = nullable_int(details, "owner_pid", "XD owner pid")?
   let owner_start = nullable_text(details, "owner_start", "XD owner start", 128)?
-  Ok(XdTurn(store:, home:, session:, task:, status:, generation:, submitted:, report:, verdict:, due:, point:, owner_pid:, owner_start:, error:))
+  let lease = nullable_text(details, "lease", "XD lease", 256)?
+  let worker = nullable_text(details, "worker", "XD worker", 256)?
+  let epoch = nullable_int(details, "epoch", "XD lease epoch")?
+  if lease != null and lease == "" { return Err(invalid("Invalid persisted XD lease")) }
+  if worker != null and worker == "" { return Err(invalid("Invalid persisted XD worker")) }
+  if epoch != null and epoch < 0 { return Err(invalid("Invalid persisted XD lease epoch")) }
+  let xd_src = nullable_text(details, "xd_src", "XD source", 4096)?
+  Ok(XdTurn(store:, home:, session:, task:, status:, generation:, submitted:, report:, verdict:, due:, point:, owner_pid:, owner_start:,
+    error:, lease:, worker:, epoch:, xd_src:))
 }
 
 pure course_of(value: Any) -> Result[Course, Error] {
