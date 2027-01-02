@@ -1,10 +1,13 @@
-# The replacement configuration that
+# XFX replacement-configuration qualification fixture
+
+The replacement configuration that
 [the FX-18 row](../../docs/verification/xfx-xd-retirement-2026-12-26.md)
 records: the retirement branch ships XFX enabled (`xfx`, `xfx-worker`, the
 direct API route `pi-codex-api` and `opencode-go`) with FX, Pi, Codex and
 `subagent-bridge` off, so this check forces `subagent-bridge` on in its
-isolated copy and qualifies the bridge's XFX worker route as the replacement of
-FX, Pi and Codex, without changing source defaults.
+isolated copy to prove the bridge admits no XFX worker route, then runs the
+pinned XFX archive natively over the generated worker profile and the XD
+durable lane, without changing source defaults.
 
 `test.sh` and `run.sh` are the narrow pinned-runtime bootstraps (`bootstrap/xsh-run`);
 `replacement_inputs.xsh` resolves the inputs in XSH: the XFX and XD source
@@ -23,36 +26,33 @@ hand); the fixture resolves its inputs the same way.
 The fixture installs the verified pinned archive as `xfx` in the namespace
 `$HOME/.local/bin`, puts `fx`, `pi` and `codex` trap executables beside it that
 record any invocation and exit 99, uses a scripted loopback provider upstream
-for the turns and the fixture agent-mail hub, and drives the real bridge CLI
-over a copied checkout whose `harnesses.json` keeps the shipped switches
-except for forcing `subagent-bridge` on for the bridge CLI: `xfx`,
-`xfx-worker`, `pi-codex-api`, `opencode-go` and `subagent-bridge` on, `fx`,
-`fx-worker`, `pi`, `codex`, `codex-bridge-worker` and `xfx-subscription` off.
-It proves:
+for the turns and the fixture agent-mail hub, and drives a copied checkout whose
+`harnesses.json` keeps the shipped switches except for forcing
+`subagent-bridge` on: `xfx`, `xfx-worker`, `pi-codex-api`, `opencode-go` and
+`subagent-bridge` on, `fx`, `fx-worker`, `pi`, `codex`, `codex-bridge-worker`
+and `xfx-subscription` off. It proves:
 
 - the branch's `harnesses.json` ships XFX enabled (`xfx`, `xfx-worker`,
   `pi-codex-api`) with the retired switches and `subagent-bridge` off, and the
   copied checkout keeps those shipped switches unchanged while forcing
-  `subagent-bridge` on for the bridge CLI;
+  `subagent-bridge` on;
 - the pinned archive matches `tools/sync/xfx.pin.json` by size and SHA-256 and
   reports its pinned version;
-- the shipped route order ranks the retained direct OpenAI API-credit route
-  first (`pi:openai`, unavailable without a direct key) and the XFX
-  opencode-go route as the fallback; the worker admission plan carries no FX,
-  Codex or Pi route and the admitted worker runs on XFX (`model-check` reports
-  `primary.backend: pi`, `primary.available: false`, `fallback.backend: xfx`,
-  `xfx.available: true`);
-- turn 1 runs the real `xfx acp` through the bridge's supervisor and proxy, a
-  scripted shell tool call commits `src/replacement.txt`, the turn ends
-  `succeeded` with `acceptance_claim: met`, `reason: end_turn`, verified
-  termination, receipt usage 300/30 and the lease released;
-- the first resume triggers automatic threshold compaction
+- with the bridge forced on, `model-check` offers only the direct API route
+  (`pi` unavailable without a direct key) and no fallback; it reports no XFX
+  lane;
+- the generated worker profile, with only the loopback provider URL and a
+  headless `shell` allow, drives one persisted `xfx ask --json` session: turn 1
+  runs real `xfx` through a scripted shell tool call that commits
+  `src/replacement.txt`, ends `exit_code: 0` with receipt usage 300/30 and the
+  journal in the scoped `FX_HOME`;
+- the first `--resume` triggers automatic threshold compaction
   (`compaction: {auto: true, threshold_bytes: 32768}` in the isolated worker
   profile): the log gains a `turn_compacted` record carrying one
   `purpose: "compaction"` usage row, `xfx observe --json` projects the
   `compaction` marker and `summary` entries plus the compaction usage row, and
   the receipt usage (100/14) includes the summarizer tokens;
-- the second resume's settled pending record exceeds `MAX_LOG` with the active
+- the second `--resume`'s settled record exceeds `MAX_LOG` with the active
   segment, sealing `segments/000001.jsonl`: the active segment stays within
   512 KiB, `seq` is continuous across segments, the raw-file usage sums and
   `xfx observe --json` usage sums both equal the tokens the scripted upstream

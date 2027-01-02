@@ -5,7 +5,6 @@
 use replacement_inputs
 use xsh_test
 
-const SESSION_ID = rx"^usrw_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
 const XD_SESSION = rx"^[0-9a-f]{32}$"
 const MAX_LOG = 524288
 const SECRETS = [
@@ -120,7 +119,7 @@ proc lane_case(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
   xsh_test.same("the plan kind", at(summary, ["plan_kind"]), "xfx-fallback")?
   xsh_test.same("the primary backend", at(summary, ["primary_backend"]), "pi")?
   xsh_test.same("the primary route availability", at(summary, ["primary_available"]), "false")?
-  xsh_test.same("the fallback backend", at(summary, ["fallback_backend"]), "xfx")?
+  xsh_test.same("the fallback backend", at(summary, ["fallback_backend"]), "")?
   xsh_test.same("the turn 1 usage", at(summary, ["turn1_usage"]), "300/30")?
   xsh_test.same("the turn 2 usage", at(summary, ["turn2_usage"]), "100/14")?
   xsh_test.same("the turn 3 usage", at(summary, ["turn3_usage"]), "100/14")?
@@ -143,9 +142,7 @@ proc lane_case(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
   xsh_test.expect(at(summary, ["lease_released"]) == "true" and at(summary, ["source_checkout_unchanged"]) == "true", "lease and source summary fields")?
   xsh_test.expect(at(summary, ["production_journal_unchanged"]) == "true", "production journal summary field")?
 
-  let id = at(summary, ["worker_session"])
   let xfx_session = at(summary, ["xfx_session"])
-  xsh_test.expect(SESSION_ID.matches(id), f"the worker session id: {id}")?
   xsh_test.expect(XD_SESSION.matches(xfx_session), f"the xfx session id: {xfx_session}")?
   xsh_test.expect(XD_SESSION.matches(at(summary, ["xd_session"])), "the xd driver session id")?
   let xd_generation = json.get(summary, ["xd_generation"], 0).require(Int) ?? 0
@@ -155,19 +152,13 @@ proc lane_case(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
 
   # Re-read the namespace artifacts directly.
   let state = ns / "home/repository/.work/worker-bridge"
-  let record = json.read(state / f"{id}.json")?.require(Map[Any])?
-  xsh_test.same("the record id", at(record, ["id"]), id)?
-  xsh_test.same("the record backend", at(record, ["backend"]), "xfx")?
-  xsh_test.same("the record plan kind", at(record, ["plan", "kind"]), "xfx-fallback")?
-  xsh_test.same("the record plan provider", at(record, ["plan", "xfx", "provider"]), "opencode-go")?
-  xsh_test.same("the record tier", at(record, ["tier"]), "worker")?
   let xd_record = json.read(state / f"{at(summary, ["xd_worker_session"])}.json")?.require(Map[Any])?
   xsh_test.same("the xd record backend", at(xd_record, ["backend"]), "xd")?
   xsh_test.same("the xd record execution", at(xd_record, ["execution", "kind"]), "xd")?
   xsh_test.same("the xd record status", at(xd_record, ["execution", "xd", "status"]), "done")?
   xsh_test.same("the xd record verdict", at(xd_record, ["execution", "xd", "verdict"]), "completed")?
   let fx_home = fp"{at(summary, ["fx_home"])}"
-  xsh_test.expect(fx_home.display().starts_with(state.display() + "/"), f"FX_HOME {fx_home} is outside the bridge state")?
+  xsh_test.same("the native FX_HOME", fx_home.display(), (ns / "home/xfx-native-home").display())?
   let session_dir = fx_home / f"sessions/v2/{xfx_session}"
   let sealed = session_dir / "segments/000001.jsonl"
   xsh_test.expect(sealed.exists() ?? false, "the sealed journal segment is missing")?
@@ -179,9 +170,6 @@ proc lane_case(inputs: replacement_inputs.Inputs) -> Result[Unit, Error] {
   xsh_test.expect(!((ns / "traps.log").exists() ?? false), "the trap log exists after the run")?
   let store = fp"{at(summary, ["xd_store"])}"
   xsh_test.expect(store.exists() ?? false, "the XD store is missing")?
-  for turn in ["receipt_turn1", "receipt_turn2", "receipt_turn3"] {
-    xsh_test.expect(fp"{at(summary, [turn])}".exists() ?? false, f"the {turn} receipt is missing")?
-  }
   let isolated_switches = json.read(ns / "checkout/harnesses.json")?.require(Map[Any])?
   xsh_test.same("the isolated checkout xfx", at(isolated_switches, ["xfx"]), "true")?
   xsh_test.same("the isolated checkout xfx-worker", at(isolated_switches, ["xfx-worker"]), "true")?

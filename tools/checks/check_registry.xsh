@@ -81,6 +81,7 @@ const XSHT = Area(label: "`xsht` pinned checker")
 const AGENT_ADMIT = Area(label: "`agent-admit` host resource admission")
 const AGENT_ADMIT_STATS = Area(label: "`agent-admit-stats` job reports to Stats (`tools/admission-stats`)")
 const XFX_STATS = Area(label: "`xfx-stats` XFX telemetry reports to Stats (`tools/xfx-stats`)")
+const AGENT_GOAL = Area(label: "`agent-goal` XFX MCP goal tools and Stop hook (`tools/agent-goal`)")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
 const CLAUDE_GATEWAYS = Area(label: "Claude gateway launcher (`claude-ds`)")
@@ -240,11 +241,6 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/agent-admit", "tools/sync/hosts.json", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-codex-worker", [BRIDGE], xt("codex-worker", []), ["tools/subagent-bridge/src/", "tools/policy/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
       "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/codex-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
-    chk("bridge-xfx-worker", [BRIDGE], xt("xfx-worker", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/xfx-acp-fixture.xsh",
-      "tools/subagent-bridge/test/xfx-subscription-fixture.xsh", "tools/policy/", "bootstrap/xsh-run",
-      "bootstrap/xsh-runtime.lock", "harnesses.json", "tools/sync/xfx.pin.json", "dotfiles/base/.local/bin/subagent-bridge", "dotfiles/base/.fx/hooks.json",
-      "dotfiles/base/.fx/profiles/", "dotfiles/base/.agents/instructions/",
-      "dotfiles/base/.pi/", "tools/agent-goal/", "dotfiles/base/.local/bin/agent-goal", "dotfiles/xfx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_pi.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-stores", [BRIDGE], xt("bridge-stores", []), ["tools/subagent-bridge/src/", "tools/policy/policy_data.xsh", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/bridge-stores-test.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-cli", [BRIDGE], xt("bridge-cli", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
@@ -583,6 +579,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.agents/skills/optimize-ci/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
     chk("session", [SESSION], ["sh", "tools/session/tests/test.sh"], ["tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"], tmpdir: true),
+    chk("agent-goal", [AGENT_GOAL], xt("agent-goal", []), ["tools/agent-goal/", "dotfiles/base/.local/bin/agent-goal", "dotfiles/agent-goal-test.xsh",
+      "tools/policy/xfx_profiles.xsh", "tools/policy/tests/fixtures/xfx-hooks-trust.json", "dotfiles/base/.fx/hooks.json",
+      "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", @XSH_TEST], tmpdir: true, xsh: true),
     chk("xfx-adopt", [XFX_ADOPT], ["sh", "tools/xfx-adopt/tests/test.sh"], ["tools/xfx-adopt/", "docs/xfx-xd-state.md",
       "tools/sync/xfx.pin.json", "tools/session/", "dotfiles/base/.local/bin/session-inspect", "dotfiles/base/.local/bin/cleanup-sessions",
       "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
@@ -632,7 +631,6 @@ const COSTS: Map[Int] = {
   "grok-pilot": 31, "bridge-sessions": 15, "bridge-sessions-xd": 30, "bridge-boss-contract": 15, "bridge-mcp": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
   "claude-agent-guard": 20,
   "shell-guard": 20,
-  "bridge-xfx-worker": 40,
     "bridge-native": 20,
       "bridge-stores": 15,
   "bridge-worker": 60,
@@ -659,8 +657,8 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-host", "xsh-rollback", "pi-extensions", "shell-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "claude-agent-guard", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "bridge-sessions-xd", "bridge-boss-contract", "orchestrate",
+  "workflow-lint", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "claude-agent-guard", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "bridge-sessions-xd", "bridge-boss-contract", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-witness-mcp", "xfx-adoption-witness", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "agent-goal", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-witness-mcp", "xfx-adoption-witness", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
 ]

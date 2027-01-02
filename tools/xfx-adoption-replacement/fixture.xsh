@@ -1,9 +1,9 @@
 ##! Isolated qualification of the replacement configuration on the retirement branch: the shipped harnesses.json
-##! enables the XFX worker routes (xfx, xfx-worker, opencode-go) and the direct API route while FX, Pi, Codex and
-##! subagent-bridge stay off; the copied checkout forces opencode-go and subagent-bridge on so the usr bridge drives the
-##! pinned XFX archive through one worker lifecycle (a committed turn, an automatically compacted resumed turn, and a resumed turn
-##! that seals the journal into a segment) plus the XD durable lane, and proves nothing outside the namespace or
-##! the caller's production bridge state was touched.
+##! enables XFX (xfx, xfx-worker, opencode-go) and the direct API route while FX, Pi, Codex and
+##! subagent-bridge stay off; the copied checkout forces subagent-bridge on to prove the bridge admits no XFX route,
+##! drives the pinned XFX archive natively through one persisted `xfx ask` session (a committed turn, an
+##! automatically compacted resumed turn, and a resumed turn that seals the journal into a segment) plus the
+##! XD durable lane, and proves nothing outside the namespace or the caller's production bridge state was touched.
 
 use bridge_checkout
 use replacement_inputs
@@ -13,12 +13,8 @@ error FixtureError = Failed(message: Str)
 
 const MAX_LOG = 524288
 const RUNTIME = "0.0.21"
-const MODEL = "deepseek-v4.1-flash"
-const PROVIDER = "opencode-go"
-const LEAD = "SAME-SCOPE CORRECTION ONLY: "
 const SUMMARY_TEXT = "SUMMARY: the replacement worker committed src/replacement.txt on lane-a and met its acceptance proof; no open tasks."
 const BASE_URL = "baseUrl: \"https://opencode.ai/inference/go/openai/v1\""
-const TOKEN = "opencode-go-token-canary-7f3a"
 const SESSION_ID = rx"^usrw_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
 const XD_SESSION = rx"^[0-9a-f]{32}$"
 const TRAP_NAMES = ["fx", "pi", "codex"]
@@ -282,18 +278,6 @@ proc encoded(values: Map[Str]) -> Map[Bytes] {
 
 proc bridge(checkout: Path, repository: Path, argv: List[Str], overlay: Map[Str], drop: List[Str], limit: Duration = 180s) -> Result[xsh_test.Run, Error] {
   xsh_test.exec([bridge_checkout.launcher(checkout), @argv], repository, overlay:, drop:, limit:)
-}
-
-proc wait_terminal(checkout: Path, repository: Path, id: Str, overlay: Map[Str], drop: List[Str]) -> Result[Map[Any], Error] {
-  for _ in range(240) {
-    let ran = bridge(checkout, repository, ["status", repository.display(), id], overlay, drop)?
-    if ran.code == 0 {
-      let found = json.decode(ran.out)?.require(Map[Any])?
-      if at(found, ["state"]) not in ["running", "queued", "idle_or_queued"] { return Ok(found) }
-    }
-    time.sleep(250ms)?
-  }
-  Err(failed("the worker did not reach a terminal state"))
 }
 
 proc log_lines(location: Path) -> Result[List[Any], Error] {
@@ -624,119 +608,82 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
                                overlay: {HOME: home.display(), PATH: worker_path}, drop: DROP)?
   same("the trap resolution", resolved.out.trim(), [f"{bin.display()}/{name}" for name in TRAP_NAMES].join("\n"))?
 
-  # B. The worker lifecycle on the XFX route.
+  # The bridge admits no XFX route: with the bridge forced on and only the shipped switches, model-check
+  # offers the direct API route and no fallback, and reports no XFX lane.
+  let check = bridge(checkout, repository, ["model-check", work.display(), "worker"], overlay, drop)?
+  if check.code != 0 { return Err(failed(f"model-check failed ({check.code}): {check.out}{check.err}")) }
+  let checked = json.decode(check.out)?.require(Map[Any])?
+  expect(json.get(checked, ["xfx"], null) == null, f"model-check still reports an XFX lane: {json.encode(checked)?}")?
+  same("the primary route backend", at(checked, ["primary", "backend"]), "pi")?
+  same("the primary route availability", at(checked, ["primary", "available"]), "false")?
+  same("the fallback route", json.encode(json.get(checked, ["fallback"], null))?, "null")?
+
+  # B. The XFX-native lifecycle on the pinned archive: one persisted session over the generated worker
+  # profile, a committed shell tool call, automatic threshold compaction on resume, a sealed journal
+  # segment, and usage totals equal to the scripted upstream.
+  let fx_home = home / "xfx-native-home"
+  fx_home.mkdir(parents: true)?
+  fx_home.chmod(0o700)
+  let generated = json.read(profile_path)?.require(Map[Any])?
+  var native_settings = json.set(generated, ["providers", "opencode-go", "base_url"], f"http://127.0.0.1:{port}/v1")?
+  native_settings = json.set(native_settings, ["permission", "shell"], "allow")?
+  native_settings = json.set(native_settings, ["permission", "bash"], "allow")?
+  native_settings = json.set(native_settings, ["permission", "terminal"], "allow")?
+  native_settings = json.set(native_settings, ["compaction"], {auto: true, threshold_bytes: 32768})?
+  native_settings = json.set(native_settings, ["auto_upgrade"], false)?
+  native_settings = json.set(native_settings, ["max_agent_steps"], 1000)?
+  (fx_home / "settings.json").write(json.encode(native_settings, pretty: true)? + "\n", mode: 0o600)?
+  var native_overlay: Map[Str] = {
+    HOME: home.display(), FX_HOME: fx_home.display(), TMPDIR: tmp.display(), SYNC_XSH_CACHE: cache.display(),
+    XDG_CACHE_HOME: f"{home}/.cache", XDG_STATE_HOME: f"{home}/.local/state", XDG_DATA_HOME: f"{home}/.local/share",
+    XDG_CONFIG_HOME: f"{home}/.config", PATH: worker_path,
+  }
+  if modules != "" { native_overlay["XFX_MODULES"] = modules }
+  let native_drop = [name for name in [@bridge_checkout.MARKERS, @DROP] if name not in native_overlay]
+  let xfx_argv = [(bin / "xfx").display(), "ask", "--json", "--timeout", "300"]
+
   let commit_command = "printf 'replacement worker proof\\n' > src/replacement.txt && git add src/replacement.txt && git commit -q -m 'feat: prove the replacement worker commit'"
   let commit_arguments = json.encode({action: "run", command: commit_command})?
   let turn1_tool = json.encode({kind: "tool", call_id: "call_commit", name: "shell", arguments: commit_arguments, inputs: 100, outputs: 10})?
   let turn1_final = json.encode({kind: "text", text: "PROOF RECORD: committed src/replacement.txt.\nACCEPTANCE: met", inputs: 200, outputs: 20})?
   plan_path.write("[" + turn1_tool + "," + turn1_final + "]", mode: 0o600)?
-
-  let check = bridge(checkout, repository, ["model-check", work.display(), "worker"], overlay, drop)?
-  if check.code != 0 { return Err(failed(f"model-check failed ({check.code}): {check.out}{check.err}")) }
-  let checked = json.decode(check.out)?.require(Map[Any])?
-  expect(json.get(checked, ["fx"], null) == null, f"the worker routes keep FX: {json.encode(checked)?}")?
-  expect(json.get(checked, ["fx_gateway"], null) == null, f"the worker routes keep FX gateway: {json.encode(checked)?}")?
-  expect(json.get(checked, ["codex"], null) == null, f"the worker routes keep Codex: {json.encode(checked)?}")?
-  expect(json.get(checked, ["pi_fallback"], null) == null, f"the worker routes keep Pi: {json.encode(checked)?}")?
-  # The shipped route order ranks the retained direct OpenAI API-credit route first; without a direct key it is
-  # unavailable and the admitted worker falls through to the XFX opencode-go route.
-  same("the primary route backend", at(checked, ["primary", "backend"]), "pi")?
-  same("the primary route availability", at(checked, ["primary", "available"]), "false")?
-  same("the direct api route backend", at(checked, ["direct_api", "backend"]), "pi")?
-  same("the fallback route backend", at(checked, ["fallback", "backend"]), "xfx")?
-  same("the xfx route backend", at(checked, ["xfx", "backend"]), "xfx")?
-  same("the xfx route model", at(checked, ["xfx", "model"]), MODEL)?
-  same("the xfx route availability", at(checked, ["xfx", "available"]), "true")?
-
-  let started = bridge(checkout, repository, ["start", work.display(), "Lane", "worker", scope_path.display(), brief_path.display()], overlay, drop)?
-  if started.code != 0 { return Err(failed(f"worker start failed ({started.code}): {started.out}{started.err}")) }
-  let admission = json.decode(started.out)?.require(Map[Any])?
-  same("the worker admission status", at(admission, ["status"]), "admitted")?
-  let id = at(admission, ["session_id"])
-  expect(SESSION_ID.matches(id), f"session id: {id}")?
-  let record_path = state / f"{id}.json"
-  let status1 = wait_terminal(checkout, repository, id, overlay, drop)?
-  same("turn 1 state", at(status1, ["state"]), "succeeded")?
-  same("turn 1 acceptance", at(status1, ["acceptance_claim"]), "met")?
-  same("turn 1 backend", at(status1, ["backend"]), "xfx")?
-  same("turn 1 commits", at(status1, ["commits_since_base"]), "1")?
-  same("turn 1 changed paths", at(status1, ["changed_paths"]), "[\"src/replacement.txt\"]")?
-  let record1 = json.read(record_path)?.require(Map[Any])?
-  same("the plan kind", at(record1, ["plan", "kind"]), "xfx-fallback")?
-  same("the plan provider", at(record1, ["plan", "xfx", "provider"]), PROVIDER)?
-  same("the plan model", at(record1, ["plan", "xfx", "model"]), MODEL)?
-  same("the plan effort", at(record1, ["plan", "xfx", "effort"]), "high")?
-  same("the plan runtime", at(record1, ["plan", "xfx", "runtimeVersion"]), RUNTIME)?
-  same("the record tier", at(record1, ["tier"]), "worker")?
-  same("the record cwd", at(record1, ["cwd"]), work.display())?
-  let output1 = at(record1, ["execution", "run", "output"])
-  expect(output1.starts_with(state.display() + "/"), f"the turn 1 output is outside the bridge state: {output1}")?
-  let receipt1 = json.read(fp"{output1}")?.require(Map[Any])?
-  same("turn 1 receipt reason", at(receipt1, ["reason"]), "end_turn")?
-  same("turn 1 receipt termination", at(receipt1, ["termination"]), "verified")?
-  same("turn 1 usage source", at(receipt1, ["usage_source"]), "receipt")?
-  same("turn 1 inclusive usage", json.encode(json.get(receipt1, ["inclusive_usage"], null))?, "null")?
-  same("turn 1 receipt input", at(receipt1, ["usage", "inputTokens"]), "300")?
-  same("turn 1 receipt output", at(receipt1, ["usage", "outputTokens"]), "30")?
-  same("turn 1 receipt total", at(receipt1, ["usage", "totalTokens"]), "330")?
-  expect(json.get(receipt1, ["permission_requests"], 0) == 1, f"the turn 1 shell permission request count: {at(receipt1, ["permission_requests"])}")?
+  let ran1 = xsh_test.exec([@xfx_argv, "--", "turn one: commit src/replacement.txt"], work, overlay: native_overlay, drop: native_drop, limit: 320s)?
+  if ran1.code != 0 { return Err(failed(f"turn 1 xfx ask failed ({ran1.code}): {ran1.out}{ran1.err}")) }
+  let receipt1 = json.decode(ran1.out.trim())?.require(Map[Any])?
+  same("turn 1 receipt exit", at(receipt1, ["exit_code"]), "0")?
+  same("turn 1 receipt output", at(receipt1, ["final_output"]), "PROOF RECORD: committed src/replacement.txt.\nACCEPTANCE: met")?
   let xfx_session = at(receipt1, ["session_id"])
-  expect(XD_SESSION.matches(xfx_session), f"the ACP session id: {xfx_session}")?
-  let job1 = json.read(fp"{output1}.job.json")?.require(Map[Any])?
-  let fx_home = fp"{at(job1, ["fxHome"])}"
-  expect(at(job1, ["fxHome"]).starts_with(state.display() + "/"), f"FX_HOME is outside the bridge state: {at(job1, ["fxHome"])}")?
+  expect(XD_SESSION.matches(xfx_session), f"the xfx session id: {xfx_session}")?
+  same("turn 1 receipt input", at(receipt1, ["usage", "input_tokens"]), "300")?
+  same("turn 1 receipt output tokens", at(receipt1, ["usage", "output_tokens"]), "30")?
   same("the committed subject", bridge_checkout.git(work, ["log", "-1", "--format=%s"])?, "feat: prove the replacement worker commit")?
   same("the committed file", (work / "src/replacement.txt").read_text() ?? "", "replacement worker proof\n")?
-  let lease = state / f".active-worktree-{bytes.from_text(work.display()).sha256().hex()}"
-  expect(!(lease.exists() ?? false), "the ended worker retained its worktree lease")?
-  expect(!((home / ".local/state/xfx/sessions").exists() ?? false), "the worker wrote an XFX compact store instead of its scoped FX_HOME")?
+  expect(!((home / ".local/state/xfx/sessions").exists() ?? false), "the native ask wrote an XFX compact store instead of its scoped FX_HOME")?
   let log_path = fx_home / f"sessions/v2/{xfx_session}/log.jsonl"
-  expect(log_path.exists() ?? false, f"the worker journal is missing: {log_path}")?
+  expect(log_path.exists() ?? false, f"the xfx journal is missing: {log_path}")?
   same("the sealed segments after turn 1", json.encode(sealed_names(fx_home, xfx_session)?)?, "[]")?
 
-  # The resumed turn records the worker prompt, so its byte length fixes how large the pending record of a
-  # resumed turn is; the turn 2 reply inflates the active segment so turn 3's settled pending record rolls it.
-  var prompt1_bytes = 0
-  for entry in log_lines(log_path)? {
-    if at(entry, ["kind"]) == "turn_pending" and prompt1_bytes == 0 {
-      let messages = json.get(entry, ["messages"], []).require(List[Any])?
-      if messages.len() > 0 {
-        let last = messages[messages.len() - 1]
-        prompt1_bytes = at(last, ["content"]).byte_len()
-      }
-    }
-  }
-  expect(prompt1_bytes > 0, "the turn 1 pending record carries no prompt")?
+  # Turn 2 resumes the same session. The resumed prompt fixes how large the pending record is; the turn 2 reply
+  # inflates the active segment so turn 3's settled pending record rolls it into segments/000001.jsonl.
+  let summary_prefix_bytes = "Conversation summary (compacted context):\n".byte_len()
   let feedback2_prefix = "feedback one: confirm the committed replacement proof. "
   let feedback2 = feedback2_prefix + "a".repeat(30000 - feedback2_prefix.byte_len())?
-  let feedback2_path = inputs / "feedback2.txt"
-  feedback2_path.write(feedback2, mode: 0o600)?
-  let prompt2_bytes = prompt1_bytes + 1 + LEAD.byte_len() + feedback2.byte_len()
-  let summary_prefix_bytes = "Conversation summary (compacted context):\n".byte_len()
-  let p2_est = summary_prefix_bytes + SUMMARY_TEXT.byte_len() + prompt2_bytes + 300
+  let p2_est = summary_prefix_bytes + SUMMARY_TEXT.byte_len() + feedback2.byte_len() + 1000
+  let compact_est = SUMMARY_TEXT.byte_len() + 800
   let active1 = fs.stat(log_path, follow_symlinks: false)?.size ?? 0
   let target2 = MAX_LOG - 2 * p2_est + 24000
-  let compact_est = SUMMARY_TEXT.byte_len() + 600
-  let reply2_bytes = target2 - active1 - compact_est - p2_est - (p2_est + 400)
+  let reply2_bytes = target2 - active1 - compact_est - p2_est - (p2_est + 1000)
   expect(reply2_bytes > 1000 and reply2_bytes < 600000, f"the computed turn 2 reply length is out of range: {reply2_bytes}")?
   let plan2 = "[" + turn1_tool + "," + turn1_final + "," + json.encode({kind: "repeat", fill: "R", count: reply2_bytes, suffix: "\nACCEPTANCE: met", inputs: 60, outputs: 6})? + "]"
   plan_path.write(plan2, mode: 0o600)?
-
-  let resumed2 = bridge(checkout, repository, ["resume", repository.display(), id, feedback2_path.display()], overlay, drop)?
-  if resumed2.code != 0 { return Err(failed(f"the turn 2 resume failed ({resumed2.code}): {resumed2.out}{resumed2.err}")) }
-  let status2 = wait_terminal(checkout, repository, id, overlay, drop)?
-  same("turn 2 state", at(status2, ["state"]), "succeeded")?
-  same("turn 2 acceptance", at(status2, ["acceptance_claim"]), "met")?
-  let record2 = json.read(record_path)?.require(Map[Any])?
-  let output2 = at(record2, ["execution", "run", "output"])
-  expect(output2 != output1, "the turn 2 receipt reused the turn 1 output")?
-  let receipt2 = json.read(fp"{output2}")?.require(Map[Any])?
-  same("turn 2 receipt reason", at(receipt2, ["reason"]), "end_turn")?
-  same("turn 2 receipt termination", at(receipt2, ["termination"]), "verified")?
+  let ran2 = xsh_test.exec([@xfx_argv, "--resume", xfx_session, "--", feedback2], work, overlay: native_overlay, drop: native_drop, limit: 320s)?
+  if ran2.code != 0 { return Err(failed(f"turn 2 xfx ask failed ({ran2.code}): {ran2.out}{ran2.err}")) }
+  let receipt2 = json.decode(ran2.out.trim())?.require(Map[Any])?
+  same("turn 2 receipt exit", at(receipt2, ["exit_code"]), "0")?
   same("turn 2 receipt session", at(receipt2, ["session_id"]), xfx_session)?
-  same("turn 2 receipt input", at(receipt2, ["usage", "inputTokens"]), "100")?
-  same("turn 2 receipt output", at(receipt2, ["usage", "outputTokens"]), "14")?
-  same("turn 2 receipt total", at(receipt2, ["usage", "totalTokens"]), "114")?
+  same("turn 2 receipt input", at(receipt2, ["usage", "input_tokens"]), "100")?
+  same("turn 2 receipt output tokens", at(receipt2, ["usage", "output_tokens"]), "14")?
+  expect(at(receipt2, ["final_output"]).ends_with("\nACCEPTANCE: met"), "turn 2 receipt lacks the acceptance line")?
   same("turn 2 segments", json.encode(sealed_names(fx_home, xfx_session)?)?, "[]")?
   var compacted_rows = 0
   var compaction_record = false
@@ -758,12 +705,9 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
   same_int("the turn 2 observed auxiliary rows", seen2.auxiliary, 0)?
   expect(seen2.compaction_entries == 1 and seen2.summary_entries == 1, f"the turn 2 compaction entries: {seen2.compaction_entries}/{seen2.summary_entries}")?
 
-  # Turn 3 resumes with a same-length feedback so its pending record matches the predicted size, and the
-  # settled pending record now exceeds MAX_LOG with the active segment, sealing segments/000001.jsonl.
+  # Turn 3 resumes with a same-length prompt and the settled record exceeds MAX_LOG with the active segment.
   let feedback3_prefix = "feedback two: seal the replacement journal segment. "
   let feedback3 = feedback3_prefix + "b".repeat(30000 - feedback3_prefix.byte_len())?
-  let feedback3_path = inputs / "feedback3.txt"
-  feedback3_path.write(feedback3, mode: 0o600)?
   let p3_est = p2_est
   let active2 = fs.stat(log_path, follow_symlinks: false)?.size ?? 0
   expect(active2 + compact_est + 2 * p3_est > MAX_LOG,
@@ -772,29 +716,20 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
     json.encode({kind: "repeat", fill: "R", count: reply2_bytes, suffix: "\nACCEPTANCE: met", inputs: 60, outputs: 6})? + "," +
     json.encode({kind: "text", text: "PROOF RECORD: the replacement journal segment is sealed.\nACCEPTANCE: met", inputs: 60, outputs: 6})? + "]"
   plan_path.write(plan3, mode: 0o600)?
-
-  let resume_words = ["resume", repository.display(), id, feedback3_path.display(), "--extend-attempts", "1", "--reason", "the replacement qualification resumes a third turn"]
-  let resumed3 = bridge(checkout, repository, resume_words, overlay, drop)?
-  if resumed3.code != 0 { return Err(failed(f"the turn 3 resume failed ({resumed3.code}): {resumed3.out}{resumed3.err}")) }
-  let status3 = wait_terminal(checkout, repository, id, overlay, drop)?
-  same("turn 3 state", at(status3, ["state"]), "succeeded")?
-  same("turn 3 acceptance", at(status3, ["acceptance_claim"]), "met")?
-  let record3 = json.read(record_path)?.require(Map[Any])?
-  let output3 = at(record3, ["execution", "run", "output"])
-  expect(output3 != output2, "the turn 3 receipt reused the turn 2 output")?
-  let receipt3 = json.read(fp"{output3}")?.require(Map[Any])?
-  same("turn 3 receipt reason", at(receipt3, ["reason"]), "end_turn")?
-  same("turn 3 receipt termination", at(receipt3, ["termination"]), "verified")?
+  let ran3 = xsh_test.exec([@xfx_argv, "--resume", xfx_session, "--", feedback3], work, overlay: native_overlay, drop: native_drop, limit: 320s)?
+  if ran3.code != 0 { return Err(failed(f"turn 3 xfx ask failed ({ran3.code}): {ran3.out}{ran3.err}")) }
+  let receipt3 = json.decode(ran3.out.trim())?.require(Map[Any])?
+  same("turn 3 receipt exit", at(receipt3, ["exit_code"]), "0")?
   same("turn 3 receipt session", at(receipt3, ["session_id"]), xfx_session)?
-  same("turn 3 receipt input", at(receipt3, ["usage", "inputTokens"]), "100")?
-  same("turn 3 receipt output", at(receipt3, ["usage", "outputTokens"]), "14")?
-  same("turn 3 receipt total", at(receipt3, ["usage", "totalTokens"]), "114")?
+  same("turn 3 receipt output", at(receipt3, ["final_output"]), "PROOF RECORD: the replacement journal segment is sealed.\nACCEPTANCE: met")?
+  same("turn 3 receipt input", at(receipt3, ["usage", "input_tokens"]), "100")?
+  same("turn 3 receipt output tokens", at(receipt3, ["usage", "output_tokens"]), "14")?
   same("the sealed segments", json.encode(sealed_names(fx_home, xfx_session)?)?, "[\"000001.jsonl\"]")?
   let active_bytes = fs.stat(log_path, follow_symlinks: false)?.size ?? 0
   expect(active_bytes > 0 and active_bytes <= MAX_LOG, f"the active segment is {active_bytes} bytes")?
   let sealed_bytes = fs.stat(fx_home / f"sessions/v2/{xfx_session}/segments/000001.jsonl", follow_symlinks: false)?.size ?? 0
   expect(sealed_bytes > 0 and sealed_bytes <= MAX_LOG, f"the sealed segment is {sealed_bytes} bytes")?
-  expect(!(lease.exists() ?? false), "the resumed worker retained its worktree lease")?
+  expect(!((home / ".local/state/xfx/sessions").exists() ?? false), "the native ask left a compact store")?
 
   let raw = raw_usage(fx_home, xfx_session)?
   same_int("the raw prompt total", raw.prompt, 500)?
@@ -883,8 +818,6 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
   same("the production bridge journal", production_after.join("\n"), production_before.join("\n"))?
   same("the source policy", (repo / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex(), policy_before)?
   same("the source harnesses.json", (repo / "harnesses.json").read_bytes()?.sha256().hex(), harnesses_before)?
-  let final_status = wait_terminal(checkout, repository, id, overlay, drop)?
-  same("the worker status after the run", at(final_status, ["state"]), "succeeded")?
 
   var source_map: Map[Any] = {}
   var isolated_map: Map[Any] = {}
@@ -893,16 +826,16 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
     isolated_map[name] = switch_copy(isolated, name)
   }
   let sealed = sealed_names(fx_home, xfx_session)?
-  let turn1_usage_text = f"{at(receipt1, ["usage", "inputTokens"])}/{at(receipt1, ["usage", "outputTokens"])}"
-  let turn2_usage_text = f"{at(receipt2, ["usage", "inputTokens"])}/{at(receipt2, ["usage", "outputTokens"])}"
-  let turn3_usage_text = f"{at(receipt3, ["usage", "inputTokens"])}/{at(receipt3, ["usage", "outputTokens"])}"
+  let turn1_usage_text = f"{at(receipt1, ["usage", "input_tokens"])}/{at(receipt1, ["usage", "output_tokens"])}"
+  let turn2_usage_text = f"{at(receipt2, ["usage", "input_tokens"])}/{at(receipt2, ["usage", "output_tokens"])}"
+  let turn3_usage_text = f"{at(receipt3, ["usage", "input_tokens"])}/{at(receipt3, ["usage", "output_tokens"])}"
   let summary: Map[Any] = {
     fixture: "xfx-replacement", namespace: ns.display(), home: home.display(), repository: repository.display(),
     worktree: work.display(), xd_worktree: work2.display(),
     source_switches: source_map, isolated_switches: isolated_map,
     archive_target: target, archive_size: xfx_size, archive_sha256: xfx_digest, runtime: RUNTIME,
-    worker_session: id, xfx_session: xfx_session, fx_home: fx_home.display(),
-    plan_kind: at(record1, ["plan", "kind"]), primary_backend: at(checked, ["primary", "backend"]),
+    xfx_session: xfx_session, fx_home: fx_home.display(),
+    plan_kind: at(xd_record, ["plan", "kind"]), primary_backend: at(checked, ["primary", "backend"]),
     fallback_backend: at(checked, ["fallback", "backend"]), primary_available: at(checked, ["primary", "available"]),
     turn1_usage: turn1_usage_text, turn2_usage: turn2_usage_text, turn3_usage: turn3_usage_text,
     usage_rows_primary: raw.primary, usage_rows_compaction: raw.compaction, usage_rows_auxiliary: raw.auxiliary,
@@ -916,7 +849,6 @@ exec '{repo}/dotfiles/base/.local/bin/agent-mail' "$@"
     trap_log_absent: true, trap_resolution: resolved.out.trim(), worker_path: worker_path,
     xd_session: xd_session, xd_worker_session: xd_id, xd_generation: xd_generation, xd_drive_generation: drive_generation,
     xd_status: "done", xd_store: xd_store.display(),
-    receipt_turn1: output1, receipt_turn2: output2, receipt_turn3: output3,
     lease_released: true, production_journal_unchanged: true, source_checkout_unchanged: true,
     harnesses_sha256: harnesses_before, policy_sha256: policy_before,
   }
