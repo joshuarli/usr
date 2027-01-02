@@ -18,6 +18,8 @@ Start every audit by tracing a real task from intent to verified outcome. Where 
 - `/audit-jstack`: the whole loop over the agent system in `~/usr`. Stages 2 and 3 cover the sessions across hosts, harnesses and repos since the last completed audit. Start them with [Code Mode and CLI evidence](references/sessions.md#code-mode-and-cli-evidence).
 - `/audit-jstack <repo>`: stages 3, 4 and 6 for that repository, from its history, reviews and sessions since the last completed audit, plus its `AGENTS.md` chain and repo-local skills.
 
+- `/audit-jstack orchestration`: stage 2 for how agents were run, with [Orchestration evidence](references/orchestration.md). Use it before and after changing a delegation runtime, and to compare two.
+
 **Window.** The window starts at the UTC time in `~/.local/state/audit-jstack/last-audit` on the auditing host, or 7 days ago when that file is absent, and ends when stage 2 starts reading sessions. Take the end once, before the first read, and use it on every host. After delivering the report, write that end to the file (`date -u +%Y-%m-%dT%H:%M:%SZ` format, one line), so a session that changed while the audit ran falls in the next window.
 
 Sessions live on every fleet host, not only this one. Stages 2 and 3 cover each host in the `hosts` map of `~/usr/tailscale/policy.json`, reached read-only over `ssh`; [sessions](references/sessions.md#fleet-hosts) says how. Name any host that was unreachable or had no sessions in the window.
@@ -33,7 +35,7 @@ Start cheap and deepen only where evidence warrants. The first pass is an invent
 ## Stages
 
 1. **Instruction audit.** Contradictions, rules without one owner, restated enforcement, procedures that belong in tooling, bloat, misplacement, unclear wording, and imprecise descriptions. Read [instructions](references/instructions.md).
-2. **Empirical evaluation.** Trace Code Mode opportunities, token costs and friction using [sessions](references/sessions.md). Judge skills, delegation, qualification and custom tools by what they contributed to the outcome.
+2. **Empirical evaluation.** Trace Code Mode opportunities, token costs and friction using [sessions](references/sessions.md). Judge skills, delegation, qualification and custom tools by what they contributed to the outcome, and coordination by [orchestration evidence](references/orchestration.md).
 3. **Recurring failures.** Group the mistakes agents repeat, from user corrections in sessions, fix and revert commits, review comments, and workaround comments. A class counts once it has happened twice. Read [failures](references/failures.md).
 4. **Enforcement.** Fix each class at the highest level that works: architecture, then types, then a lint or check, then a behavior test, then documentation. Read [failures](references/failures.md).
 5. **Consolidation.** Merge skills that always load together or share an owner, demote or delete skills sessions never needed, retire rules a new guard made redundant, and delete the old way an agent would copy.
