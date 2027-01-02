@@ -688,9 +688,20 @@ export proc show_xd(task_view: XdTaskView) -> Result[Unit, Error] {
   io.write_stdout(lines.join(separator: "\n") + "\n")
 }
 
-proc stat_kind(path: Path) -> Result[Str?, Error] {
+## The filesystem entry kinds the readers distinguish; other kinds become EntryOther.
+export enum EntryKind: Str { EntryFile = "file", EntryDir = "dir", EntrySymlink = "symlink", EntryOther = "other" }
+
+## Parse one fs.stat kind into the closed set the readers distinguish.
+export pure parse_entry_kind(kind: Str) -> EntryKind {
+  match kind.require(EntryKind) {
+    Ok(found) => found,
+    Err(_) => EntryOther,
+  }
+}
+
+proc stat_kind(path: Path) -> Result[EntryKind?, Error] {
   match fs.stat(path) {
-    Ok(info) => Ok(info.kind),
+    Ok(info) => Ok(parse_entry_kind(info.kind)),
     Err(failure) => {
       if failure.errno == 2 or failure.errno == 20 { return Ok(null) }
       Err(failed(f"cannot inspect {path.display()}: {failure.message}"))
@@ -703,9 +714,9 @@ export proc has_session(root: Path, identifier: Str) -> Result[Bool, Error] {
   let places = roots(root)
   for base in [places.xfx, places.legacy] {
     let directory = base / f"sessions/v2/{identifier}"
-    if stat_kind(directory / "checkpoint.json")? == "file" { return Ok(true) }
-    if stat_kind(directory / "log.jsonl")? == "file" { return Ok(true) }
-    if stat_kind(directory / "segments")? == "dir" { return Ok(true) }
+    if let kind = stat_kind(directory / "checkpoint.json")? { if kind == EntryFile { return Ok(true) } }
+    if let kind = stat_kind(directory / "log.jsonl")? { if kind == EntryFile { return Ok(true) } }
+    if let kind = stat_kind(directory / "segments")? { if kind == EntryDir { return Ok(true) } }
   }
   Ok(false)
 }

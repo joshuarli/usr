@@ -577,6 +577,17 @@ proc case_records() -> Result[Unit, Error] {
   leave(override_client)
 }
 
+proc fake_xd(root: Path, observe_lines: List[Str], show_text: Str) -> Result[Unit, Error] {
+  root.mkdir(parents: true)?
+  var script = "if args[0] == \"observe\" {\n"
+  for line in observe_lines { script += f"  print {json.encode(line)?}\n" }
+  script += "} else {\n"
+  script += f"  print {json.encode(show_text)?}\n"
+  script += "}\n"
+  (root / "xd.xsh").write(script, mode: 0o600)?
+  Ok(())
+}
+
 proc case_errors() -> Result[Unit, Error] {
   let client = start_client(workspace, adapter_env, DROP_ENV)?
   defer { let _ = client.child.cancel(signal: "KILL", kill_after: 1s) }
@@ -684,7 +695,35 @@ proc case_errors() -> Result[Unit, Error] {
   let foreign_state = start_client(workspace, adapter_env.set("XD_SRC", foreign_state_xd.display()), DROP_ENV)?
   defer { let _ = foreign_state.child.cancel(signal: "KILL", kill_after: 1s) }
   fails("foreign xd state version", call(foreign_state, 49, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "field checkpoint has foreign version 2")?
-  leave(foreign_state)
+  leave(foreign_state)?
+
+  let non_object_xd = temp / "non-object-xd"
+  fake_xd(non_object_xd, ["[1, 2]"], "\"oops\"")?
+  let non_object = start_client(workspace, adapter_env.set("XD_SRC", non_object_xd.display()), DROP_ENV)?
+  defer { let _ = non_object.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("non-object xd observe line", call(non_object, 50, "worker_list", {cwd: workspace.display()})?, "line 1: expected an object")?
+  leave(non_object)?
+
+  let blank_id_xd = temp / "blank-id-xd"
+  fake_xd(blank_id_xd, [json.encode({task_id: ""})?], "{}")?
+  let blank_id = start_client(workspace, adapter_env.set("XD_SRC", blank_id_xd.display()), DROP_ENV)?
+  defer { let _ = blank_id.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("empty xd task id", call(blank_id, 51, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "empty task_id")?
+  leave(blank_id)?
+
+  let both_xd = temp / "both-state-xd"
+  let both_task = f"{lease1}/w1"
+  let both_element: Map[Any] = {task_id: both_task, kind: "xd.worker", version: 1, phase: "done", verdict: "completed",
+    wake_reason: null, waiting: {signals: [], children: [], deadline: null, parked: false},
+    recovery: {attempts: 1, restarts: 0, generation: 1, fence: 1}, effects: [], revision: 2, checkpoint_digest: null}
+  let both_show: Map[Any] = {task: {id: both_task, kind: "xd.worker", version: 1, phase: "done", verdict: "completed",
+    checkpoint: json.encode({v: 1, phase: "running", pid: 1, start: 1, log: "l", exit: "e", poll_ms: 1000, since: 1, log_bytes: 0, rss_bytes: null, cpu_ms: null, note: null})?,
+    value: json.encode({v: 1, phase: "exited", pid: 1, start: 1, exit: 0, log_bytes: 0, rss_bytes: null, cpu_ms: null})?}, effects: []}
+  fake_xd(both_xd, [json.encode(both_element)?], json.encode(both_show)?)?
+  let both_state = start_client(workspace, adapter_env.set("XD_SRC", both_xd.display()), DROP_ENV)?
+  defer { let _ = both_state.child.cancel(signal: "KILL", kill_after: 1s) }
+  fails("both checkpoint and outcome", call(both_state, 52, "worker_status", {cwd: workspace.display(), session_id: CHILD_ONE})?, "both a checkpoint and an outcome")?
+  leave(both_state)
 }
 
 proc case_bridge_free() -> Result[Unit, Error] {

@@ -161,13 +161,18 @@ type WorkerCheckpoint = {
   phase: WorkerPhase, pid: Int?, start: Int?, log: Str, exit: Str, poll_ms: Int, since: Int, log_bytes: Int,
   rss_bytes: Int?, cpu_ms: Int?, note: Str?,
 }
-type WorkerOutcome = {
-  phase: WorkerPhase, pid: Int?, start: Int?, exit: Int?, log_bytes: Int?, rss_bytes: Int?, cpu_ms: Int?,
-  stopped: Bool?, gone: Bool?, reused: Bool?, note: Str?,
+type ExitedOutcome = {pid: Int?, start: Int?, exit: Int?, log_bytes: Int?, rss_bytes: Int?, cpu_ms: Int?}
+type StoppedOutcome = {pid: Int?, start: Int?, stopped: Bool, gone: Bool, reused: Bool, log_bytes: Int?, note: Str?}
+type EndedOutcome = {pid: Int?, start: Int?, exit: Int?, log_bytes: Int?, note: Str?}
+enum WorkerOutcome {
+  OutcomeExited(ExitedOutcome),
+  OutcomeStopped(StoppedOutcome),
+  OutcomeFailed(EndedOutcome),
+  OutcomeCancelled(EndedOutcome),
 }
 type LeaseCheckpoint = {
-  state: LeaseState, epoch: Int, holder: Str?, target: Str?, base: Str?, writable: List[Str], branch: Str?,
-  claimed_at: Int?, refused: Str?,
+  state: LeaseState, epoch: Int, awaiting: Int, holder: Str?, target: Str?, base: Str?, writable: List[Str],
+  branch: Str?, claimed_at: Int?, refused: Str?,
 }
 type LeaseOutcome = {epoch: Int, holder: Str?, target: Str?, base: Str?, branch: Str?}
 type WorkerRecord = {
@@ -188,6 +193,7 @@ type LeaseRecord = {
   verdict: Verdict?,
   state: LeaseState?,
   epoch: Int?,
+  awaiting: Int?,
   holder: Str?,
   target: Str?,
   base: Str?,
@@ -288,7 +294,7 @@ proc source_map(places: Places, store: Path) -> Map[Any] {
 
 proc child_store(places: Places) -> Result[Path, Error] {
   let base = places.fx_home / "sessions/v2"
-  if !(is_kind(base, "dir")?) {
+  if !(is_kind(base, observe.EntryDir)?) {
     return Err(missing("FX_HOME session store", base.display(), "set FX_HOME"))
   }
   Ok(base)
@@ -296,15 +302,15 @@ proc child_store(places: Places) -> Result[Path, Error] {
 
 proc xd_store_of(places: Places) -> Result[Path, Error] {
   let store = if let given = text_env("XFX_XD_STORE") { fp"{given}" } else { places.xd_state / "fleet.sqlite" }
-  if !(is_kind(store, "file")?) {
+  if !(is_kind(store, observe.EntryFile)?) {
     return Err(missing("XD store", store.display(), "set XFX_XD_STORE or XD_STATE_HOME"))
   }
   Ok(store)
 }
 
-proc kind_of(path: Path) -> Result[Str?, Error] {
+proc kind_of(path: Path) -> Result[observe.EntryKind?, Error] {
   match fs.stat(path) {
-    Ok(info) => Ok(info.kind),
+    Ok(info) => Ok(observe.parse_entry_kind(info.kind)),
     Err(failure) => {
       if failure.errno == 2 or failure.errno == 20 { return Ok(null) }
       Err(dependency("filesystem", f"{path.display()}: {failure.message}"))
@@ -312,7 +318,7 @@ proc kind_of(path: Path) -> Result[Str?, Error] {
   }
 }
 
-proc is_kind(path: Path, kind: Str) -> Result[Bool, Error] {
+proc is_kind(path: Path, kind: observe.EntryKind) -> Result[Bool, Error] {
   guard let found = kind_of(path)? else { return Ok(false) }
   Ok(found == kind)
 }
@@ -320,7 +326,7 @@ proc is_kind(path: Path, kind: Str) -> Result[Bool, Error] {
 proc xd_of() -> Result[Xd, Error] {
   if let src = text_env("XD_SRC") {
     let script = Path(src) / "xd.xsh"
-    if !(is_kind(script, "file")?) {
+    if !(is_kind(script, observe.EntryFile)?) {
       return Err(missing("XD_SRC xd.xsh", script.display(), "point XD_SRC at the XD checkout"))
     }
     return Ok(Xd(src: src, script: script.display()))
@@ -516,14 +522,14 @@ proc parse_xd_task(fields: Map[Any], at: At) -> Result[XdTask, Error] {
   Ok(XdTask(task_id:, kind:, phase:, verdict:, effects:))
 }
 
-# Raw task objects from `xd.xsh observe`; each is validated only when a child names it.
-proc xd_observe(xd: Xd, store: Path) -> Result[List[Map[Any]], Error] {
+# Decode only the named tasks from `xd.xsh observe`; other tasks in the store are not inspected.
+proc xd_observe(xd: Xd, store: Path, wanted: List[Str]) -> Result[List[XdTask], Error] {
   let captured = run_xd(xd, ["observe", store.display(), "--jsonl"])?
   if !captured.ok {
     let detail = captured.err.trim()
     return Err(dependency("xd.xsh observe", if detail != "" { detail } else { "exit status nonzero" }))
   }
-  var elements: List[Map[Any]] = []
+  var tasks: List[XdTask] = []
   var line_number = 0
   for line in captured.out.split("\n") {
     let trimmed = line.trim()
@@ -537,12 +543,13 @@ proc xd_observe(xd: Xd, store: Path) -> Result[List[Map[Any]], Error] {
       return Err(corrupt("XD observe output", store.display(), f"line {line_number}: expected an object"))
     }
     let line_at = At(resource: "XD observe output", path: f"{store.display()}#{line_number}")
-    if field_text(line_at, fields, "task_id")? == "" {
-      return Err(corrupt_at(line_at, "empty task_id"))
-    }
-    elements += [fields]
+    let task_id = field_text(line_at, fields, "task_id")?
+    if task_id == "" { return Err(corrupt_at(line_at, "empty task_id")) }
+    if task_id not in wanted { continue }
+    if find_task(tasks, task_id) != null { return Err(corrupt_at(line_at, f"duplicate task {task_id}")) }
+    tasks += [parse_xd_task(fields, line_at)?]
   }
-  Ok(elements)
+  Ok(tasks)
 }
 
 proc decode_state(at: At, row: Map[Any], field: Str) -> Result[Map[Any]?, Error] {
@@ -608,9 +615,9 @@ proc xd_show(xd: Xd, store: Path, task: Str, expected: XdKind) -> Result[ShowRow
   decode_show(fields, task, expected, at)
 }
 
-proc find_task(elements: List[Map[Any]], task: Str) -> Map[Any]? {
-  for element in elements {
-    if view.text_member(element, "task_id") == task { return element }
+proc find_task(tasks: List[XdTask], task: Str) -> XdTask? {
+  for element in tasks {
+    if element.task_id == task { return element }
   }
   null
 }
@@ -642,23 +649,23 @@ proc parse_worker_checkpoint(at: At, state: Map[Any]) -> Result[WorkerCheckpoint
 proc parse_worker_outcome(at: At, state: Map[Any]) -> Result[WorkerOutcome, Error] {
   let phase = worker_phase(at, state, "phase")?
   match phase {
-    WorkerExited => {
-      Ok(WorkerOutcome(phase:, pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
-        exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
-        rss_bytes: maybe_int(at, state, "rss_bytes")?, cpu_ms: maybe_int(at, state, "cpu_ms")?,
-        stopped: null, gone: null, reused: null, note: null))
-    }
-    WorkerStopped => {
-      Ok(WorkerOutcome(phase:, pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
-        exit: null, log_bytes: maybe_int(at, state, "log_bytes")?, rss_bytes: null, cpu_ms: null,
-        stopped: field_bool(at, state, "stopped")?, gone: field_bool(at, state, "gone")?,
-        reused: field_bool(at, state, "reused")?, note: maybe_text(at, state, "note")?))
-    }
-    WorkerFailed | WorkerCancelled => {
-      Ok(WorkerOutcome(phase:, pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
-        exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?, rss_bytes: null,
-        cpu_ms: null, stopped: null, gone: null, reused: null, note: maybe_text(at, state, "note")?))
-    }
+    WorkerExited => Ok(OutcomeExited(ExitedOutcome(
+      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
+      exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
+      rss_bytes: maybe_int(at, state, "rss_bytes")?, cpu_ms: maybe_int(at, state, "cpu_ms")?))),
+    WorkerStopped => Ok(OutcomeStopped(StoppedOutcome(
+      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
+      stopped: field_bool(at, state, "stopped")?, gone: field_bool(at, state, "gone")?,
+      reused: field_bool(at, state, "reused")?, log_bytes: maybe_int(at, state, "log_bytes")?,
+      note: maybe_text(at, state, "note")?))),
+    WorkerFailed => Ok(OutcomeFailed(EndedOutcome(
+      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
+      exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
+      note: maybe_text(at, state, "note")?))),
+    WorkerCancelled => Ok(OutcomeCancelled(EndedOutcome(
+      pid: maybe_int(at, state, "pid")?, start: maybe_int(at, state, "start")?,
+      exit: maybe_int(at, state, "exit")?, log_bytes: maybe_int(at, state, "log_bytes")?,
+      note: maybe_text(at, state, "note")?))),
     else => Err(corrupt_at(at, f"worker outcome phase {f"{phase}"} is not terminal")),
   }
 }
@@ -669,10 +676,10 @@ proc parse_lease_checkpoint(at: At, state: Map[Any]) -> Result[LeaseCheckpoint, 
     Ok(found) => found,
     Err(_) => { return Err(corrupt_at(at, f"field state has unknown lease state {state_text}")) },
   }
-  let _ = field_int(at, state, "awaiting")?
   Ok(LeaseCheckpoint(
     state: lease_state,
     epoch: field_int(at, state, "epoch")?,
+    awaiting: field_int(at, state, "awaiting")?,
     holder: field_text_or_null(at, state, "holder")?,
     target: field_text_or_null(at, state, "target")?,
     base: field_text_or_null(at, state, "base")?,
@@ -713,11 +720,16 @@ proc worker_record_of(element: XdTask, show: ShowRow, at: At) -> Result[WorkerRe
     start = state.start
   }
   if let value = show.value {
-    let outcome = parse_worker_outcome(at, value)?
-    phase = outcome.phase
-    pid = outcome.pid
-    start = outcome.start
-    exit = outcome.exit
+    match parse_worker_outcome(at, value)? {
+      OutcomeExited(found) => {
+        phase = WorkerExited; pid = found.pid; start = found.start; exit = found.exit
+      }
+      OutcomeStopped(found) => {
+        phase = WorkerStopped; pid = found.pid; start = found.start; exit = null
+      }
+      OutcomeFailed(found) => { phase = WorkerFailed; pid = found.pid; start = found.start; exit = found.exit }
+      OutcomeCancelled(found) => { phase = WorkerCancelled; pid = found.pid; start = found.start; exit = found.exit }
+    }
   }
   Ok(WorkerRecord(
     task_id: element.task_id,
@@ -738,6 +750,7 @@ proc lease_record_of(element: XdTask, show: ShowRow, at: At) -> Result[LeaseReco
   }
   var state_name: LeaseState? = null
   var epoch: Int? = null
+  var awaiting: Int? = null
   var holder: Str? = null
   var target: Str? = null
   var base: Str? = null
@@ -749,6 +762,7 @@ proc lease_record_of(element: XdTask, show: ShowRow, at: At) -> Result[LeaseReco
     let state = parse_lease_checkpoint(at, checkpoint)?
     state_name = state.state
     epoch = state.epoch
+    awaiting = state.awaiting
     holder = state.holder
     target = state.target
     base = state.base
@@ -772,6 +786,7 @@ proc lease_record_of(element: XdTask, show: ShowRow, at: At) -> Result[LeaseReco
     verdict: show.verdict,
     state: state_name,
     epoch: epoch,
+    awaiting: awaiting,
     holder: holder,
     target: target,
     base: base,
@@ -791,7 +806,7 @@ proc lease_prefix(worker: Str?) -> Str? {
   parts[0]
 }
 
-proc links_from(elements: List[Map[Any]], xd: Xd, store: Path, record: ChildRecord) -> Result[Links, Error] {
+proc lease_name_of(record: ChildRecord) -> Result[Str?, Error] {
   var lease_name: Str? = record.lease
   if let reference = record.worker {
     guard let prefix = lease_prefix(reference) else {
@@ -799,27 +814,37 @@ proc links_from(elements: List[Map[Any]], xd: Xd, store: Path, record: ChildReco
     }
     if lease_name == null { lease_name = prefix }
   }
+  Ok(lease_name)
+}
+
+proc wanted_tasks(record: ChildRecord) -> Result[List[Str], Error] {
+  if record.worker == null and record.lease_epoch == null { return Ok([]) }
+  var wanted: List[Str] = []
+  if let reference = record.worker { wanted += [reference] }
+  if let name = lease_name_of(record)? { wanted += [name] }
+  Ok(wanted)
+}
+
+proc links_from(tasks: List[XdTask], xd: Xd, store: Path, record: ChildRecord) -> Result[Links, Error] {
   var worker_record: WorkerRecord? = null
   var lease_record: LeaseRecord? = null
   if record.worker != null or record.lease_epoch != null {
     if let reference = record.worker {
-      guard let fields = find_task(elements, reference) else {
+      guard let element = find_task(tasks, reference) else {
         return Err(missing("XD worker record", f"{store.display()}/{reference}", "not found in the XD store"))
       }
       let at = At(resource: "XD worker record", path: f"{store.display()}/{reference}")
-      let element = parse_xd_task(fields, at)?
       if element.kind != XdWorker {
         return Err(corrupt_at(at, f"expected kind xd.worker, got {f"{element.kind}"}"))
       }
       let show = xd_show(xd, store, reference, XdWorker)?
       worker_record = worker_record_of(element, show, at)?
     }
-    if let name = lease_name {
-      guard let fields = find_task(elements, name) else {
+    if let name = lease_name_of(record)? {
+      guard let element = find_task(tasks, name) else {
         return Err(missing("XD lease record", f"{store.display()}/{name}", "not found in the XD store"))
       }
       let at = At(resource: "XD lease record", path: f"{store.display()}/{name}")
-      let element = parse_xd_task(fields, at)?
       if element.kind != XdLease {
         return Err(corrupt_at(at, f"expected kind xd.lease, got {f"{element.kind}"}"))
       }
@@ -831,9 +856,10 @@ proc links_from(elements: List[Map[Any]], xd: Xd, store: Path, record: ChildReco
 }
 
 proc linked_records(xd: Xd, store: Path, record: ChildRecord) -> Result[Links, Error] {
-  if record.worker == null and record.lease_epoch == null { return Ok(Links(lease: null, worker: null)) }
-  let elements = xd_observe(xd, store)?
-  links_from(elements, xd, store, record)
+  let wanted = wanted_tasks(record)?
+  if wanted.is_empty() { return Ok(Links(lease: null, worker: null)) }
+  let tasks = xd_observe(xd, store, wanted)?
+  links_from(tasks, xd, store, record)
 }
 
 proc parse_owner_history(at: At, record: Map[Any]) -> Result[List[OwnerChange], Error] {
@@ -935,7 +961,7 @@ proc child_record(fields: Map[Any], path: Path) -> Result[ChildRecord, Error] {
 
 proc load_child_at(base: Path, id: Str) -> Result[ChildRecord, Error] {
   let path = base / f"{id}/child.json"
-  if !(is_kind(path, "file")?) {
+  if !(is_kind(path, observe.EntryFile)?) {
     return Err(missing("child session", id, f"unknown child session, no record at {path.display()}"))
   }
   let text = match path.read_text() {
@@ -970,7 +996,7 @@ proc list_children(places: Places) -> Result[List[Child], Error] {
   for row in listing {
     if row.kind != "dir" { continue }
     if !SESSION_ID.matches(row.name) { continue }
-    if !(is_kind(base / f"{row.name}/child.json", "file")?) { continue }
+    if !(is_kind(base / f"{row.name}/child.json", observe.EntryFile)?) { continue }
     ids += [row.name]
   }
   var children: List[Child] = []
@@ -1144,13 +1170,18 @@ proc worker_list(arguments: Map[Any]) -> Result[Any, Error] {
   let store = xd_store_of(places)?
   let xd = xd_of()?
   require_xfx()?
-  let elements = xd_observe(xd, store)?
   let children = list_children(places)?
+  var wanted: List[Str] = []
+  for child in children {
+    if child.record.workspace != workspace.display() { continue }
+    for name in wanted_tasks(child.record)? { if !(name in wanted) { wanted += [name] } }
+  }
+  let tasks = if wanted.is_empty() { [] } else { xd_observe(xd, store, wanted)? }
   var workers: List[Any] = []
   for child in children {
     let record = child.record
     if record.workspace != workspace.display() { continue }
-    let links = links_from(elements, xd, store, record)?
+    let links = links_from(tasks, xd, store, record)?
     var worker_phase: WorkerPhase? = null
     var worker_verdict: Verdict? = null
     if let found = links.worker {

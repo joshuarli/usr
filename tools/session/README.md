@@ -308,9 +308,10 @@ checked before any store is opened. Unknown arguments are rejected.
   lease_record, worker, worker_record, source}`. `pending_question` is
   `{id, text, asked_at}` while unanswered and null otherwise. `steers` is the
   recorded `steer_count` and `pending_steers` the queued notes. `lease_record`
-  is `{task_id, kind, phase, verdict, state, epoch, holder, target, base,
-  branch, writable, refused, claimed_at, effects}` from the `xd.lease` record
-  (`state` is `held` or `free`). `worker_record` is `{task_id, kind, phase,
+  is `{task_id, kind, phase, verdict, state, epoch, awaiting, holder, target,
+  base, branch, writable, refused, claimed_at, effects}` from the `xd.lease`
+  record (`state` is `held` or `free`; `awaiting` is the next command key
+  number). `worker_record` is `{task_id, kind, phase,
   task_phase, verdict, pid, start, exit, effects}` from the `xd.worker`
   record: `phase` is the worker state (`running`, `exited`, `stopped`,
   `cancelled`, `failed`), `task_phase` the XD task phase (`ready`,
