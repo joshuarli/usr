@@ -267,10 +267,11 @@ observe it (`succeeded`, `failed`, `cancelled`, `waiting`, `interrupted`,
 `unknown_or_interrupted`, `running`), the lease releases for settled states,
 and `xd-drive` reconciles a crashed or idle task under a new owner
 generation (a concurrent `xd-drive` of a session whose recorded owner is still alive is refused, and `cancel`/`interrupt` refuse an XD lane because the XD store owns cancellation: cancel with `xd.xsh cancel STORE ...` and reconcile with `xd-drive`). Outside observation stays `xd.xsh observe STORE --jsonl` with no
-ownership. The fixture `tools/xfx-adoption-xd/` (`check:xfx-adoption-xd`)
+ownership. With `USR_XD_DELEGATE=1` the same lane consumes XD's durable delegation records instead: the worktree lease is the `xd.lease` record `w_<sha256(cwd)>` claimed with holder, epoch, target, base, writable paths, branch and the scope verdict in one commit (a refused scope leaves it free and creates no lane), the owner is an `xd.worker` child launched detached with a `Once` launch reconciled by identity, polled by deadline, its exit status read from `<log>.exit` and stopped by identity on cancellation; the lease is released when the worker ends at its holder and epoch, `cancel`/`interrupt` mark the worker and turn task cancelled in the store and run the compensated stop, and `xd-drive` reconciles a crashed owner from the store. The fixture `tools/xfx-adoption-xd/` (`check:xfx-adoption-xd`)
 proves default-off refusal, the admitted drive, lease release, concurrent
 claim refusal, `xd-drive`, outside observation and isolation offline with a
-scripted loopback upstream. The XFX D4 fixture
+scripted loopback upstream, plus the `USR_XD_DELEGATE=1` lease and worker
+records, cancellation and crash recovery. The XFX D4 fixture
 `integrations/xd/tests/driver.xsh` prints 28 `D4 ... ok` lines at xfx main
 `912f626` (archives from `c165696`, built on XSH `12ec751eb`) under the shared
 XSH release `12ec751eb` (observed 2026-12-27 under the extracted
