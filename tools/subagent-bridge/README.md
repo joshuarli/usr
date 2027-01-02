@@ -178,6 +178,24 @@ State mapping for durable sessions keeps the bridge's words and attention classe
 
 Snapshots keep the bridge field order and unknown values where XFX records nothing (`tier`, owner fields, tree facts when the worktree is missing), take the title from the prompt (up to 100 characters), set `backend` to `xd` when the child links XD records and `xfx` otherwise, and add `xd_lease` and `xd_worker` objects (or null) from the XD store. Pending questions use the Pi question shape with reason `question`. Campaign acks use the same `$XDG_STATE_HOME/worker-campaign/acked` file and private modes, and acknowledged durable ids are skipped by `campaign wait` but still listed by `campaign list`. Durable reporting is read-only: it never creates `.work/worker-bridge`, never writes a child record or the XD store, and never releases a terminal XD lease (XFX/XD owns that lifecycle). It has no bridge worker process, so the exit 6 resource warning does not apply; stall detection uses the child record's `updated_at` and the XFX journal's modification time, without live descendant-tool inspection.
 
+### Boss CLI adapter
+
+While the `subagent-bridge` switch is off in `harnesses.json`, the
+`subagent-bridge` command still serves Boss's `[workers] command` contract
+(`boss/boss/bridge.xsh`) through the thin XFX/XD adapter
+`tools/session/boss_adapter.xsh` (execute layer `tools/session/boss_command.xsh`,
+helper `tools/session/boss_xfx.xsh`) instead of this bridge engine: `campaign
+list --json`, `campaign ack`, `status`/`cancel`/`reply`/`steer`/`resume` on
+32-hex XFX child ids and a `start` carrying `USR_BRIDGE_PARENT_ID` read and
+mutate XFX child records (`$FX_HOME/sessions/v2/<id>/child.json`) and XD
+`xd.lease`/`xd.worker` records through the installed XFX release's `subagent`
+surface and `xd_delegate_cmd.xsh`, with `.work/worker-bridge` state never
+created. With the switch on, and for legacy `usrw_…` sessions, `campaign wait`
+or plain `campaign list`, the launcher keeps this bridge CLI. The adapter's
+contract and environment are documented in the [session
+README](../../tools/session/README.md#boss-cli-adapter); `check:bridge-boss-contract`
+pins the six Boss-side cases against the pinned XFX release archive.
+
 ## CLI
 
 Identical actions are available to harnesses without MCP:

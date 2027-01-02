@@ -427,6 +427,53 @@ through the adapter's compensating stop, and the resulting records are read
 back through `records-mcp.sh` (`worker_list`, `worker_status`,
 `worker_receipts`) and compared with `xfx observe --json` and the XD store.
 
+## Boss CLI adapter (USR-334)
+
+`tools/session/boss_adapter.xsh` (execute layer `tools/session/boss_command.xsh`,
+XFX-side helper `tools/session/boss_xfx.xsh`) serves Boss's `subagent-bridge`
+CLI contract (`boss/boss/bridge.xsh`) over XFX child records
+(`$FX_HOME/sessions/v2/<id>/child.json`) and XD delegation records
+(`tools/session/xd_records.xsh`) with no bridge engine and no
+`.work/worker-bridge` state. When `harnesses.json` has `subagent-bridge: false`,
+`dotfiles/base/.local/bin/subagent-bridge` dispatches `campaign list --json`,
+`campaign ack`, `status`/`cancel`/`reply`/`steer`/`resume` on 32-hex XFX child
+ids and a `start` carrying `USR_BRIDGE_PARENT_ID` to the adapter; with the
+switch on, and for legacy `usrw_…` recovery, `campaign wait` or plain
+`campaign list`, the legacy bridge CLI stays in front. The adapter reads no
+`harnesses.json` switch.
+
+Reads are durable records only: `campaign list --json` lists each root's XFX
+children (workspace matched by Git common dir) with `id`, `admitting_parent`
+(the child record's `parent`, written from `USR_BRIDGE_PARENT_ID` at `start`),
+`worktree`, `base_revision`, `execution_state`, `attention` and the report
+fields; `status` reads the child record, its linked `xd.lease`/`xd.worker`
+records and the worktree's Git facts (`changed_paths`, `out_of_scope_paths`,
+`commits_since_base`) and answers Boss's `Report` keys. A child that ended with
+its `xd.lease` still held is a held lane (`blocked_admission`,
+`blocked_fallback`, `blocked_partial_work`) that Boss releases with `cancel`.
+`status` reconciles a child that links an XD worker through
+`xd_delegate_cmd.xsh -- status` first (one poll observation and the lease
+release when the worker ended at its holder and epoch), as XFX's own
+`subagent status` does; `campaign list --json` stays read-only like
+`subagent list`.
+
+Mutations call the pinned release's own surfaces: `start`, `reply`, `steer`,
+`resume` and `cancel` run `tools/session/boss_xfx.xsh` under the release's
+`bin/xsh` (`XSH_MODULE_PATH=<install>/src:<install>/modules:<install>/xd`) and
+use `composition.child.perform` / `session.child` (`answer_question`,
+`request_steer`, `cancel`; `start` with `admission` from `SCOPE_JSON_FILE` and
+the tier profile at `$FX_HOME/profiles/<tier>/settings.json`), and `cancel` on
+a held lane releases its XD lease through
+`integrations/xd/src/xd_delegate_cmd.xsh -- release`. The release resolves from
+`XFX_EXEC` (else `xfx` on `PATH`; a sync-managed launcher's `exec
+'<install>/xfx'` target is read). `campaign ack` records ids in
+`$XDG_STATE_HOME/worker-campaign/acked`. The six-case
+`check:bridge-boss-contract` drives the adapter with the pinned XFX release
+archive (`dotfiles/xfx_pin.xsh`, shared with the witness), fixture XFX child
+records and an XD store built through the archive's XD module
+(`tools/xfx-adoption-witness-mcp/make_store.xsh`); no XFX checkout is required.
+Boss's `[workers] command` stays `subagent-bridge`.
+
 ## Bridge retirement: what subagent-bridge still owns (BR-09 residual surface)
 
 The bridge-free witness proves scoped execution, durable leases and supervision,
@@ -483,6 +530,9 @@ Already carried outside the bridge: leases and supervision (XD `xd.lease` and
 `xd.worker`, BR-02..BR-04), the witness execution and ownership handoff (BR-01,
 BR-05, BR-06), provider route fallback (BR-07), the direct OpenAI API-credit
 route (BR-08), receipts and the read-only MCP adapter (BR-11, BR-09 read side),
+the Boss CLI adapter over XFX/XD (`tools/session/boss_adapter.xsh`,
+`tools/session/boss_command.xsh`, `tools/session/boss_xfx.xsh`; BR-09 contract
+side, serving Boss's `subagent-bridge` verbs while the bridge switch is off),
 watch and campaign over the records (BR-10), the Claude hook guard adapter
 (BR-12), historical session readers (BR-13) and host admission (BR-14).
 

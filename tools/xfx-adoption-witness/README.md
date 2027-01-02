@@ -23,7 +23,7 @@ execs the pinned runtime from `bootstrap/xsh-runtime.lock` on `test.xsh`.
 
 ## The archive and its cache
 
-`witness_inputs.xsh` resolves the archive from the repository pin `tools/sync/xfx.pin.json`
+`dotfiles/xfx_pin.xsh` (shared with the Boss CLI contract check) resolves the archive from the repository pin `tools/sync/xfx.pin.json`
 before anything runs: the `assets` entry for this host (`darwin-arm64`, `linux-arm64` or
 `linux-x64`) names the release asset, its size and sha256, and the witness downloads
 `https://github.com/laputa-systems/xfx/releases/download/<tag>/<name>` when the cached copy in
