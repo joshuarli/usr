@@ -5,8 +5,9 @@
 ##! parent session take ownership back through `subagent status/answer/steer/wait/cancel`, and
 ##! reads the durable receipts through the external MCP adapter (`sh tools/session/records-mcp.sh`)
 ##! with no bridge execution engine. The archive ships its own `xd/` module, so no XD checkout is
-##! needed. Prints one PASS line per case and exits non-zero on failure; skips (exit 0 with a
-##! diagnostic) when no packaged archive with `integrations/xd` and `xd/xd.xsh` is present.
+##! needed. Prints one PASS line per case and exits non-zero on failure. The archive is the
+##! pinned XFX release asset for this host from tools/sync/xfx.pin.json, verified against the
+##! pin's size and sha256 and kept under TMPDIR; it must ship `integrations/xd` and `xd/xd.xsh`.
 
 use bytes
 use fs
@@ -1368,12 +1369,12 @@ proc write_settings(fx: Path, port: Int) -> Result[Unit, Error] {
   Ok(())
 }
 
-let discovery = witness_inputs.discover()?
+let source = fp"{args[0]}".resolve()?
+let discovery = witness_inputs.discover(source)?
 if !discovery.ready {
   io.write_stderr(f"skip xfx-adoption-witness: {discovery.reason}\n")?
   exit 0
 }
-let source = fp"{args[0]}".resolve()?
 let scratch = fs.tempdir()?
 defer { scratch.close()? }
 let temp = scratch.host_path()?.resolve()?

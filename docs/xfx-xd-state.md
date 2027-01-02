@@ -466,8 +466,9 @@ an MCP error (`isError: true`).
 The end-to-end bridge-free witness `sh tools/xfx-adoption-witness/test.sh`
 (`check:xfx-adoption-witness`,
 [tools/xfx-adoption-witness](../tools/xfx-adoption-witness/README.md)) drives
-a real packaged XFX archive's own `integrations/xd` adapter and `xd/` module
-(`XD_SRC=<install>/xd`) with a loopback provider: two scoped children are
+the pinned XFX release archive (`tools/sync/xfx.pin.json`, which ships its
+own `integrations/xd` adapter and `xd/` module, `XD_SRC=<install>/xd`) with a
+loopback provider: two scoped children are
 admitted as `xd.lease`/`xd.worker` records, the parent is killed with SIGKILL
 while both are live, a second parent session recovers ownership through
 `subagent answer`, steers child one to completion and cancels child two

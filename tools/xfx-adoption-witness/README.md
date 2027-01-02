@@ -15,25 +15,25 @@ no `subagent-bridge` on the PATH of the packaged processes or their children.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
-TMPDIR="$PWD/.work/tmp" \
-XFX_REAL_ARTIFACT=/Users/josh/repos/xfx/out/xfx-darwin-arm64.tar.xz \
-  sh tools/xfx-adoption-witness/test.sh
+TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-witness/test.sh
 ```
 
 `test.sh` is the narrow XSH bootstrap: it detects the host triple, sets `XSH_MODULE_PATH` and
 execs the pinned runtime from `bootstrap/xsh-runtime.lock` on `test.xsh`.
 
-## Environment and skip conditions
+## The archive and its cache
 
-- `XFX_REAL_ARTIFACT` names the packaged archive to drive; when unset the witness looks at
-  `~/repos/xfx/out/xfx-darwin-arm64.tar.xz`. The archive must ship
-  `integrations/xd/src/xd_delegate_cmd.xsh`, `integrations/xd/src/xd_delegate.xsh`,
-  `xd/xd.xsh`, `xd/xd/delegate.xsh`, `src/entry_subagent.xsh`, `bin/xsh`, `xfx` and
-  `xsht-config.ini`. The repository pin `tools/sync/xfx.pin.json` points at a release without
-  `integrations/xd`, so the archive comes from the environment and is never downloaded or built.
-- `witness_inputs.xsh` resolves the archive before anything runs. An absent archive, an
-  unreadable one, or one built without the packaged XD delegation adapter prints
-  `skip xfx-adoption-witness: <reason>` and exits 0.
+`witness_inputs.xsh` resolves the archive from the repository pin `tools/sync/xfx.pin.json`
+before anything runs: the `assets` entry for this host (`darwin-arm64`, `linux-arm64` or
+`linux-x64`) names the release asset, its size and sha256, and the witness downloads
+`https://github.com/laputa-systems/xfx/releases/download/<tag>/<name>` when the cached copy in
+`$TMPDIR/xfx-adoption-witness/<sha256>-<name>` is absent or does not match the pin. A
+downloaded archive is verified against the pinned size and sha256 before it is used; a host
+the pin has no asset for prints `skip xfx-adoption-witness: unsupported XSH host: <sysname>
+<machine>` and exits 0. The archive must ship `integrations/xd/src/xd_delegate_cmd.xsh`,
+`integrations/xd/src/xd_delegate.xsh`, `xd/xd.xsh`, `xd/xd/delegate.xsh`,
+`src/entry_subagent.xsh`, `bin/xsh`, `xfx` and `xsht-config.ini`; a pinned archive without
+`integrations/xd` and `xd/xd.xsh` fails the witness with the missing package named.
 - The MCP adapter is driven with `XD_SRC=<install>/xd` and `XFX_EXEC=<install>/xfx`: the archive's
   own `xd/` directory answers `xd.xsh observe` and `xd.xsh show` under `XSH_MODULE_PATH=<install>/xd`,
   so the witness depends only on the archive bytes, `git` and the loopback provider.
@@ -105,7 +105,8 @@ execs the pinned runtime from `bootstrap/xsh-runtime.lock` on `test.xsh`.
 
 ## What it does not prove
 
-The witness runs entirely on loopback and offline: it proves the usr side of the bridge-free
-execution witness against the packaged XFX/XD adapter and the read-only MCP adapter, not live
-provider behavior or an installed `~/.local/bin` bridge. The ledger rows in
+The only network access is the pinned release archive download (or its cache hit under
+`TMPDIR`); the run itself uses the loopback provider only. It proves the usr side of the
+bridge-free execution witness against the packaged XFX/XD adapter and the read-only MCP
+adapter, not live provider behavior or an installed `~/.local/bin` bridge. The ledger rows in
 `docs/verification/xfx-xd-retirement-2026-12-26.md` are updated by the campaign owner after review.
