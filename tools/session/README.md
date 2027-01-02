@@ -240,6 +240,88 @@ The `xd-fixture-cli.sh` and `xfx-fixture-observe.sh` test fixtures model the
 landed XD operator CLI and producer boundary for scratch-home backup/restore
 and unresolved-effect tests without a live `xd.xsh` or `xfx` binary.
 
+## Worker records MCP adapter
+
+`tools/session/records_mcp.xsh` (run as `sh tools/session/records-mcp.sh`) is a thin read-only
+MCP server for the bridge-free witness: it answers `worker_list`,
+`worker_status` and `worker_receipts` from XFX and XD durable records with no
+bridge execution engine and no `.work/worker-bridge` state. It speaks
+line-delimited JSON-RPC 2.0 MCP on standard input and output: `initialize`,
+`notifications/initialized`, `ping`, `tools/list` and `tools/call`. Successes
+return `{content: [{type: "text", text: <JSON>}]}`; failures return the same
+with `isError: true` and text `Error: <message>`. An unknown tool is JSON-RPC
+error `-32602`, an unknown method `-32601`.
+
+It reads only these sources, resolved from the environment it is given:
+
+- `FX_HOME` (default `$HOME/.fx`): child records at
+  `sessions/v2/<session>/child.json` (the workspace match uses the resolved
+  `cwd` against the record's `workspace`). Missing `sessions/v2` is an MCP
+  error.
+- `XFX_STATE_HOME` (default `$HOME/.local/state/xfx`) and `FX_HOME`: passed to
+  `XFX_EXEC observe --json --session <session>` (or `xfx` on `PATH`) and
+  validated through `tools/session/observe.xsh` as `session.observe/v1`; the
+  usage rows and totals come from this document. A missing session is an MCP
+  error for `worker_receipts`; `worker_list` reports `totals: null` for a
+  child with no journal, segment or checkpoint in either store yet.
+- `XFX_XD_STORE`, else `XD_STATE_HOME/fleet.sqlite` (with `XDG_STATE_HOME/xd`
+  and `$HOME/.local/state/xd` defaults): the XD delegation store. A missing
+  store file is an MCP error. `interactive.sqlite` is not read.
+- `XD_SRC` naming the XD checkout (`<XD_SRC>/xd.xsh` runs through the current
+  XSH runtime with `XSH_MODULE_PATH=<XD_SRC>`), else `xd.xsh` on `PATH`. It
+  runs `xd.xsh observe <store> --jsonl` and `xd.xsh show <store> <task>`
+  (read-only XD commands; `show` briefly takes XD's store gate sidecar and
+  starts no owner; the SQLite file is never opened directly). XD records are
+  consulted when the child record names `worker` or `lease_epoch`.
+
+`HOME` supplies the defaults above; `XFX_EXEC` overrides the `xfx` executable.
+Every tool requires the FX_HOME child store, the XD store and the XD command;
+`worker_list` and `worker_receipts` also require the XFX observe executable.
+
+All three tools take an optional `cwd` (resolved workspace, default the
+server's working directory); `worker_status` and `worker_receipts` require
+`session_id`. Unknown arguments are rejected.
+
+- `worker_list(cwd?)` returns `{workspace, source, workers}`. Each worker row
+  has `session`, `state`, `owner`, `parent`, `owner_history`
+  (`[{session, at}]`), `worktree`, `branch`, `lease`, `lease_epoch`, `worker`,
+  `route` (`{provider, model, effort}` or null), `worker_phase`,
+  `worker_verdict` and `totals`. Rows are the child records whose recorded
+  `workspace` equals `cwd`, sorted by session id.
+- `worker_status(cwd?, session_id)` returns `{session, workspace, state,
+  owner, parent, owner_history, lineage: {parent, relation}, pending_question,
+  steers, pending_steers, route, route_status, worktree, branch, lease,
+  lease_record, worker, worker_record, source}`. `pending_question` is
+  `{id, text, asked_at}` while unanswered and null otherwise. `steers` is the
+  recorded `steer_count` and `pending_steers` the queued notes. `lease_record`
+  is `{task_id, kind, phase, verdict, state, epoch, holder, target, base,
+  branch, writable, refused, claimed_at, effects}` from the `xd.lease` record
+  (`state` is `held` or `free`). `worker_record` is `{task_id, kind, phase,
+  task_phase, verdict, pid, start, exit, effects}` from the `xd.worker`
+  record: `phase` is the worker state (`running`, `exited`, `stopped`,
+  `cancelled`, `failed`), `task_phase` the XD task phase (`ready`,
+  `sleeping`, `performing`, `closing`, `done`), `pid` and `start` the recorded
+  identity, `verdict` the XD task verdict and `exit` the exit status when
+  recorded.
+- `worker_receipts(cwd?, session_id)` returns `{session, workspace, rows,
+  totals, xd, source}` where `xd` is `{store, lease, worker}` with the same
+  lease and worker records (null when the child has none). Each usage row is
+  `{request_id, purpose, status, model, effort, input_tokens, output_tokens,
+  reasoning_tokens, cache_read_tokens, cache_write_tokens, unknown}` copied
+  from the XFX observation; `purpose` is `primary`, `auxiliary`, `compaction`,
+  `aborted` or `interrupted`, and `status` is `completed`, `aborted`,
+  `interrupted` or `failed`. `totals` has `calls`, the five token sums,
+  and `unknown` (per-field count of null values). A token sum adds only rows
+  that report the field and is `null` when none do; `totals` equals the sum of
+  `rows` and never fills a null with zero.
+
+It is read-only: it never starts, signals, steers or resumes a worker, writes
+no state, reads no bridge state or `harnesses.json` switch, and does not
+require `subagent-bridge: true`. `sh tools/xfx-adoption-witness-mcp/test.sh`
+(`check:xfx-adoption-witness-mcp`) drives it over stdio against a scratch
+FX_HOME and a real XD store with `xd.lease`/`xd.worker` records, including a
+`harnesses.json` with `subagent-bridge: false`.
+
 ## Checks
 
 ```sh

@@ -447,3 +447,18 @@ and read-only audit views, doubt refusal, applied and not-applied outcomes,
 audit fields and the attempt bound against a fixture that models the landed XD
 CLI contract (xd `main` `22c99917`); the usr readers and tests never open an
 XD SQLite store.
+
+## Bridge-free witness MCP adapter
+
+The read-only witness adapter `sh tools/session/records-mcp.sh`
+([session README](../tools/session/README.md#worker-records-mcp-adapter))
+answers the MCP tools `worker_list`, `worker_status` and `worker_receipts`
+from XFX and XD durable records, with no bridge execution engine and no
+`.work/worker-bridge` state; it reads no `harnesses.json` switch. It takes
+`FX_HOME` for child records (`sessions/v2/<id>/child.json`), passes
+`XFX_STATE_HOME` and `FX_HOME` to `XFX_EXEC` (`xfx` on `PATH` when unset) for
+`xfx observe --json --session <id>`, and reads the XD delegation store
+`XFX_XD_STORE` (else `$XD_STATE_HOME/fleet.sqlite`) through
+`XD_SRC/xd.xsh observe` and `show` (`xd.xsh` on `PATH` when `XD_SRC` is
+unset). No source is guessed: a missing child store, XD store or command is
+an MCP error (`isError: true`).
