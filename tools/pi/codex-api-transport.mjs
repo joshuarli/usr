@@ -88,11 +88,8 @@ export function guardTransport({ key, catalog, placeholder, models, wireEffort, 
             if (tools.some(tool => tool?.type !== "function" && tool?.type !== "custom")) deny("Direct API request names a hosted tool");
             if (requests >= limits.maxRequests) deny("Direct API request budget exhausted");
             body.max_output_tokens = Math.min(body.max_output_tokens ?? limits.maxOutputTokens, limits.maxOutputTokens);
-            const payload = JSON.stringify(body);
-            if (!Number.isSafeInteger(body.max_output_tokens) || body.max_output_tokens < 1 || Buffer.byteLength(payload) > limits.maxRequestBytes) {
-                deny("Direct API request outside admitted limits");
-            }
-            outgoing = new Request(request, { body: payload });
+            if (!Number.isSafeInteger(body.max_output_tokens) || body.max_output_tokens < 1) deny("Direct API request has an invalid output token limit");
+            outgoing = new Request(request, { body: JSON.stringify(body) });
             outgoing.headers.delete("content-length");
             requests++;
         }
