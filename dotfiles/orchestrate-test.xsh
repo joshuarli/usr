@@ -475,7 +475,11 @@ proc delegation_path_matches_bridge_switch(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.lacks("skill", fx.text, "subagent-bridge scope-check")?
     xsh_test.lacks("skill", fx.text, "Return to the bridge when capacity recovers")?
     xsh_test.has("nesting", block(fx, "nesting")?, "native harness's configured depth")?
-    xsh_test.has("go-boundary", block(fx, "go-boundary")?, "Pi's native subagent tool")
+    if harness["pi"] {
+      xsh_test.has("go-boundary", block(fx, "go-boundary")?, "Pi's native subagent tool")
+    } else {
+      xsh_test.same("go-boundary", block(fx, "go-boundary")?.trim(), "")
+    }
   } else {
     for entry in native_labels() {
       if harness[entry.harness] {
@@ -540,7 +544,9 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
   let expert_providers = [route.provider for route in expert_routes if route.executor == "pi"]
   let non_pi = [route for route in expert_routes if route.executor != "pi"]
   xsh_test.expect([route.executor for route in non_pi] == ["xfx" for _ in non_pi], "an expert route is neither Pi nor XFX")?
-  if harness["xfx"] and harness["xfx-worker"] {
+  if !bridge {
+    xsh_test.expect(executors == [], "root routes exist while the bridge is disabled")?
+  } else if harness["xfx"] and harness["xfx-worker"] {
     let expected_xfx = [name for name in ["opencode-go", "gateway", "openrouter"] if (name != "gateway" or harness["vercel-token-pass"]) and (name != "openrouter" or harness["openrouter"])]
     xsh_test.expect([route.provider for route in non_pi] == expected_xfx, f"unexpected expert XFX providers {json.encode([route.provider for route in non_pi])?}")?
   } else {
@@ -953,7 +959,7 @@ proc global_rule(fx: Fixture) -> Result[Unit, Error] {
   }
   let generated = body(html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")?, "delegation", "AGENTS.md")?
   if !bridge and harness["claude"] {
-    xsh_test.has("AGENTS.md", generated, "Claude Code expert work uses native")?
+    xsh_test.has("AGENTS.md", generated, "Use the Claude Code native tier mappings")?
     xsh_test.lacks("AGENTS.md", generated, "admits only Pi")
   } else if harness["claude"] and any_routes()? {
     xsh_test.has("AGENTS.md", generated, "Claude Code expert work uses native")

@@ -642,8 +642,8 @@ proc routing_prints_policy_order(rig: Rig) -> Result[Unit, Error] {
   let committed = run_usage(rig, ["routing"])?
   xsh_test.same_int(f"committed policy exit ({committed.err})", committed.code, 0)?
   xsh_test.has("committed policy routing", committed.out, "Subagent Bridge\n")?
-  # The retirement branch's shipped candidate keeps the direct OpenAI API-credit route first and enables the XFX routes.
-  xsh_test.same("committed policy routing", committed.out, "Subagent Bridge\n  scout    pi openai/gpt-6-luna (medium) -> xfx opencode-go/deepseek-v4.1-flash (low) -> xfx gateway/deepseek/deepseek-v4.1-flash-1214 (low) -> xfx openrouter/deepseek/deepseek-v4.1-flash-1214 (low)\n  mechanic pi openai/gpt-6-luna (high) -> xfx opencode-go/deepseek-v4.1-flash (high) -> xfx gateway/deepseek/deepseek-v4.1-flash-1214 (high) -> xfx openrouter/deepseek/deepseek-v4.1-flash-1214 (high)\n  worker   pi openai/gpt-6.1-terra (high) -> xfx opencode-go/deepseek-v4.1-flash (high) -> xfx gateway/deepseek/deepseek-v4.1-flash-1214 (max) -> xfx openrouter/deepseek/deepseek-v4.1-flash-1214 (max)\n  expert   pi openai/gpt-6.3-astra (medium) -> xfx opencode-go/deepseek-v4.1-flash (max) -> xfx gateway/deepseek/deepseek-v4.1-flash-1214 (max) -> xfx openrouter/deepseek/deepseek-v4.1-flash-1214 (max)\n")?
+  # The retirement branch's shipped candidate disables the bridge, so no tier has an enabled route.
+  xsh_test.same("committed policy routing", committed.out, "Subagent Bridge\n  scout    disabled\n  mechanic disabled\n  worker   disabled\n  expert   disabled\n")?
   let help = run_root_usage(rig, root, ["routing", "-h"])?
   xsh_test.same_int(f"routing help exit ({help.err})", help.code, 0)?
   xsh_test.has("routing help", help.out, "usage routing")?

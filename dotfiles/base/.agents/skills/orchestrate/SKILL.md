@@ -14,7 +14,7 @@ Every writer's brief includes the Conventional Commits check, regardless of harn
 
 <!-- policy:begin routing-intro -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default**, except top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse native parents described below. Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `openai/gpt-6.3-astra` (`medium`), XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`), XFX `gateway/deepseek/deepseek-v4.1-flash-1214` (`max`, runtime `0.0.21`), then XFX `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`, runtime `0.0.21`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. The `pi-codex-api` bridge route spends direct OpenAI API credits. It limits the requests of each turn, leaves the spending limit to the OpenAI key, and permits Astra only as its pinned expert model and effort. The opt-in XFX worker runtime adds XFX routes to scout, mechanic, worker and expert; expert has no XFX subscription route. The XFX gateway and OpenRouter ZDR routes use dedicated key files and require the vercel-token-pass and openrouter switches; the opt-in xfx-subscription route uses the loopback broker and requires the xfx-subscription switch with its single pinned model, effort and local budgets. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+**Native subagents in every harness.** The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is native to Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-intro -->
 
 Native pins (agent names, models, efforts) and the per-harness exception rules are in [references/pins.md](references/pins.md). Read only the section for the harness you are running in.
@@ -39,7 +39,7 @@ Prefer qualified free or already-included capacity before metered routes, except
 
 <!-- policy:begin pin-check -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-On the bridge path, call `worker_model_check` for the tier you are about to assign: it returns the exact pins, efforts, fallback order and availability. The full table is in `tools/subagent-bridge/README.md`.
+Use the native tier mappings in [references/pins.md](references/pins.md). Bridge model-check and worker tools are disabled.
 
 **Compare models first.** Never launch a stronger model. A weaker model may use higher reasoning effort. On the same model, cap reasoning effort at the parent's level. If the pinned tier exceeds these limits, use your own model and effort or do the work yourself.
 <!-- policy:end pin-check -->
@@ -49,7 +49,7 @@ On the bridge path, call `worker_model_check` for the tier you are about to assi
 
 <!-- policy:begin expert-guidance -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Expert assignments:** The `expert` tier admits only Pi `openai/gpt-6.3-astra` (`medium`), XFX `opencode-go/deepseek-v4.1-flash` (`max`, runtime `0.0.21`), XFX `gateway/deepseek/deepseek-v4.1-flash-1214` (`max`, runtime `0.0.21`), then XFX `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`, runtime `0.0.21`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Claude Code parents use native `opus` at `medium` for expert work. Native-only OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their configured expert agent. Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. When the first pinned lane cannot be admitted before any edit, the next enabled pinned route may start the lane instead, with the terminal OpenRouter route last when enabled; never substitute any other model for a blocked expert lane.
+**Expert assignments:** Use the harness's configured native expert lane when available. Keep the work with the parent if no native expert pin is configured. Reserve expert work for exceptional architectural decisions and independent adversarial review; never launch a bridge provider to supply a missing native lane.
 <!-- policy:end expert-guidance -->
 
 <!-- policy:begin coordinator-lanes -->
@@ -59,35 +59,14 @@ On the bridge path, call `worker_model_check` for the tier you are about to assi
 
 <!-- policy:begin native-scope -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-**Native lanes are scoped by the parent.** Every native writer needs a worktree, written scope and independent review:
+**Native lanes are scoped by the parent.** Create the writer's worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief. No bridge lane ID or scope-check command is required.
 
-- Create its worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief.
-- Put the worker contract in the brief: commit only on the lane branch and must push the reviewed lane branch before terminal handoff, including blocked work (a push is not acceptance), but never force-push or push another ref; never amend pre-existing commits, merge, rebase, or switch branches; keep working until the acceptance proof is met or a listed stop condition applies; end with a proof record of exact commands, exit codes and decisive output, and a final `ACCEPTANCE: met` or `ACCEPTANCE: not met` line.
-
-**Native-only parents:** Follow the permanent harness exceptions in [references/pins.md](references/pins.md); do not register bridge lanes or invoke its scope checker. The parent checks `git diff --check`, the complete diff against the base revision (including committed changes), untracked paths and the final branch, then verifies the acceptance proof before integrating. Native subagents have no bridge containment.
-
-**Bridge-capable parents:** Native expert and capacity-fallback lanes retain bridge scope registration. With `USR_DELEGATION=native`, this local bookkeeping remains available but provider probes and bridge worker operations are blocked; use `inspect`, `watch` or `cancel` for existing work instead of `worker_status`, which can start a provider fallback. Write the scope as a bridge scope JSON (`base_revision`, `writable_paths`, `acceptance_proof`, `stop_on`). Register it with `subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE` and name the returned lane ID and the worktree in the brief. When it finishes, from the repository run `subagent-bridge scope-check --lane ID`. It reports changed and out-of-scope paths since `base_revision` and whether HEAD stayed on the lane, and exits 1 when either fails. Then review the diff as for any worker.
+Workers commit only on their assigned branch and must push the reviewed lane branch before terminal handoff, including blocked work (a push is not acceptance), but never force-push or push another ref. They never amend pre-existing commits, merge, rebase, or switch branches. End with exact proof commands, exit codes and decisive output, plus `ACCEPTANCE: met` or `ACCEPTANCE: not met`. The parent checks `git diff --check`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. A native subagent has no bridge containment; verify its scope independently.
 <!-- policy:end native-scope -->
 
 **Default to worker once delegation is justified** for substantial well-specified tasks; size alone does not justify an `expert` lane. A read-only `scout` gets no `bash`, `edit`, or `write`. No tier grants privilege to change requirements or affect unrelated files.
 
 <!-- policy:begin bridge -->
-<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
-## The bridge
-
-**Bridge-path parents only.** Native-only parents skip this section.
-
-Use the MCP tools `worker_model_check`, `worker_start`, `worker_status`, `worker_resume`, `worker_rollback`, `worker_steer`, `worker_reply`, `worker_handoff`, `worker_cancel`, or the `subagent-bridge` CLI shim where a harness has no MCP (see `tools/subagent-bridge/README.md`). A worker that asks a question appears in `worker_status.pending_questions` with an ID, reason and body; answer it with `worker_reply` using that ID. Do not cancel a worker to avoid a question, and do not grep its transcript. `worker_status.tool` names a live descendant command and its age; a long tool call is activity, not a stall. If the owning MCP client restarted, `worker_handoff` rebinds the persisted job only after verifying the recorded owner process is gone.
-
-Create a clean worktree following [Worktree lifecycle](#worktree-lifecycle), call `worker_model_check`, then `worker_start`. The schema enforces the scope's shape; the judgment is yours: `acceptance_proof` is a named command with its expected result (or a source file:line for research), `attempt_limit` is 1 unless one same-scope correction is justified, and `stop_on` covers ambiguity, scope expansion, new dependencies, contract changes, and unavailable proof.
-
-**Admission is not completion.** Bridge workers do not deliver native harness notifications. Run the `watch` command that `worker_start` returns as a background task, so the harness wakes you when the worker ends; never end a turn on an admitted worker without one. The default idle threshold is 45 minutes. A live descendant tool call is reported as `tool running` and keeps the watch waiting; treat a stall report as evidence only when `worker_status.tool` is null. Then read `worker_status`. Never restart a worker merely because the parent lost its notification. For a reviewed same-scope correction, `worker_resume` may add up to two lifetime attempts with `extend_attempts` and `extension_reason`. State `incomplete` means the worker exited without a final `ACCEPTANCE: met`; treat it as unaccepted work, not success. For unmet acceptance, check `stopped_on` and `stop_condition_valid` against the assigned stop conditions. It reports the actual backend, model, thinking/effort, changed paths, out-of-scope changes, and whether HEAD stayed pinned. Require exact commands, exit codes and decisive output; prose is only a claim.
-
-The parent independently reviews `git diff --check`, the diff against `base_revision` (including commits) and untracked paths once. Verify requested behavior, permitted scope, imports and obvious regressions before integrating. An optional single `worker_resume` correction may touch only the same files, without increasing the attempt budget. Otherwise park or reject. Scouts never commit; other workers may commit on their lane branch and must push the reviewed lane branch before terminal handoff, including blocked work (a push is not acceptance), but never force-push or push another ref. Workers never merge, switch branches, or clean worktrees.
-
-## Provider fallback and ambiguous runs
-
-**The bridge owns provider fallback on bridge-path parents only.** `worker_status` switches only along the tier's admitted routes, only before edits and with unambiguous termination, and admitted sessions keep their recorded models. Never start a replacement worker yourself: a task failure, rejected acceptance check, or changed path is not a provider failure. A session whose `attention` is `needs_attention` (any `blocked_*` state) or `unknown` needs you to inspect the session and worktree before deciding anything; do not launch a second paid worker over it. Check `pending_steer` and `last_steer` before retrying steering. Cancellation acknowledgement is not proof of termination; wait until `watch` or `inspect` shows the run gone. The scope check is Git-based; ignored files and host writes are not contained.
 <!-- policy:end bridge -->
 
 <!-- policy:begin devin-review -->
@@ -101,6 +80,8 @@ The parent independently reviews `git diff --check`, the diff against `base_revi
 <!-- policy:end devin-review -->
 
 <!-- policy:begin nesting -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
+**Nesting:** Follow each native harness's configured depth and child-profile limits. A child may delegate only when its brief permits it; no shared bridge launch is allowed.
 <!-- policy:end nesting -->
 
 **Clef-flash advice** (per the global contract): only when the tier is uncertain and evidence is safe to share, use `decide route --guide` to build a `TaskBrief` from verified facts. Call `decide route --baseline worker` once. Skip for direct work, obvious tiers or a single eligible route. On failure, choose the tier yourself without retrying.
