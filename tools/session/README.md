@@ -337,6 +337,16 @@ require `subagent-bridge: true`. `sh tools/xfx-adoption-witness-mcp/test.sh`
 FX_HOME and a real XD store with `xd.lease`/`xd.worker` records, including a
 `harnesses.json` with `subagent-bridge: false`.
 
+`sh tools/xfx-adoption-witness/test.sh` (`check:xfx-adoption-witness`,
+[tools/xfx-adoption-witness](../xfx-adoption-witness/README.md)) is the
+end-to-end bridge-free witness: it extracts a real packaged XFX archive
+(`XFX_REAL_ARTIFACT`, else `~/repos/xfx/out/xfx-darwin-arm64.tar.xz`, and skips
+when absent or built without `integrations/xd`), starts two scoped XD-leased
+children through the packaged `xfx` and a loopback provider, kills the parent,
+has a second parent session recover ownership, answer, steer, wait and cancel,
+and then reads the durable receipts through this adapter with the archive's
+own `xd/` directory as `XD_SRC`.
+
 ## Checks
 
 ```sh

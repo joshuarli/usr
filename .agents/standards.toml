@@ -14,6 +14,7 @@ paths = [
   "/tools/standards/",
   "/tools/xfx-adoption/",
   "/tools/xfx-adoption-witness-mcp/",
+  "/tools/xfx-adoption-witness/",
   "/tools/skills/",
   "/tools/policy/policy_check.xsh",
   "/tools/policy/policy_data.xsh",

@@ -596,6 +596,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/session/records_mcp.xsh", "tools/session/records-mcp.sh", "tools/session/observe.xsh", "tools/session/instant.xsh",
       "tools/session/transcript.xsh", "tools/session/view.xsh", "tools/session/README.md", "docs/xfx-xd-state.md",
       "tools/subagent-bridge/README.md", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("xfx-adoption-witness", [XFX_ADOPTION], ["sh", "tools/xfx-adoption-witness/test.sh"], ["tools/xfx-adoption-witness/",
+      "tools/session/records_mcp.xsh", "tools/session/records-mcp.sh", "tools/session/observe.xsh", "tools/session/instant.xsh",
+      "tools/session/transcript.xsh", "tools/session/view.xsh", "tools/session/README.md", "docs/xfx-xd-state.md",
+      "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("xfx-telemetry", [XFX_ADOPTION], ["sh", "tools/xfx-telemetry/tests/test.sh"], ["tools/xfx-telemetry/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("grok-pilot", [GROK], ["sh", "tools/grok-pilot/tests/test.sh"], ["tools/grok-pilot/", "dotfiles/base/.grok/", "tools/sync/grok.pin.json",
@@ -611,7 +615,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 # What each long check takes from a 4-CPU CI runner, in seconds of one of its four check slots: the duration in a CI run's suite summary, or more for a check that keeps several CPUs busy. Runs start the costliest first and shards balance on it; a check missing here counts as SHORT. Add a check that takes more than about 10 seconds.
 const COSTS: Map[Int] = {
   "usr-hook-standards-files": 420, "usr-hook-standards-rules": 420, "ci-campaign": 210, "hook-fastpath": 200,   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, "xsh-tools-harness-b": 95, "xsh-tools-node": 88, "xsh-acquire": 87,
-  "xfx-adoption-qualify": 10, "xfx-adoption-d6": 45, "xfx-adoption-xd": 45, "xfx-adoption-replacement": 60, "xfx-telemetry": 10, "xfx-stats": 20, "xsh-tools-xfx": 45,
+  "xfx-adoption-qualify": 10, "xfx-adoption-d6": 45, "xfx-adoption-xd": 45, "xfx-adoption-witness": 20, "xfx-adoption-replacement": 60, "xfx-telemetry": 10, "xfx-stats": 20, "xsh-tools-xfx": 45,
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
@@ -647,5 +651,5 @@ export const SUITE = [
   "workflow-lint", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-witness-mcp", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-witness-mcp", "xfx-adoption-witness", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
 ]

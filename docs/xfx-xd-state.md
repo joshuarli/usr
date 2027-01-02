@@ -462,3 +462,15 @@ from XFX and XD durable records, with no bridge execution engine and no
 `XD_SRC/xd.xsh observe` and `show` (`xd.xsh` on `PATH` when `XD_SRC` is
 unset). No source is guessed: a missing child store, XD store or command is
 an MCP error (`isError: true`).
+
+The end-to-end bridge-free witness `sh tools/xfx-adoption-witness/test.sh`
+(`check:xfx-adoption-witness`,
+[tools/xfx-adoption-witness](../tools/xfx-adoption-witness/README.md)) drives
+a real packaged XFX archive's own `integrations/xd` adapter and `xd/` module
+(`XD_SRC=<install>/xd`) with a loopback provider: two scoped children are
+admitted as `xd.lease`/`xd.worker` records, the parent is killed with SIGKILL
+while both are live, a second parent session recovers ownership through
+`subagent answer`, steers child one to completion and cancels child two
+through the adapter's compensating stop, and the resulting records are read
+back through `records-mcp.sh` (`worker_list`, `worker_status`,
+`worker_receipts`) and compared with `xfx observe --json` and the XD store.
