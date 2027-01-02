@@ -798,8 +798,8 @@ proc writer() -> Result[Unit, Error] {
   xsh_test.same("the tools", [value.require(Str)? for value in json.get(decoded, ["tools"], []).require(List[Any])?].join(" "), "read_file write_file edit_file shell subagent")?
   xsh_test.same("the subagent model", at(decoded, ["subagent", "model"]), MODEL)?
   xsh_test.same("the subagent effort", at(decoded, ["subagent", "effort"]), "high")?
-  xsh_test.same_int("the subagent steps", at(decoded, ["subagent", "max_steps"]).require(Int)?, 100)?
-  xsh_test.same_int("the subagent timeout", at(decoded, ["subagent", "timeout_seconds"]).require(Int)?, 3600)?
+  xsh_test.same("the subagent steps", at(decoded, ["subagent", "max_steps"]), "100")?
+  xsh_test.same("the subagent timeout", at(decoded, ["subagent", "timeout_seconds"]), "3600")?
   xsh_test.same("the protocol", at(decoded, ["providers", PROVIDER, "protocol"]), "openai-chat-completions")?
   xsh_test.same("the auth", at(decoded, ["providers", PROVIDER, "auth", "type"]), "none")?
   xsh_test.same("the model", at(decoded, ["models", PROVIDER]), MODEL)?
