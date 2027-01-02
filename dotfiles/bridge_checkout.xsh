@@ -6,11 +6,11 @@ const DIRECTORIES = ["dotfiles/base/.local/bin", "dotfiles/base/.fx", "dotfiles/
                      "dotfiles/base/.fx/profiles/stencil",
                      "dotfiles/base/.fx/profiles/worker", "dotfiles/base/.fx/profiles/expert", "dotfiles/base/.fx/profiles/interactive", "dotfiles/base/.fx/profiles/subscription",
                      "dotfiles/base/.fx/profiles/gateway", "dotfiles/base/.fx/profiles/openrouter", "dotfiles/base/.agents/instructions",
-                     "bootstrap", "tools/policy", "tools/policy/tests/fixtures", "tools/subagent-bridge/src", "tools/pi", "tools/api-launchers"]
+                     "bootstrap", "tools/policy", "tools/policy/tests/fixtures", "tools/subagent-bridge/src", "tools/claude-agent-guard", "tools/pi", "tools/api-launchers"]
 const FILES = [
   "tools/pi/codex-api-transport.mjs", "tools/api-launchers/api_job.xsh",
-  "dotfiles/base/.local/bin/subagent-bridge", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh",
-  "tools/policy/capabilities.xsh", "tools/policy/orchestration.xsh", "tools/policy/policy_json.xsh", "tools/policy/xfx_profiles.xsh",
+  "dotfiles/base/.local/bin/subagent-bridge", "dotfiles/base/.local/bin/claude-agent-guard", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh",
+  "tools/policy/capabilities.xsh", "tools/policy/delegation.xsh", "tools/policy/orchestration.xsh", "tools/policy/policy_json.xsh", "tools/policy/xfx_profiles.xsh",
   "dotfiles/base/.fx/hooks.json", "tools/policy/tests/fixtures/xfx-hooks-trust.json",
   "dotfiles/base/.fx/profiles/scout/settings.json", "dotfiles/base/.fx/profiles/mechanic/settings.json",
   "dotfiles/base/.fx/profiles/worker/settings.json", "dotfiles/base/.fx/profiles/expert/settings.json", "dotfiles/base/.fx/profiles/interactive/settings.json", "dotfiles/base/.fx/profiles/subscription/settings.json",
@@ -26,7 +26,8 @@ export const MARKERS = ["USR_NATIVE_PARENT", "USR_DEVIN_NATIVE", "DEVIN_SESSION_
 export proc install(source: Path, checkout: Path) -> Result[Unit, Error] {
   for directory in DIRECTORIES { fp"{checkout}/{directory}".mkdir()? }
   let modules = [f"tools/subagent-bridge/src/{entry.name}" for entry in fs.children(fp"{source}/tools/subagent-bridge/src")? if entry.kind == "file"]
-  for name in FILES + modules { fp"{source}/{name}".copy(to: fp"{checkout}/{name}")? }
+  let guard_modules = [f"tools/claude-agent-guard/{entry.name}" for entry in fs.children(fp"{source}/tools/claude-agent-guard")? if entry.kind == "file"]
+  for name in FILES + modules + guard_modules { fp"{source}/{name}".copy(to: fp"{checkout}/{name}")? }
   let instructions = "dotfiles/base/.agents/instructions"
   for entry in fs.children(fp"{source}/{instructions}")? {
     if entry.kind == "file" { entry.path.copy(to: fp"{checkout}/{instructions}/{entry.name}")? }

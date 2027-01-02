@@ -118,7 +118,7 @@ proc uncertain() -> Result[Unit, Error] {
 }
 
 proc hooked(lab: bridge_lab.Lab, event: Str, changes: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
-  bridge_lab.run_bridge(lab, ["claude-agent-guard"], changes:, input: event)
+  bridge_lab.run_guard(lab, changes:, input: event)
 }
 
 proc agent(lab: bridge_lab.Lab, model: Str) -> Result[Str, Error] {
@@ -150,7 +150,7 @@ proc hanging() -> Result[Unit, Error] {
   var limits: List[Int] = []
   for group in json.get(settings, ["hooks", "PreToolUse"], null).require(List[Any])? {
     for hook in json.get(group, ["hooks"], null).require(List[Any])? {
-      if bridge_lab.at(hook, ["command"]).ends_with("claude-agent-guard") { limits += [bridge_lab.at(hook, ["timeout"]).parse_int()?] }
+      if "claude-agent-guard" in bridge_lab.at(hook, ["command"]) { limits += [bridge_lab.at(hook, ["timeout"]).parse_int()?] }
     }
   }
   xsh_test.same_int("the hooks that run the guard", limits.len(), 1)?

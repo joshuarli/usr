@@ -58,6 +58,7 @@ const CPUWATCH = Area(label: "`cpu-watch`")
 const CPUSLOT = Area(label: "`cpu-slot`")
 const MEMFREE = Area(label: "`macos-free-memory`")
 const HELIUM = Area(label: "`helium` and `agent-helium` launchers")
+const CLAUDE_GUARD = Area(label: "`claude-agent-guard` Claude Code PreToolUse hook")
 const ALPINE = Area(label: "Alpine provisioner (`host/alpine`)", note: "run `sh host/alpine/tests/vm.sh` for behavior changes")
 const PI_BRIDGE_INSTALL = Area(label: "Pi bridge installation or MCP registration")
 const MAIL_CLIENT = Area(label: "Agent mail hub, clients, and hooks")
@@ -223,6 +224,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js", "tools/pi/extension-host.mjs",
       "dotfiles/mail-test.xsh", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json", @XSH_TEST],
       tmpdir: true, xsh: true),
+    chk("claude-agent-guard", [CLAUDE_GUARD], xt("claude-agent-guard", []), ["tools/claude-agent-guard/", "dotfiles/base/.local/bin/claude-agent-guard",
+      "dotfiles/claude-agent-guard-test.xsh", "dotfiles/base/.claude/settings.json", "tools/hook-fastpath/replay_common.xsh", "tools/policy/delegation.xsh",
+      "tools/policy/policy_data.xsh", "tools/policy/capabilities.xsh", "tools/subagent-bridge/src/", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh",
+      "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "harnesses.json", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-native", [BRIDGE], xt("bridge-native", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
       "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-native-test.xsh", "dotfiles/bridge_lab.xsh",
       "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_pi.xsh", "dotfiles/base/.pi/", @XSH_TEST], tmpdir: true, xsh: true, note: "with every JavaScript command trapped"),
@@ -620,6 +625,7 @@ const COSTS: Map[Int] = {
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
   "grok-pilot": 31, "bridge-sessions": 15, "bridge-mcp": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
+  "claude-agent-guard": 20,
   "shell-guard": 20,
   "bridge-xfx-worker": 40,
     "bridge-native": 20,
@@ -648,7 +654,7 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-host", "xsh-rollback", "pi-extensions", "shell-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
+  "workflow-lint", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "claude-agent-guard", "bridge-native", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-xfx-worker", "bridge-stores", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "xfx-adopt", "xfx-adoption-d6", "xfx-adoption-xd", "xfx-adoption-witness-mcp", "xfx-adoption-witness", "xfx-adoption-replacement", "xfx-telemetry", "xfx-stats", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",

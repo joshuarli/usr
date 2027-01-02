@@ -278,6 +278,15 @@ XSH release `12ec751eb` (observed 2026-12-27 under the extracted
 release-912f626 archive; also 28/28 under `52c07fac` at `871e348`); the
 `step.config_of` arity drift at `287e93e` was fixed at `73ff183`.
 
+## Claude Code delegation guard
+
+The Claude Code `PreToolUse` guard for the `Agent` tool is the standalone usr
+adapter `tools/claude-agent-guard/main.xsh` (`~/.local/bin/claude-agent-guard`),
+wired from `dotfiles/base/.claude/settings.json`. It asks the bridge's read-only
+`worker_model_check` through `tools/claude-agent-guard/route_check.xsh`, which
+still imports the bridge sources and reads `.work/worker-bridge/exhaustion.json`;
+moving that route check off the bridge is the remaining BR-12 coupling.
+
 ## Copy-on-first-use migration boundary
 
 XFX's roadmap at `1ed6d7d` listed the canonical XDG state layout with

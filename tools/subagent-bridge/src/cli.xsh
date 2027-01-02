@@ -13,7 +13,7 @@ use xd_cli
 error CliError = Usage | Unknown | Stale
 
 const USAGE = "usage: subagent-bridge COMMAND [ARGS...]"
-const COMMANDS = "usage: subagent-bridge {policy|mcp|model-check|start|status|resume|rollback|cancel|steer|reply|handoff|scope-check|claude-agent-guard|inspect|watch|campaign|owner|xd-run|xd-drive}"
+const COMMANDS = "usage: subagent-bridge {policy|mcp|model-check|start|status|resume|rollback|cancel|steer|reply|handoff|scope-check|inspect|watch|campaign|owner|xd-run|xd-drive}"
 const HELP = ["-h", "--help"]
 
 let root = (module.path() ?? p"cli.xsh").parent().parent().parent().parent()

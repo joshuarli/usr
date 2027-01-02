@@ -22,7 +22,6 @@ case "${1-}:$#:${2-}:${3-}" in
     campaign:3:wait:--help|campaign:3:ack:--help|campaign:3:list:--help) ;;
     owner:3:*:-h|owner:3:*:--help) ;;
     scope-check:*) program=scope_check; shift ;;
-    claude-agent-guard:*) program=native_guard; shift ;;
     inspect:*|watch:*|campaign:*|mcp:*|owner:*) program=$1; shift ;;
 esac
 host=$(uname -sm)
