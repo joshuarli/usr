@@ -4,6 +4,9 @@ use mail_lib
 use mail_client
 use mail_json
 
+# A line this long and its newline stay under the 512 bytes that any writable pipe takes at once.
+const LINE_LIMIT = 500
+
 type ToolField = {name: Str, kind: Str}
 
 type ToolDef = {name: Str, fields: List[ToolField]}
@@ -100,6 +103,19 @@ proc validate_arguments(tool: ToolDef, arguments: Any) -> Result[List[mail_lib.F
   Ok(ordered)
 }
 
+# A client may never read stderr, so a line is cut to LINE_LIMIT and dropped when the pipe has no room for it.
+proc complain(message: Str) {
+  let ready = match unix.poll_fds([{fd: 2, events: ["writable"]}], timeout: 0ms) {
+    Ok(events) => events
+    Err(_) => []
+  }
+  if ready.len() == 0 { return }
+  let line = bytes.from_text(f"agent-mail: {message}")
+  let end = if line.len() < LINE_LIMIT { line.len() } else { LINE_LIMIT }
+  let _ = io.write_stderr(line[0..end].decode_lossy() + "\n")
+  let _ = io.flush_stderr()
+}
+
 proc emit_message(message: Any) {
   match mail_json.compact(message) {
     Ok(text) => {
@@ -107,8 +123,7 @@ proc emit_message(message: Any) {
       let _ = io.flush_stdout()
     }
     Err(failure) => {
-      eprint f"agent-mail: {failure.message}"
-      let _ = io.flush_stderr()
+      complain(failure.message)
     }
   }
 }
@@ -274,7 +289,8 @@ export proc run_mcp(client: mail_lib.Client) -> Result[Unit, Error] {
   var initialized = false
   var after_value: Any = 0
   var next_poll = 0.0
-  var buffer = ""
+  # Kept as bytes, because a read can end inside a character.
+  var buffer = b""
   loop {
     let signals = unix.take_signals()?
     if signals.len() > 0 {
@@ -306,8 +322,7 @@ export proc run_mcp(client: mail_lib.Client) -> Result[Unit, Error] {
             }
           }
           Err(failure) => {
-            eprint f"agent-mail: {failure.message}"
-            let _ = io.flush_stderr()
+            complain(failure.message)
           }
         }
         next_poll = mail_lib.monotonic_seconds() + 3.0
@@ -350,14 +365,13 @@ export proc run_mcp(client: mail_lib.Client) -> Result[Unit, Error] {
       if chunk.len() == 0 {
         eof = true
       } else {
-        let text = chunk.utf8()?
-        buffer += text
+        buffer = bytes.concat([buffer, chunk])
       }
     }
     var continuing = true
     while continuing {
-      if let at = buffer.find("\n") {
-        let line = buffer[0..at]
+      if let at = buffer.find(b"\n") {
+        let line = buffer[0..at].decode_lossy()
         buffer = buffer[at + 1..]
         let did_initialize = handle_line(client, line)?
         if did_initialize {
@@ -369,8 +383,8 @@ export proc run_mcp(client: mail_lib.Client) -> Result[Unit, Error] {
       }
     }
     if eof {
-      if buffer != "" {
-        let did_initialize = handle_line(client, buffer)?
+      if buffer != b"" {
+        let did_initialize = handle_line(client, buffer.decode_lossy())?
         if did_initialize {
           initialized = true
           next_poll = mail_lib.monotonic_seconds()
