@@ -23,6 +23,7 @@
   "xfx-subscription": false,
   "bridge-route-order": [
     "pi:openai",
+    "xfx:openai",
     "xfx:opencode-go",
     "xfx:gateway",
     "xfx:subscription",

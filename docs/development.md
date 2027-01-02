@@ -79,7 +79,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
 | Claude gateway launcher (`claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh codex-api` |
-| Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive` |
+| Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh xfx-codex-api`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh xfx-codex-api-interactive` |
 | CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh daily-commands` |
 | Lean harness launchers and shell PATH | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh harness-lean` and `shellcheck -s sh FILE` for each changed match |
 | Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
@@ -128,7 +128,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" sh tools/session/tests/test.sh` |
 | `agent-goal` XFX MCP goal tools and Stop hook (`tools/agent-goal`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh agent-goal` |
 | `xfx-adopt` legacy FX session adoption (`tools/xfx-adopt`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adopt/tests/test.sh` |
-| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --lint`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-d6/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-replacement/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-xd/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-witness-mcp/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-witness/test.sh`, and `TMPDIR="$PWD/.work/tmp" sh tools/xfx-telemetry/tests/test.sh` |
+| XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`) | `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --lint`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-d6/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-direct-api/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-replacement/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-xd/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-witness-mcp/test.sh`, `TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption-witness/test.sh`, and `TMPDIR="$PWD/.work/tmp" sh tools/xfx-telemetry/tests/test.sh` |
 | `tools/grok-pilot` Grok Build runner, lab and qualification gates | `TMPDIR="$PWD/.work/tmp" sh tools/grok-pilot/tests/test.sh` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh macos-test.xsh` and `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh lean-test.xsh` |
 <!-- checks:end -->

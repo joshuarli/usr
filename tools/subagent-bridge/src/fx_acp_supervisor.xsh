@@ -552,7 +552,7 @@ proc billing_stop() -> Result[Bool, Error] {
 }
 
 proc provider_stop_message(text: Str) -> Bool {
-  match regex.compile("^(subscription route rejected \\([0-9]{3}\\)(: [A-Za-z0-9_.-]{1,64})?|provider response failed: [A-Za-z0-9_.-]{1,64}|provider stream error: [A-Za-z0-9_.-]{1,64})$") {
+  match regex.compile("^(subscription route rejected \\([0-9]{3}\\)(: [A-Za-z0-9_.-]{1,64})?|provider request rejected \\((401|403|429)\\)(: .*)?|provider response failed: [A-Za-z0-9_.-]{1,64}|provider stream error: [A-Za-z0-9_.-]{1,64})$") {
     Ok(compiled) => compiled.matches(text)
     Err(_) => false
   }
@@ -561,7 +561,11 @@ proc provider_stop_message(text: Str) -> Bool {
 proc provider_stop_kind_of(message: Str) -> Str {
   var code = ""
   var status = 0
-  if "subscription route rejected (" in message {
+  if "provider request rejected (" in message {
+    let rest = message["provider request rejected (".count_chars()..]
+    let close = rest.find(")") ?? -1
+    if close >= 0 { status = rest[..close].trim().parse_int() ?? 0 }
+  } else if "subscription route rejected (" in message {
     let rest = message["subscription route rejected (".count_chars()..]
     if let close = rest.find(")") {
       status = rest[..close].trim().parse_int() ?? 0
