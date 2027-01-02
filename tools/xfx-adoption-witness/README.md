@@ -79,7 +79,7 @@ execs the pinned runtime from `bootstrap/xsh-runtime.lock` on `test.xsh`.
    (`child.cancel` then only releases the lease with `xd_release`), leaving the `xd.worker` record
    to be driven by the next `subagent status`, which records verdict `completed`, phase `exited`,
    exit 0 — the other outcome the XFX packaged fixture accepts. Both are honest XD outcomes; the
-   sus**pended** runner exercises the stop-by-identity path the retirement half requires.
+   suspended runner exercises the stop-by-identity path the retirement half requires.
 5. **Receipts are read through the external MCP interface.** `sh tools/session/records-mcp.sh`
    (`tools/session/records_mcp.xsh`) is driven over stdio JSON-RPC with a real MCP client and
    `XD_SRC=<install>/xd`, `XFX_EXEC=<install>/xfx`, `FX_HOME`, `XFX_STATE_HOME`, `XFX_XD_STORE`:
