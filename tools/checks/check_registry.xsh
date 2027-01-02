@@ -312,7 +312,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("cpu-slot", [CPUSLOT], xt("cpu-slot", []), ["dotfiles/linux/.local/bin/cpu-slot", "tools/cpu-slot/", "dotfiles/cpu-slot-test.xsh", @XSH_TEST, "docs/cpu-slot.md"],
       tmpdir: true, platform: Linux),
     chk("macos-free-memory", [MEMFREE], xt("macos-free-memory", []), ["dotfiles/darwin/.local/bin/macos-free-memory", "tools/macos-free-memory/", "dotfiles/macos-free-memory-test.xsh", @XSH_TEST], tmpdir: true),
-    chk("agent-helium", [HELIUM], xt("agent-helium", []), ["dotfiles/darwin/.local/bin/helium", "dotfiles/darwin/.local/bin/agent-helium", "dotfiles/agent-helium-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("agent-helium", [HELIUM], xt("agent-helium", []), ["dotfiles/darwin/.local/bin/helium", "dotfiles/darwin/.local/bin/agent-helium", "tools/agent-helium/", "dotfiles/agent-helium-test.xsh", @XSH_TEST], tmpdir: true),
     chk("sync-sh-syntax", [DAG], ["sh", "-n", "sync"], ["sync"]),
     chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
     xsh_check("xsh-lock", "test_xsh_lock.xsh", []),

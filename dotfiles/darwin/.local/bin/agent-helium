@@ -1,57 +1,13 @@
 #!/bin/sh
-# agent-helium — run the Helium that agents and tools drive over CDP at
-# http://127.0.0.1:<port> (agent-browser, playwright connectOverCDP, curl).
-# It stays in the foreground until the browser exits.
-#
-# Usage: agent-helium [chromium args...]
-#
-# Env:
-#   AGENT_HELIUM_PORT  remote debugging port (default 9222)
-#   HELIUM_APP         app bundle path (default /Applications/Helium.app)
-#
-# It is headless because a visible Helium takes the macOS focus whenever a
-# client opens or activates a tab. Screenshots work as usual.
-#
-# Any local process can drive a browser whose debugging port is open, so this
-# one has its own profile, separate from the everyday browser's sessions,
-# cookies and extensions:
-#   ~/Library/Application Support/net.imput.helium-agent
-# Both browsers can run at once.
-#
-# If this browser already has the port, it is left running and the exit status
-# is 0. Chromium would start without the port when another process holds it, so
-# that is refused, as is a second port for the same profile.
 set -eu
-
-app=${HELIUM_APP:-/Applications/Helium.app}
-bin="$app/Contents/MacOS/Helium"
-
-if [ ! -x "$bin" ]; then
-	printf 'agent-helium: %s not found or not executable\n' "$bin" >&2
-	exit 127
-fi
-
-port=${AGENT_HELIUM_PORT:-9222}
-profile="$HOME/Library/Application Support/net.imput.helium-agent"
-
-# lsof exits 1 when nothing listens on the port.
-owner=$(PATH="$PATH:/usr/sbin" lsof -nP -iTCP:"$port" -sTCP:LISTEN -t) || [ "$?" -eq 1 ]
-if [ -n "$owner" ]; then
-	command=$(ps -ww -o args= -p "$owner")
-	case $command in
-	*"--headless=new --user-data-dir=$profile"*)
-		printf 'agent-helium: already running on 127.0.0.1:%s (PID %s)\n' "$port" "$owner" >&2
-		exit 0
-		;;
-	*)
-		printf 'agent-helium: port %s belongs to PID %s, which is not agent-helium; do not attach to it. Quit it, or set AGENT_HELIUM_PORT to a free port\n' "$port" "$owner" >&2
-		exit 1
-		;;
-	esac
-elif pgrep -f -- "^$bin .*--user-data-dir=$profile" >/dev/null; then
-	printf 'agent-helium: its profile is already in use on another port; quit that browser to use port %s\n' "$port" >&2
-	exit 1
-fi
-
-printf 'agent-helium: remote debugging on 127.0.0.1:%s\n' "$port" >&2
-exec "$bin" --remote-debugging-port="$port" --headless=new --user-data-dir="$profile" --no-first-run --no-default-browser-check "$@"
+entry=$(realpath "$0")
+here=${entry%/*}
+root=$(CDPATH='' cd -- "$here/../../../.." && pwd -P)
+host=$(uname -sm)
+case "$host" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'agent-helium: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
+esac
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/agent-helium/main.xsh" -- "$@"
